@@ -14,7 +14,7 @@ export const LEVELS = [
   { scale: 0.55, quality: 'high', shadow: 512, cones: false, ao: false },
   { scale: 1, quality: 'low', shadow: 512, cones: false, ao: false },
 ];
-export const DEFAULTS = { DOWN_MS: 30, DOWN_LAST_MS: 45, DOWN_S: 2.5, UP_MS: 19, UP_S: 8, UP_LOW_MS: 12, UP_LOW_S: 20, COOL_S: 5, FLAP_S: 30, SPIKE_MS: 250, SEVERE_MS: 80, EMA: 0.08, MAX_LOW_RECOVERIES: 2 };
+export const DEFAULTS = { DOWN_MS: 24, DOWN_LAST_MS: 45, DOWN_S: 2.5, UP_MS: 19, UP_S: 8, UP_LOW_MS: 12, UP_LOW_S: 20, COOL_S: 5, FLAP_S: 30, SPIKE_MS: 250, SEVERE_MS: 80, EMA: 0.08, MAX_LOW_RECOVERIES: 2 };
 
 export class Governor {
   constructor(opts = {}) {

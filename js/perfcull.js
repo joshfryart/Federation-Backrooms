@@ -9,7 +9,7 @@
 // uncullCrowd() puts the full geometry back, so raycasts, bind-pose probes and anything else outside the draw see the original mesh.
 import * as THREE from 'three';
 import { lodStats, lodLevel } from './meshlod.js';
-export const FACE_FAR = 13, SHADOW_FAR = 18, DRAW_FAR = 60, RADIUS = 1.35, LOD_FOV = 75;   // LOD distances: js/meshlod.js LOD_NEAR / LOD_FAR / LOD_HYST
+export const FACE_FAR = 13, SHADOW_FAR = 14, DRAW_FAR = 45, RADIUS = 1.35, LOD_FOV = 75, OCC_NEAR = 6, OCC_EVERY = 3;   // OCC_*: a person farther than OCC_NEAR m with walls between them and the camera is not drawn (sight re-tested every OCC_EVERY frames)   // LOD distances: js/meshlod.js LOD_NEAR / LOD_FAR / LOD_HYST
 const FACE_PARTS = new Set(['teeth', 'tongue', 'eyelashes']);
 const fr = new THREE.Frustum(), pv = new THREE.Matrix4(), sph = new THREE.Sphere(), _c = new THREE.Vector3();
 const hidden = [], swapped = [];
@@ -26,7 +26,9 @@ function lodMeshes(g) { const u = g.userData; if (u._lodMeshes && u._lodV === lo
 function casters(g) { const u = g.userData; if (u._casters) return u._casters; const out = []; g.traverse(o => { if (o.isMesh && o.castShadow) out.push(o); }); return (u._casters = out); }
 
 // ents: the game's entity list; cam: the main camera; px/pz: player position; full: draw everyone at full detail (talk close-up).  Call right before drawing.
-export function cullCrowd(ents, cam, px, pz, full = false) {
+let occFrame = 0;
+export function cullCrowd(ents, cam, px, pz, full = false, world = null) {
+  occFrame++;
   cam.updateMatrixWorld(); pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pv);
   uncullCrowd(); let hid = 0, shown = 0, face = 0; const lc = cullStats.lod; lc[0] = lc[1] = lc[2] = 0;
   const cp = cam.matrixWorld.elements, fovK = cam.isPerspectiveCamera ? Math.tan(cam.fov * Math.PI / 360) / Math.tan(LOD_FOV * Math.PI / 360) / (cam.zoom || 1) : 1;
@@ -36,7 +38,15 @@ export function cullCrowd(ents, cam, px, pz, full = false) {
     if (!g.visible) continue;   // hidden by its owner (lift, hiding, ...): not ours to touch
     sph.center.set(wx, wy + 0.95, wz); sph.radius = RADIUS;
     const out = d2 > DRAW_FAR * DRAW_FAR || (d2 > 4 && !fr.intersectsSphere(sph));   // within 2 m: always draw (arms / head can sweep past the sphere test as the camera turns)
-    if (out) { g.visible = false; u._culled = true; hidden.push(g); hid++; continue; }
+    let occ = false;   // walled off: three sight lines (centre, and 0.7 m to either side, so a body half behind a door frame stays) from the camera
+    if (!out && world && !full && d2 > OCC_NEAR * OCC_NEAR) {
+      if (u._occF === undefined || occFrame - u._occF >= OCC_EVERY) {
+        u._occF = occFrame; const d = Math.sqrt(d2) || 1, ox = -dz / d * 0.7, oz = dx / d * 0.7;
+        u._occ = !(world.los(px, pz, wx, wz) || world.los(px, pz, wx + ox, wz + oz) || world.los(px, pz, wx - ox, wz - oz));
+      }
+      occ = u._occ;
+    } else u._occF = undefined;
+    if (out || occ) { g.visible = false; u._culled = true; hidden.push(g); hid++; continue; }
     shown++;
     const farFace = d2 > FACE_FAR * FACE_FAR, fm = faceMeshes(g); for (const m of fm) { if (farFace && m.visible) { m.visible = false; m.userData._faceHid = true; } else if (!farFace && m.userData._faceHid) { m.visible = true; m.userData._faceHid = false; } } if (farFace) face += fm.length;
     const farShadow = d2 > SHADOW_FAR * SHADOW_FAR; if (u._farShadow !== farShadow) { u._farShadow = farShadow; for (const m of casters(g)) m.castShadow = !farShadow; }

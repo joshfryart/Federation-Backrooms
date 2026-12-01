@@ -127,7 +127,7 @@ export class DutyHUD {
       <h4>Your duty rounds</h4><ul>${b.loops.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <h4>Mission tasks</h4><ul>${b.tasks.map(x => `<li>${esc(x)}</li>`).join('') || '<li>None assigned.</li>'}</ul>
       <h4>How you can play it</h4><ul>${b.can.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${b.tempt ? `<h4>Temptation</h4><div>${esc(b.tempt)}</div>` : ''}
-      <h4>Keys</h4><div>Hold Q quick wheel · J duty board (hold: duty wheel) · H radio (hold: radio wheel) · V tools · 1-9 belt · K alerts · L comm log · P pause</div><button id="bd-go">Begin watch</button></div>`;
+      <h4>First minute</h4><div>A step-by-step guide runs at the top of the screen. Just do what it says. <b>?</b> shows the controls any time.</div><h4>Keys</h4><div>WASD move · mouse look · Shift run · E use · M map · Tab ship status · Hold Q quick wheel · J duty board (hold: duty wheel) · H radio (hold: radio wheel) · V tools · 1-9 belt · K alerts · L comm log · P pause</div><button id="bd-go">Begin watch</button></div>`;
     this.brief.classList.add('show'); const go = () => { this.brief.classList.remove('show'); onBegin?.(); };
     this.brief.querySelector('#bd-go').onclick = go; this._brGo = go;
   }
