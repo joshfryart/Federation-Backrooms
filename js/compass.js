@@ -29,7 +29,8 @@ export class Compass {
       g.save(); g.translate(x, bh + r + 4); g.fillStyle = 'rgba(5,10,16,.9)'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.strokeStyle = m.color; g.lineWidth = m.main ? 4 : 3; g.stroke();
       if (m.frac != null) { g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.2)'; g.beginPath(); g.arc(0, 0, r + 4, 0, 7); g.stroke(); g.strokeStyle = m.color; g.beginPath(); g.arc(0, 0, r + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.03, Math.min(1, m.frac))); g.stroke(); }
       drawIcon(g, m.icon, 0, 0, r * 1.25, '#fff', 2.4);
-      if (edge) { g.fillStyle = m.color; g.beginPath(); g.moveTo(edge * (r + 11), 0); g.lineTo(edge * (r + 3), -7); g.lineTo(edge * (r + 3), 7); g.fill(); }
+      if (edge) { const A = m.main ? 1.9 : 1; g.fillStyle = m.color; g.beginPath(); g.moveTo(edge * (r + 11 * A), 0); g.lineTo(edge * (r + 3), -7 * A); g.lineTo(edge * (r + 3), 7 * A); g.fill();
+        if (m.main && Math.abs(p.d) > Math.PI * 0.55) { g.font = `800 ${Math.round(h * 0.17)}px "Roboto Condensed",Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = m.color; g.fillText('BEHIND · TURN ' + (edge > 0 ? 'RIGHT' : 'LEFT'), -edge * 0, r + 14); } }
       if (m.main && m.txt) { g.fillStyle = m.color; g.font = `700 ${Math.round(h * 0.2)}px ui-monospace,monospace`; g.textBaseline = 'middle'; const tw = g.measureText(m.txt).width; g.textAlign = 'left'; g.fillText(m.txt, edge > 0 ? -r - 8 - tw : r + 8, 1); }
       g.restore();
     }
