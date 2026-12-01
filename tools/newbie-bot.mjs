@@ -19,7 +19,7 @@ await page.goto(`http://localhost:${gport}/index.html?${q}`);
 await page.waitForFunction(() => !document.getElementById('begin').disabled, null, { timeout: 240000 });
 if (A.ship != null) await page.evaluate((s) => { Object.defineProperty(__game.G, 'forceShip', { get: () => s, configurable: true }); }, +A.ship);
 let manual = false;
-const adv = async (sec) => { if (!manual) { await page.waitForTimeout(Math.min(sec * 1000, 15000)); return; } await page.evaluate((sec) => { const g = __game; window.__t = window.__t || 0; const dt = sec > 10 ? 1 / 12 : 1 / 30; for (let i = 0, k = Math.round(sec / dt); i < k; i++) { window.__t += dt; g.advance(dt, window.__t); } }, sec); };   // game seconds: the software GL here draws ~1 fps, so once the shift starts the world runs on the test clock (30 steps per game second) and is drawn only for the screenshot
+const adv = async (sec) => { if (!manual) { await page.waitForTimeout(Math.min(sec * 1000, 15000)); return; } await page.evaluate((sec) => { const g = __game; window.__t = window.__t || 0; const dt = sec > 10 ? 1 / 12 : 1 / 30; for (let i = 0, k = Math.round(sec / dt); i < k; i++) { window.__t += dt; g.advance(dt, window.__t); g.G.menus?.frame?.(dt); g.G.pad?.tick?.(dt); g.G.jobgame?.tick?.(dt); } }, sec); };   // game seconds: the software GL here draws ~1 fps, so once the shift starts the world runs on the test clock (30 steps per game second) and is drawn only for the screenshot
 async function goManual() { if (manual) return; const ph = await page.evaluate(() => __game.G.phase); if (ph === 'play') { await page.evaluate(() => { __game.G.manual = true; window.__t = 0; }); manual = true; } }
 let n = 0; const t0 = Date.now(), held = new Set();
 const meta = () => page.evaluate(() => { const g = window.__game, G = g?.G, D = G?.duty; return { phase: G?.phase, deck: G?.deck, hp: Math.round(G?.hp ?? -1), coach: G?.coach?.step, duty: D && { t: Math.round(D.t), debt: Math.round(D.debt), score: D.score, stats: D.stats, due: D.loops.filter(l => l.state === 'due').length, tasksDone: D.tasks.filter(t => t.state === 'done').length, tasks: D.tasks.length }, pos: g && [Math.round(g.P.x), Math.round(g.P.z)], yaw: g && +g.P.yaw.toFixed(2) }; }).catch(() => ({}));
@@ -29,13 +29,14 @@ async function state(extra = {}) { const shot = await snap(), t = await text(), 
 async function act(a) {
   if (a.click) {   // click a visible button/element by its text, or a left/right mouse button in the world, or [x,y]
     if (typeof a.click === 'string' && !['left', 'right'].includes(a.click)) {   // a visible button by its label: DOM click first (works when a sticky plate / overlap would block a pointer click), then a real click, then Enter on the briefing
-      const hit = await page.evaluate((re) => { const rx = new RegExp(re, 'i'); const el = [...document.querySelectorAll('button,.btn,[role=button],a')].find(e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 4 && r.height > 4 && cs.visibility !== 'hidden' && cs.display !== 'none' && !e.disabled && rx.test(e.innerText || e.textContent || ''); }); if (el) { el.click(); return true; } return false; }, a.click).catch(() => false);
+      const hit = await page.evaluate((re) => { const rx = new RegExp(re, 'i'); const el = [...document.querySelectorAll('button,.btn,[role=button],a,.act,.o,[data-do]')].find(e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 4 && r.height > 4 && cs.visibility !== 'hidden' && cs.display !== 'none' && !e.disabled && rx.test(e.innerText || e.textContent || ''); }); if (el) { el.click(); return true; } return false; }, a.click).catch(() => false);
       if (!hit) await page.getByText(new RegExp(a.click, 'i')).first().click({ timeout: 4000 }).catch(() => { });
       if (/begin watch/i.test(a.click)) { await page.waitForTimeout(500); if (await page.evaluate(() => __game.G.phase) === 'briefing') await page.keyboard.press('Enter'); }
     }
     else if (Array.isArray(a.click)) await page.mouse.click(a.click[0], a.click[1]);
     else await page.mouse.click(W / 2, H / 2, { button: a.click });
   }
+  if (a.scroll) await page.evaluate((d) => { const el = [...document.querySelectorAll('.card,.bdc,#bd-panel .pb,.screen')].find(e => e.scrollHeight > e.clientHeight + 4 && e.getBoundingClientRect().width > 50); if (el) el.scrollTop += d; }, +a.scroll || 300);
   for (const k of a.press || []) await page.keyboard.press(k);
   if (a.look) await page.evaluate(([dx, dy]) => { for (let i = 0; i < 6; i++) window.dispatchEvent(new MouseEvent('mousemove', { movementX: dx / 6, movementY: dy / 6 })); }, a.look);
   if (a.hold?.length) { for (const k of a.hold) { await page.keyboard.down(k); held.add(k); } await adv(Math.min(+a.ms || 1000, 8000) / 1000); for (const k of a.hold) { await page.keyboard.up(k); held.delete(k); } }

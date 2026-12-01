@@ -13,8 +13,9 @@ You are a **first-time player** who has never seen this game. You know only what
 - Act: `tools/newbie-act.sh P '<json>'` with any of:
   - `"click":"Button text"` (clicks a visible button by its label) or `"click":"left"|"right"` (mouse button in the world) or `"click":[x,y]` (pixel, screen is 1024x576)
   - `"press":["KeyE","Tab"]` key taps (use KeyboardEvent codes; "?" is `Shift+Slash`; KeyW KeyE KeyJ KeyM KeyG KeyQ KeyH Space Tab Enter Escape Digit1 ...)
-  - `"hold":["KeyW","ShiftLeft"],"ms":2000` hold keys for game-milliseconds (max 8000)
+  - `"hold":["KeyW","ShiftLeft"],"ms":2000` hold keys for game-milliseconds (max 8000; also use it to hold E for repairs, hold Tab, etc.)
   - `"look":[dx,dy]` turn the mouse by pixels (dx 300 ≈ 38° right; negative = left; dy positive = down)
+  - `"scroll":300` scroll the open panel (briefing, duty board) down by pixels (negative = up)
   - `"wait":1000` let game time pass (ms of GAME time; up to 300000 = 5 game-minutes, fast-forwarded: use big waits when nothing is due)
   - `"note":"short comment"` anything you want logged at this moment (confusion, praise, bug). Use it often.
   Actions can combine (click, press, look, hold, wait run in that order). Each call takes ~5-10 s: make each count (hold W 2-4 s, not 200 ms).

@@ -8,7 +8,7 @@
 // Inputs: G.duty (board), G.pin ({kind, id, room, deck}: set by the tasks agent for the guided first task), G.plan, G.shipDecks, world.
 // main.js calls frame(dt) every play frame (route recompute is internal at 0.12 s), renderStatus(el) from renderStatus().
 import { ICONS, CATS, SHAPES, drawIcon, badgeSvg, iconSvg } from './icons.js';
-import { ROOM_CAT, Pins, dutyItems, planRoute, pinKey, liftTile, WALK } from './nav.js';
+import { ROOM_CAT, Pins, dutyItems, planRoute, pinKey, liftTile, WALK, along } from './nav.js';
 import { bakeDeck, deckBounds, drawLocal, drawPlan, drawBadge, ROUTE, DUE, LATE, IDLE, DOING } from './minimap.js';
 import { Compass } from './compass.js';
 import { schematicHTML, SCHEMATIC_CSS } from './schematic.js';
@@ -173,7 +173,8 @@ export class NavHUD {
       if (mm) { if (mm.width !== 416) { mm.width = mm.height = 416; } this.drawMini(mm, f, ld); }
       const car = w.car || { tx: w.d.exit[0], ty: w.d.exit[1] };
       const cm = [{ x: car.tx + 0.5, y: car.ty + 0.5, icon: 'lift', color: '#cfe1f3' }, ...this.markers.filter(m => !m.dest && m.item?.due).map(m => ({ x: m.x, y: m.y, icon: m.icon, color: m.color, frac: m.frac }))];
-      if (ld) cm.push({ x: ld.x, y: ld.y, icon: ld.icon, color: ROUTE, main: true, txt: Math.round(this.route ? this.route.len * this.TS : 0) + 'm' });
+      // the big marker points at the next stretch of the ROUTE (~2 tiles ahead), not straight at the destination through the walls; the metres are the path length
+      if (ld) { const ah = this.route && this.route.len > 2.4 ? along(this.route, 2.2) : null; cm.push({ x: ah ? ah.x : ld.x, y: ah ? ah.y : ld.y, icon: ld.icon, color: ROUTE, main: true, txt: Math.round(this.route ? this.route.len * this.TS : 0) + 'm' }); }
       this.compass.draw({ yaw: this.P.yaw, px: f.x, py: f.y, markers: cm });
       // the legend sits under the route card: measuring the card forces a style + layout pass, so it is measured only when the card's text or the window changes
       // (and once a second in case anything else moved it), not on every 30 Hz redraw

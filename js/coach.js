@@ -14,7 +14,7 @@ const CSS = `
 #fc-card.ok .in{border-left-color:#4fd18b}#fc-card.ok .t{color:#7dffb0}
 #fc-card.slim .in{padding:5px 12px}#fc-card.slim .t{font-size:14px;margin:0}#fc-card.slim .s,#fc-card.slim .bar{display:none}
 #fc-card.pulse .t{animation:fcp 1.4s ease-in-out infinite}@keyframes fcp{50%{text-shadow:0 0 12px rgba(255,200,120,.9)}}
-#fc-keys{position:fixed;right:14px;bottom:14px;columns:2;column-gap:16px;max-width:470px;z-index:6;pointer-events:none;display:none;background:rgba(5,8,14,.8);border-left:3px solid var(--lc1,#f2a03d);padding:8px 12px;font:12px/1.75 'Helvetica Neue',Arial,sans-serif;color:#cfe0f0;text-shadow:0 1px 2px #000}
+#fc-keys{position:fixed;right:14px;bottom:14px;columns:2;column-gap:16px;max-width:420px;z-index:6;pointer-events:none;display:none;background:rgba(5,8,14,.8);border-left:3px solid var(--lc1,#f2a03d);padding:8px 12px;font:12px/1.75 'Helvetica Neue',Arial,sans-serif;color:#cfe0f0;text-shadow:0 1px 2px #000}
 #fc-keys.show{display:block}#fc-keys b{display:block;font:700 10px var(--f-d,Arial);letter-spacing:.22em;color:var(--lc1,#f2a03d);margin-bottom:2px}
 #fc-tag{position:fixed;right:14px;bottom:14px;z-index:6;pointer-events:none;display:none;font:700 10px var(--f-d,Arial);letter-spacing:.2em;color:#8fa0b6;text-shadow:0 1px 2px #000}
 #fc-tag.show{display:block}
@@ -35,12 +35,12 @@ export class Coach {
     this.onKey = (e) => {
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.keys.add('Shift');
       if (e.repeat || this.getPhase() !== 'play') return;
-      if (e.key === '?') { this.keysOn = !this.keysOn; this.render(true); }
+      if (e.key === '?') { this.keysOn = !this.keysOn; this.userKeys = true; this.render(true); }
       else if (e.code === 'KeyM') this.mapped = true;
       else if (e.code === 'KeyY' && this.step >= 0 && this.step < 5) this.finish(true);
     };
     this.onUp = (e) => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.keys.delete('Shift'); };
-    this.onMove = (e) => { if (document.pointerLockElement) this.look += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); };
+    this.onMove = (e) => { if (this.getPhase() === 'play') this.look += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); };
     addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.onUp, true); addEventListener('mousemove', this.onMove, true);
     this.G.duty?.on((ev) => { if ((ev.type === 'done' && !ev.auto) || ev.type === 'taskdone') this.taskDone = true; });
     this.poll = setInterval(() => { if (this.G.nav?.mapOpen) this.mapped = true; this.render(); }, 250);   // the map's own key handler runs first and swallows M, so watch its state instead this.render(true);
@@ -57,7 +57,7 @@ export class Coach {
       { t: `Hold ${k('Shift')} while walking to run`, s: 'Running is loud: people hear it. Walking is quiet.', done: () => this.sprinted > 3 },
       { t: `Press ${k('M')} to open the map`, s: 'Shows the deck, the lift and where your duty is. Press M or Esc to close it.', done: () => this.mapped },
       { t: L ? `Do your first duty: ${L.label || L.task}` : 'Do your first duty', done: () => this.taskDone,
-        s: () => G.jobgame?.active || G.sites?.active || D?.busy ? `Working. Follow the prompts on screen to finish. ${k('J')} stops working.` : G.jobGo ? `Follow the cyan route + floor arrows to the ${G.jobGo.where}. The job starts when you get there.` : `Press ${k('J')}, pick the duty, then "Do it properly". It routes you there.` },
+        s: () => G.jobgame?.active || G.sites?.active || D?.busy ? `Working. Follow the prompts on screen to finish. ${k('J')} opens the duty board; work stops if you walk away.` : G.jobGo ? `Follow the cyan route + floor arrows to the ${G.jobGo.where}. The job starts when you get there.` : `Press ${k('J')}, pick the duty, then "Do it properly". It routes you there.` },
     ];
   }
   deckOf(room) { const G = this.G, here = G.shipDeck + 1, l = (G.plan?.[room] || []).slice().sort((a, b) => Math.abs(a.deckNo - here) - Math.abs(b.deckNo - here)); return l.length && l[0].deckNo !== undefined ? ` (deck ${l[0].deckNo})` : ''; }
@@ -70,6 +70,7 @@ export class Coach {
   tick(dt) {
     if (this.getPhase() !== 'play') return; this.t += dt; this.stepT += dt; const P = this.P;
     if (this.lastP) { const d = Math.hypot(P.x - this.lastP[0], P.z - this.lastP[1]); if (d < 3) { this.walked += d; if (this.keys.has('Shift')) this.sprinted += d; } } this.lastP = [P.x, P.z];
+    if (this.step >= 3 && !this.userKeys) this.keysOn = false;   // the card has done its job once you know the map key; [?] brings it back
     if (this.step >= 0 && this.step < 5) {
       const st = this.steps()[this.step];
       if (this.step === 4 && !this.routed) { this.routed = true; const L = this.firstLoop(); if (L) this.G.goJob?.(L); }

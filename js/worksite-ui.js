@@ -134,6 +134,7 @@ export class WorkSites {
   finish() {
     const r = this.run, j = this.job, res = r.outcome(); this.note(`done ${r.def.id} ${r.state} ${res?.quality}`);
     if (r.state === 'win' && !this.CFG?.calm) this.sound?.chip?.(); this.cleanup();
+    if (r.state === 'fail' && r.why === 'time') { this.G.say?.('Time ran out — logged as rushed. Press [J] to see the duty board.', 'warn'); this.G.caption?.('time up'); }
     if (res) try { j.opts.apply?.(res, r.result()); } catch (e) { console.warn(e); }
   }
   hint() {
