@@ -10,7 +10,7 @@
 import { ICONS, CATS, SHAPES, drawIcon, badgeSvg, iconSvg } from './icons.js';
 import { ROOM_CAT, Pins, dutyItems, planRoute, pinKey, liftTile, WALK, along } from './nav.js';
 import { bakeDeck, deckBounds, drawLocal, drawPlan, drawBadge, ROUTE, DUE, LATE, IDLE, DOING } from './minimap.js';
-import { Compass } from './compass.js';
+import { Compass, bearing, relAngle } from './compass.js';
 import { schematicHTML, SCHEMATIC_CSS } from './schematic.js';
 import { mountBrief } from './briefmap.js';
 import { ROOMS } from './data.js';
@@ -150,7 +150,8 @@ export class NavHUD {
     else if (!p) h = `<div class="row">${ico('warn', 20, LATE)}<span>${esc(short(pin.label || label(pin.room), 3))}</span></div>`;
     else {
       const leg = p.legs[0], r = leg.kind === 'walk' ? leg.route : null, nm = r?.man[0], toLift = leg.kind === 'walk' && leg.to.type === 'lift' && p.legs.length > 1;
-      const turn = !r || r.len * this.TS < 3 ? (toLift ? 'lift' : 'pin') : nm ? nm.kind : 'straight', nd = r ? Math.round((nm ? nm.at : r.len) * this.TS) : 0;
+      let turn = !r || r.len * this.TS < 3 ? (toLift ? 'lift' : 'pin') : 'straight'; const nd = r ? Math.round(r.len * this.TS) : 0;   // metres = whole route, same number as the compass marker
+      if (turn === 'straight') { const ah = along(r, 2.2), f = this.from(), a = relAngle(bearing(ah.x - f.x, ah.y - f.y), -this.P.yaw); turn = Math.abs(a) > 2.4 ? 'uturn' : a > 0.4 ? 'turnR' : a < -0.4 ? 'turnL' : 'straight'; }   // arrow is relative to where you FACE now, so it never contradicts the compass
       const it = this.items.find(i => i.kind === pin.kind && i.id === pin.id), left = it?.due && it.kind === 'duty' ? it.left : null, late = left != null && p.eta > left;
       const then = toLift ? `${ico('lift', 11)}${ico('chev', 9)}D${p.dest.deck + 1}` : r?.man[1] ? `${ico('chev', 9)}${ico(r.man[1].kind, 11)}` : nm ? `${ico('chev', 9)}${ico('pin', 11)}` : '';
       const chips = p.legs.map((l, i) => l.kind === 'ride' ? `<span class="nv-c">${ico('lift', 11)}D${l.from + 1}${ico('chev', 8)}D${l.to + 1}</span>` : `<span class="nv-c ${i === 0 ? 'cur' : ''}">${l.to.type === 'lift' ? ico('lift', 11) : bdg(l.to.type, 13)}${Math.round(l.route.len * this.TS)}m</span>`).join(ico('chev', 8, '#567'));
