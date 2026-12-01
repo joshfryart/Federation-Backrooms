@@ -28,7 +28,11 @@ async function snap(label) { if (manual) await page.evaluate(() => { __game.rend
 async function state(extra = {}) { const shot = await snap(), t = await text(), m = await meta(); appendFileSync(join(out, 'log.jsonl'), JSON.stringify({ n, wall: Math.round((Date.now() - t0) / 1000), ...extra, meta: m, text: t.slice(0, 400), shot }) + '\n'); return { shot, phase: m.phase === 'play' ? 'playing' : m.phase };   /* text is logged only: hidden DOM text would leak what a human can't see */ }
 async function act(a) {
   if (a.click) {   // click a visible button/element by its text, or a left/right mouse button in the world, or [x,y]
-    if (typeof a.click === 'string' && !['left', 'right'].includes(a.click)) await page.getByText(new RegExp(a.click, 'i')).first().click({ timeout: 5000 }).catch(() => { });
+    if (typeof a.click === 'string' && !['left', 'right'].includes(a.click)) {   // a visible button by its label: DOM click first (works when a sticky plate / overlap would block a pointer click), then a real click, then Enter on the briefing
+      const hit = await page.evaluate((re) => { const rx = new RegExp(re, 'i'); const el = [...document.querySelectorAll('button,.btn,[role=button],a')].find(e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 4 && r.height > 4 && cs.visibility !== 'hidden' && cs.display !== 'none' && !e.disabled && rx.test(e.innerText || e.textContent || ''); }); if (el) { el.click(); return true; } return false; }, a.click).catch(() => false);
+      if (!hit) await page.getByText(new RegExp(a.click, 'i')).first().click({ timeout: 4000 }).catch(() => { });
+      if (/begin watch/i.test(a.click)) { await page.waitForTimeout(500); if (await page.evaluate(() => __game.G.phase) === 'briefing') await page.keyboard.press('Enter'); }
+    }
     else if (Array.isArray(a.click)) await page.mouse.click(a.click[0], a.click[1]);
     else await page.mouse.click(W / 2, H / 2, { button: a.click });
   }
