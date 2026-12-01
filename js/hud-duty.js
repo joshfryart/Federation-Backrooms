@@ -122,7 +122,7 @@ export class DutyHUD {
   get menuOpen() { return !!this.menuEl && this.menuEl.classList.contains('show'); }
   get boardOpen() { return !!this.panelEl && this.panelEl.classList.contains('show'); }
   showBriefing(b, onBegin) {
-    this.brief.innerHTML = `<div class="card"><h2>${esc(b.rank)} ${esc(b.name.replace(/^\S+\s/, ''))}</h2><div class="sub">${esc(b.title)} · reports to ${esc(b.boss)}${b.subs ? ` · ${b.subs} under your command` : ''}</div>
+    this.brief.innerHTML = `<div class="card"><h2>${esc(b.rank)} ${esc(b.given ? b.given + ' ' + b.family : b.name.replace(/^\S+\s/, ''))}</h2><div class="sub">${esc(b.title)} · reports to ${esc(b.boss)}${b.subs ? ` · ${b.subs} under your command` : ''}</div>
       <h4>Mission</h4><div>${esc(b.missionText)}.</div><h4>Your role</h4><div>${esc(b.role)}</div>
       <h4>Your duty rounds</h4><ul>${b.loops.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <h4>Mission tasks</h4><ul>${b.tasks.map(x => `<li>${esc(x)}</li>`).join('') || '<li>None assigned.</li>'}</ul>

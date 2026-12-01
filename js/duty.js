@@ -34,7 +34,7 @@ export function chainOf(roster, p) { const out = []; let c = p, g = 0; while (c 
 export function briefing(player, roster, mission, duties, MISSIONS) {
   const d = duties.billets?.[player.billet], boss = player.reportsTo != null ? roster.people[player.reportsTo] : null, subs = subordinates(roster, player);
   return {
-    name: player.full || player.short, title: player.title, rank: RANK_SHORT[player.rank], mission, missionText: MISSIONS?.[mission] || mission,
+    name: player.full || player.short, given: player.given, family: player.family, title: player.title, rank: RANK_SHORT[player.rank], mission, missionText: MISSIONS?.[mission] || mission,
     role: d?.role || 'You keep the ship running.', boss: boss ? `${boss.short} (${boss.title})` : 'no one — you have the conn', subs: subs.length,
     loops: (d?.loops || []).map(l => l.label), tasks: (d?.tasks?.[mission] || []).map(t => `${Math.round(t.at)}:00  ${t.task}`),
     tempt: (d?.tempt || [])[0] || null, can: ['Do the job properly', 'Cut corners to save time', 'Fake the log', 'Skip it and hope nobody notices'],

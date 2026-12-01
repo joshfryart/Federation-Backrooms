@@ -335,7 +335,8 @@ body #bd-brief h2, body #bd-end h2 { display: inline-block; padding: .1rem 1.1re
 body #bd-brief .sub { font: 700 var(--t-small) var(--f-d); letter-spacing: .12em; text-transform: uppercase; color: var(--k-dim); opacity: 1; margin: .35rem 0 .8rem; }
 body #bd-brief h4, body #bd-end h4 { display: inline-block; margin: 1rem 0 .3rem; padding: .05rem .8rem; border-radius: var(--r-pill); background: rgba(255, 255, 255, .1); color: var(--kc); font: 800 var(--t-small) var(--f-d); letter-spacing: .2em; }
 body #bd-brief li { margin: .2rem 0; }
-body #bd-brief button { position: sticky; bottom: -.5rem; box-shadow: 0 0 0 .6rem var(--k-plate-hi); }
+body #bd-brief button { position: sticky; bottom: -.5rem; box-shadow: 0 0 0 .6rem var(--k-plate-hi); margin-bottom: .5rem; }
+body #bd-brief .card { padding-bottom: 4.5rem; }   /* the sticky Begin plate never sits on the last bullet */
 body #bd-brief button, body #bd-end button { border-radius: var(--r-pill); background: var(--k-orange); color: #120a05; padding: .55rem 2rem; font: 800 var(--t-base) var(--f-d); letter-spacing: .2em; }
 body #bd-end button { background: rgba(255, 255, 255, .1); color: var(--k-ink); } body #bd-end button:hover { background: var(--k-orange); color: #120a05; }
 body #bd-end .c { border-left: var(--bar-w) solid var(--k-rose); padding-left: .8rem; border-radius: .4rem 0 0 .4rem; background: rgba(255, 255, 255, .04); }

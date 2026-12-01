@@ -19,12 +19,12 @@ await page.goto(`http://localhost:${gport}/index.html?${q}`);
 await page.waitForFunction(() => !document.getElementById('begin').disabled, null, { timeout: 240000 });
 if (A.ship != null) await page.evaluate((s) => { Object.defineProperty(__game.G, 'forceShip', { get: () => s, configurable: true }); }, +A.ship);
 let manual = false;
-const adv = async (sec) => { if (!manual) { await page.waitForTimeout(Math.min(sec * 1000, 15000)); return; } await page.evaluate((sec) => { const g = __game; window.__t = window.__t || 0; for (let i = 0, k = Math.round(sec * 30); i < k; i++) { window.__t += 1 / 30; g.advance(1 / 30, window.__t); } }, sec); };   // game seconds: the software GL here draws ~1 fps, so once the shift starts the world runs on the test clock (30 steps per game second) and is drawn only for the screenshot
+const adv = async (sec) => { if (!manual) { await page.waitForTimeout(Math.min(sec * 1000, 15000)); return; } await page.evaluate((sec) => { const g = __game; window.__t = window.__t || 0; const dt = sec > 10 ? 1 / 12 : 1 / 30; for (let i = 0, k = Math.round(sec / dt); i < k; i++) { window.__t += dt; g.advance(dt, window.__t); } }, sec); };   // game seconds: the software GL here draws ~1 fps, so once the shift starts the world runs on the test clock (30 steps per game second) and is drawn only for the screenshot
 async function goManual() { if (manual) return; const ph = await page.evaluate(() => __game.G.phase); if (ph === 'play') { await page.evaluate(() => { __game.G.manual = true; window.__t = 0; }); manual = true; } }
 let n = 0; const t0 = Date.now(), held = new Set();
 const meta = () => page.evaluate(() => { const g = window.__game, G = g?.G, D = G?.duty; return { phase: G?.phase, deck: G?.deck, hp: Math.round(G?.hp ?? -1), coach: G?.coach?.step, duty: D && { t: Math.round(D.t), debt: Math.round(D.debt), score: D.score, stats: D.stats, due: D.loops.filter(l => l.state === 'due').length, tasksDone: D.tasks.filter(t => t.state === 'done').length, tasks: D.tasks.length }, pos: g && [Math.round(g.P.x), Math.round(g.P.z)], yaw: g && +g.P.yaw.toFixed(2) }; }).catch(() => ({}));
 const text = () => page.evaluate(() => document.body.innerText.replace(/\n{2,}/g, '\n').slice(0, 1800)).catch(() => '');
-async function snap(label) { if (manual) await page.evaluate(() => { __game.renderOnce(); __game.renderOnce(); }).catch(() => { }); const f = join(out, `s${String(++n).padStart(4, '0')}.png`); await page.screenshot({ path: f }); return f; }
+async function snap(label) { if (manual) await page.evaluate(() => { __game.renderOnce(); }).catch(() => { }); const f = join(out, `s${String(++n).padStart(4, '0')}.png`); await page.screenshot({ path: f }); return f; }
 async function state(extra = {}) { const shot = await snap(), t = await text(), m = await meta(); appendFileSync(join(out, 'log.jsonl'), JSON.stringify({ n, wall: Math.round((Date.now() - t0) / 1000), ...extra, meta: m, text: t.slice(0, 400), shot }) + '\n'); return { shot, phase: m.phase === 'play' ? 'playing' : m.phase };   /* text is logged only: hidden DOM text would leak what a human can't see */ }
 async function act(a) {
   if (a.click) {   // click a visible button/element by its text, or a left/right mouse button in the world, or [x,y]
@@ -39,7 +39,7 @@ async function act(a) {
   for (const k of a.press || []) await page.keyboard.press(k);
   if (a.look) await page.evaluate(([dx, dy]) => { for (let i = 0; i < 6; i++) window.dispatchEvent(new MouseEvent('mousemove', { movementX: dx / 6, movementY: dy / 6 })); }, a.look);
   if (a.hold?.length) { for (const k of a.hold) { await page.keyboard.down(k); held.add(k); } await adv(Math.min(+a.ms || 1000, 8000) / 1000); for (const k of a.hold) { await page.keyboard.up(k); held.delete(k); } }
-  if (a.wait) await adv(Math.min(+a.wait, 15000) / 1000);
+  if (a.wait) await adv(Math.min(+a.wait, 300000) / 1000);
   await goManual();
 }
 const srv = createServer(async (req, res) => {
