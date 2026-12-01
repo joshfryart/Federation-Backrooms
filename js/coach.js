@@ -43,7 +43,7 @@ export class Coach {
     this.onMove = (e) => { if (document.pointerLockElement) this.look += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); };
     addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.onUp, true); addEventListener('mousemove', this.onMove, true);
     this.G.duty?.on((ev) => { if ((ev.type === 'done' && !ev.auto) || ev.type === 'taskdone') this.taskDone = true; });
-    this.poll = setInterval(() => this.render(), 300); this.render(true);
+    this.poll = setInterval(() => { if (this.G.nav?.mapOpen) this.mapped = true; this.render(); }, 250);   // the map's own key handler runs first and swallows M, so watch its state instead this.render(true);
   }
   destroy() { clearInterval(this.poll); removeEventListener('keydown', this.onKey, true); removeEventListener('keyup', this.onUp, true); removeEventListener('mousemove', this.onMove, true); for (const e of [this.card, this.keysEl, this.tag]) e.remove(); }
   finish(skip = false) { this.step = 5; this.fin = skip ? 0.1 : 9; this.stepT = 0; try { localStorage.setItem('fb_coach', '1'); } catch { /* private window */ } this.render(true); }
