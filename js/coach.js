@@ -20,7 +20,7 @@ const CSS = `
 #fc-tag.show{display:block}
 body.bd-menu-open #fc-card,body.bd-menu-open #fc-keys{display:none!important}
 `;
-const KEYS = [['W A S D', 'move'], ['Mouse', 'look'], ['Shift', 'run (loud)'], ['C', 'creep'], ['Space', 'jump / climb'], ['E', 'use · hold E: repair'], ['J', 'duty board / start a duty'], ['M', 'map'], ['G', 'cycle guide pin'], ['Tab', 'ship status'], ['H', 'radio'], ['Esc', 'pause']];
+const KEYS = [['W A S D', 'move'], ['Mouse', 'look'], ['Shift', 'run (loud)'], ['C', 'creep'], ['Space', 'jump / climb'], ['E', 'use · hold E: repair'], ['J', 'duty board'], ['M', 'map'], ['G', 'cycle guide pin'], ['Tab', 'ship status'], ['H', 'radio'], ['Esc', 'pause']];
 const k = (t) => `<kbd>${t}</kbd>`;
 const mkEl = (id, cls = '') => { const e = document.createElement('div'); e.id = id; if (cls) e.className = cls; document.body.appendChild(e); return e; };
 
