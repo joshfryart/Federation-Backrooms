@@ -83,6 +83,7 @@ export class WorkSites {
   lenient() { const c = this.G.coach; if (c && c.step >= 0 && c.step < 5 && this.run) { this.run.limit *= 3; this.run.noGrace = true; if (this.run.game) this.run.game.limit *= 3; } }   // training duty: triple time
   // E went down: true if it was meant for a site (main.js interact() asks first)
   press() { if (!this.active || this.at < 0) return false; this.pressed = true; return true; }
+  faultSay(msg) { this.G.say?.(msg, 'warn'); this.card(`FAULT ${this.run?.faults ?? ''} — ${msg}`, 'bad'); }   // the reason, full width, not a truncated toast
   near() { if (!this.active || !this.run) return false; const w = this.job?.world, P = this.P; if (!w || !P) return false; return this.run.sites.some(s => { if (s.done) return false; const [cx, cz] = w.center(s.tx, s.ty); return Math.hypot(cx - P.x, cz - P.z) <= REACH + 0.8; }); }   // a site is close but not faced: E must not fall through to talking
   wants() { return this.active && this.at >= 0; }
   cancel(why = '') { if (!this.run) return; const j = this.job; this.run.cancel(); this.cleanup(); this.note('cancel ' + why); try { j?.opts.cancelled?.(why); } catch (e) { console.warn(e); } }
@@ -121,8 +122,8 @@ export class WorkSites {
     inp.hasItem = inp.hasItem ?? this.hasItem(); inp.away = away; this.pressed = false; this.at = inp.at ?? at;
     const before = r.sites.map(s => s.done), f0 = r.faults, e = r.step(dt, inp);
     if (e) this.onEvent(e);
-    if (r.faults > f0 && r.mech) { const why = r.events.filter(x => x.type === 'fault').slice(-1)[0]?.why; this.sound?.denied?.(); this.G.caption?.(r.mech.captions?.[why] || 'fault buzz'); this.G.say?.(r.mech.says?.[why] || `Fault: ${why}.`, 'warn'); }
-    else if (r.faults > f0) { const why = r.events.filter(x => x.type === 'fault').slice(-1)[0]?.why; this.sound?.denied?.(); this.G.caption?.(why === 'miscount' ? 'wrong count buzz' : why === 'misread' ? 'wrong call buzz' : why === 'over' ? 'over-limit buzz' : why === 'loose' ? 'gauge drops back' : 'fault buzz'); this.G.say?.(why === 'miscount' ? 'Miscount — start that one again.' : why === 'misread' ? 'Wrong call — check the spec plate and read it again.' : why === 'over' ? 'Too far — let go sooner.' : why === 'loose' ? 'Still loose — turn it further before you let go.' : 'Too soon — hold a little longer.', 'warn'); }
+    if (r.faults > f0 && r.mech) { const why = r.events.filter(x => x.type === 'fault').slice(-1)[0]?.why; this.sound?.denied?.(); this.G.caption?.(r.mech.captions?.[why] || 'fault buzz'); this.faultSay?.(r.mech.says?.[why] || `Fault: ${why}.`); }
+    else if (r.faults > f0) { const why = r.events.filter(x => x.type === 'fault').slice(-1)[0]?.why; this.sound?.denied?.(); this.G.caption?.(why === 'miscount' ? 'wrong count buzz' : why === 'misread' ? 'wrong call buzz' : why === 'over' ? 'over-limit buzz' : why === 'loose' ? 'gauge drops back' : 'fault buzz'); this.faultSay?.(why === 'miscount' ? 'Miscount — start that one again.' : why === 'misread' ? 'Wrong call — check the spec plate and read it again.' : why === 'over' ? 'Too far — let go sooner.' : why === 'loose' ? 'Still loose — turn it further before you let go.' : 'Too soon — hold a little longer.'); }
     const fresh = r.sites.findIndex((s, i) => s.done && !before[i]);
     if (fresh >= 0) { const s = r.sites[fresh]; this.sound?.chip?.(); this.G.caption?.('chime'); if (r.state === 'work') { this.G.say?.(`${s.name}: done (${r.sites.filter(x => x.done).length}/${r.sites.length}).`, 'good'); this.pinNext(); } }
     this.updateMarks(dt); this.render();

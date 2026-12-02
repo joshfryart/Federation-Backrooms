@@ -802,13 +802,13 @@ function repairMarker(e, j) {
 // first mission task of a new run: route pinned (G.pin, read by the nav agent's guide-me pin in js/nav.js) + a one-time glowing hint line
 function startIntro(ev) {
   if (G.intro || G.introDone) return; const here = G.shipDeck + 1, list = (G.plan?.[ev.room] || []).slice().sort((a, b) => Math.abs(a.deckNo - here) - Math.abs(b.deckNo - here)), s = list[0];
-  G.pin = { kind: 'task', id: ev.id, room: ev.room, deck: s?.deckNo ?? here, tx: s?.tx, ty: s?.ty, label: ev.task };
+  G.pin = { kind: 'task', id: ev.id, room: ev.room, deck: s?.deck ?? G.shipDeck, tx: s?.tx, ty: s?.ty, label: ev.task };
   G.intro = { task: ev.task, id: ev.id, room: ev.room, t: 0 }; G.hud2?.hintEl?.classList.add('glow');
 }
 function endIntro() { G.intro = null; G.introDone = true; G.pin = null; G.hud2?.hintEl?.classList.remove('glow'); }
 function introHint(dt) {
   const I = G.intro; if (!I) return ''; I.t += dt; if (I.t > 12) G.hud2?.hintEl?.classList.remove('glow');
-  return G.duty.place.room === I.room ? `[J] Mission task: ${I.task} — due by end of shift` : `✦ Mission task: ${I.task} → ${ROOMS[I.room]?.label || I.room}, deck ${G.pin?.deck ?? '?'} · route pinned`;
+  return G.duty.place.room === I.room ? `[J] Mission task: ${I.task} — due by end of shift` : `✦ Mission task: ${I.task} → ${ROOMS[I.room]?.label || I.room}, deck ${G.pin ? G.pin.deck + 1 : '?'} · route pinned`;
 }
 
 // ---- the player's billet: duty loops, orders, delegation, reports, mission task board (js/duty.js, js/hud-duty.js)
