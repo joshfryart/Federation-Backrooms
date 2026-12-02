@@ -14,7 +14,7 @@ const CSS = `
 #fc-card.ok .in{border-left-color:#4fd18b}#fc-card.ok .t{color:#7dffb0}
 #fc-card.slim .in{padding:5px 12px}#fc-card.slim .t{font-size:14px;margin:0}#fc-card.slim .s,#fc-card.slim .bar{display:none}
 #fc-card.pulse .t{animation:fcp 1.4s ease-in-out infinite}@keyframes fcp{50%{text-shadow:0 0 12px rgba(255,200,120,.9)}}
-#fc-keys{position:fixed;right:14px;bottom:14px;columns:2;column-gap:16px;max-width:420px;z-index:6;pointer-events:none;display:none;background:rgba(5,8,14,.8);border-left:3px solid var(--lc1,#f2a03d);padding:8px 12px;font:12px/1.75 'Helvetica Neue',Arial,sans-serif;color:#cfe0f0;text-shadow:0 1px 2px #000}
+#fc-keys{position:fixed;right:14px;bottom:14px;columns:2;column-gap:16px;max-width:360px;z-index:6;pointer-events:none;display:none;background:rgba(5,8,14,.8);border-left:3px solid var(--lc1,#f2a03d);padding:8px 12px;font:12px/1.75 'Helvetica Neue',Arial,sans-serif;color:#cfe0f0;text-shadow:0 1px 2px #000}
 #fc-keys.show{display:block}#fc-keys b{display:block;font:700 10px var(--f-d,Arial);letter-spacing:.22em;color:var(--lc1,#f2a03d);margin-bottom:2px}
 #fc-tag{position:fixed;right:14px;bottom:14px;z-index:6;pointer-events:none;display:none;font:700 10px var(--f-d,Arial);letter-spacing:.2em;color:#8fa0b6;text-shadow:0 1px 2px #000}
 #fc-tag.show{display:block}

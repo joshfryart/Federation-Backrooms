@@ -153,9 +153,10 @@ export class NavHUD {
       let turn = !r || r.len * this.TS < 3 ? (toLift ? 'lift' : 'pin') : 'straight'; const nd = r ? Math.round(r.len * this.TS) : 0;   // metres = whole route, same number as the compass marker
       if (turn === 'straight') { const ah = along(r, 2.2), f = this.from(), a = relAngle(bearing(ah.x - f.x, ah.y - f.y), -this.P.yaw); turn = Math.abs(a) > 2.4 ? 'uturn' : a > 0.4 ? 'turnR' : a < -0.4 ? 'turnL' : 'straight'; }   // arrow is relative to where you FACE now, so it never contradicts the compass
       const it = this.items.find(i => i.kind === pin.kind && i.id === pin.id), left = it?.due && it.kind === 'duty' ? it.left : null, late = left != null && p.eta > left;
+      const nxt = nm && nm.at * this.TS > 1 ? `${nm.kind === 'turnL' ? 'left' : nm.kind === 'turnR' ? 'right' : 'U-turn'} in ${Math.round(nm.at * this.TS)}m` : '';
       const then = toLift ? `${ico('lift', 11)}${ico('chev', 9)}D${p.dest.deck + 1}` : r?.man[1] ? `${ico('chev', 9)}${ico(r.man[1].kind, 11)}` : nm ? `${ico('chev', 9)}${ico('pin', 11)}` : '';
       const chips = p.legs.map((l, i) => l.kind === 'ride' ? `<span class="nv-c">${ico('lift', 11)}D${l.from + 1}${ico('chev', 8)}D${l.to + 1}</span>` : `<span class="nv-c ${i === 0 ? 'cur' : ''}">${l.to.type === 'lift' ? ico('lift', 11) : bdg(l.to.type, 13)}${Math.round(l.route.len * this.TS)}m</span>`).join(ico('chev', 8, '#567'));
-      h = `<div class="ttl pinned">${ico(pin.icon || 'pin', 13)}<span>${esc(short(pin.label || label(pin.room || p.dest.type), 4))}</span><span class="nv-k">G</span></div><div class="row"><span style="color:${ROUTE}">${ico(turn, 28, ROUTE)}</span><div style="flex:1"><div class="big">${nd}<small>m</small></div><div class="sub">${then}</div></div>`
+      h = `<div class="ttl pinned">${ico(pin.icon || 'pin', 13)}<span>${esc(short(pin.label || label(pin.room || p.dest.type), 4))}</span><span class="nv-k">G</span></div><div class="row"><span style="color:${ROUTE}">${ico(turn, 28, ROUTE)}</span><div style="flex:1"><div class="big">${nd}<small>m route</small></div><div class="sub">${nxt ? `<b>${nxt}</b> ` : ''}${then}</div></div>`
         + `<div class="eta">${ring(left != null ? Math.min(1, p.eta / Math.max(1, left)) : 1, late ? LATE : ROUTE, 34, 'clock', left != null ? Math.min(1, p.eta / Math.max(1, it.total || left)) : null)}<div>${fmt(p.eta)}</div></div></div>`
         + `<div class="stp">${chips}${ico('chev', 8, '#567')}<span class="nv-c" style="border-color:${late ? LATE : ROUTE};color:${late ? LATE : ROUTE}">${ico(pin.icon || 'pin', 11)}${esc(short(pin.label || label(pin.room || p.dest.type), 2))}</span></div>`;
     }
@@ -177,6 +178,9 @@ export class NavHUD {
       // the big marker points at the next stretch of the ROUTE (~2 tiles ahead), not straight at the destination through the walls; the metres are the path length
       if (ld) { const ah = this.route && this.route.len > 2.4 ? along(this.route, 2.2) : null; cm.push({ x: ah ? ah.x : ld.x, y: ah ? ah.y : ld.y, icon: ld.icon, color: ROUTE, main: true, txt: Math.round(this.route ? this.route.len * this.TS : 0) + 'm' }); }
       this.compass.draw({ yaw: this.P.yaw, px: f.x, py: f.y, markers: cm });
+      { let tc = this._turn; if (!tc) { tc = this._turn = document.createElement('div'); tc.id = 'nv-turn'; document.body.appendChild(tc); }
+        let txt = ''; if (ld && this.route && this.route.len > 2.4 && this.G.phase === 'play' && !this.mapOpen && !document.body.classList.contains('bd-menu-open')) { const ah = along(this.route, 2.2), a = relAngle(bearing(ah.x - f.x, ah.y - f.y), -this.P.yaw); txt = Math.abs(a) > 2.1 ? '↻ TURN AROUND' : a > 1.0 ? 'TURN RIGHT ▶' : a < -1.0 ? '◀ TURN LEFT' : ''; }
+        if (txt !== this._turnTxt) { this._turnTxt = txt; tc.textContent = txt; tc.style.display = txt ? 'block' : 'none'; } }
       // the legend sits under the route card: measuring the card forces a style + layout pass, so it is measured only when the card's text or the window changes
       // (and once a second in case anything else moved it), not on every 30 Hz redraw
       const legOn = (G.time || 0) < 150; if (legOn !== this._legOn) { this._legOn = legOn; this.legend.classList.toggle('on', legOn); this._legKey = null; }

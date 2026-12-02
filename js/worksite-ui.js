@@ -59,7 +59,7 @@ export class WorkSites {
     const seed = opts.seed || 1, fetch = def.item.length > 0 && this.onBelt(def) < 0, d = w.d;
     const sites = resolveSites(def, { rect, props: d.props, free: (tx, ty) => d.grid[ty]?.[tx] === 0 }, seed, { fetch, variant: opts.variant });
     if (!sites.length) return { ok: false, why: 'no room to work' };
-    this.job = { it, def, opts, rect, world: w, label: it.label || it.task }; this.run = createSiteRun(def, seed, sites, { calm: !!this.CFG?.calm, variant: opts.variant }); this.how = def.how || '';
+    this.job = { it, def, opts, rect, world: w, label: it.label || it.task }; this.run = createSiteRun(def, seed, sites, { calm: !!this.CFG?.calm, variant: opts.variant }); this.how = def.how || ''; this.lenient();
     this.at = -1; this.pressed = false; this.lastYaw = null; this.anchor = null; this.buildMarks(); this.render(true); this.el?.classList.add('on'); this.pinNext();
     const first = this.run.sites[0]; this.G.say?.(`${def.name}: ${sites.filter(s => s.act !== 'fetch' && !s.hub).length} ${def.site.toLowerCase()}s marked${def.item.length ? ` · needs a ${this.itemName(def)}${fetch ? ' (draw one at the marked supply point)' : ''}` : ''}. ${def.how}`, 'good');
     this.sound?.tone?.(660, 0.08, 'sine', 0.06); this.note(`start ${def.id} ${sites.length}${fetch ? ' fetch' : ''}`); void first;
@@ -69,12 +69,18 @@ export class WorkSites {
   startJob(it, mod, opts, w, rect) {
     const seed = opts.seed || 1, d = w.d, game = mod.create(seed, { calm: !!this.CFG?.calm, cb: !!this.CFG?.cb, label: it.label || it.task }), fetch = !!mod.item && this.onBelt({ item: [mod.item] }) < 0;
     const sites = resolveJobSites(game, { rect, props: d.props, free: (tx, ty) => d.grid[ty]?.[tx] === 0 }, seed, { fetch }); if (!sites.length) return { ok: false, why: 'no room to work' };
-    this.run = jobRun(mod, game, sites); this.how = mod.how || ''; this.job = { it, def: this.run.def, opts, rect, world: w, label: it.label || it.task };
+    this.run = jobRun(mod, game, sites); this.how = mod.how || ''; this.lenient(); this.job = { it, def: this.run.def, opts, rect, world: w, label: it.label || it.task };
     this.at = -1; this.pressed = false; this.lastYaw = null; this.anchor = null; this.buildMarks(); this.render(true); this.el?.classList.add('on'); this.pinNext();
     this.G.say?.(`${mod.title}: ${game.sites.length} marked${mod.item ? ` · needs a ${this.itemName(this.run.def)}${fetch ? ' (draw one at the marked supply point)' : ''}` : ''}. ${mod.how}`, 'good');
     this.sound?.tone?.(660, 0.08, 'sine', 0.06); this.note(`start job ${mod.id} ${sites.length}${fetch ? ' fetch' : ''}`);
     return { ok: true, sites: sites.length, fetch };
   }
+  card(text, cls = '') {   // full-width result card, never truncated, held 5 s
+    if (typeof document === 'undefined') return; let c = document.getElementById('ws-result');
+    if (!c) { c = document.createElement('div'); c.id = 'ws-result'; c.setAttribute('role', 'status'); document.body.appendChild(c); }
+    c.className = cls; c.textContent = text; c.style.display = 'block'; clearTimeout(this._cardT); this._cardT = setTimeout(() => { c.style.display = 'none'; }, 5000);
+  }
+  lenient() { const c = this.G.coach; if (c && c.step >= 0 && c.step < 5 && this.run) { this.run.limit *= 3; if (this.run.game) this.run.game.limit *= 3; } }   // training duty: triple time
   // E went down: true if it was meant for a site (main.js interact() asks first)
   press() { if (!this.active || this.at < 0) return false; this.pressed = true; return true; }
   wants() { return this.active && this.at >= 0; }
@@ -135,8 +141,10 @@ export class WorkSites {
   finish() {
     const r = this.run, j = this.job, res = r.outcome(); this.note(`done ${r.def.id} ${r.state} ${res?.quality}`);
     if (r.state === 'win' && !this.CFG?.calm) this.sound?.chip?.(); this.cleanup();
-    if (r.state === 'fail') { const n = r.sites.filter(x => x.done).length, N = r.sites.length; this.G.say?.(r.why === 'time' ? `OUT OF TIME — ${n}/${N} ${r.def.site?.toLowerCase() || 'steps'} done. Logged as RUSHED (duty score down). [J] duty board.` : `FUMBLED — too many faults. ${n}/${N} done. Logged as RUSHED (duty score down). [J] duty board.`, 'warn'); this.G.caption?.(r.why === 'time' ? 'time up' : 'fumbled'); }
+    const failMsg = r.state === 'fail' ? (() => { const n = r.sites.filter(x => x.done).length, N = r.sites.length; return (r.why === 'time' ? 'OUT OF TIME' : 'FUMBLED') + ` — ${n}/${N} done. Logged as RUSHED, duty score down.`; })() : '';
+    if (failMsg) this.G.caption?.(r.why === 'time' ? 'time up' : 'fumbled');
     if (res) try { j.opts.apply?.(res, r.result()); } catch (e) { console.warn(e); }
+    if (failMsg) this.card(failMsg, 'bad');
   }
   hint() {
     const r = this.run; if (!r || r.state !== 'work') return ''; const s = r.sites[this.at], nx = r.sites[r.next];

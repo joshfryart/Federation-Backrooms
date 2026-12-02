@@ -397,7 +397,10 @@ body.cb-engaged #prompt { display: none; } body.cb-engaged #cm-stack { opacity: 
 body:is(:has(.screen.show), :has(#bd-brief.show), :has(#bd-end.show), :has(#shipstatus:not([style*="none"])), :has(#nv-map.on)) :is(#topleft, #bd-board, #mapframe, #nv-card, #nv-legend, #nv-compass, #bars, #cm-stack, #ac-badge, #ac-banner, #ac-pa, #faults, #phaser, #grap, #ui-belt, #bd-hint, #prompt, #toast, #subs, #cb-hud) { visibility: hidden; }
 
 /* playtest batch 1: nothing may clip or cover anything else */
-body #ac-pa { max-width: clamp(16rem, calc(100vw - 50rem), 34rem); flex-wrap: wrap; width: auto; }
+body #ac-pa { max-width: clamp(15rem, calc(100vw - 62rem), 34rem); flex-wrap: wrap; width: auto; }
 body #prompt { max-width: clamp(16rem, calc(100vw - 36rem), 44rem); white-space: normal; text-align: center; line-height: 1.3; }
 body.bd-menu-open #wsite, body.ui-menu #wsite, body:has(#nv-map.on) #wsite, body:has(.screen.show) #wsite { visibility: hidden; }
 body.bd-menu-open #cm-stack, body.bd-menu-open #ac-pa { visibility: hidden; }
+#ws-result{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:30;display:none;max-width:min(36rem,90vw);padding:.7rem 1.2rem;border-radius:.5rem;background:rgba(10,14,24,.94);border:2px solid #4fd18b;color:#fff;font:700 1.05rem/1.35 var(--f-d,Arial,sans-serif);text-align:center;pointer-events:none;text-shadow:none}
+#ws-result.bad{border-color:#ffb347}
+#nv-turn{position:fixed;left:50%;top:calc(50% - 5.5rem);transform:translateX(-50%);z-index:12;display:none;padding:.35rem 1.1rem;border-radius:99px;background:rgba(5,10,16,.85);border:2px solid #43d9ff;color:#43d9ff;font:800 1.2rem/1.2 var(--f-d,Arial,sans-serif);letter-spacing:.14em;pointer-events:none}
