@@ -80,9 +80,10 @@ export class WorkSites {
     if (!c) { c = document.createElement('div'); c.id = 'ws-result'; c.setAttribute('role', 'status'); document.body.appendChild(c); }
     c.className = cls; c.textContent = text; c.style.display = 'block'; clearTimeout(this._cardT); this._cardT = setTimeout(() => { c.style.display = 'none'; }, 5000);
   }
-  lenient() { const c = this.G.coach; if (c && c.step >= 0 && c.step < 5 && this.run) { this.run.limit *= 3; if (this.run.game) this.run.game.limit *= 3; } }   // training duty: triple time
+  lenient() { const c = this.G.coach; if (c && c.step >= 0 && c.step < 5 && this.run) { this.run.limit *= 3; this.run.noGrace = true; if (this.run.game) this.run.game.limit *= 3; } }   // training duty: triple time
   // E went down: true if it was meant for a site (main.js interact() asks first)
   press() { if (!this.active || this.at < 0) return false; this.pressed = true; return true; }
+  near() { if (!this.active || !this.run) return false; const w = this.job?.world, P = this.P; if (!w || !P) return false; return this.run.sites.some(s => { if (s.done) return false; const [cx, cz] = w.center(s.tx, s.ty); return Math.hypot(cx - P.x, cz - P.z) <= REACH + 0.8; }); }   // a site is close but not faced: E must not fall through to talking
   wants() { return this.active && this.at >= 0; }
   cancel(why = '') { if (!this.run) return; const j = this.job; this.run.cancel(); this.cleanup(); this.note('cancel ' + why); try { j?.opts.cancelled?.(why); } catch (e) { console.warn(e); } }
   cleanup() {
@@ -214,10 +215,10 @@ export class WorkSites {
       el.innerHTML = `<div class="ws-h"><span class="k-pill">${r.mech ? 'Job' : 'Work site'}</span><span class="ws-t">${esc(def.name)}</span></div>
         <div class="ws-item${need ? ' need' : ''}">${def.item.length ? `Item · <b>${esc(this.itemName(def))}</b> ${this.hasItem() ? '· in hand' : this.onBelt(def) >= 0 ? '· on belt ([E] takes it)' : '· draw at supply'}` : 'Item · hands'} · ${esc(ACTS[def.act] || def.verb)}${def.act === 'carry' ? ` · ${r.carrying ? '<b>carrying</b>' : 'hands free'}` : ''}</div>
         ${this.how ? `<div class="ws-how"><b>How:</b> ${esc(this.how)}</div>` : ''}
-        <ol>${r.sites.map((x, i) => `<li class="${x.done ? 'done' : i === r.next ? 'next' : ''}"><i></i><span>${esc(x.name)}</span><em data-p="${i}">${x.done ? 'OK' : Math.round(x.prog * 100) + '%'}</em></li>`).join('')}</ol>
+        <ol>${r.sites.map((x, i) => `<li class="${x.done ? 'done' : i === r.next ? 'next' : ''}"><i></i><span>${esc(x.name)}</span><em data-p="${i}">${x.done ? 'OK' : Math.round((x.prog || 0) * 100) + '%'}</em></li>`).join('')}</ol>
         <div class="ws-m"></div><div class="ws-f"><span class="ws-fl"></span><span class="ws-tm"></span></div>`;
     }
-    r.sites.forEach((x, i) => { const e = el.querySelector(`[data-p="${i}"]`); if (e && !x.done) e.textContent = Math.round(x.prog * 100) + '%'; });
+    r.sites.forEach((x, i) => { const e = el.querySelector(`[data-p="${i}"]`); if (e && !x.done) e.textContent = Math.round((x.prog || 0) * 100) + '%'; });
     const m = el.querySelector('.ws-m'); if (m) {
       const lbl = (a, b) => `<div class="ws-ml"><span>${a}</span><span>${b}</span></div>`;
       const jp = cur && r.mech && cur.act !== 'fetch' ? r.panel(this.at) : null;

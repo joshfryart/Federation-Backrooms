@@ -432,7 +432,7 @@ export function createSiteRun(def, seed = 1, sites = [], opts = {}) {
   run.fetched = () => { const f = run.sites.find(x => !x.done && x.act === 'fetch'); if (f) { f.done = true; f.prog = 1; ev('site', { site: run.sites.indexOf(f) }); } };
   const complete = (s) => { s.done = true; s.prog = 1; ev('site', { site: run.sites.indexOf(s) }); if (run.sites.every(x => x.done)) finish('win'); };
   run.step = (dt, inp = {}) => {
-    if (run.state !== 'work') return null; if ((inp.at ?? -1) >= 0) run.started = true; if (!inp.away && !run.started && (run.wait = (run.wait || 0) + dt) > 40) run.started = true; if (!inp.away && run.started) run.t += dt;   // the clock starts when you reach the first site, not when you enter the room
+    if (run.state !== 'work') return null; if ((inp.at ?? -1) >= 0) run.started = true; if (!inp.away && !run.started && (run.wait = (run.wait || 0) + dt) > (run.noGrace ? 1e9 : 90)) run.started = true; if (!inp.away && run.started) run.t += dt;   // the clock starts when you reach the first site, not when you enter the room
     const hold = !!inp.hold, released = run.prev && !hold; run.prev = hold;
     if (run.t >= run.limit) { finish('fail', 'time'); return null; }
     const i = inp.at ?? -1, s = run.sites[i]; let out = null;
