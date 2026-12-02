@@ -78,7 +78,7 @@ export class WorkSites {
   card(text, cls = '') {   // full-width result card, never truncated, held 5 s
     if (typeof document === 'undefined') return; let c = document.getElementById('ws-result');
     if (!c) { c = document.createElement('div'); c.id = 'ws-result'; c.setAttribute('role', 'status'); document.body.appendChild(c); }
-    c.className = cls; c.textContent = text; c.style.display = 'block'; clearTimeout(this._cardT); this._cardT = setTimeout(() => { c.style.display = 'none'; }, 5000);
+    c.className = cls; c.textContent = text; c.style.display = 'block'; this._cardLeft = 7;   // game seconds, so a stepped clock holds it too
   }
   lenient() { const c = this.G.coach; if (c && c.step >= 0 && c.step < 5 && this.run) { this.run.limit *= 3; this.run.noGrace = true; if (this.run.game) this.run.game.limit *= 3; } }   // training duty: triple time
   // E went down: true if it was meant for a site (main.js interact() asks first)
@@ -100,6 +100,7 @@ export class WorkSites {
 
   // ---- per frame (world not paused)
   tick(dt) {
+    if (this._cardLeft > 0 && (this._cardLeft -= dt) <= 0) { const c = document.getElementById('ws-result'); if (c) c.style.display = 'none'; }
     const r = this.run; if (!r) return; const G = this.G, P = this.P;
     if (r.state !== 'work') return;
     if (['dead', 'dying', 'end', 'title'].includes(G.phase) || this.world !== this.job.world) { this.cancel('left'); G.say?.(`Stopped: ${this.job?.label || 'the job'} is still due.`); return; }
