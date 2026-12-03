@@ -94,7 +94,7 @@ export class Kit {
     for (const e of this.crew()) if (e.stunT > 0) { e.stunT -= dt; const H = e.mesh.userData.human; if (H && H.current === 'hit_chest' && e.stunT > 0.5) H.play('crouch_idle', { fade: 0.4 }); if (e.stunT <= 0) { e.cower = false; e.stunT = 0; opStart(e) || H?.play('idle', { fade: 0.4 }); } }
     this.vmStep();
   }
-  prompt() { const it = this.inst; if (!it) return ''; const h = HANDHELDS[it.id]; return `In hand: ${displayName(it)} — [X] ${h.job.verbs[0]}${isBroken(it) ? ' (broken)' : ''} · [click] ${h.weapon.ranged && !isBroken(it) ? 'fire' : 'strike'} · [T] throw · [V] switch`; }
+  prompt() { const it = this.inst; if (!it) return ''; if (this._pk !== it.id) { this._pk = it.id; this._pt = performance.now(); } if (performance.now() - this._pt > 6000) return '';   /* the key line shows for 6 s after you pick an item, not forever */ const h = HANDHELDS[it.id]; return `In hand: ${displayName(it)} — [X] ${h.job.verbs[0]}${isBroken(it) ? ' (broken)' : ''} · [click] ${h.weapon.ranged && !isBroken(it) ? 'fire' : 'strike'} · [T] throw · [V] switch`; }
   vmStep() {
     const C = this.C, G = C.G, P = C.P, it = this.inst, id = it && !G.carry ? HANDHELDS[it.id].model : null; if (!C.vmScene) return;
     if (id !== this.vmId) { if (this.vm) C.vmScene.remove(this.vm); this.vm = null; this.vmId = id; if (id) { const m = makeItemMesh(id), g = new THREE.Group(); g.add(m); if (m.userData.lie) m.rotation.x = -Math.PI / 2; m.traverse(o => { if (o.isMesh) o.renderOrder = 10; }); C.vmScene.add(g); this.vm = g; } }

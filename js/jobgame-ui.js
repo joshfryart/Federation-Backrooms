@@ -91,7 +91,7 @@ export class JobGameUI {
     return ok;
   }
   onStrike() {
-    const g = this.game, why = g.events[g.events.length - 1]?.why || 'error'; this.sound?.denied?.(); const cap = this.active?.tool.mech?.captions?.[why] || CAPS[why] || 'error buzz'; this.caption(cap); this.G.sites?.card?.(`FAULT ${g.strikes}${g.maxStrikes ? '/' + g.maxStrikes : ''} — ${cap.replace(/ buzz$/, '')}`, 'bad');   // the reason in a full-width card too
+    const g = this.game, why = g.events[g.events.length - 1]?.why || 'error'; this.sound?.denied?.(); const cap = this.active?.tool.mech?.captions?.[why] || CAPS[why] || 'error buzz'; this.caption(cap); this.G.sites?.card?.(`FAULT ${g.strikes}${g.maxStrikes ? '/' + g.maxStrikes : ''} — ${cap.replace(/ buzz$/, '')}`, 'bad'); clearTimeout(this._fc); this._fc = setTimeout(() => { const c = document.getElementById('ws-result'); if (c) c.style.display = 'none'; }, 2500);   // clears fast so it never hides the scope   // the reason in a full-width card too
     if (!this.CFG?.calm && this.el) { this.flashT = 0.25; this.el.classList.add('strike'); this.el.classList.remove('shake'); void this.el.offsetWidth; this.el.classList.add('shake'); }
   }
   after() { const g = this.game; if (g && g.state !== 'play' && this.phase === 'play') { this.phase = 'done'; this.hold = 0.8; this.result = outcome(g); if (g.state === 'win') { this.sound?.chip?.(); this.caption('console chime'); } else { this.sound?.denied?.(); this.caption('fault tone'); } } }

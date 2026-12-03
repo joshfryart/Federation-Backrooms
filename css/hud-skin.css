@@ -408,3 +408,4 @@ body.bd-menu-open #cm-stack, body.bd-menu-open #ac-pa { visibility: hidden; }
 body #bd-panel { background: rgb(7, 11, 19); }
 body:has(#bd-panel.show) :is(#nv-turn, #ws-result) { display: none !important; }
 body:has(#prompt:not(:empty)) #nv-turn { display: none !important; }
+body #bd-brief .bdc { padding-bottom: 1.6rem; scrollbar-width: thin; scrollbar-color: var(--kc) transparent; }   /* room under the last line + a visible scrollbar */
