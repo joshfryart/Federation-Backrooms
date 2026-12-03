@@ -34,6 +34,7 @@ import { CrewSim } from './sim.js';
 import { generateSocial } from './social.js';
 import { Duty, pickBillet, pickMission, briefing as makeBriefing, Q_LABEL, QUALITIES, JOB_WAIT } from './duty.js';
 import { DutyHUD } from './hud-duty.js';
+import { Coach } from './coach.js';   // first-shift guided steps + controls card (Systems Nominal)
 import { Phases, PHASES, FAILURE_MODES } from './phases.js';
 import { createSave } from './save.js';   // versioned local save: settings, meta, best deck, run stats, top-10 boards (js/save.js; UI in js/save-ui.js)
 import { renderBoard, mountSaveControls } from './save-ui.js';
@@ -319,7 +320,7 @@ function loadDeck(n) {
   $('shipcls').textContent = ship.cls + '-class';
   $('shipname').textContent = ship.name + ' · ' + ship.reg;
   updateHUD();
-  if (NM && !G.navTour && !localStorage.getItem('fb_navtour')) { G.navTour = 1; const tips = ['Nav: M opens the big map, G cycles guide pins, Tab shows the ship schematic.', 'Nav: the compass strip and the floor chevrons lead to your pinned destination.', 'Nav: in the lift, Enter takes the deck your guide pin needs.'];
+  if (NM && !G.navTour && !G.coach && !localStorage.getItem('fb_navtour')) { G.navTour = 1; const tips = ['Nav: M opens the big map, G cycles guide pins, Tab shows the ship schematic.', 'Nav: the compass strip and the floor chevrons lead to your pinned destination.', 'Nav: in the lift, Enter takes the deck your guide pin needs.'];
     tips.forEach((t, i) => later(() => { if (G.phase === 'play') { G.say(t, 'good'); { const kh = $('keyhint'), keys = [['M', 'G', 'Tab'], [], ['Enter']][i] || []; if (kh) { kh.innerHTML = keys.map(k => `<kbd>${k}</kbd>`).join(''); kh.style.opacity = 1; setTimeout(() => { kh.style.opacity = 0; }, 9000); } } if (i === tips.length - 1) try { localStorage.setItem('fb_navtour', '1'); } catch (e) { /* private window */ } } }, 25000 + i * 14000)); }
   if (NM) { G.say(`${ship.name} ${ship.reg} — Deck ${n}, ${zoneOf(G.shipDeck / Math.max(1, ship.decks - 1)).label}. All systems nominal.`, 'good'); if (!G.hinted) { G.hinted = 1; later(() => { if (G.phase === 'play') G.say('Step into any tubelift and pick a deck (E calls the panel). Tab: ship status.', 'comp'); }, 5000); } }
   else G.say(`${ship.name} ${ship.reg} — find ${data.chips.length} logic chips`, 'good');
@@ -657,6 +658,7 @@ G.jobgame = new JobGameUI({ G, CFG, sound, caption: (t) => caption(t), store: le
 G.jobSeq = 0;
 G.sites = new WorkSites({ THREE, G, P, keys, scene, getWorld: () => world, CFG, sound });   // js/worksite-ui.js: in-room work sites (markers, checklist, item in hand)
 // opts.console: play the station's console game even when the job is physical (tests / debugging)
+const resultCard = (res, label) => { if (res.quality === 'proper') { G.sites?.card?.(`${String(res.label || 'Done').toUpperCase()} — ${label}`, ''); return; } const ok = res.why === 'time' ? 'OUT OF TIME' : res.label.startsWith('Ran') ? 'OUT OF TIME' : 'FUMBLED'; G.sites?.card?.(`${ok} — ${label}. Logged as RUSHED, duty score down.`, 'bad'); };   // one full-width card for every job end (games, console jobs, work sites)
 function startJob(it, opts = {}) {
   const D = G.duty; if (!D) return { ok: false, why: 'no duty' };
   const run = (q, o) => it.task ? D.doTask(it.id, q) : D.perform(it.id, q, o), label = it.label || it.task;
@@ -664,7 +666,7 @@ function startJob(it, opts = {}) {
   if (G.sites?.active) return { ok: false, why: `Finish ${G.sites.run.def.name.toLowerCase()} first ([J] stop working)` };
   if (job?.type === 'job' && !opts.console && G.ui) {   // the job's own mechanic (js/jobs/<billet>__<slug>.js): in the room (work-site host) or on the console overlay
     const mod = job.mod, seed = hash('job', G.runSeed || 1, it.id, G.jobSeq++);
-    const apply = (res) => { const rr = run(res.quality, { timeMul: res.timeMul, game: res }); if (!rr.ok) { G.say(rr.why, 'warn'); return; } G.say(`${res.label}: ${label}`, res.quality === 'proper' ? 'good' : 'warn'); };
+    const apply = (res) => { resultCard(res, label); const rr = run(res.quality, { timeMul: res.timeMul, game: res }); if (!rr.ok) { G.say(rr.why, 'warn'); return; } G.say(`${res.label}: ${label}${rr.secs > 4 ? ` — logging it, ~${Math.round(rr.secs)} s` : ''}`, res.quality === 'proper' ? 'good' : 'warn'); };
     const cancelled = () => G.say(`Stopped — ${label} is still due.`);
     if (mod.host === 'room' && world) { const r = G.sites.start(it, null, { seed, mod, apply, cancelled }); return r.ok ? { ok: true, sites: true, job: mod.id } : r; }
     if (mod.host === 'console' && G.jobgame && !G.jobgame.active) { G.jobgame.start({ tool: { id: 'job:' + mod.id, name: mod.tool || mod.title, kind: 'job', how: mod.how, keys: mod.keys, mech: mod }, seed, label, station: stationName(it), apply, cancelled }); return { ok: true, game: true, job: mod.id }; }
@@ -672,7 +674,7 @@ function startJob(it, opts = {}) {
   if (job?.type === 'sites' && !opts.console && world && G.ui) {
     const seed = hash('worksite', G.runSeed || 1, it.id, G.jobSeq++);
     const r = G.sites.start(it, job.def, { seed, variant: job.variant, apply: (res) => {
-      const rr = run(res.quality, { timeMul: res.timeMul, game: res }); if (!rr.ok) { G.say(rr.why, 'warn'); return; }
+      resultCard(res, label); const rr = run(res.quality, { timeMul: res.timeMul, game: res }); if (!rr.ok) { G.say(rr.why, 'warn'); return; }
       G.say(`${res.label}: ${label}`, res.quality === 'proper' ? 'good' : 'warn'); },
       cancelled: () => G.say(`Stopped — ${label} is still due.`) });
     return r.ok ? { ok: true, sites: true } : r;
@@ -681,7 +683,7 @@ function startJob(it, opts = {}) {
   if (!tool || !G.jobgame || !G.ui || G.jobgame.active) return run('proper');
   const seed = hash('jobgame', G.runSeed || 1, it.id, G.jobSeq++);
   G.jobgame.start({ tool, seed, label, station: stationName(it), apply: (res) => {
-    const r = run(res.quality, { timeMul: res.timeMul, game: res }); if (!r.ok) { G.say(r.why, 'warn'); return; }
+    resultCard(res, label); const r = run(res.quality, { timeMul: res.timeMul, game: res }); if (!r.ok) { G.say(r.why, 'warn'); return; }
     G.say(`${res.label}: ${label}${res.quality === 'proper' ? ` (${res.perfect ? 'half' : '40 % less'} time)` : ''}`, res.quality === 'proper' ? 'good' : 'warn'); },
     cancelled: () => G.say(`Cancelled — ${label} is still due.`) });
   return { ok: true, game: true };
@@ -800,23 +802,24 @@ function repairMarker(e, j) {
 // first mission task of a new run: route pinned (G.pin, read by the nav agent's guide-me pin in js/nav.js) + a one-time glowing hint line
 function startIntro(ev) {
   if (G.intro || G.introDone) return; const here = G.shipDeck + 1, list = (G.plan?.[ev.room] || []).slice().sort((a, b) => Math.abs(a.deckNo - here) - Math.abs(b.deckNo - here)), s = list[0];
-  G.pin = { kind: 'task', id: ev.id, room: ev.room, deck: s?.deckNo ?? here, tx: s?.tx, ty: s?.ty, label: ev.task };
+  G.pin = { kind: 'task', id: ev.id, room: ev.room, deck: s?.deck ?? G.shipDeck, tx: s?.tx, ty: s?.ty, label: ev.task };
   G.intro = { task: ev.task, id: ev.id, room: ev.room, t: 0 }; G.hud2?.hintEl?.classList.add('glow');
 }
 function endIntro() { G.intro = null; G.introDone = true; G.pin = null; G.hud2?.hintEl?.classList.remove('glow'); }
 function introHint(dt) {
   const I = G.intro; if (!I) return ''; I.t += dt; if (I.t > 12) G.hud2?.hintEl?.classList.remove('glow');
-  return G.duty.place.room === I.room ? `[J] Mission task: ${I.task} — due by end of shift` : `✦ Mission task: ${I.task} → ${ROOMS[I.room]?.label || I.room}, deck ${G.pin?.deck ?? '?'} · route pinned`;
+  return G.duty.place.room === I.room ? `[J] Mission task: ${I.task} — due by end of shift` : `✦ Mission task: ${I.task} → ${ROOMS[I.room]?.label || I.room}, deck ${G.pin ? G.pin.deck + 1 : '?'} · route pinned`;
 }
 
 // ---- the player's billet: duty loops, orders, delegation, reports, mission task board (js/duty.js, js/hud-duty.js)
 function setupDuty() {
-  G.hud2?.destroy(); G.hud2 = null; G.duty = null; if (!NOM()) return;
+  G.hud2?.destroy(); G.hud2 = null; G.duty = null; G.coach?.destroy(); G.coach = null; if (!NOM()) return;
   const say = (m) => { if (m.kind === 'report') G.comms?.sim?.say?.({ from: commParty(m.from), to: BRIDGE_PARTY, text: m.text, priority: 'routine', channel: 'comm', kind: 'report' }); };
   // pace (js/pace.js): one scalar T, applied once each: clock rate, ShipState cascades, Duty constructor, Phases constructor (docs/pacing.md)
   G.pace = G.pace || readPace(location.search, localStorage, navigator.webdriver); G.comms.clock.setPace(G.pace.T); G.shipState.paceT = G.pace.T;
   G.duty = new Duty({ player: G.player, roster: G.roster, clock: G.comms.clock, sim: G.sim, duties: DUTIES, shipState: G.shipState, say, seed: G.runSeed, mission: G.mission, pace: G.pace });
   G.duty.atJob = orderAt;   G.hud2 = new DutyHUD({ getPhase: () => G.phase, onMenu: dutyMenu }); G.hud2.attach(G.duty);
+  if (!navigator.webdriver && new URLSearchParams(location.search).get('coach') !== '0') G.coach = new Coach({ G, P, getPhase: () => G.phase }); if (G.coach && G.duty) G.duty.hold = () => G.coach.step >= 0 && G.coach.step < 5;   // a newcomer still in training never loses a round to the walk
   G.phases = new Phases({ shipState: G.shipState, alerts: G.comms.alerts, roster: G.roster, duty: G.duty, seed: G.runSeed, say: (t, k) => G.say(t, k), enabled: !navigator.webdriver || new URLSearchParams(location.search).get('phases') === '1', pace: G.pace });
   setupRepair(); G.pin = null; G.jobGo = null; G.sites?.cancel('new run'); G.intro = null; G.introDone = false; G.attn = {}; G.barkAt = G.nodAt = undefined;
   G.phases.on((ev) => { if (ev.type === 'end') nomEnd(); else if (ev.type === 'sabotage') G.say(`Security: ${ev.who}'s badge was used at a junction panel.`, 'warn'); });
@@ -859,7 +862,7 @@ function nomTick(dt) {
   G.sim.tick(dt); alertStations(dt); evacuationStep(dt); simBodies(dt); G.haul?.tick(dt); G.repair?.tick(dt); repairBodies(dt);
   const D = G.duty; if (!D) return;
   const d = world?.d; if (d) { const tx = Math.floor(P.x / TS), ty = Math.floor(P.z / TS); D.setPlace(G.shipDeck + 1, d.room?.[ty]?.[tx] || 'corridor'); }
-  D.tick(dt); G.hud2?.update(dt); ambientBarks(dt); G.sites?.tick(dt); jobGoTick();
+  D.tick(dt); G.hud2?.update(dt); G.coach?.tick(dt); ambientBarks(dt); G.sites?.tick(dt); jobGoTick();
   if (G.phases) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * dt; $('danger').style.opacity = 0.5; if (!G.hazT || G.hazT < G.time - 8) { G.hazT = G.time; G.say(`Warning: ${hz.cause}. Get out!`, 'warn'); } if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
   if (G.hud2 && G.phase === 'play') { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? G.sites.hint() : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo ? `✦ ${G.jobGo.label}: go to the ${G.jobGo.where} — it starts when you get there · [G] guide` : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : (dutyHere() ? `[E] ${(dutyHere().label || dutyHere().task)}   ·   [J] rush / skip…` : '')); }
 }
@@ -1157,7 +1160,7 @@ function dropPortraitPrograms() {
   const g = ptPre; ptPre = null; if (!g) return; const kept = new Set(G.portraits?.kept?.values() || []), done = new Set();   // never a material a face kept (or a shared one)
   for (const h of g.children) { releaseHuman(h); h.traverse(o => { for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) if (m.dispose && !m.userData?.shared && !kept.has(m) && !done.has(m)) { done.add(m); m.dispose(); } }); }
 }
-let runLoading = false; const PORTRAIT_BATCH_MS = 120;   // crew portraits rendered per paint during boarding: keeps the bar and the face card moving several times a second
+let runLoading = false, runRetries = 0; const PORTRAIT_BATCH_MS = 120;   // crew portraits rendered per paint during boarding: keeps the bar and the face card moving several times a second
 async function startRun() {
   if (runLoading || G.phase === 'loading') return; runLoading = true;
   try {
@@ -1192,17 +1195,22 @@ async function startRun() {
     // and a click before it is done keeps the overlay up ("Almost ready…") until a fence says the GPU is idle, instead of a frozen first frame.
     let idle = null; if (!TEST_MODE && world) { try { warmDraws(); idle = gpuIdle().then(() => mark('run:gpuIdle')); } catch (e) { console.warn('warm draws', e.message); } } mark('run:warmDraws');
     Loading.set(0.99, 'Almost ready…'); await paint();
-    mark('run:ready'); Loading.ready(NOM() ? 'Enter the ship' : 'Begin shift', enter, idle ? { until: idle, onPress: requestLock } : undefined);
-  } catch (e) { console.error('startRun failed', e); Loading.hide(true); G.phase = 'title'; showScreen('title'); }
+    mark('run:ready'); runRetries = 0; Loading.ready(NOM() ? 'Enter the ship' : 'Begin shift', enter, idle ? { until: idle, onPress: requestLock } : undefined);
+  } catch (e) {
+    console.error('startRun failed', e); G.phase = 'title';
+    if (runRetries++ < 2) { Loading.set(0.03, 'Retrying…'); setTimeout(startRun, 400); }   // a first press that fails (a context hiccup / shader link on some GPUs) retries by itself instead of dropping back to the title
+    else { runRetries = 0; Loading.hide(true); showScreen('title'); }
+  }
   finally { runLoading = false; }
 }
 
+let lockAt = 0;
 function requestLock() {
   sound.init();
   try { const r = canvas.requestPointerLock?.(); if (r && r.catch) r.catch(() => { }); } catch (e) { }
 }
 document.addEventListener('pointerlockchange', () => {
-  locked = document.pointerLockElement === canvas;
+  locked = document.pointerLockElement === canvas; if (locked) lockAt = performance.now();   // the click that captured the mouse must not also throw a punch
   const why = NOM() && G.menus ? G.menus.UI.onLockChange(locked, G.phase) : (!locked && G.phase === 'play' ? 'pause' : 'ignore');   // js/ui-mode.js: our own unlocks (menus) never pause
   if (why === 'pause' && !(NOM() && G.menuPause)) { G.phase = 'paused'; G.scriptPaused = false; showScreen('pause'); } else if (why === 'pause') G.menus?.UI.onLockError();
 });
@@ -1323,7 +1331,7 @@ addEventListener('mousemove', (e) => {
   P.yaw -= e.movementX * 0.0022 * CFG.sens; P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - e.movementY * 0.0022 * CFG.sens));
 });
 addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('mousedown', (e) => { if (e.target.closest?.('.ui-layer') || (NOM() && G.phase === 'play' && G.menuPause)) return; if (G.phase === 'play' && locked && e.button === 2) { if (!(NOM() && G.combat?.secondary(true))) fireGrapple(); } else if (G.phase === 'play' && locked && e.button === 0) fire(); else if (G.phase === 'paused' && !e.target.closest('.settings, .noresume')) resumeGame(); else if (G.phase === 'play' && !locked && !e.target.closest('#liftui')) requestLock(); });
+addEventListener('mousedown', (e) => { if (e.target.closest?.('.ui-layer') || (NOM() && G.phase === 'play' && G.menuPause)) return; if (G.phase === 'play' && locked && e.button === 2) { if (!(NOM() && G.combat?.secondary(true))) fireGrapple(); } else if (G.phase === 'play' && locked && e.button === 0) { if (performance.now() - lockAt > 400) fire(); } else if (G.phase === 'paused' && !e.target.closest('.settings, .noresume')) resumeGame(); else if (G.phase === 'play' && !locked && !e.target.closest('#liftui')) requestLock(); });
 function resumeGame() { hideScreens(); G.phase = 'play'; requestLock(); }
 $('sens').oninput = (e) => { CFG.sens = +e.target.value; saveCfg(); };
 $('vol').oninput = (e) => { CFG.vol = +e.target.value; sound.setVolume(CFG.vol); saveCfg(); };
@@ -1409,6 +1417,7 @@ G.climbCatwalkLadder = climbCatwalkLadder;
 function interact() {
   if (P.hidden) { exitHide(); return; }
   if (NOM() && G.sites?.press()) return;   // E at a work site wins (js/worksite-ui.js); holding E there does the work
+  if (NOM() && G.phase === 'play' && G.sites?.near()) { G.say('Face the marked item, then hold [E].', 'warn'); return; }   // never talk to a crew member standing at the job
   if (NOM() && G.phase === 'play') { const lp = lookedPropObj(); if (lp && lp.kind === 'ship_ladder' && !lp.cw && Math.hypot((lp.tx + 0.5) * 2.5 - P.x, (lp.ty + 0.5) * 2.5 - P.z) < 4.2 && climbWell(keys.ShiftLeft || keys.ShiftRight ? -1 : 1)) return; }
   if (G.phase === 'play' && P.y < 0.5 && !P.mant && P.mode !== 'mantle') { const lp = lookedPropObj(); if (lp && lp.kind === 'ship_ladder' && lp.cw && climbCatwalkLadder(lp)) return; }   // E at a catwalk's ship ladder (tall rooms): up its rungs to the deck's end
   if (G.phase === 'play' && P.y < 0.5 && !P.mant && P.mode !== 'mantle') { const lp = lookedPropObj(), top = lp && lp.kind === 'catwalk' ? world.topAt(lp.tx, lp.ty) : 0;   // E at a catwalk module: climb the ladder rungs up onto its deck (a scripted 1.8 s mantle; step off an edge to come down)
@@ -1417,6 +1426,7 @@ function interact() {
   if (nearestRepair()) return;   // E is held to repair; handled in step()
   if (NOM() && G.haul?.interact()) return;   // grab / let go of a cart, pick a put-down item back up
   if (NOM() && G.combat?.interact()) return;   // the armory arms locker (draw a phaser) / someone knocked down or in a fight (js/grapple.js)
+  if (NOM() && G.phase === 'play') { const du0 = dutyHere(); if (du0) { const r0 = goJob(du0); if (!r0.ok) G.say(r0.why, 'warn'); return; } }   // a duty due at this station wins over talking / taking / searching
   const near = nearest(2.2, e => ['crew', 'body', 'emh'].includes(e.kind) && !e.used);
   if (near && NOM() && near.kind === 'crew' && near.person && !near.fake && G.hud2) { if (G.talk && world) hemi.intensity = 1.9 * (0.03 + 0.97 * world.powerAmt);   /* the world freezes during the talk: never start it inside a flicker dip (intensity only, no program change) */ if (!G.talk?.begin(near)) talkMenu(near); return; }   // close-up conversation (js/talk.js); the list menu is the fallback
   if (!near && NOM() && G.hud2) {
@@ -1707,6 +1717,7 @@ function step(dt, t) {
   if (!prompt && NOM() && G.hud2) { const lp = lookedPropObj(); if (lp && (lp.kind === 'console' || lp.kind === 'servers')) prompt = '[E] Use terminal'; else if (lp && lp.kind === 'ship_ladder' && lp.cw) prompt = P.y < 0.5 ? '[E] Climb the ladder to the catwalk' : ''; else if (lp && lp.kind === 'ship_ladder') prompt = `[E] Climb down to Deck ${G.shipDeck + 2 <= G.ship.decks ? G.shipDeck + 2 : G.shipDeck} · [Shift+E] up`; else if (G.carry) prompt = `Carrying: ${G.carry.name} — [G] put it down`; }
   if (!prompt) { const c = nearestClutter(); if (c) prompt = (NOM() && G.hud2 && !G.carry ? '[E] Take ' : '') + (same(c.name, c.real) ? c.name : `${c.name} (${c.real})`); else { const lp = lookedProp(); if (lp) prompt = same(lp.name, lp.real) ? lp.name : `${lp.name} — ${lp.real}`; } }
   if (!prompt && rp) prompt = `${SYS[rp.sys].name} — nominal`;   // status label last: a junction beside a fixture, clutter or terminal must not hide what [E] does there
+  if (NOM() && G.phase === 'play' && !G.carry && !G.sites?.wants() && dutyHere()) prompt = '';   // the duty bar below names what E starts; no competing talk / take line
   $('prompt').textContent = prompt;
 
   // room label + exploration
@@ -2229,7 +2240,9 @@ function dyingStep(dt, t) {
 }
 function frame() {
   requestAnimationFrame(frame);
-  const now = performance.now(), raw = now - lastT; const dt = Math.min(0.05, raw / 1000); lastT = now;
+  const now = performance.now(), raw = now - lastT;
+  if (!TEST_MODE && !G.manual && raw < 12) return;   // frame cap ~60-70 fps: 120/144/240 Hz displays drew 2-4x the frames (heat, fans) for no gameplay gain
+  const dt = Math.min(0.05, raw / 1000); lastT = now;
   if (G.manual) return;   // test clock (tools/test.mjs): nothing runs on the wall clock (world, UI frame incl. portrait warm-up, drawing); tests drive __game.step / advance / menus.frame / renderOnce
   elapsed += dt; tickWorld(dt, elapsed); G.menus?.frame(dt); G.pad?.tick(dt); G.jobgame?.tick(dt);   // UI: wheel hold, gamepad, name tags, portraits, belt (runs while the world is paused)
   if (G.talk?.active && G.phase !== 'talk') G.talk.abort();   // death / lift / end of watch took over mid-conversation: restore camera + speaker at once
@@ -2248,7 +2261,7 @@ let titleEl = null; const titleUp = () => (titleEl || (titleEl = $('title')))?.c
 const renderStats = { n: 0, ms: 0 };   // frames drawn and main-thread ms spent submitting them (tools/loadtime.mjs)
 function render(dt, t) {
   if (perfWorld !== world) applyPerf();
-  const t0 = performance.now(); cullCrowd(ents, camera, P.x, P.z, G.phase === 'talk' || !!G.talk?.active); try { render1(dt, t); } finally { uncullCrowd(); renderStats.n++; renderStats.ms += performance.now() - t0; }
+  const t0 = performance.now(); cullCrowd(ents, camera, P.x, P.z, G.phase === 'talk' || !!G.talk?.active, G.phase === 'play' ? world : null); try { render1(dt, t); } finally { uncullCrowd(); renderStats.n++; renderStats.ms += performance.now() - t0; }
 }
 function render1(dt, t) {
   if (CFG.quality === 'high') {

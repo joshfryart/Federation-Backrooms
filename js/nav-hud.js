@@ -8,9 +8,9 @@
 // Inputs: G.duty (board), G.pin ({kind, id, room, deck}: set by the tasks agent for the guided first task), G.plan, G.shipDecks, world.
 // main.js calls frame(dt) every play frame (route recompute is internal at 0.12 s), renderStatus(el) from renderStatus().
 import { ICONS, CATS, SHAPES, drawIcon, badgeSvg, iconSvg } from './icons.js';
-import { ROOM_CAT, Pins, dutyItems, planRoute, pinKey, liftTile, WALK } from './nav.js';
+import { ROOM_CAT, Pins, dutyItems, planRoute, pinKey, liftTile, WALK, along } from './nav.js';
 import { bakeDeck, deckBounds, drawLocal, drawPlan, drawBadge, ROUTE, DUE, LATE, IDLE, DOING } from './minimap.js';
-import { Compass } from './compass.js';
+import { Compass, bearing, relAngle } from './compass.js';
 import { schematicHTML, SCHEMATIC_CSS } from './schematic.js';
 import { mountBrief } from './briefmap.js';
 import { ROOMS } from './data.js';
@@ -110,6 +110,7 @@ export class NavHUD {
   // ---- 0.12 s tick: items, pin, plan, markers, card
   tick() {
     const G = this.G, w = this.world; if (!w || !this.on()) return;
+    this.siteT = G.sites?.active ? G.sites.target() : null;
     this.items = dutyItems(G.duty); const pin = this.pins.update(this.items, G.pin || null), decks = this.decks(), cur = G.shipDeck ?? 0, from = this.from();
     const key = pinKey(pin) + '@' + cur;
     if (!pin || !decks) { this.plan = null; this.dest = null; this.planKey = key; }
@@ -150,11 +151,14 @@ export class NavHUD {
     else if (!p) h = `<div class="row">${ico('warn', 20, LATE)}<span>${esc(short(pin.label || label(pin.room), 3))}</span></div>`;
     else {
       const leg = p.legs[0], r = leg.kind === 'walk' ? leg.route : null, nm = r?.man[0], toLift = leg.kind === 'walk' && leg.to.type === 'lift' && p.legs.length > 1;
-      const turn = !r || r.len * this.TS < 3 ? (toLift ? 'lift' : 'pin') : nm ? nm.kind : 'straight', nd = r ? Math.round((nm ? nm.at : r.len) * this.TS) : 0;
+      const st = this.G.sites?.active ? this.G.sites.target() : null, siteMode = !!st, sf = this.from(), sd = siteMode ? Math.hypot(st.x - sf.x, st.y - sf.y) * this.TS : 0;   // inside a job room: straight at the marked item
+      let turn = siteMode ? (sd < 3 ? 'pin' : 'straight') : !r || r.len * this.TS < 3 ? (toLift ? 'lift' : 'pin') : 'straight'; const nd = siteMode ? Math.round(sd) : r ? Math.round(r.len * this.TS) : 0;   // metres = whole route, same number as the compass marker
+      if (turn === 'straight') { const ah = siteMode ? st : along(r, 2.2), f = this.from(), a = relAngle(bearing(ah.x - f.x, ah.y - f.y), -this.P.yaw); turn = Math.abs(a) > 2.4 ? 'uturn' : a > 0.4 ? 'turnR' : a < -0.4 ? 'turnL' : 'straight'; }   // arrow is relative to where you FACE now, so it never contradicts the compass
       const it = this.items.find(i => i.kind === pin.kind && i.id === pin.id), left = it?.due && it.kind === 'duty' ? it.left : null, late = left != null && p.eta > left;
+      const nxt = !siteMode && nm && nm.at * this.TS > 1 ? `${nm.kind === 'turnL' ? 'left' : nm.kind === 'turnR' ? 'right' : 'U-turn'} in ${Math.round(nm.at * this.TS)}m` : '';
       const then = toLift ? `${ico('lift', 11)}${ico('chev', 9)}D${p.dest.deck + 1}` : r?.man[1] ? `${ico('chev', 9)}${ico(r.man[1].kind, 11)}` : nm ? `${ico('chev', 9)}${ico('pin', 11)}` : '';
       const chips = p.legs.map((l, i) => l.kind === 'ride' ? `<span class="nv-c">${ico('lift', 11)}D${l.from + 1}${ico('chev', 8)}D${l.to + 1}</span>` : `<span class="nv-c ${i === 0 ? 'cur' : ''}">${l.to.type === 'lift' ? ico('lift', 11) : bdg(l.to.type, 13)}${Math.round(l.route.len * this.TS)}m</span>`).join(ico('chev', 8, '#567'));
-      h = `<div class="ttl pinned">${ico(pin.icon || 'pin', 13)}<span>${esc(short(pin.label || label(pin.room || p.dest.type), 4))}</span><span class="nv-k">G</span></div><div class="row"><span style="color:${ROUTE}">${ico(turn, 28, ROUTE)}</span><div style="flex:1"><div class="big">${nd}<small>m</small></div><div class="sub">${then}</div></div>`
+      h = `<div class="ttl pinned">${ico(pin.icon || 'pin', 13)}<span>${esc(short(pin.label || label(pin.room || p.dest.type), 4))}</span><span class="nv-k">G</span></div><div class="row"><span style="color:${ROUTE}">${ico(turn, 28, ROUTE)}</span><div style="flex:1"><div class="big">${nd}<small>${siteMode ? 'm away' : 'm route'}</small></div><div class="sub">${nxt ? `<b>${nxt}</b> ` : ''}${then}</div></div>`
         + `<div class="eta">${ring(left != null ? Math.min(1, p.eta / Math.max(1, left)) : 1, late ? LATE : ROUTE, 34, 'clock', left != null ? Math.min(1, p.eta / Math.max(1, it.total || left)) : null)}<div>${fmt(p.eta)}</div></div></div>`
         + `<div class="stp">${chips}${ico('chev', 8, '#567')}<span class="nv-c" style="border-color:${late ? LATE : ROUTE};color:${late ? LATE : ROUTE}">${ico(pin.icon || 'pin', 11)}${esc(short(pin.label || label(pin.room || p.dest.type), 2))}</span></div>`;
     }
@@ -173,8 +177,12 @@ export class NavHUD {
       if (mm) { if (mm.width !== 416) { mm.width = mm.height = 416; } this.drawMini(mm, f, ld); }
       const car = w.car || { tx: w.d.exit[0], ty: w.d.exit[1] };
       const cm = [{ x: car.tx + 0.5, y: car.ty + 0.5, icon: 'lift', color: '#cfe1f3' }, ...this.markers.filter(m => !m.dest && m.item?.due).map(m => ({ x: m.x, y: m.y, icon: m.icon, color: m.color, frac: m.frac }))];
-      if (ld) cm.push({ x: ld.x, y: ld.y, icon: ld.icon, color: ROUTE, main: true, txt: Math.round(this.route ? this.route.len * this.TS : 0) + 'm' });
+      // the big marker points at the next stretch of the ROUTE (~2 tiles ahead), not straight at the destination through the walls; the metres are the path length
+      if (ld) { const st = this.siteT = this.G.sites?.active ? this.G.sites.target() : null, site = !!st, ah = !site && this.route && this.route.len > 2.4 ? along(this.route, 2.2) : null; cm.push({ x: ah ? ah.x : site ? st.x : ld.x, y: ah ? ah.y : site ? st.y : ld.y, icon: ld.icon, color: ROUTE, main: true, txt: Math.round(site ? Math.hypot(st.x - f.x, st.y - f.y) * this.TS : this.route ? this.route.len * this.TS : 0) + 'm' }); }   // inside a job room: straight at the marked item (the route would loop out the door)
       this.compass.draw({ yaw: this.P.yaw, px: f.x, py: f.y, markers: cm });
+      { let tc = this._turn; if (!tc) { tc = this._turn = document.createElement('div'); tc.id = 'nv-turn'; document.body.appendChild(tc); }
+        let txt = ''; if (((this.siteT && Math.hypot(this.siteT.x - f.x, this.siteT.y - f.y) * this.TS > 2.4) || (!this.siteT && ld && this.route && this.route.len > 2.4)) && this.G.phase === 'play' && !this.mapOpen && !document.body.classList.contains('bd-menu-open')) { const ah = this.siteT ? this.siteT : along(this.route, 2.2), a = relAngle(bearing(ah.x - f.x, ah.y - f.y), -this.P.yaw), k = this._turnTxt, m = (t) => (k === t ? -0.35 : 0);   /* hysteresis: a cue stays until the angle drops 0.35 rad below its trigger */ txt = Math.abs(a) > 2.1 + m('↻ TURN AROUND') ? '↻ TURN AROUND' : a > 1.0 + m('TURN RIGHT ▶') ? 'TURN RIGHT ▶' : a < -1.0 - m('◀ TURN LEFT') ? '◀ TURN LEFT' : ''; }
+        if (txt !== this._turnTxt) { this._turnTxt = txt; tc.textContent = txt; tc.style.display = txt ? 'block' : 'none'; } }
       // the legend sits under the route card: measuring the card forces a style + layout pass, so it is measured only when the card's text or the window changes
       // (and once a second in case anything else moved it), not on every 30 Hz redraw
       const legOn = (G.time || 0) < 150; if (legOn !== this._legOn) { this._legOn = legOn; this.legend.classList.toggle('on', legOn); this._legKey = null; }

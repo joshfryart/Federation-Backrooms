@@ -122,12 +122,12 @@ export class DutyHUD {
   get menuOpen() { return !!this.menuEl && this.menuEl.classList.contains('show'); }
   get boardOpen() { return !!this.panelEl && this.panelEl.classList.contains('show'); }
   showBriefing(b, onBegin) {
-    this.brief.innerHTML = `<div class="card"><h2>${esc(b.rank)} ${esc(b.name.replace(/^\S+\s/, ''))}</h2><div class="sub">${esc(b.title)} · reports to ${esc(b.boss)}${b.subs ? ` · ${b.subs} under your command` : ''}</div>
+    this.brief.innerHTML = `<div class="card"><div class="bdc"><h2>${esc(b.rank)} ${esc(b.given ? b.given + ' ' + b.family : b.name.replace(/^\S+\s/, ''))}</h2><div class="sub">${esc(b.title)} · reports to ${esc(b.boss)}${b.subs ? ` · ${b.subs} under your command` : ''}</div>
       <h4>Mission</h4><div>${esc(b.missionText)}.</div><h4>Your role</h4><div>${esc(b.role)}</div>
       <h4>Your duty rounds</h4><ul>${b.loops.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <h4>Mission tasks</h4><ul>${b.tasks.map(x => `<li>${esc(x)}</li>`).join('') || '<li>None assigned.</li>'}</ul>
       <h4>How you can play it</h4><ul>${b.can.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${b.tempt ? `<h4>Temptation</h4><div>${esc(b.tempt)}</div>` : ''}
-      <h4>Keys</h4><div>Hold Q quick wheel · J duty board (hold: duty wheel) · H radio (hold: radio wheel) · V tools · 1-9 belt · K alerts · L comm log · P pause</div><button id="bd-go">Begin watch</button></div>`;
+      <h4>First minute</h4><div>A step-by-step guide runs at the top of the screen. Just do what it says. <b>?</b> shows the controls any time.</div><h4>Keys</h4><div>WASD move · mouse look · Shift run · E use · M map · Tab ship status · Hold Q quick wheel · J duty board (hold: duty wheel) · H radio (hold: radio wheel) · V tools · 1-9 belt · K alerts · L comm log · P pause</div></div><button id="bd-go">Begin watch</button></div>`;
     this.brief.classList.add('show'); const go = () => { this.brief.classList.remove('show'); onBegin?.(); };
     this.brief.querySelector('#bd-go').onclick = go; this._brGo = go;
   }
@@ -218,13 +218,14 @@ export class DutyHUD {
     for (const L of TL.lanes) {
       const g = GRP[L.kind]; if (g !== grp) { grp = g; rows.push(`<div class="lh grp">${g}</div><div class="ln grp">${L.kind === 'loop' ? band(1) : ''}</div>`); }
       const head = L.person && PT ? PT.img(L.person, 24, 'lp') : ico(L.icon);
-      rows.push(`<div class="lh">${head}<span>${esc(L.label)}<small>${esc(L.sub || '')}</small></span></div><div class="ln">${band(0)}${L.blocks.filter(b => b.b > TL.t0 && b.a < TL.t1).map(blk).join('')}</div>`);
+      const pick = L.blocks.find(b => ['overdue', 'due', 'active', 'needs'].includes(b.st)) || L.blocks.find(b => b.st === 'pending') || L.blocks[0];
+      rows.push(`<div class="lh"${pick ? ` data-lk="${esc(pick.k)}" style="cursor:pointer" title="Click to act on this"` : ''}>${head}<span>${esc(L.label)}<small>${esc(L.sub || '')}</small></span></div><div class="ln">${band(0)}${L.blocks.filter(b => b.b > TL.t0 && b.a < TL.t1).map(blk).join('')}</div>`);
     }
     const legend = Object.entries({ pending: 'Later', due: 'Due now', overdue: 'Overdue', doing: 'Working', done: 'Done properly', rushed: 'Rushed', faked: 'Log faked', skipped: 'Skipped', delegated: 'Delegated' }).map(([s, t]) => `<span style="--c:${STC[s]}"><i></i>${ico(ST_ICON[s])}${t}</span>`).join('');
     this.panelEl.innerHTML = `<div class="ph">${ico('duty')}<h3>Duty board</h3><button class="x" data-x>J / Esc</button></div><div class="pb">
       <div class="dp-hd">${PT ? PT.img(me, 46, 'mep') : ''}<div><b>${esc(me.short)} · ${esc(me.title)}</b><small>reports to ${esc(boss?.short || 'the captain')} · ${D.subs().length} under your command</small></div>
       <div class="dp-sc"><div><b>${sm.score}%</b>duty</div><div><b>${Math.round(sm.trust * 100)}%</b>crew trust</div><div><b>${mmss(D.t)}</b>of ${mmss(TL.end)}</div></div></div>
-      <div class="lanes"><div></div><div class="axis">${ax}</div>${rows.join('')}<div class="dp-area" style="position:absolute;left:150px;right:0;top:18px;bottom:0;pointer-events:none"><div class="dp-now" style="left:${pct(TL.now)}%"></div><div class="dp-now" style="left:${pct(TL.end)}%;border-color:#8fa0b6;opacity:.6"></div></div></div>
+      <div style="font:600 11px var(--f-d,Arial);letter-spacing:.08em;color:#ffd9a0;margin:2px 0 6px">CLICK A ROW OR BLOCK → pick "Do it properly", Rush, Fake or Skip. Due rounds glow orange.</div><div class="lanes"><div></div><div class="axis">${ax}</div>${rows.join('')}<div class="dp-area" style="position:absolute;left:150px;right:0;top:18px;bottom:0;pointer-events:none"><div class="dp-now" style="left:${pct(TL.now)}%"></div><div class="dp-now" style="left:${pct(TL.end)}%;border-color:#8fa0b6;opacity:.6"></div></div></div>
       <div class="dp-legend">${legend}</div><div class="dp-popwrap"></div></div>`;
     this._tl = TL; if (this.pop) this.showPop(this.pop);
   }
@@ -259,6 +260,7 @@ export class DutyHUD {
     if (e.target.closest('[data-x]')) { this.closeBoard(); return; }
     if (e.target.closest('[data-popx]')) { this.pop = null; this.renderPanel(); return; }
     const a = e.target.closest('[data-do]'); if (a) { this.act(a.dataset.do, a.dataset.k); return; }
+    const lh = e.target.closest('[data-lk]'); if (lh) { this.pop = this.pop === lh.dataset.lk ? null : lh.dataset.lk; this.renderPanel(); return; }
     const b = e.target.closest('.blk'); if (b) { this.pop = this.pop === b.dataset.k ? null : b.dataset.k; this.renderPanel(); }
   }
   /** run one popover verb; public so the wheel / tests can drive it */

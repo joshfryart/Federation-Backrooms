@@ -34,7 +34,7 @@ export function chainOf(roster, p) { const out = []; let c = p, g = 0; while (c 
 export function briefing(player, roster, mission, duties, MISSIONS) {
   const d = duties.billets?.[player.billet], boss = player.reportsTo != null ? roster.people[player.reportsTo] : null, subs = subordinates(roster, player);
   return {
-    name: player.full || player.short, title: player.title, rank: RANK_SHORT[player.rank], mission, missionText: MISSIONS?.[mission] || mission,
+    name: player.full || player.short, given: player.given, family: player.family, title: player.title, rank: RANK_SHORT[player.rank], mission, missionText: MISSIONS?.[mission] || mission,
     role: d?.role || 'You keep the ship running.', boss: boss ? `${boss.short} (${boss.title})` : 'no one — you have the conn', subs: subs.length,
     loops: (d?.loops || []).map(l => l.label), tasks: (d?.tasks?.[mission] || []).map(t => `${Math.round(t.at)}:00  ${t.task}`),
     tempt: (d?.tempt || [])[0] || null, can: ['Do the job properly', 'Cut corners to save time', 'Fake the log', 'Skip it and hope nobody notices'],
@@ -69,9 +69,9 @@ export class Duty {
   tick(dt) {
     this.t += dt;
     for (const l of this.loops) if (l.state === 'idle' && this.t >= l.next) { l.state = 'due'; l.dueAt = this.t; this.emit({ type: 'due', loop: l.id, label: l.label, room: l.room }); }
-    for (const l of this.loops) if (l.state === 'due' && this.t - l.dueAt > l.period * 0.9) this._miss(l);   // never got to it: a gentle skip, the round comes round again
+    for (const l of this.loops) if (l.state === 'due' && this.t - l.dueAt > l.period * 0.9 && !(this.hold && this.hold(l))) this._miss(l);   // never got to it: a gentle skip, the round comes round again
     for (const t of this.tasks) if (t.state === 'pending' && this.t >= t.at_s) { t.state = 'active'; this.emit({ type: 'task', task: t.task, id: t.id, room: t.room, first: t === this.firstTask() }); }   // open until the shift ends
-    if (this.busy) { this.busy.left -= dt; if (this.place.room !== this.busy.loop.room && this.busy.loop.room !== 'any') { const l = this.busy.loop; this.busy = null; this._finish(l, 'skipped', { walkedOff: true }); } else if (this.busy.left <= 0) { const b = this.busy; this.busy = null; this._finish(b.loop, b.q); } }
+    if (this.busy) { this.busy.left -= dt; if (this.place.room !== this.busy.loop.room && this.busy.loop.room !== 'any') { const l = this.busy.loop, bq = this.busy.q; this.busy = null; this._finish(l, bq === 'proper' || bq === 'rushed' ? bq : 'skipped', { walkedOff: true }); } else if (this.busy.left <= 0) { const b = this.busy; this.busy = null; this._finish(b.loop, b.q); } }
     for (const j of this.jobs.slice()) { if (this.atJob && !this.atJob(j) && (j.wait = (j.wait || 0) + dt) < JOB_WAIT) continue; if (!j.there) { j.there = true; if (j.wait > 3) this.emit({ type: 'atjob', who: j.person.short, person: j.person, label: j.loop.label, job: j, waited: j.wait }); } j.left -= dt; if (j.left <= 0) { this.jobs.splice(this.jobs.indexOf(j), 1); this._jobDone(j); } }   // the clock runs once they are at the job (atJob hook, js/main.js), or after JOB_WAIT s on the way
     this.audit -= dt; if (this.audit <= 0) { this.audit = 70 + hash01('audit', this.seed, Math.floor(this.t)) * 60; this._audit(); }
   }

@@ -25,6 +25,7 @@ const CSS = `#wsite{position:fixed;left:.875rem;top:30%;z-index:14;width:15.5rem
 #wsite .ws-bar::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(5% - 2px),#05060b calc(5% - 2px) 5%)}#wsite .ws-bar s{position:absolute;top:0;bottom:0;background:rgba(79,209,139,.45);box-shadow:inset 0 0 0 1px var(--ok,#4fd18b)}
 #wsite .ws-bar u{position:absolute;top:-2px;bottom:-2px;width:3px;background:#fff;z-index:2}#wsite .ws-pips{display:flex;gap:.25rem;margin-top:.2rem}#wsite .ws-pips span{width:.9rem;height:.9rem;border-radius:.2rem;border:2px solid var(--k-gold,#f4c25b)}#wsite .ws-pips span.on{background:var(--k-gold,#f4c25b)}
 #wsite .ws-f{display:flex;justify-content:space-between;margin-top:.35rem;font:800 .6rem var(--f-d,Arial);letter-spacing:.14em;text-transform:uppercase;color:var(--k-dim,#a8a6b9)}#wsite .ws-f .bad{color:var(--m-warn,#ffb347)}
+#wsite .ws-how{margin:.3rem 0 .35rem;padding:.3rem .45rem;border-radius:.3rem;background:rgba(143,216,255,.1);font-size:.74rem;line-height:1.3;color:#e8f2ff}#wsite .ws-how b{color:var(--m-info,#8fd8ff)}
 body.cb #wsite{--ok:#4f9dff}`;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
@@ -58,7 +59,7 @@ export class WorkSites {
     const seed = opts.seed || 1, fetch = def.item.length > 0 && this.onBelt(def) < 0, d = w.d;
     const sites = resolveSites(def, { rect, props: d.props, free: (tx, ty) => d.grid[ty]?.[tx] === 0 }, seed, { fetch, variant: opts.variant });
     if (!sites.length) return { ok: false, why: 'no room to work' };
-    this.job = { it, def, opts, rect, world: w, label: it.label || it.task }; this.run = createSiteRun(def, seed, sites, { calm: !!this.CFG?.calm, variant: opts.variant });
+    this.job = { it, def, opts, rect, world: w, label: it.label || it.task }; this.run = createSiteRun(def, seed, sites, { calm: !!this.CFG?.calm, variant: opts.variant }); this.how = def.how || ''; this.lenient();
     this.at = -1; this.pressed = false; this.lastYaw = null; this.anchor = null; this.buildMarks(); this.render(true); this.el?.classList.add('on'); this.pinNext();
     const first = this.run.sites[0]; this.G.say?.(`${def.name}: ${sites.filter(s => s.act !== 'fetch' && !s.hub).length} ${def.site.toLowerCase()}s marked${def.item.length ? ` · needs a ${this.itemName(def)}${fetch ? ' (draw one at the marked supply point)' : ''}` : ''}. ${def.how}`, 'good');
     this.sound?.tone?.(660, 0.08, 'sine', 0.06); this.note(`start ${def.id} ${sites.length}${fetch ? ' fetch' : ''}`); void first;
@@ -68,14 +69,23 @@ export class WorkSites {
   startJob(it, mod, opts, w, rect) {
     const seed = opts.seed || 1, d = w.d, game = mod.create(seed, { calm: !!this.CFG?.calm, cb: !!this.CFG?.cb, label: it.label || it.task }), fetch = !!mod.item && this.onBelt({ item: [mod.item] }) < 0;
     const sites = resolveJobSites(game, { rect, props: d.props, free: (tx, ty) => d.grid[ty]?.[tx] === 0 }, seed, { fetch }); if (!sites.length) return { ok: false, why: 'no room to work' };
-    this.run = jobRun(mod, game, sites); this.job = { it, def: this.run.def, opts, rect, world: w, label: it.label || it.task };
+    this.run = jobRun(mod, game, sites); this.how = mod.how || ''; this.lenient(); this.job = { it, def: this.run.def, opts, rect, world: w, label: it.label || it.task };
     this.at = -1; this.pressed = false; this.lastYaw = null; this.anchor = null; this.buildMarks(); this.render(true); this.el?.classList.add('on'); this.pinNext();
     this.G.say?.(`${mod.title}: ${game.sites.length} marked${mod.item ? ` · needs a ${this.itemName(this.run.def)}${fetch ? ' (draw one at the marked supply point)' : ''}` : ''}. ${mod.how}`, 'good');
     this.sound?.tone?.(660, 0.08, 'sine', 0.06); this.note(`start job ${mod.id} ${sites.length}${fetch ? ' fetch' : ''}`);
     return { ok: true, sites: sites.length, fetch };
   }
+  card(text, cls = '') {   // full-width result card, never truncated, held 5 s
+    if (typeof document === 'undefined') return; let c = document.getElementById('ws-result');
+    if (!c) { c = document.createElement('div'); c.id = 'ws-result'; c.setAttribute('role', 'status'); document.body.appendChild(c); }
+    c.className = cls; c.textContent = text; c.style.display = 'block'; this._cardLeft = 7;   // game seconds, so a stepped clock holds it too
+  }
+  lenient() { const c = this.G.coach; if (c && c.step >= 0 && c.step < 5 && this.run) { this.run.limit *= 3; this.run.noGrace = true; if (this.run.game) this.run.game.limit *= 3; } }   // training duty: triple time
   // E went down: true if it was meant for a site (main.js interact() asks first)
   press() { if (!this.active || this.at < 0) return false; this.pressed = true; return true; }
+  faultSay(msg) { this.G.say?.(msg, 'warn'); this.card(`FAULT ${this.run?.faults ?? ''} — ${msg}`, 'bad'); }   // the reason, full width, not a truncated toast
+  target() { const r = this.run, s = r && r.sites[r.next]; return s && !s.done ? { x: s.tx + 0.5, y: s.ty + 0.5, name: s.name } : null; }   // the next marked item, in tile coords (the guide card / compass / TURN chip aim here)
+  near() { if (!this.active || !this.run) return false; const w = this.job?.world, P = this.P; if (!w || !P) return false; return this.run.sites.some(s => { if (s.done) return false; const [cx, cz] = w.center(s.tx, s.ty); return Math.hypot(cx - P.x, cz - P.z) <= REACH + 0.8; }); }   // a site is close but not faced: E must not fall through to talking
   wants() { return this.active && this.at >= 0; }
   cancel(why = '') { if (!this.run) return; const j = this.job; this.run.cancel(); this.cleanup(); this.note('cancel ' + why); try { j?.opts.cancelled?.(why); } catch (e) { console.warn(e); } }
   cleanup() {
@@ -92,6 +102,7 @@ export class WorkSites {
 
   // ---- per frame (world not paused)
   tick(dt) {
+    if (this._cardLeft > 0 && (this._cardLeft -= dt) <= 0) { const c = document.getElementById('ws-result'); if (c) c.style.display = 'none'; }
     const r = this.run; if (!r) return; const G = this.G, P = this.P;
     if (r.state !== 'work') return;
     if (['dead', 'dying', 'end', 'title'].includes(G.phase) || this.world !== this.job.world) { this.cancel('left'); G.say?.(`Stopped: ${this.job?.label || 'the job'} is still due.`); return; }
@@ -112,8 +123,8 @@ export class WorkSites {
     inp.hasItem = inp.hasItem ?? this.hasItem(); inp.away = away; this.pressed = false; this.at = inp.at ?? at;
     const before = r.sites.map(s => s.done), f0 = r.faults, e = r.step(dt, inp);
     if (e) this.onEvent(e);
-    if (r.faults > f0 && r.mech) { const why = r.events.filter(x => x.type === 'fault').slice(-1)[0]?.why; this.sound?.denied?.(); this.G.caption?.(r.mech.captions?.[why] || 'fault buzz'); this.G.say?.(r.mech.says?.[why] || `Fault: ${why}.`, 'warn'); }
-    else if (r.faults > f0) { const why = r.events.filter(x => x.type === 'fault').slice(-1)[0]?.why; this.sound?.denied?.(); this.G.caption?.(why === 'miscount' ? 'wrong count buzz' : why === 'misread' ? 'wrong call buzz' : why === 'over' ? 'over-limit buzz' : why === 'loose' ? 'gauge drops back' : 'fault buzz'); this.G.say?.(why === 'miscount' ? 'Miscount — start that one again.' : why === 'misread' ? 'Wrong call — check the spec plate and read it again.' : why === 'over' ? 'Too far — let go sooner.' : why === 'loose' ? 'Still loose — turn it further before you let go.' : 'Too soon — hold a little longer.', 'warn'); }
+    if (r.faults > f0 && r.mech) { const why = r.events.filter(x => x.type === 'fault').slice(-1)[0]?.why; this.sound?.denied?.(); this.G.caption?.(r.mech.captions?.[why] || 'fault buzz'); this.faultSay?.(r.mech.says?.[why] || `Fault: ${why}.`); }
+    else if (r.faults > f0) { const why = r.events.filter(x => x.type === 'fault').slice(-1)[0]?.why; this.sound?.denied?.(); this.G.caption?.(why === 'miscount' ? 'wrong count buzz' : why === 'misread' ? 'wrong call buzz' : why === 'over' ? 'over-limit buzz' : why === 'loose' ? 'gauge drops back' : 'fault buzz'); this.faultSay?.(why === 'miscount' ? 'Miscount — start that one again.' : why === 'misread' ? 'Wrong call — check the spec plate and read it again.' : why === 'over' ? 'Too far — let go sooner.' : why === 'loose' ? 'Still loose — turn it further before you let go.' : 'Too soon — hold a little longer.'); }
     const fresh = r.sites.findIndex((s, i) => s.done && !before[i]);
     if (fresh >= 0) { const s = r.sites[fresh]; this.sound?.chip?.(); this.G.caption?.('chime'); if (r.state === 'work') { this.G.say?.(`${s.name}: done (${r.sites.filter(x => x.done).length}/${r.sites.length}).`, 'good'); this.pinNext(); } }
     this.updateMarks(dt); this.render();
@@ -134,7 +145,10 @@ export class WorkSites {
   finish() {
     const r = this.run, j = this.job, res = r.outcome(); this.note(`done ${r.def.id} ${r.state} ${res?.quality}`);
     if (r.state === 'win' && !this.CFG?.calm) this.sound?.chip?.(); this.cleanup();
+    const failMsg = r.state === 'fail' ? (() => { const n = r.sites.filter(x => x.done).length, N = r.sites.length; return (r.why === 'time' || /ran/i.test(res?.label || '') ? 'OUT OF TIME' : 'FUMBLED') + ` — ${n}/${N} done. Logged as RUSHED, duty score down.`; })() : '';
+    if (failMsg) this.G.caption?.(r.why === 'time' ? 'time up' : 'fumbled');
     if (res) try { j.opts.apply?.(res, r.result()); } catch (e) { console.warn(e); }
+    if (failMsg) this.card(failMsg, 'bad');
   }
   hint() {
     const r = this.run; if (!r || r.state !== 'work') return ''; const s = r.sites[this.at], nx = r.sites[r.next];
@@ -203,10 +217,11 @@ export class WorkSites {
       this._key = key + '|' + r.carrying; const need = def.item.length && !this.hasItem();
       el.innerHTML = `<div class="ws-h"><span class="k-pill">${r.mech ? 'Job' : 'Work site'}</span><span class="ws-t">${esc(def.name)}</span></div>
         <div class="ws-item${need ? ' need' : ''}">${def.item.length ? `Item · <b>${esc(this.itemName(def))}</b> ${this.hasItem() ? '· in hand' : this.onBelt(def) >= 0 ? '· on belt ([E] takes it)' : '· draw at supply'}` : 'Item · hands'} · ${esc(ACTS[def.act] || def.verb)}${def.act === 'carry' ? ` · ${r.carrying ? '<b>carrying</b>' : 'hands free'}` : ''}</div>
-        <ol>${r.sites.map((x, i) => `<li class="${x.done ? 'done' : i === r.next ? 'next' : ''}"><i></i><span>${esc(x.name)}</span><em data-p="${i}">${x.done ? 'OK' : Math.round(x.prog * 100) + '%'}</em></li>`).join('')}</ol>
+        ${this.how ? `<div class="ws-how"><b>How:</b> ${esc(this.how)}</div>` : ''}
+        <ol>${r.sites.map((x, i) => `<li class="${x.done ? 'done' : i === r.next ? 'next' : ''}"><i></i><span>${esc(x.name)}</span><em data-p="${i}">${x.done ? 'OK' : Math.round((x.prog || 0) * 100) + '%'}</em></li>`).join('')}</ol>
         <div class="ws-m"></div><div class="ws-f"><span class="ws-fl"></span><span class="ws-tm"></span></div>`;
     }
-    r.sites.forEach((x, i) => { const e = el.querySelector(`[data-p="${i}"]`); if (e && !x.done) e.textContent = Math.round(x.prog * 100) + '%'; });
+    r.sites.forEach((x, i) => { const e = el.querySelector(`[data-p="${i}"]`); if (e && !x.done) e.textContent = Math.round((x.prog || 0) * 100) + '%'; });
     const m = el.querySelector('.ws-m'); if (m) {
       const lbl = (a, b) => `<div class="ws-ml"><span>${a}</span><span>${b}</span></div>`;
       const jp = cur && r.mech && cur.act !== 'fetch' ? r.panel(this.at) : null;

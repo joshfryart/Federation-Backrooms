@@ -138,7 +138,7 @@ export class CommsHUD {
     const d = document.createElement('div'); d.className = `cm-line p-${m.priority}${m.channel === 'pa' ? ' pa' : ''}`;
     d.innerHTML = `<span class="w">${who(m.from)}${m.to && !m.to.group && m.channel !== 'pa' ? ` → ${esc(m.to.short)}` : ''}</span>${esc(m.text)}`;
     this.elStack.appendChild(d); this.lines.push({ el: d, age: 0, life: m.priority === 'emergency' ? 14 : m.priority === 'urgent' ? 11 : 8 });
-    while (this.lines.length > 6) { this.lines.shift().el.remove(); }
+    while (this.lines.length > 4) { this.lines.shift().el.remove(); }
     if (this.panel === 'log') this.renderLog();
   }
   // ---- comm log: icon timeline (node shape = channel, ring colour = priority), 5-minute marks, filter chips, portraits
