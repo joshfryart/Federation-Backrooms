@@ -13,7 +13,7 @@ export function briefNotes(hud, graph, player, max = 5) {
   const box = document.createElement('div'); box.className = 'bd-notes';
   box.innerHTML = `<h4>Crew notes <button type="button" class="bd-x" title="Dismiss" style="margin:0 0 0 8px;padding:0 8px;font:700 12px Arial;letter-spacing:0;background:none;color:inherit;border:1px solid rgba(150,180,210,.4);cursor:pointer">hide</button></h4><ul>${L.map(l => `<li class="n-${l.kind}">${esc(l.text)}</li>`).join('')}</ul>`;
   box.querySelector('.bd-x').onclick = () => box.remove();
-  card.insertBefore(box, card.querySelector('#bd-go')); return L;
+  const body = card.querySelector('.bdc'); if (body) body.appendChild(box); else card.insertBefore(box, card.querySelector('#bd-go'));   /* inside the scrolling text, so it never squeezes the briefing to 4 lines */ return L;
 }
 
 // one rumour p will pass on to the player, or { none: line }. Never repeats (graph._heard), never about p; secrets need high trust.

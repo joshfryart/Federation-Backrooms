@@ -404,3 +404,8 @@ body.bd-menu-open #cm-stack, body.bd-menu-open #ac-pa { visibility: hidden; }
 #ws-result{position:fixed;left:50%;top:36%;transform:translateX(-50%);z-index:30;display:none;max-width:min(36rem,90vw);padding:.7rem 1.2rem;border-radius:.5rem;background:rgba(10,14,24,.94);border:2px solid #4fd18b;color:#fff;font:700 1.05rem/1.35 var(--f-d,Arial,sans-serif);text-align:center;pointer-events:none;text-shadow:none}
 #ws-result.bad{border-color:#ffb347}
 #nv-turn{position:fixed;left:50%;top:calc(50% + 4.5rem);transform:translateX(-50%);z-index:12;display:none;padding:.35rem 1.1rem;border-radius:99px;background:rgba(5,10,16,.85);border:2px solid #43d9ff;color:#43d9ff;font:800 1.2rem/1.2 var(--f-d,Arial,sans-serif);letter-spacing:.14em;pointer-events:none}
+/* round 8: the duty board is opaque; centre cards give way to it; the TURN chip yields to a live [E] prompt */
+body #bd-panel { background: rgb(7, 11, 19); }
+body:has(#bd-panel.show) :is(#nv-turn, #ws-result) { display: none !important; }
+body:has(#prompt:not(:empty)) #nv-turn { display: none !important; }
+body #bd-brief .bdc { padding-bottom: 1.6rem; scrollbar-width: thin; scrollbar-color: var(--kc) transparent; }   /* room under the last line + a visible scrollbar */
