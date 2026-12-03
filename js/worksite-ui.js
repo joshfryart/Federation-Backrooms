@@ -189,7 +189,7 @@ export class WorkSites {
       const [cx, cz] = w.center(s.tx, s.ty), g = new THREE.Group(); g.position.set(cx, 0, cz); g.userData.worksite = i;
       const big = s.prop ? 1.05 : 0.6, ring = add(new THREE.Mesh(new THREE.RingGeometry(big, big + 0.1, 48), new THREE.MeshBasicMaterial({ color: col, blending: THREE.AdditiveBlending, opacity: 0.85, side: THREE.DoubleSide }))); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
       const beam = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, blending: THREE.AdditiveBlending, opacity: 0.3 }))); beam.position.y = 1.3; g.add(beam);
-      const tag = this.tagTex(s, i), spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.T, transparent: true, depthWrite: false, depthTest: false })); spr.scale.set(0.5, 0.5, 1); const top = w.topAt?.(s.tx, s.ty); spr.position.y = (isFinite(top) && top < 2.2 ? top : 1.1) + 0.75; spr.renderOrder = 7; g.add(spr);
+      const tag = this.tagTex(s, i), spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.T, transparent: true, depthWrite: false, depthTest: false })); spr.scale.set(0.85, 0.85, 1); const top = w.topAt?.(s.tx, s.ty); spr.position.y = (isFinite(top) && top < 2.2 ? top : 1.1) + 0.75; spr.renderOrder = 7; g.add(spr);
       let grime = null; if (s.act === 'scrub') { grime = add(new THREE.Mesh(new THREE.PlaneGeometry(s.prop ? 1.4 : 1.6, s.prop ? 1.4 : 1.6), new THREE.MeshBasicMaterial({ map: this.grimeTex(i * 97 + 13), opacity: 0.95 }))); grime.rotation.x = -Math.PI / 2; grime.position.y = isFinite(top) && top < 1.6 && s.prop ? top + 0.015 : 0.02; g.add(grime); }
       this.scene.add(g); return { g, ring, beam, spr, tag, grime, t: i * 0.7 };
     });

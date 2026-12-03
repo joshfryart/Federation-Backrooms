@@ -112,6 +112,7 @@ export class NavHUD {
     const G = this.G, w = this.world; if (!w || !this.on()) return;
     this.siteT = G.sites?.active ? G.sites.target() : null;
     this.items = dutyItems(G.duty); const pin = this.pins.update(this.items, G.pin || null), decks = this.decks(), cur = G.shipDeck ?? 0, from = this.from();
+    { const pk = pinKey(pin); if (this._pk !== undefined && pk !== this._pk && pin && !pin.ext && G.phase === 'play') G.say?.(`Guide now: ${short(pin.label || label(pin.room || pin.type), 4)}`, 'comp'); this._pk = pk; }   // never re-pin silently
     const key = pinKey(pin) + '@' + cur;
     if (!pin || !decks) { this.plan = null; this.dest = null; this.planKey = key; }
     else if (key !== this.planKey || !this.dest) { this.plan = planRoute(G.plan, decks, cur, from, this.targetOf(pin), { world: w, TS: this.TS }); this.dest = this.plan?.dest || null; this.planKey = key; }
@@ -182,7 +183,7 @@ export class NavHUD {
       this.compass.draw({ yaw: this.P.yaw, px: f.x, py: f.y, markers: cm });
       { let tc = this._turn; if (!tc) { tc = this._turn = document.createElement('div'); tc.id = 'nv-turn'; document.body.appendChild(tc); }
         let txt = ''; if (((this.siteT && Math.hypot(this.siteT.x - f.x, this.siteT.y - f.y) * this.TS > 2.4) || (!this.siteT && ld && this.route && this.route.len > 2.4)) && this.G.phase === 'play' && !this.mapOpen && !document.body.classList.contains('bd-menu-open')) { const ah = this.siteT ? this.siteT : along(this.route, 2.2), a = relAngle(bearing(ah.x - f.x, ah.y - f.y), -this.P.yaw), k = this._turnTxt, m = (t) => (k === t ? -0.35 : 0);   /* hysteresis: a cue stays until the angle drops 0.35 rad below its trigger */ txt = Math.abs(a) > 2.1 + m('↻ TURN AROUND') ? '↻ TURN AROUND' : a > 1.0 + m('TURN RIGHT ▶') ? 'TURN RIGHT ▶' : a < -1.0 - m('◀ TURN LEFT') ? '◀ TURN LEFT' : ''; }
-        if (txt !== this._turnTxt) { this._turnTxt = txt; tc.textContent = txt; tc.style.display = txt ? 'block' : 'none'; } }
+        const nowT = performance.now(); if (txt !== this._turnTxt && this._turnTxt !== undefined && nowT - (this._turnAt || 0) < 600 && txt !== '') txt = this._turnTxt;   /* a cue flips at most every 0.6 s */ if (txt !== this._turnTxt) { this._turnAt = nowT; this._turnTxt = txt; tc.textContent = txt; tc.style.display = txt ? 'block' : 'none'; } }
       // the legend sits under the route card: measuring the card forces a style + layout pass, so it is measured only when the card's text or the window changes
       // (and once a second in case anything else moved it), not on every 30 Hz redraw
       const legOn = (G.time || 0) < 150; if (legOn !== this._legOn) { this._legOn = legOn; this.legend.classList.toggle('on', legOn); this._legKey = null; }
