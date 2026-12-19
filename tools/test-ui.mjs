@@ -117,11 +117,6 @@ export async function uiBrowser(page, fail) {
       const st = g.stow, c0 = st.count(so.key), li = st.contents(so.key).lines.findIndex(l => l.use === 'thing'); out.stow.listed = document.querySelectorAll('#sn-stow .ln').length === st.contents(so.key).lines.length;
       if (li >= 0) { document.querySelector(`#sn-stow [data-take="${li}"]`)?.click(); out.stow.carry = !!G.carry && st.count(so.key) === c0 - 1; document.querySelector('#sn-stow [data-put="carry"]')?.click(); out.stow.back = !G.carry && st.count(so.key) === c0; } else { out.stow.carry = out.stow.back = true; }
       key('KeyE'); out.stow.closed = !g.stowUI.open && !UI.frozen; }
-      // decks 2 to 4 (js/fixtures.js, panels.js): cook at the range, replicate coffee, beam to another deck
-      { const P = g.P, lp = (kind) => ({ kind, tx: Math.floor(P.x / 2.5), ty: Math.floor(P.z / 2.5) }); G.carry = null; out.deck24 = { fix: g.useFixture(lp('range')) && /meal/.test(G.carry?.name || '') }; G.carry = null;
-        g.sitAt(lp('replicator'), 'replicator'); document.querySelector('#sn-panel [data-btn="rep_coffee"]')?.click(); out.deck24.rep = /coffee/.test(G.carry?.name || ''); key('Escape'); G.carry = null;
-        const d0 = G.shipDeck, to = d0 === 2 ? 1 : 2, px = P.x, pz = P.z; out.deck24.beam = g.panelCtx.beamTo(to); tick(45); await wait(1500); tick(5); out.deck24.arrived = G.shipDeck === to && G.phase === 'play' && !UI.frozen;
-        if (G.shipDeck !== d0) { g.panelCtx.beamTo(d0); tick(45); await wait(1500); tick(5); } out.deck24.back = G.shipDeck === d0; P.x = px; P.z = pz; P.vx = P.vz = 0; }
     g.shipState.repair('computer'); g.terminalMenu(); key('Digit1'); out.term = { depth: g.hud2.menuStack.length }; key('Escape'); out.term.after1 = g.hud2.menuStack.length; key('Escape'); out.term.closed = !g.hud2.menuOpen && !UI.frozen;
     // radio cards: tap H, portraits, Esc
     key('KeyH'); out.radio = { open: g.commsHud.panel === 'radio', cards: document.querySelectorAll('#cm-radio .card').length, imgs: document.querySelectorAll('#cm-radio .card img').length }; key('Escape'); out.radio.closed = !g.commsHud.panel && !UI.frozen;
@@ -145,6 +140,11 @@ export async function uiBrowser(page, fail) {
     if (e) { G.phase = 'play'; g.P.x = e.x + off[0]; g.P.z = e.z + off[1]; g.P.yaw = Math.atan2(off[0], off[1]); g.P.pitch = 0; g.camera.position.set(g.P.x, 1.6, g.P.z); g.camera.rotation.set(0, g.P.yaw, 0); g.camera.updateMatrixWorld(); g.menus.tags.t = 0; g.menus.frame(0.016); out.tags = { shown: g.menus.tags.shown, text: document.querySelector('.ntag')?.textContent || '' }; }
     // toasts
     G.say('Duty: Engineering rounds (engineering). [J]', 'comp'); out.toast = { icon: !!document.querySelector('#toast .tst svg'), text: document.querySelector('#toast .tst span')?.textContent };
+    // last, since it changes deck: // decks 2 to 4 (js/fixtures.js, panels.js): cook at the range, replicate coffee, beam to another deck
+      { const P = g.P, lp = (kind) => ({ kind, tx: Math.floor(P.x / 2.5), ty: Math.floor(P.z / 2.5) }); G.carry = null; out.deck24 = { fix: g.useFixture(lp('range')) && /meal/.test(G.carry?.name || '') }; G.carry = null;
+        g.sitAt(lp('replicator'), 'replicator'); document.querySelector('#sn-panel [data-btn="rep_coffee"]')?.click(); out.deck24.rep = /coffee/.test(G.carry?.name || ''); key('Escape'); G.carry = null;
+        const d0 = G.shipDeck, to = d0 === 2 ? 1 : 2, px = P.x, pz = P.z; out.deck24.beam = g.panelCtx.beamTo(to); tick(45); await wait(1500); tick(5); out.deck24.arrived = G.shipDeck === to && G.phase === 'play' && !UI.frozen;
+        if (G.shipDeck !== d0) { g.panelCtx.beamTo(d0); tick(45); await wait(1500); tick(5); } out.deck24.back = G.shipDeck === d0; P.x = px; P.z = pz; P.vx = P.vz = 0; }
     HTMLCanvasElement.prototype.requestPointerLock = rpl; return out;
   });
   console.log('ui browser:', JSON.stringify(r));
