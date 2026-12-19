@@ -1,0 +1,210 @@
+// Station control panels (Systems Nominal). Walk up to a station, press E: you sit (or stand) at it and its panel
+// opens. Every control on the panel can be clicked, and each one does something to the ship (js/shipcore.js):
+//   button   a push button (all stop, scram)                 toggle   a breaker or switch (on / off)
+//   lever    a slide lever with a range (impulse, warp)      valve    a turn valve 0..100 % (drag or scroll it)
+//   select   a row of lit keys, one is on (alert level)      readout  a live number or bar, no input
+//
+// Two halves:
+//   * the logic (PANELS, stationFor, controlValue, setControl, panelModel) is plain data, no DOM, so tools/test.mjs
+//     (node section 'panels') checks every control on every panel moves the ship the way it says;
+//   * PanelUI draws a panel as an LCARS-style sheet over the game, live while you sit there (the world keeps
+//     running: crew walk, the ship flies), and hands clicks / drags / wheel turns to setControl.
+// The ship's engineering settings (reactor, coolant valve, breakers) are kept between shifts by js/save.js (main.js
+// calls core.persist() after a change and core.loadPersist() when a shift starts).
+import { POWER_GROUPS, ALERT_LEVELS, MAX_WARP, REACTOR_MW } from './shipcore.js';
+
+const pct = (x) => `${Math.round(x * 100)} %`;
+const breakerRow = (g) => ({ id: 'brk_' + g.id, type: 'toggle', label: g.name, on: 'Closed', off: 'Open',
+  get: (c) => c.breakers[g.id], set: (c, v) => c.setBreaker(g.id, v),
+  note: (c) => { const p = c.power[g.id]; return p ? `${Math.round(p.got)}/${Math.round(p.demand)} MW` : ''; },
+  warn: (c) => c.breakers[g.id] && c.sat(g.id) < 0.6 });
+const R = {   // readouts used on several panels
+  heading: { id: 'ro_heading', type: 'readout', label: 'Heading', get: (c) => `${String(Math.round(c.flight.heading)).padStart(3, '0')}°` },
+  speed: { id: 'ro_speed', type: 'readout', label: 'Speed', get: (c) => c.summary().speed },
+  alert: { id: 'ro_alert', type: 'readout', label: 'Condition', get: (c) => c.alert.level.toUpperCase(), warn: (c) => c.alert.level !== 'green' },
+  output: { id: 'ro_output', type: 'readout', label: 'Reactor output', get: (c) => `${Math.round(c.reactor.output)} MW`, bar: (c) => c.reactor.output / REACTOR_MW },
+  spare: { id: 'ro_spare', type: 'readout', label: 'Spare power', get: (c) => `${Math.round(c.power.spare || 0)} MW`, warn: (c) => (c.power.spare || 0) < 40 },
+  heat: { id: 'ro_heat', type: 'readout', label: 'Core heat', get: (c) => pct(c.reactor.heat), bar: (c) => c.reactor.heat, warn: (c) => c.reactor.heat >= 0.9 },
+};
+
+export const PANELS = {
+  helm: { title: 'Helm', sub: 'Flight control', seat: true, groups: [
+    { title: 'Course', controls: [
+      R.heading,
+      { id: 'course', type: 'lever', label: 'Ordered heading', min: 0, max: 359, step: 1, unit: '°', get: (c) => c.helm.heading, set: (c, v) => c.setCourse(v) },
+      { id: 'turn_port', type: 'button', label: 'Port 10°', run: (c) => c.setCourse(c.helm.heading - 10) },
+      { id: 'turn_stbd', type: 'button', label: 'Starboard 10°', run: (c) => c.setCourse(c.helm.heading + 10) },
+    ] },
+    { title: 'Speed', controls: [
+      R.speed,
+      { id: 'impulse', type: 'lever', label: 'Impulse', min: 0, max: 1, step: 0.05, fmt: pct, get: (c) => c.helm.impulse, set: (c, v) => c.setImpulse(v), note: (c) => c.impulseCap() < 1 ? `max ${pct(c.impulseCap())}` : '' },
+      { id: 'warp', type: 'lever', label: 'Warp factor', min: 0, max: MAX_WARP, step: 0.5, fmt: (v) => v < 1 ? 'off' : `warp ${(+v).toFixed(1)}`, get: (c) => c.helm.warp, set: (c, v) => c.setWarp(v), note: (c) => c.warpCap() < 1 ? 'no warp' : c.warpCap() < MAX_WARP ? `max warp ${c.warpCap().toFixed(1)}` : '', warn: (c) => c.helm.warp > 0 && c.warpCap() < 1 },
+      { id: 'allstop', type: 'button', label: 'All stop', danger: true, run: (c) => c.allStop() },
+    ] },
+  ] },
+  ops: { title: 'Operations', sub: 'Power and condition', seat: true, groups: [
+    { title: 'Condition', controls: [
+      R.alert,
+      { id: 'alert', type: 'select', label: 'Set condition', opts: [['auto', 'Auto'], ...ALERT_LEVELS.map(l => [l, l[0].toUpperCase() + l.slice(1)])],
+        get: (c) => c.alert.manual || 'auto', set: (c, v) => c.setAlert(v === 'auto' ? null : v) },
+      { id: 'shields', type: 'select', label: 'Shields', opts: [['auto', 'Auto'], ['up', 'Raise'], ['down', 'Lower']],
+        get: (c) => c.shields.manual == null ? 'auto' : c.shields.manual ? 'up' : 'down', set: (c, v) => c.setShields(v === 'auto' ? null : v === 'up'),
+        note: (c) => c.shields.up ? `up ${pct(c.shields.strength)}` : 'down' },
+    ] },
+    { title: 'Power', controls: [R.output, R.spare, ...POWER_GROUPS.map(breakerRow)] },
+  ] },
+  reactor: { title: 'Reactor control', sub: 'Main reactor', seat: false, groups: [
+    { title: 'Core', controls: [
+      R.output, R.heat,
+      { id: 'reactor', type: 'lever', label: 'Reactor setting', min: 0, max: 1, step: 0.05, fmt: pct, get: (c) => c.reactor.setting, set: (c, v) => c.setReactor(v) },
+      { id: 'scram', type: 'button', label: 'Scram', danger: true, confirm: true, run: (c) => c.scram() },
+    ] },
+    { title: 'Cooling', controls: [
+      { id: 'coolant', type: 'valve', label: 'Coolant valve', min: 0, max: 1, step: 0.05, fmt: pct, get: (c) => c.reactor.coolant, set: (c, v) => c.setCoolant(v) },
+      { id: 'ro_target', type: 'readout', label: 'Heat heading to', get: (c) => pct(Math.min(1.5, c.heatTarget())), warn: (c) => c.heatTarget() >= 1 },
+    ] },
+  ] },
+  power: { title: 'Power distribution', sub: 'EPS breakers', seat: false, groups: [
+    { title: 'Supply', controls: [R.output, R.spare, R.heat] },
+    { title: 'Breakers', controls: POWER_GROUPS.map(breakerRow) },
+  ] },
+  coolant: { title: 'Coolant loop', sub: 'Heat exchanger and pumps', seat: false, groups: [
+    { title: 'Loop', controls: [
+      R.heat,
+      { id: 'coolant', type: 'valve', label: 'Coolant valve', min: 0, max: 1, step: 0.05, fmt: pct, get: (c) => c.reactor.coolant, set: (c, v) => c.setCoolant(v) },
+      { id: 'ro_target', type: 'readout', label: 'Heat heading to', get: (c) => pct(Math.min(1.5, c.heatTarget())), warn: (c) => c.heatTarget() >= 1 },
+    ] },
+  ] },
+};
+export const ALL_CONTROLS = () => Object.entries(PANELS).flatMap(([pid, p]) => p.groups.flatMap(g => g.controls.map(c => ({ pid, ...c }))));
+
+// which panel a station opens: by prop kind, and for a plain console by the room it stands in
+const BY_KIND = { helm: 'helm', navstation: 'helm', opsstation: 'ops', reactorstation: 'reactor', warpcore: 'reactor', plottable: 'power', heatexch: 'coolant', pumpskid: 'coolant' };
+const CONSOLE_IN = { bridge: 'ops', engineering: 'power', plant: 'coolant' };
+export function stationFor(kind, room) { return BY_KIND[kind] || (kind === 'console' ? CONSOLE_IN[room] || null : null); }
+
+const find = (pid, id) => PANELS[pid]?.groups.flatMap(g => g.controls).find(c => c.id === id) || null;
+export function controlValue(core, pid, id) { const c = find(pid, id); return c?.get ? c.get(core) : null; }
+// set a control: lever / valve -> number (snapped, clamped), toggle -> bool (or 'flip'), select -> option key, button -> press. Returns { ok, value, why }
+export function setControl(core, pid, id, v) {
+  const c = find(pid, id); if (!c || !core) return { ok: false, why: 'no such control' };
+  if (core.state?.status?.('computer') === 'offline' && (pid === 'helm' || pid === 'ops')) return { ok: false, why: 'The console is dark. Computer Core offline.' };
+  switch (c.type) {
+    case 'button': c.run(core); return { ok: true };
+    case 'toggle': { const to = v === 'flip' ? !c.get(core) : !!v; c.set(core, to); return { ok: true, value: c.get(core) }; }
+    case 'select': if (!c.opts.some(o => o[0] === v)) return { ok: false, why: 'no such setting' }; c.set(core, v); return { ok: true, value: c.get(core) };
+    case 'lever': case 'valve': {
+      let x = +v; if (!Number.isFinite(x)) return { ok: false, why: 'not a number' };
+      x = Math.max(c.min, Math.min(c.max, Math.round((x - c.min) / c.step) * c.step + c.min)); c.set(core, x); return { ok: true, value: c.get(core) };
+    }
+    default: return { ok: false, why: 'read-only' };
+  }
+}
+// the panel as plain rows (what PanelUI draws; tests read it too)
+export function panelModel(core, pid) {
+  const p = PANELS[pid]; if (!p) return null;
+  return { id: pid, title: p.title, sub: p.sub, seat: p.seat, groups: p.groups.map(g => ({ title: g.title, controls: g.controls.map(c => {
+    const v = c.get ? c.get(core) : null;
+    return { id: c.id, type: c.type, label: c.label, value: v, text: c.type === 'toggle' ? (v ? c.on : c.off) : c.type === 'select' ? c.opts.find(o => o[0] === v)?.[1] : c.fmt ? c.fmt(v) : c.type === 'readout' ? v : `${Math.round(v)}${c.unit || ''}`,
+      min: c.min, max: c.max, step: c.step, opts: c.opts, danger: !!c.danger, confirm: !!c.confirm, note: c.note?.(core) || '', warn: !!c.warn?.(core), bar: c.bar?.(core) };
+  }) })) };
+}
+
+// ---------------------------------------------------------------- the panel on screen
+const CSS = `
+#sn-panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);min-width:min(720px,94vw);max-width:96vw;max-height:88vh;overflow:auto;z-index:60;display:none;
+  font:14px/1.3 'Antonio','Arial Narrow',sans-serif;color:#f3d9a9;background:rgba(6,8,14,.93);border:2px solid #f7a541;border-radius:22px 6px 22px 6px;padding:14px 18px 16px;box-shadow:0 0 40px #0009}
+#sn-panel.show{display:block}
+#sn-panel h2{margin:0 0 2px;font-size:22px;letter-spacing:.06em;color:#f7a541;text-transform:uppercase}
+#sn-panel .sub{color:#9aa7c7;font-size:12px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.1em}
+#sn-panel .grp{display:inline-block;vertical-align:top;margin:0 14px 10px 0;min-width:300px}
+#sn-panel .grp h3{margin:0 0 6px;font-size:13px;color:#0b0b10;background:#9aa7ff;border-radius:10px 2px 2px 10px;padding:2px 10px;text-transform:uppercase;letter-spacing:.08em}
+#sn-panel .row{display:flex;align-items:center;gap:8px;margin:5px 0}
+#sn-panel .lab{flex:0 0 120px;color:#c9b48d;font-size:13px}
+#sn-panel .val{min-width:74px;text-align:right;font-variant-numeric:tabular-nums}
+#sn-panel .note{color:#8a93ad;font-size:12px;min-width:70px}
+#sn-panel .warn .val,#sn-panel .warn .note{color:#ff6a4d}
+#sn-panel button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:5px 12px;background:#f7a541;color:#111;text-transform:uppercase;letter-spacing:.05em}
+#sn-panel button:hover,#sn-panel button:focus-visible{background:#ffd08a;outline:none}
+#sn-panel button.danger{background:#d64a3a;color:#fff}
+#sn-panel button.on{background:#7fd37a}
+#sn-panel button.off{background:#555b6e;color:#ddd}
+#sn-panel .seg button{border-radius:3px;margin-right:2px;background:#454b60;color:#ddd}
+#sn-panel .seg button.sel{background:#f7a541;color:#111}
+#sn-panel input[type=range]{flex:1;accent-color:#f7a541;min-width:120px}
+#sn-panel .bar{flex:1;height:8px;background:#232838;border-radius:4px;overflow:hidden}
+#sn-panel .bar i{display:block;height:100%;background:#9aa7ff}
+#sn-panel .warn .bar i{background:#ff6a4d}
+#sn-panel .valve{width:46px;height:46px;border-radius:50%;border:3px solid #f7a541;position:relative;cursor:grab;flex:0 0 46px;background:radial-gradient(#2a2f40,#11131b)}
+#sn-panel .valve i{position:absolute;left:50%;top:4px;width:3px;height:19px;margin-left:-1.5px;background:#ffd08a;transform-origin:50% 19px;border-radius:2px}
+#sn-panel .foot{margin-top:8px;color:#7d86a0;font-size:12px}
+#sn-panel .x{position:absolute;right:14px;top:12px}
+`;
+export class PanelUI {
+  // o: { getCore, onChange(pid, id, result), onClose(), ui (js/ui-mode.js router), say(msg, cls) }
+  constructor(o = {}) {
+    this.o = o; this.pid = null; this.el = null; this.armed = null;
+    if (typeof document === 'undefined') return;
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    this.el = document.createElement('div'); this.el.id = 'sn-panel'; this.el.className = 'ui-layer'; document.body.appendChild(this.el);
+    this.el.addEventListener('click', (e) => this.click(e));
+    this.el.addEventListener('input', (e) => { const t = e.target; if (t.dataset?.ctl) this.apply(t.dataset.ctl, +t.value); });
+    this.el.addEventListener('wheel', (e) => { const t = e.target.closest?.('[data-turn]'); if (!t) return; e.preventDefault(); this.nudge(t.dataset.turn, e.deltaY < 0 ? 1 : -1); }, { passive: false });
+    this.el.addEventListener('pointerdown', (e) => { const t = e.target.closest?.('[data-turn]'); if (!t) return; t.setPointerCapture?.(e.pointerId); this.drag = { id: t.dataset.turn, y: e.clientY, v: controlValue(this.core, this.pid, t.dataset.turn) }; });
+    this.el.addEventListener('pointermove', (e) => { if (!this.drag) return; const c = find(this.pid, this.drag.id); this.apply(this.drag.id, this.drag.v + (this.drag.y - e.clientY) / 160 * (c.max - c.min)); });
+    this.el.addEventListener('pointerup', () => { this.drag = null; });
+  }
+  get core() { return this.o.getCore?.(); }
+  get open() { return !!this.pid; }
+  show(pid) {
+    if (!PANELS[pid] || !this.el) return false; this.pid = pid; this.armed = null; this.built = null; this.render(true); this.el.classList.add('show');
+    this.o.ui?.open('panel', { live: true, close: () => this.hide(true), key: (e) => this.key(e) }); return true;
+  }
+  hide(fromUI = false) { if (!this.pid) return; const was = this.pid; this.pid = null; this.el?.classList.remove('show'); if (!fromUI) this.o.ui?.closed('panel'); this.o.onClose?.(was); }
+  key(e) { if (e.code === 'KeyE' && !e.repeat) { this.hide(); return true; } return true; }   // E stands up again; every other key stays with the panel
+  nudge(id, dir) { const c = find(this.pid, id); if (c) this.apply(id, controlValue(this.core, this.pid, id) + dir * c.step); }
+  click(e) {
+    const b = e.target.closest?.('button'); if (!b) return;
+    if (b.dataset.close != null) { this.hide(); return; }
+    const id = b.dataset.btn || b.dataset.tog || b.dataset.sel; if (!id) return;
+    if (b.dataset.btn) { const c = find(this.pid, id); if (c?.confirm && this.armed !== id) { this.armed = id; this.render(); return; } this.armed = null; this.apply(id, true); }
+    else if (b.dataset.tog) this.apply(id, 'flip');
+    else this.apply(id, b.dataset.v);
+  }
+  apply(id, v) { const r = setControl(this.core, this.pid, id, v); if (!r.ok && r.why) this.o.say?.(r.why, 'warn'); this.o.onChange?.(this.pid, id, r); this.render(); return r; }
+  // live: the structure is built once, values refresh in place (so a drag on a lever is never interrupted)
+  render(full = false) {
+    if (!this.el || !this.pid) return; const m = panelModel(this.core, this.pid); if (!m) return;
+    if (full || !this.built) {
+      const esc = (s) => String(s ?? '').replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+      const row = (c) => {
+        let mid = '';
+        if (c.type === 'readout') mid = c.bar != null ? `<span class="bar"><i></i></span>` : '<span style="flex:1"></span>';
+        else if (c.type === 'button') mid = `<button data-btn="${c.id}" class="${c.danger ? 'danger' : ''}">${esc(c.label)}</button><span style="flex:1"></span>`;
+        else if (c.type === 'toggle') mid = `<button data-tog="${c.id}"></button><span style="flex:1"></span>`;
+        else if (c.type === 'select') mid = `<span class="seg">${c.opts.map(([k, l]) => `<button data-sel="${c.id}" data-v="${k}">${esc(l)}</button>`).join('')}</span><span style="flex:1"></span>`;
+        else if (c.type === 'lever') mid = `<input type="range" data-ctl="${c.id}" min="${c.min}" max="${c.max}" step="${c.step}" aria-label="${esc(c.label)}">`;
+        else if (c.type === 'valve') mid = `<span class="valve" data-turn="${c.id}" title="Drag up or down, or scroll"><i></i></span><span style="flex:1"></span>`;
+        return `<div class="row" data-row="${c.id}"><span class="lab">${c.type === 'button' ? '' : esc(c.label)}</span>${mid}<span class="val"></span><span class="note"></span></div>`;
+      };
+      this.el.innerHTML = `<button class="x" data-close>Stand up [E]</button><h2>${esc(m.title)}</h2><div class="sub">${esc(m.sub)}</div>` +
+        m.groups.map(g => `<div class="grp"><h3>${esc(g.title)}</h3>${g.controls.map(row).join('')}</div>`).join('') +
+        `<div class="foot">Click a control · drag or scroll a valve · E or Esc to step away</div>`;
+      this.built = this.pid;
+    }
+    for (const g of m.groups) for (const c of g.controls) {
+      const r = this.el.querySelector(`[data-row="${c.id}"]`); if (!r) continue;
+      r.classList.toggle('warn', c.warn);
+      const val = r.querySelector('.val'); if (val) val.textContent = c.type === 'button' ? '' : c.type === 'select' || c.type === 'toggle' ? '' : c.text ?? '';
+      const nt = r.querySelector('.note'); if (nt) nt.textContent = c.note;
+      if (c.type === 'readout' && c.bar != null) r.querySelector('.bar i').style.width = `${Math.max(0, Math.min(100, c.bar * 100))}%`;
+      if (c.type === 'toggle') { const b = r.querySelector('button'); b.textContent = c.text; b.className = c.value ? 'on' : 'off'; }
+      if (c.type === 'select') for (const b of r.querySelectorAll('button')) b.classList.toggle('sel', b.dataset.v === c.value);
+      if (c.type === 'lever') { const i = r.querySelector('input'); if (document.activeElement !== i && !this.drag) i.value = c.value; }
+      if (c.type === 'valve') r.querySelector('.valve i').style.transform = `rotate(${(c.value - c.min) / (c.max - c.min) * 270 - 135}deg)`;
+      if (c.type === 'button') { const b = r.querySelector('button'); b.textContent = this.armed === c.id ? `${c.label}: click again` : c.label; }
+    }
+  }
+  // per frame (main.js tickWorld): redraw values ~8 times a second; a lift ride / death / end of watch closes the panel
+  frame(dt, phase) { if (!this.pid) return; if (phase !== 'play') { this.hide(); return; } this.t = (this.t || 0) + dt; if (this.t >= 0.12) { this.t = 0; this.render(); } }
+}

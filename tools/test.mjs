@@ -209,8 +209,44 @@ S('ship-core', null, async () => {   // flight, power, alert and shields (js/shi
     core.setAlert('red'); run(core, 1, null); ck(core.alert.level === 'red', 'a manual alert holds with no alert condition'); core.setAlert(null); run(core, 1, null); ck(core.alert.level === 'green', 'clearing it goes back to the conditions');
     core.setImpulse(0.5); run(core, 20); ck(Math.abs(core.flight.impulse - 0.5) < 1e-9, `impulse eases to half (${core.flight.impulse})`);
     const saved = JSON.parse(JSON.stringify(core)), again = new ShipCore({ shipState: core.state, mission: 'quiet_watch' }).load(saved); ck(JSON.stringify(again.toJSON()) === JSON.stringify(core.toJSON()), 'save round trip'); }
+  { const { core } = fresh('medical_relief'), ev = []; core.on(e => ev.push(e)); run(core, 300); ck(core.reactor.heat < 0.9 && core.flight.warp === 6, `warp 6 runs cool with the valve at 70 % (${core.reactor.heat.toFixed(2)})`);
+    core.setCoolant(0.1); run(core, 400); ck(ev.some(e => e.type === 'scram' && e.why === 'overheat') && core.reactor.setting <= 0.4, 'a nearly shut coolant valve overheats the core and trips it');
+    ck(core.flight.warp === 0, 'the trip drops warp'); core.setCoolant(1); core.setReactor(1); run(core, 300); ck(core.reactor.heat < 0.9, `cooling again (${core.reactor.heat.toFixed(2)})`);
+    core.scram(); ck(core.reactor.output === 0 && core.brown.has('life'), 'scram: no power at all');
+    const keep = core.persist(); keep.breakers.life = false; keep.breakers.hotel = false; const next = fresh('quiet_watch').core.loadPersist(JSON.parse(JSON.stringify(keep)));
+    ck(next.reactor.setting === 0 && next.breakers.life && !next.breakers.hotel, 'engineering settings carry to the next shift, but life support is closed again'); }
   ck(POWER_GROUPS.length === 6, 'six power groups');
   console.log(`ship core: ${bad.length} problems`); if (bad.length) fail('ship core: ' + bad.slice(0, 6).join('; '));
+});
+S('panels', null, async () => {   // station panels (js/panels.js): every control does what it says, and the save keeps the ship slot clean
+  const PN = await imp('js/panels.js'), { ShipCore, MAX_WARP } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { createSave, cleanShip } = await imp('js/save.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
+  const fresh = () => { const ss = new ShipState(SHIPSM.SAINT_JOHN, 5); for (const s of SYSTEMS) ss.repair(s.id); return new ShipCore({ shipState: ss, mission: 'quiet_watch' }); };
+  let n = 0;
+  for (const c of PN.ALL_CONTROLS()) {
+    const core = fresh(); n++;
+    if (c.type === 'readout') { ck(PN.setControl(core, c.pid, c.id, 1).ok === false, `${c.pid}.${c.id} readout takes no input`); ck(PN.controlValue(core, c.pid, c.id) != null, `${c.pid}.${c.id} reads`); continue; }
+    if (c.type === 'toggle') { const v0 = PN.controlValue(core, c.pid, c.id), r = PN.setControl(core, c.pid, c.id, 'flip'); ck(r.ok && r.value === !v0, `${c.pid}.${c.id} flips`); continue; }
+    if (c.type === 'select') { for (const [k] of c.opts) { const r = PN.setControl(core, c.pid, c.id, k); ck(r.ok && r.value === k, `${c.pid}.${c.id} -> ${k} (${r.value})`); } ck(!PN.setControl(core, c.pid, c.id, 'nope').ok, `${c.pid}.${c.id} refuses a bad key`); continue; }
+    if (c.type === 'lever' || c.type === 'valve') { for (const x of [c.min, c.max, (c.min + c.max) / 2]) { const r = PN.setControl(core, c.pid, c.id, x); ck(r.ok && r.value >= c.min - 1e-9 && r.value <= c.max + 1e-9, `${c.pid}.${c.id} = ${x} -> ${r.value}`); }
+      ck(PN.setControl(core, c.pid, c.id, c.max * 9 + 5).value <= c.max, `${c.pid}.${c.id} clamps`); continue; }
+    if (c.type === 'button') { ck(PN.setControl(core, c.pid, c.id, true).ok, `${c.pid}.${c.id} presses`); continue; }
+    bad.push(`${c.pid}.${c.id}: unknown type ${c.type}`);
+  }
+  { const c = fresh(); PN.setControl(c, 'helm', 'warp', 6); for (let i = 0; i < 100; i++) c.tick(0.1); ck(c.flight.warp > 1, 'helm warp lever engages warp'); PN.setControl(c, 'helm', 'allstop', true); for (let i = 0; i < 20; i++) c.tick(0.1); ck(c.flight.warp === 0, 'all stop drops warp');
+    PN.setControl(c, 'helm', 'turn_port', true); ck(c.helm.heading === 80, `port 10 from 090 is 080 (${c.helm.heading})`); PN.setControl(c, 'helm', 'warp', 0.6); ck(c.helm.warp === 0, 'warp under 1 is off');
+    PN.setControl(c, 'ops', 'brk_hotel', false); c.tick(0.1); ck(c.brown.has('hotel'), 'ops breaker opens a power group'); PN.setControl(c, 'ops', 'alert', 'red'); c.tick(0.1); ck(c.alert.level === 'red' && c.shields.up, 'ops red alert raises shields');
+    PN.setControl(c, 'reactor', 'coolant', 0.3); ck(Math.abs(PN.controlValue(c, 'coolant', 'coolant') - 0.3) < 1e-9, 'one coolant valve, seen from two panels');
+    c.state.damage('computer', 0.95); ck(!PN.setControl(c, 'helm', 'allstop', true).ok && PN.setControl(c, 'reactor', 'coolant', 0.5).ok, 'computer offline darkens bridge consoles, not hand valves'); }
+  ck(PN.stationFor('helm', 'bridge') === 'helm' && PN.stationFor('console', 'bridge') === 'ops' && PN.stationFor('console', 'engineering') === 'power' && PN.stationFor('heatexch', 'plant') === 'coolant' && PN.stationFor('console', 'mess') === null, 'stations map to panels');
+  { const m = PN.panelModel(fresh(), 'ops'); ck(m.groups.flatMap(g => g.controls).filter(c => c.type === 'toggle').length === 6, 'ops shows six breakers'); ck(m.groups[1].controls.some(c => c.note.includes('MW')), 'breakers show their draw'); }
+  // every station kind the Saint John's rooms put down opens a panel somewhere on the ship
+  { const decks = GEN.genShip(SHIPSM.SAINT_JOHN, 1), got = new Set(); for (const d of decks) for (const p of d.props) { const st = PN.stationFor(p.kind, d.room[p.ty]?.[p.tx]); if (st) got.add(st); }
+    for (const pid of Object.keys(PN.PANELS)) ck(got.has(pid), `the Saint John has a station for the ${pid} panel`); }
+  { const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) }, S = createSave(st), core = fresh();
+    core.setBreaker('hotel', false); core.setCoolant(0.35); ck(S.setShip({ core: core.persist() }), 'ship slot saves'); const S2 = createSave(st), back = S2.ship();
+    ck(back.core.breakers.hotel === false && back.core.reactor.coolant === 0.35, 'ship slot reloads ' + JSON.stringify(back)); ck(cleanShip({ core: { reactor: { setting: 'x<script>' }, breakers: { 'bad key!': 1 } } }).core.reactor.setting === undefined, 'junk is dropped');
+    ck(JSON.parse(S2.exportJSON()).ship?.core, 'export carries the ship slot'); S2.reset(); ck(S2.ship() === null, 'reset clears it'); }
+  console.log(`panels: ${n} controls, ${bad.length} problems`); if (bad.length) fail('panels: ' + bad.slice(0, 6).join('; '));
 });
 S('voices', null, async () => {   // crew voices / tags / lift lines over every ship x 3 seeds (js/voice.js + js/crew.js in node; personas from assets/data/personas.json)
 const V = await imp('js/voice.js'); V.setPersonas(JSON.parse(readFileSync(join(ROOT, 'assets/data/personas.json'), 'utf8')));

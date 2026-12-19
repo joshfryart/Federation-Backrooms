@@ -72,7 +72,10 @@ ship whose duties are done stays nominal for a long time.
 
 Systems Nominal boards USF Saint John, lead ship of the Saint John Class Research Vessel: about 155 m, 5 decks
 (Command, Habitat, Science, Services, Engineering) and a crew of about 48, with the same rooms on the same decks
-every run. Madness mode uses ten ships (named for Canadian provinces) in five hull classes, 7 to 9 decks each, with a
+every run. Its stations work: press E at the helm, operations, reactor control, an engineering console or the coolant
+loop and a control panel opens while the ship keeps running (course, impulse, warp, condition, shields, six power
+breakers, reactor setting, coolant valve, scram). The reactor setting, coolant valve and breakers stay as you left them
+for the next shift. Madness mode uses ten ships (named for Canadian provinces) in five hull classes, 7 to 9 decks each, with a
 bridge, engineering, sickbay, galley, cargo, arboretum and hundreds of fixtures. The crew follow schedules: they walk between stations,
 ride the tubelifts, eat, work and gather in groups.
 

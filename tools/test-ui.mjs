@@ -26,6 +26,8 @@ export async function uiTests(fail) {
   { const { s, UI } = mk(true); UI.open('board'); UI.escape(); await new Promise(r => setTimeout(r, 0));
     ck(UI.needClick && UI.mode === 'resume' && !UI.frozen, 'refused relock shows "Click to resume", not the pause screen');
     ck(UI.onLockChange(true, 'play') === 'locked' && !UI.needClick, 'any later lock clears the chip'); }
+  { const { s, UI } = mk(); UI.open('panel', { live: true }); ck(UI.frozen && !UI.paused && s.exits === 1, 'a live layer frees the cursor but does not pause the world');
+    UI.open('board'); ck(UI.paused, 'a normal layer over it pauses'); UI.escape(); ck(!UI.paused && UI.frozen, 'back to the live layer'); UI.escape(); ck(!UI.frozen && s.reqs === 1, 'closing it relocks'); }
   { const { s, UI } = mk(); UI.holdWheel({}); ck(UI.frozen && UI.mode === 'wheel' && s.exits === 0 && s.locked, 'held wheel keeps the lock (mouse deltas steer it) and freezes the world');
     ck(UI.onLockChange(false, 'play') === 'cancel-wheel' && !UI.wheel && UI.needClick, 'native Esc under a held wheel cancels it + click chip, no pause');
     s.locked = true; UI.needClick = false; UI.holdWheel({}); UI.pinWheel(); ck(UI.wheel.pinned && UI.has('wheel') && s.exits === 1, 'tap pins the wheel as a free-cursor layer');
@@ -97,6 +99,15 @@ export async function uiBrowser(page, fail) {
     tick(3); out.esc.runs = G.duty.t > t0;
     // talk menu (legacy list) is a layer: Esc pops one level, then closes; terminal too
     const near = g.sim.onDeck(G.shipDeck + 1)[0]; if (near) { g.talkMenu({ person: near.person }); out.talk = { open: g.hud2.menuOpen, layer: UI.has('menu') }; key('Escape'); out.talk.closed = !g.hud2.menuOpen && !UI.frozen && G.phase === 'play'; }
+    // a station panel (js/panels.js) is a LIVE layer: free cursor, keys go to it, but the world keeps running; E or Esc steps away
+    { const P = g.P, lp = { kind: 'helm', tx: Math.floor(P.x / 2.5), ty: Math.floor(P.z / 2.5) }, t1 = G.duty.t, C = g.shipCore; C.setImpulse(0.5);
+      out.panel = { sat: g.sitAt(lp, 'helm'), shown: document.getElementById('sn-panel')?.classList.contains('show'), frozen: UI.frozen, pause: G.menuPause, seat: !!G.seat };
+      const x0 = P.x, z0 = P.z; kd('KeyW'); tick(15); ku('KeyW'); out.panel.runs = G.duty.t > t1; out.panel.still = Math.hypot(P.x - x0, P.z - z0) < 0.05;
+      document.querySelector('#sn-panel [data-btn="allstop"]')?.click(); out.panel.stop = C.helm.impulse === 0;
+      const lv = document.querySelector('#sn-panel input[data-ctl="impulse"]'); if (lv) { lv.value = '0.25'; lv.dispatchEvent(new Event('input', { bubbles: true })); } out.panel.lever = Math.abs(C.helm.impulse - 0.25) < 1e-9;
+      key('Escape'); out.panel.closed = !document.getElementById('sn-panel').classList.contains('show') && !UI.frozen && !G.seat && G.phase === 'play';
+      g.sitAt(lp, 'reactor'); const tog = document.querySelector('#sn-panel [data-btn="scram"]'); tog?.click(); out.panel.armed = C.reactor.setting > 0; tog?.click(); out.panel.scram = C.reactor.setting === 0; C.setReactor(1);
+      key('KeyE'); out.panel.eClosed = !G.seat && !UI.frozen; }
     g.shipState.repair('computer'); g.terminalMenu(); key('Digit1'); out.term = { depth: g.hud2.menuStack.length }; key('Escape'); out.term.after1 = g.hud2.menuStack.length; key('Escape'); out.term.closed = !g.hud2.menuOpen && !UI.frozen;
     // radio cards: tap H, portraits, Esc
     key('KeyH'); out.radio = { open: g.commsHud.panel === 'radio', cards: document.querySelectorAll('#cm-radio .card').length, imgs: document.querySelectorAll('#cm-radio .card img').length }; key('Escape'); out.radio.closed = !g.commsHud.panel && !UI.frozen;
@@ -128,6 +139,9 @@ export async function uiBrowser(page, fail) {
   ck(r.board.pop === undefined || (r.board.pop && r.board.popEsc), 'block popover + Esc closes only the popover');
   ck(r.esc.closed && r.esc.phase === 'play' && !r.esc.frozen && !r.esc.pauseShown && r.esc.runs, 'Esc closes the layer without pausing ' + JSON.stringify(r.esc));
   ck(!r.talk || (r.talk.open && r.talk.layer && r.talk.closed), 'talk menu layer');
+  { const p = r.panel || {}; ck(p.sat && p.shown && p.frozen && !p.pause && p.seat, 'E at a station opens its live panel ' + JSON.stringify(p));
+    ck(p.runs && p.still, 'the world keeps running and you stay seated ' + JSON.stringify(p)); ck(p.stop && p.lever, 'panel buttons and levers move the ship ' + JSON.stringify(p));
+    ck(p.closed && p.eClosed, 'Esc / E step away from the panel ' + JSON.stringify(p)); ck(p.armed && p.scram, 'scram asks for a second click ' + JSON.stringify(p)); }
   ck(r.term.depth === 2 && r.term.after1 === 1 && r.term.closed, 'terminal: Esc pops one level at a time ' + JSON.stringify(r.term));
   ck(r.radio.open && r.radio.cards > 3 && r.radio.imgs === r.radio.cards && r.radio.closed, 'radio contact cards ' + JSON.stringify(r.radio));
   ck(r.wheel.open && r.wheel.frozen && r.wheel.sectors === 8 && r.wheel.ids === 'this,duty,order,radio,map,tools,carry,sys' && r.wheel.sel === 3 && r.wheel.pick === 'r.bridge' && r.wheel.closed && r.wheel.hailed, 'hold Q wheel: flick + release selects ' + JSON.stringify(r.wheel));

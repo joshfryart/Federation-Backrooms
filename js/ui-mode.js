@@ -16,7 +16,8 @@
 //   UI.holdWheel(w) / pinWheel() / endWheel()   the quick wheel: held = keeps the lock (mouse deltas steer it);
 //                          pinned = a layer like any other (free cursor, click an icon)
 //   UI.onLockChange(locked, phase) -> 'locked' | 'ignore' | 'cancel-wheel' | 'pause'   (decides what an unlock means)
-//   UI.frozen              true while any layer or wheel is open: the whole world pauses (G.menuPause)
+//   UI.frozen              true while any layer or wheel is open (free cursor, keys go to the layers)
+//   UI.paused              the same, except layers opened with { live: true }: then the world keeps running (G.menuPause)
 //   UI.mode                'play' | 'wheel' | 'menu' | 'resume'
 export function createUIMode(fx = {}) {
   const f = { isLocked: () => false, exitLock: () => { }, requestLock: () => null, onChange: () => { }, ...fx };
@@ -27,6 +28,7 @@ export function createUIMode(fx = {}) {
     wheel: null,          // { held, pinned, ... } owned by js/wheel.js; held wheels are not on the stack
     log: [],              // last few transitions (debug / tests)
     get frozen() { return this.stack.length > 0 || !!this.wheel; },
+    get paused() { return this.stack.some(l => !l.live) || !!this.wheel; },   // a 'live' layer (a station panel, js/panels.js) frees the cursor but the world keeps running
     get mode() { return this.wheel?.held ? 'wheel' : this.stack.length ? 'menu' : this.needClick ? 'resume' : 'play'; },
     top() { return this.stack[this.stack.length - 1] || null; },
     has(kind) { return this.stack.some(l => l.kind === kind); },
