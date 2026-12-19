@@ -51,6 +51,9 @@ export function cleanShip(sh) {
   const c = sh.core, out = { core: { reactor: {}, breakers: {} } };
   if (isObj(c.reactor)) for (const k of ['setting', 'coolant']) if (Number.isFinite(+c.reactor[k])) out.core.reactor[k] = num(c.reactor[k], 0, 0, 1);
   if (isObj(c.breakers)) for (const k of Object.keys(c.breakers).slice(0, 16)) if (/^[a-z]{1,16}$/.test(k)) out.core.breakers[k] = !!c.breakers[k];
+  if (isObj(c.fields)) { const f = out.core.fields = {}; if (Number.isFinite(+c.fields.sif)) f.sif = num(c.fields.sif, 0.7, 0, 1); if (Number.isFinite(+c.fields.gravity)) f.gravity = num(c.fields.gravity, 1, 0.3, 1); if (c.fields.dampers != null) f.dampers = !!c.fields.dampers; }
+  if (typeof c.scrubbers === 'string' && /^[a-z]{1,12}$/.test(c.scrubbers)) out.core.scrubbers = c.scrubbers;
+  if (Array.isArray(c.priority)) out.core.priority = c.priority.filter(k => typeof k === 'string' && /^[a-z]{1,16}$/.test(k)).slice(0, 16);
   return out;
 }
 function clean(d) {   // coerce whatever was parsed into a well-formed blob

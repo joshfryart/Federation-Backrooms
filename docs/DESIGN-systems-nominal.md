@@ -406,7 +406,13 @@ station -> Navigation; ops station -> Operations; comms station -> Communication
 the bridge's console -> Science (sensor mode passive / active / survey, internal and long-range scans); the bridge
 chair -> Command (condition, shields, viewscreen forward / aft / status / off, all stop). Setting the condition from
 the bridge raises or clears the real alert (js/alerts.js), so the klaxon, the PA, the lockdown and crew going to
-stations all follow; the deck lights go red at red alert. Windows and the viewscreen share the flight
+stations all follow; the deck lights go red at red alert. Engineering: field generator -> Field generators (SIF strength: under 60 % holds warp 5 at most, under 40 % no
+warp; inertial dampers: off, every change of speed jolts the deck; deck gravity 0.3 to 1 g), CO2 scrubber -> Life
+support (standby / normal / boost; the air's CO2 heads toward 400 ppm + 1200 / scrubbing rate: stale at 5000 ppm,
+unsafe at 15000), plot table -> Power distribution (breakers plus the feed order: move one group to the front),
+engineering console -> Damage control (faults, repair teams, send a team, damage report). The field generators are a
+seventh power group. Between shifts the fields, scrubbers and feed order carry over, but the next watch starts with the
+dampers on, the SIF at 40 % or more, gravity at 0.6 g or more and the scrubbers off standby. Windows and the viewscreen share the flight
 (SPACE_F in js/world.js): the sky turns with the heading, drifts with impulse and streaks at warp; reactor station and warp core -> Reactor control; engineering
 consoles and the plot table -> Power distribution; heat exchanger, pump skid and plant room consoles -> Coolant loop.
 Shutting the coolant valve at high load overheats the core, which trips back to 40 %, which can brown out the

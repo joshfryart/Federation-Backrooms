@@ -107,7 +107,11 @@ export async function uiBrowser(page, fail) {
       const lv = document.querySelector('#sn-panel input[data-ctl="impulse"]'); if (lv) { lv.value = '0.25'; lv.dispatchEvent(new Event('input', { bubbles: true })); } out.panel.lever = Math.abs(C.helm.impulse - 0.25) < 1e-9;
       key('Escape'); out.panel.closed = !document.getElementById('sn-panel').classList.contains('show') && !UI.frozen && !G.seat && G.phase === 'play';
       g.sitAt(lp, 'reactor'); const tog = document.querySelector('#sn-panel [data-btn="scram"]'); tog?.click(); out.panel.armed = C.reactor.setting > 0; tog?.click(); out.panel.scram = C.reactor.setting === 0; C.setReactor(1);
-      key('KeyE'); out.panel.eClosed = !G.seat && !UI.frozen; }
+      key('KeyE'); out.panel.eClosed = !G.seat && !UI.frozen;
+      // engineering: life support scrubbers, the field generators, damage control
+      g.sitAt(lp, 'life'); document.querySelector('#sn-panel [data-sel="scrubbers"][data-v="boost"]')?.click(); out.panel.boost = C.atmo.scrubbers === 'boost' && C.power.life.demand === 130; key('Escape');
+      g.sitAt(lp, 'fields'); document.querySelector('#sn-panel [data-tog="dampers"]')?.click(); out.panel.dampers = C.fields.dampers === false; document.querySelector('#sn-panel [data-tog="dampers"]')?.click(); key('Escape');
+      g.shipState.damage('eps', 0.5); g.sitAt(lp, 'damage'); tick(6); out.panel.faults = /EPS/.test(document.querySelector('#sn-panel [data-row="ro_faults"]')?.textContent || ''); g.shipState.repair('eps'); C.setScrubbers('normal'); key('Escape'); }
     g.shipState.repair('computer'); g.terminalMenu(); key('Digit1'); out.term = { depth: g.hud2.menuStack.length }; key('Escape'); out.term.after1 = g.hud2.menuStack.length; key('Escape'); out.term.closed = !g.hud2.menuOpen && !UI.frozen;
     // radio cards: tap H, portraits, Esc
     key('KeyH'); out.radio = { open: g.commsHud.panel === 'radio', cards: document.querySelectorAll('#cm-radio .card').length, imgs: document.querySelectorAll('#cm-radio .card img').length }; key('Escape'); out.radio.closed = !g.commsHud.panel && !UI.frozen;
@@ -141,7 +145,7 @@ export async function uiBrowser(page, fail) {
   ck(!r.talk || (r.talk.open && r.talk.layer && r.talk.closed), 'talk menu layer');
   { const p = r.panel || {}; ck(p.sat && p.shown && p.frozen && !p.pause && p.seat, 'E at a station opens its live panel ' + JSON.stringify(p));
     ck(p.runs && p.still, 'the world keeps running and you stay seated ' + JSON.stringify(p)); ck(p.stop && p.lever, 'panel buttons and levers move the ship ' + JSON.stringify(p));
-    ck(p.closed && p.eClosed, 'Esc / E step away from the panel ' + JSON.stringify(p)); ck(p.armed && p.scram, 'scram asks for a second click ' + JSON.stringify(p)); }
+    ck(p.closed && p.eClosed, 'Esc / E step away from the panel ' + JSON.stringify(p)); ck(p.boost && p.dampers && p.faults, 'engineering panels: scrubbers, dampers, damage control ' + JSON.stringify(p)); ck(p.armed && p.scram, 'scram asks for a second click ' + JSON.stringify(p)); }
   ck(r.term.depth === 2 && r.term.after1 === 1 && r.term.closed, 'terminal: Esc pops one level at a time ' + JSON.stringify(r.term));
   ck(r.radio.open && r.radio.cards > 3 && r.radio.imgs === r.radio.cards && r.radio.closed, 'radio contact cards ' + JSON.stringify(r.radio));
   ck(r.wheel.open && r.wheel.frozen && r.wheel.sectors === 8 && r.wheel.ids === 'this,duty,order,radio,map,tools,carry,sys' && r.wheel.sel === 3 && r.wheel.pick === 'r.bridge' && r.wheel.closed && r.wheel.hailed, 'hold Q wheel: flick + release selects ' + JSON.stringify(r.wheel));

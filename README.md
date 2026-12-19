@@ -75,7 +75,9 @@ Systems Nominal boards USF Saint John, lead ship of the Saint John Class Researc
 every run. Its stations work: press E at the helm, navigation, operations, communications, science, the command
 chair, reactor control, an engineering console or the coolant loop and a control panel opens while the ship keeps
 running (course, impulse, warp, condition, shields, sensors, viewscreen, ship-wide calls, six power breakers, reactor
-setting, coolant valve, scram). The stars in every window and on the viewscreen turn with the heading and streak at warp. The reactor setting, coolant valve and breakers stay as you left them
+setting, coolant valve, scram). Engineering adds the field generators (structural integrity field, inertial dampers,
+deck gravity), life support (CO2 scrubbers: the air goes stale when they fall behind), the EPS feed order and damage
+control (send a repair team, report to the bridge). The stars in every window and on the viewscreen turn with the heading and streak at warp. The reactor setting, coolant valve and breakers stay as you left them
 for the next shift. Madness mode uses ten ships (named for Canadian provinces) in five hull classes, 7 to 9 decks each, with a
 bridge, engineering, sickbay, galley, cargo, arboretum and hundreds of fixtures. The crew follow schedules: they walk between stations,
 ride the tubelifts, eat, work and gather in groups.
