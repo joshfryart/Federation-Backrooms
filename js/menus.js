@@ -57,7 +57,7 @@ export class Menus {
   sync() {
     const UI = this.UI, G = this.G;
     if (!UI.wheel && this.view.W) this.view.hide();
-    G.menuPause = UI.frozen || !!G.nav?.mapOpen;
+    G.menuPause = UI.paused || !!G.nav?.mapOpen;   // a live station panel (js/panels.js) keeps the world running
     this.chip(G.phase);
   }
 

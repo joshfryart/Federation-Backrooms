@@ -6,6 +6,7 @@
 //   save.best() / setBest(n)  best deck                                            save.recordRun(run)         stats + leaderboard, returns { rank, entry }
 //   save.board(mode)          top 10 for 'nominal' | 'madness'                     save.exportJSON() / importJSON(text) / reset()
 //   save.persistent           false when storage could not be written (private window / blocked)
+//   save.ship() / setShip(o)  Systems Nominal: the ship's engineering settings kept between shifts { core: ShipCore.persist() } (js/panels.js)
 // Storage layout: one canonical key `fb_save` (schema SAVE_VERSION). The old keys fb_cfg / fb_meta / fb_best are still MIRRORED on every write, because
 // other modules (js/lcars-buttons.js) read them directly; fb_pace / fb_voicemode / fb_navtour stay owned by their modules and are only
 // snapshotted into the export and restored on import. First load with no fb_save migrates the old keys. Local only: no network, no personal data.
@@ -44,8 +45,16 @@ export function better(mode, a, b) {
 }
 const sortBoard = (mode, list) => list.slice().sort((a, b) => better(mode, a, b)).slice(0, BOARD_SIZE);
 
+// the ship slot: only finite numbers 0..1 and booleans survive (reactor setting, coolant valve, breakers)
+export function cleanShip(sh) {
+  if (!isObj(sh) || !isObj(sh.core)) return null;
+  const c = sh.core, out = { core: { reactor: {}, breakers: {} } };
+  if (isObj(c.reactor)) for (const k of ['setting', 'coolant']) if (Number.isFinite(+c.reactor[k])) out.core.reactor[k] = num(c.reactor[k], 0, 0, 1);
+  if (isObj(c.breakers)) for (const k of Object.keys(c.breakers).slice(0, 16)) if (/^[a-z]{1,16}$/.test(k)) out.core.breakers[k] = !!c.breakers[k];
+  return out;
+}
 function clean(d) {   // coerce whatever was parsed into a well-formed blob
-  const o = { v: SAVE_VERSION, cfg: Object.assign({}, DEF_CFG, isObj(d?.cfg) ? d.cfg : {}), meta: Object.assign({}, DEF_META), best: num(d?.best, 0, 0, 999) | 0, board: { nominal: [], madness: [] }, runs: [], extra: {} };
+  const o = { v: SAVE_VERSION, ship: cleanShip(d?.ship), cfg: Object.assign({}, DEF_CFG, isObj(d?.cfg) ? d.cfg : {}), meta: Object.assign({}, DEF_META), best: num(d?.best, 0, 0, 999) | 0, board: { nominal: [], madness: [] }, runs: [], extra: {} };
   if (isObj(d?.meta)) for (const k of Object.keys(DEF_META)) o.meta[k] = num(d.meta[k], 0, 0, 1e9) | 0;
   if (o.cfg.learned !== undefined && !Array.isArray(o.cfg.learned) && !isObj(o.cfg.learned)) delete o.cfg.learned;
   for (const m of MODES) o.board[m] = sortBoard(m, (Array.isArray(d?.board?.[m]) ? d.board[m] : []).map(cleanRun).filter((r) => r && r.mode === m));
@@ -76,6 +85,8 @@ export function createSave(storage) {
     best: () => data.best, setBest(n) { data.best = Math.max(data.best, num(n, 0, 0, 999) | 0); flush(); return data.best; },
     board: (mode) => (data.board[mode] || []).map((r) => ({ ...r })),
     runs: () => data.runs.map((r) => ({ ...r })),
+    ship: () => data.ship ? JSON.parse(JSON.stringify(data.ship)) : null,
+    setShip(o) { data.ship = cleanShip(o); flush(); return !!data.ship; },
     // record one finished run: update career counters + best deck, append to history, insert into the board. rank = 1-based place on the board or 0 (missed the top 10)
     recordRun(run) {
       const r = cleanRun({ t: Date.now(), ...run }); if (!r) return { rank: 0, entry: null };
