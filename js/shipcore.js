@@ -7,18 +7,24 @@
 // back into the gameplay effects (effects(base)): a power group that gets less than it needs browns out, and the deck
 // feels it (dim lights, weak life support, slow scans).
 //
-// The station panels (js/panels.js) call the setters below: helm, ops, reactor and breaker controls.
+// The station panels (js/panels.js) call the setters below: helm, ops, reactor and breaker controls; in engineering
+// also the field generators (structural integrity field, inertial dampers, gravity plating), the life support scrubbers
+// (the air's CO2 rises when they fall behind) and the order the EPS grid feeds the power groups in.
 
 export const ALERT_LEVELS = ['green', 'yellow', 'red'];
 // power groups in priority order (1 = fed first). demand(core) is in megawatts; the reactor's output is shared out in this order.
 export const POWER_GROUPS = [
-  { id: 'life',     name: 'Life support',        demand: () => 80 },
+  { id: 'life',     name: 'Life support',        demand: (c) => SCRUB_MW[c.atmo?.scrubbers] ?? 80 },
   { id: 'computer', name: 'Computer core',       demand: () => 60 },
+  { id: 'fields',   name: 'Field generators',    demand: (c) => c.fields ? 10 + 30 * c.fields.sif + (c.fields.dampers ? 20 : 0) + 20 * c.fields.gravity : 70 },   // structural integrity, inertial dampers, gravity plating
   { id: 'sensors',  name: 'Sensors',             demand: (c) => SENSOR_MW[c.sensors.mode] ?? 90 },
   { id: 'shields',  name: 'Shields',             demand: (c) => c.shields.up ? 260 : 20 },
   { id: 'engines',  name: 'Engines',             demand: (c) => c.flight.warp > 0 || c.helm.warp > 0 ? 320 + 70 * Math.max(c.flight.warp, c.helm.warp) : 40 + 160 * Math.max(c.flight.impulse, c.helm.impulse) },
   { id: 'hotel',    name: 'Lights and services', demand: () => 120 },   // lighting, replicators, galley, holo-playroom
 ];
+export const SCRUBBER_MODES = ['standby', 'normal', 'boost'];
+const SCRUB_MW = { standby: 30, normal: 80, boost: 130 }, SCRUB_RATE = { standby: 0.25, normal: 1, boost: 1.8 };
+export const CREW_CO2 = 1200;   // ppm above outside air that the crew's breathing holds the air at with the scrubbers at normal
 export const SENSOR_MODES = ['passive', 'active', 'survey'];
 const SENSOR_MW = { passive: 40, active: 90, survey: 130 };
 export const VIEWSCREEN_MODES = ['forward', 'aft', 'status', 'off'];
@@ -57,6 +63,9 @@ export class ShipCore {
     this.shields = { up: false, manual: null, strength: 1 };                                     // strength 0..1 (charge of the emitters)
     this.sensors = { mode: mission === 'survey' ? 'survey' : 'active' };                         // science station: passive (quiet, short range) / active / survey (deep scans, most power)
     this.viewscreen = 'forward';                                                                 // command chair: forward / aft / status / off
+    this.fields = { sif: 0.7, dampers: true, gravity: 1 };                                    // field generators: SIF strength 0..1, dampers on, gravity plating 0.3..1 g
+    this.atmo = { scrubbers: 'normal', co2: 400 + CREW_CO2 };                                    // life support: scrubber mode, air CO2 in ppm
+    this.priority = POWER_GROUPS.map(g => g.id);                                                 // the order the EPS grid feeds the groups in (engineering can move one to the front)
     this.brown = new Set();                                                                      // groups browned out (got < 60 % of demand)
     this.flight.kms = this.speedOf(this.flight);
     this.distribute();
@@ -76,6 +85,12 @@ export class ShipCore {
   setReactor(setting) { this.reactor.setting = clamp(+setting, 0, 1); if (this.reactor.setting > 0) this.reactor.scram = false; this.distribute(); return this.reactor; }
   setCoolant(open) { this.reactor.coolant = clamp(+open, 0, 1); return this.reactor; }
   scram() { this.reactor.setting = 0; this.reactor.scram = true; this.emit({ type: 'scram', why: 'manual' }); this.distribute(); return this.reactor; }
+  setSif(v) { this.fields.sif = clamp(Math.round((+v || 0) * 20) / 20, 0, 1); this.distribute(); return this.fields; }
+  setDampers(on) { const was = this.fields.dampers; this.fields.dampers = !!on; if (was !== !!on) this.emit({ type: 'dampers', on: !!on }); this.distribute(); return this.fields; }
+  setGravity(g) { this.fields.gravity = clamp(Math.round((+g || 0) * 20) / 20, 0.3, 1); this.distribute(); return this.fields; }
+  setScrubbers(mode) { if (!SCRUBBER_MODES.includes(mode)) return false; this.atmo.scrubbers = mode; this.distribute(); return true; }
+  // put one group at the front of the EPS feed order (the rest keep their order); 'reset' puts the standard order back
+  setPriority(id) { if (id === 'reset') { this.priority = POWER_GROUPS.map(g => g.id); this.distribute(); return true; } if (!this.priority.includes(id)) return false; this.priority = [id, ...this.priority.filter(x => x !== id)]; this.distribute(); return true; }
   setBreaker(group, closed) { if (!(group in this.breakers)) return false; const was = this.breakers[group]; this.breakers[group] = !!closed; if (was !== !!closed) { this.emit({ type: 'breaker', group, closed: !!closed }); this.distribute(); } return true; }
   setAlert(level) { this.alert.manual = level && ALERT_LEVELS.includes(level) ? level : null; this.updateAlert(this.alertFromConditions); }
   setShields(up) { this.shields.manual = up == null ? null : !!up; this.updateShields(); }
@@ -90,7 +105,7 @@ export class ShipCore {
   distribute() {
     let left = this.reactor.output = this.output(); const was = new Set(this.brown);
     this.brown.clear();
-    for (const g of POWER_GROUPS) {
+    for (const g of this.priority.map(id => POWER_GROUPS.find(x => x.id === id))) {
       const demand = this.breakers[g.id] ? g.demand(this) : 0, got = Math.min(demand, Math.max(0, left)); left -= got;
       const sat = this.breakers[g.id] ? (demand > 0 ? got / demand : 1) : 0; this.power[g.id] = { demand, got, sat };
       if (sat < 0.6) this.brown.add(g.id);
@@ -100,11 +115,19 @@ export class ShipCore {
     for (const id of was) if (!this.brown.has(id)) this.emit({ type: 'powered', group: id, name: POWER_GROUPS.find(g => g.id === id).name });
   }
   sat(id) { return this.power[id]?.sat ?? 1; }
+  // what the field generators actually hold: the set strength, cut by a power shortfall (and damage to the plating / dampers)
+  sif() { const s = this.sat('fields'); return this.fields.sif * (s >= 0.6 ? 1 : s); }
+  dampersOn() { return this.fields.dampers && this.sat('fields') >= 0.6 && this.lvl('dampers') < 2; }
+  gravityNow() { return this.sat('fields') >= 0.6 ? this.fields.gravity : Math.min(this.fields.gravity, 0.5); }
   // the highest warp the engines and the helm can hold right now
-  warpCap() {
-    if (this.lvl('helm') === 2 || this.lvl('reactor') === 2) return 0;
-    const e = this.sat('engines'); if (e < 0.6) return 0;
-    return Math.min(MAX_WARP, MAX_WARP * e * (this.lvl('helm') ? 0.75 : 1));
+  warpCap() { return this.warpLimit().cap; }
+  warpLimit() {
+    if (this.lvl('helm') === 2) return { cap: 0, why: 'helm offline' };
+    if (this.lvl('reactor') === 2) return { cap: 0, why: 'reactor offline' };
+    const e = this.sat('engines'); if (e < 0.6) return { cap: 0, why: 'not enough power to the engines' };
+    const sif = this.sif(); if (sif < 0.4) return { cap: 0, why: 'structural integrity field too weak for warp' };
+    const cap = Math.min(MAX_WARP, MAX_WARP * e * (this.lvl('helm') ? 0.75 : 1), sif < 0.6 ? 5 : MAX_WARP);
+    return { cap, why: sif < 0.6 && cap === 5 ? 'structural integrity field holds warp 5 at most' : null };
   }
   impulseCap() { return this.lvl('helm') === 2 ? 0.25 : clamp(this.sat('engines'), 0.25, 1); }
 
@@ -130,11 +153,14 @@ export class ShipCore {
     const turn = (f.warp > 0 ? 2 : 6) * (this.lvl('helm') ? 0.5 : 1) * dt;
     f.heading = turnToward(f.heading, h.heading, turn); f.pitch = approach(f.pitch, h.pitch, turn);
     // warp: engage, change and drop toward what the engines can hold; impulse eases up and down
-    const cap = this.warpCap(), want = Math.min(h.warp, cap);
-    if (h.warp > 0 && want < 1) { if (f.warp > 0) this.emit({ type: 'warp', state: 'dropped', why: this.lvl('helm') === 2 ? 'helm offline' : 'not enough power to the engines' }); f.warp = 0; }
-    else if (want >= 1) { if (f.warp === 0) { f.warp = 1; f.impulse = 0; this.emit({ type: 'warp', state: 'engaged', warp: want }); } f.warp = approach(f.warp, want, 0.8 * dt); }
-    else if (f.warp > 0) { f.warp = 0; this.emit({ type: 'warp', state: 'dropped', why: 'ordered' }); }
+    const lim = this.warpLimit(), cap = lim.cap, want = Math.min(h.warp, cap), damp = this.dampersOn(), imp0 = f.impulse;
+    if (h.warp > 0 && want < 1) { if (f.warp > 0) { this.emit({ type: 'warp', state: 'dropped', why: lim.why || 'not enough power to the engines' }); if (!damp) this.emit({ type: 'jolt', k: 1, why: 'warp' }); } f.warp = 0; }
+    else if (want >= 1) { if (f.warp === 0) { f.warp = 1; f.impulse = 0; this.emit({ type: 'warp', state: 'engaged', warp: want }); if (!damp) this.emit({ type: 'jolt', k: 1, why: 'warp' }); } f.warp = approach(f.warp, want, 0.8 * dt); }
+    else if (f.warp > 0) { f.warp = 0; this.emit({ type: 'warp', state: 'dropped', why: 'ordered' }); if (!damp) this.emit({ type: 'jolt', k: 1, why: 'warp' }); }
     if (f.warp === 0) f.impulse = approach(f.impulse, Math.min(h.impulse, this.impulseCap()), 0.08 * dt);
+    // with the inertial dampers down every change of speed reaches the deck: a jolt for each 10 % of impulse
+    this._dv = damp ? 0 : (this._dv || 0) + Math.abs(f.impulse - imp0); if (this._dv >= 0.1) { this._dv = 0; this.emit({ type: 'jolt', k: 0.5, why: 'impulse' }); }
+    this.tickAir(dt);
     f.kms = this.speedOf(f);
     this.tickHeat(dt);
     const sh = this.shields; sh.strength = clamp(sh.strength + (sh.up ? (this.sat('shields') - 0.5) * 0.05 : 0.02) * dt, 0, 1);
@@ -149,6 +175,16 @@ export class ShipCore {
     else if (r.heat < 0.8) this._hot = false;
   }
 
+  // life support: the crew breathe out CO2, the scrubbers take it out. Slow scrubbers, a power shortfall or a damaged
+  // life support system let it build up; boost clears it faster (and draws more power).
+  co2Target() { const a = this.atmo, rate = SCRUB_RATE[a.scrubbers] * this.sat('life') * [1, 0.6, 0.2][this.lvl('life')]; return 400 + CREW_CO2 / Math.max(0.04, rate); }
+  tickAir(dt) {
+    const a = this.atmo, want = this.co2Target(), was = a.co2; a.co2 = approach(a.co2, want, (want > a.co2 ? 25 : 60) * dt);
+    for (const [lim, lv] of [[5000, 'stale'], [15000, 'danger']]) if (was < lim && a.co2 >= lim) this.emit({ type: 'air', level: lv, co2: Math.round(a.co2) });
+    if (was >= 5000 && a.co2 < 5000) this.emit({ type: 'air', level: 'clear', co2: Math.round(a.co2) });
+  }
+  o2() { return Math.max(14, 21 - (this.atmo.co2 - 400) / 2500); }   // per cent: the scrubbers' CO2 comes out of the oxygen
+
   // ---- what it does to the deck (adds to ShipState.effects()) ----
   effects(base) {
     const e = { ...base }, s = (id) => this.sat(id);
@@ -158,6 +194,11 @@ export class ShipCore {
     if (s('sensors') < 0.6) e.scanMul = Math.min(e.scanMul ?? 1, 0.5);
     else if (this.sensors.mode === 'passive') e.scanMul = Math.min(e.scanMul ?? 1, 0.75);   // passive sensors: quieter, coarser scans
     if (s('computer') < 0.6) { e.mapItems = false; if (s('computer') < 0.2) e.mapOff = true; }
+    const co2 = this.atmo.co2;   // stale air: tired; bad air: you slowly suffocate
+    if (co2 >= 5000) e.staminaRegen = Math.min(e.staminaRegen ?? 1, co2 >= 15000 ? 0.3 : 0.55);
+    if (co2 >= 15000) e.suffocate = Math.max(e.suffocate || 0, 0.35);
+    e.gravity = Math.min(e.gravity ?? 1, this.gravityNow());
+    if (!this.dampersOn()) { e.lurchMul = Math.max(e.lurchMul ?? 1, 2.4); e.knockMul = Math.max(e.knockMul ?? 1, 2.1); e.lurchHurts = true; }
     e.power = Math.min(e.power ?? 1, this.reactor.output / REACTOR_MW);
     return e;
   }
@@ -166,16 +207,24 @@ export class ShipCore {
   summary() {
     const f = this.flight, speed = f.warp > 0 ? `warp ${f.warp.toFixed(1)}` : f.impulse > 0 ? `${Math.round(f.impulse * 100)} % impulse` : 'all stop';
     return { heading: Math.round(f.heading), pitch: Math.round(f.pitch), speed, kms: Math.round(f.kms), alert: this.alert.level, shields: this.shields.up ? `up ${Math.round(this.shields.strength * 100)} %` : 'down',
-      reactor: Math.round(this.reactor.output), heat: Math.round(this.reactor.heat * 100), spare: Math.round(this.power.spare || 0), brownouts: [...this.brown] };
+      reactor: Math.round(this.reactor.output), heat: Math.round(this.reactor.heat * 100), sif: Math.round(this.sif() * 100), co2: Math.round(this.atmo.co2), spare: Math.round(this.power.spare || 0), brownouts: [...this.brown] };
   }
-  toJSON() { return { mission: this.mission, sensors: { ...this.sensors }, viewscreen: this.viewscreen, helm: { ...this.helm }, flight: { ...this.flight }, reactor: { setting: this.reactor.setting, coolant: this.reactor.coolant, heat: this.reactor.heat }, breakers: { ...this.breakers }, alert: { manual: this.alert.manual }, shields: { manual: this.shields.manual, strength: this.shields.strength } }; }
+  toJSON() { return { mission: this.mission, sensors: { ...this.sensors }, viewscreen: this.viewscreen, helm: { ...this.helm }, flight: { ...this.flight }, reactor: { setting: this.reactor.setting, coolant: this.reactor.coolant, heat: this.reactor.heat }, breakers: { ...this.breakers }, fields: { ...this.fields }, atmo: { ...this.atmo }, priority: [...this.priority], alert: { manual: this.alert.manual }, shields: { manual: this.shields.manual, strength: this.shields.strength } }; }
   // what stays set between shifts (the engineering side; the helm and alert are set fresh by each mission)
-  persist() { return { reactor: { setting: this.reactor.setting, coolant: this.reactor.coolant }, breakers: { ...this.breakers } }; }
+  persist() { return { reactor: { setting: this.reactor.setting, coolant: this.reactor.coolant }, breakers: { ...this.breakers }, fields: { ...this.fields }, scrubbers: this.atmo.scrubbers, priority: [...this.priority] }; }
+  loadEng(o) {   // the engineering settings shared by load() and loadPersist()
+    if (o.fields) { const f = o.fields; if (Number.isFinite(+f.sif)) this.fields.sif = clamp(+f.sif, 0, 1); if (f.dampers != null) this.fields.dampers = !!f.dampers; if (Number.isFinite(+f.gravity)) this.fields.gravity = clamp(+f.gravity, 0.3, 1); }
+    const sc = o.scrubbers ?? o.atmo?.scrubbers; if (SCRUBBER_MODES.includes(sc)) this.atmo.scrubbers = sc;
+    if (Array.isArray(o.priority)) { const ids = POWER_GROUPS.map(g => g.id), p = o.priority.filter((id, i, a) => ids.includes(id) && a.indexOf(id) === i); this.priority = [...p, ...ids.filter(id => !p.includes(id))]; }
+  }
   loadPersist(o) {
     if (!o) return this;
     if (o.reactor) { if (Number.isFinite(+o.reactor.setting)) this.reactor.setting = clamp(+o.reactor.setting, 0, 1); if (Number.isFinite(+o.reactor.coolant)) this.reactor.coolant = clamp(+o.reactor.coolant, 0, 1); }
     for (const k in o.breakers || {}) if (k in this.breakers) this.breakers[k] = !!o.breakers[k];
+    this.loadEng(o);
     this.breakers.life = true;   // the night watch never leaves life support off
+    if (this.atmo.scrubbers === 'standby') this.atmo.scrubbers = 'normal';   // nor the scrubbers on standby
+    this.fields.sif = Math.max(this.fields.sif, 0.4); this.fields.dampers = true; this.fields.gravity = Math.max(this.fields.gravity, 0.6);
     this.reactor.heat = Math.min(this.reactor.heat, 0.8); this.distribute(); return this;
   }
   load(o) {
@@ -183,6 +232,7 @@ export class ShipCore {
     if (o.sensors && SENSOR_MODES.includes(o.sensors.mode)) this.sensors.mode = o.sensors.mode; if (VIEWSCREEN_MODES.includes(o.viewscreen)) this.viewscreen = o.viewscreen;
     Object.assign(this.helm, o.helm || {}); Object.assign(this.flight, o.flight || {}); if (o.reactor) { this.reactor.setting = clamp(+o.reactor.setting, 0, 1); if (o.reactor.coolant != null) this.reactor.coolant = clamp(+o.reactor.coolant, 0, 1); if (o.reactor.heat != null) this.reactor.heat = clamp(+o.reactor.heat, 0, 1.2); }
     for (const k in o.breakers || {}) if (k in this.breakers) this.breakers[k] = !!o.breakers[k];
+    this.loadEng(o); if (Number.isFinite(+o.atmo?.co2)) this.atmo.co2 = clamp(+o.atmo.co2, 400, 40000);
     if (o.alert) this.alert.manual = o.alert.manual ?? null; if (o.shields) { this.shields.manual = o.shields.manual ?? null; this.shields.strength = clamp(+o.shields.strength || 0, 0, 1); }
     this.distribute(); return this;
   }

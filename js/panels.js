@@ -11,7 +11,7 @@
 //     running: crew walk, the ship flies), and hands clicks / drags / wheel turns to setControl.
 // The ship's engineering settings (reactor, coolant valve, breakers) are kept between shifts by js/save.js (main.js
 // calls core.persist() after a change and core.loadPersist() when a shift starts).
-import { POWER_GROUPS, ALERT_LEVELS, MAX_WARP, REACTOR_MW, SENSOR_MODES, VIEWSCREEN_MODES } from './shipcore.js';
+import { POWER_GROUPS, ALERT_LEVELS, MAX_WARP, REACTOR_MW, SENSOR_MODES, VIEWSCREEN_MODES, SCRUBBER_MODES } from './shipcore.js';
 
 const pct = (x) => `${Math.round(x * 100)} %`;
 const breakerRow = (g) => ({ id: 'brk_' + g.id, type: 'toggle', label: g.name, on: 'Closed', off: 'Open',
@@ -116,6 +116,46 @@ export const PANELS = {
   power: { title: 'Power distribution', sub: 'EPS breakers', seat: false, groups: [
     { title: 'Supply', controls: [R.output, R.spare, R.heat] },
     { title: 'Breakers', controls: POWER_GROUPS.map(breakerRow) },
+    { title: 'Feed order', controls: [
+      { id: 'priority', type: 'select', label: 'Feed first', opts: POWER_GROUPS.map(g => [g.id, g.name]), get: (c) => c.priority[0], set: (c, v) => c.setPriority(v) },
+      { id: 'priority_reset', type: 'button', label: 'Standard order', run: (c) => c.setPriority('reset') },
+      { id: 'ro_order', type: 'readout', label: 'Order', get: (c) => c.priority.map((id, i) => `${i + 1} ${POWER_GROUPS.find(g => g.id === id).name}`).join(', ') },
+    ] },
+  ] },
+  fields: { title: 'Field generators', sub: 'Structural integrity, dampers, gravity', seat: false, groups: [
+    { title: 'Structural integrity', controls: [
+      { id: 'sif', type: 'lever', label: 'SIF strength', min: 0, max: 1, step: 0.05, fmt: pct, get: (c) => c.fields.sif, set: (c, v) => c.setSif(v),
+        note: (c) => c.sif() < 0.4 ? 'too weak for warp' : c.sif() < 0.6 ? 'warp 5 at most' : '', warn: (c) => c.sif() < 0.4 },
+      { id: 'ro_sif', type: 'readout', label: 'Field holding', get: (c) => pct(c.sif()), bar: (c) => c.sif(), warn: (c) => c.sif() < 0.4 },
+    ] },
+    { title: 'Inertia and gravity', controls: [
+      { id: 'dampers', type: 'toggle', label: 'Inertial dampers', on: 'On', off: 'Off', get: (c) => c.fields.dampers, set: (c, v) => c.setDampers(v), warn: (c) => !c.dampersOn() },
+      { id: 'gravity', type: 'lever', label: 'Deck gravity', min: 0.3, max: 1, step: 0.05, fmt: (v) => `${(+v).toFixed(2)} g`, get: (c) => c.fields.gravity, set: (c, v) => c.setGravity(v), note: (c) => c.gravityNow() < c.fields.gravity ? `holding ${c.gravityNow().toFixed(2)} g` : '' },
+      { id: 'ro_fieldpw', type: 'readout', label: 'Generator power', get: (c) => { const p = c.power.fields; return p ? `${Math.round(p.got)}/${Math.round(p.demand)} MW` : ''; }, warn: (c) => c.sat('fields') < 0.6 },
+    ] },
+  ] },
+  life: { title: 'Life support', sub: 'CO2 scrubbers and air', seat: false, groups: [
+    { title: 'Air', controls: [
+      { id: 'ro_co2', type: 'readout', label: 'CO2', get: (c) => `${Math.round(c.atmo.co2)} ppm`, bar: (c) => Math.min(1, c.atmo.co2 / 15000), warn: (c) => c.atmo.co2 >= 5000 },
+      { id: 'ro_o2', type: 'readout', label: 'Oxygen', get: (c) => `${c.o2().toFixed(1)} %`, warn: (c) => c.o2() < 19 },
+      { id: 'ro_co2to', type: 'readout', label: 'CO2 heading to', get: (c) => `${Math.round(Math.min(40000, c.co2Target()))} ppm`, warn: (c) => c.co2Target() >= 5000 },
+    ] },
+    { title: 'Scrubbers', controls: [
+      { id: 'scrubbers', type: 'select', label: 'Scrubber mode', opts: SCRUBBER_MODES.map(m => [m, cap(m)]), get: (c) => c.atmo.scrubbers, set: (c, v) => c.setScrubbers(v), note: (c) => `${Math.round(c.power.life?.demand || 0)} MW` },
+      breakerRow(POWER_GROUPS.find(g => g.id === 'life')),
+    ] },
+  ] },
+  damage: { title: 'Engineering', sub: 'Damage control', seat: false, groups: [
+    { title: 'Ship systems', controls: [
+      { id: 'ro_faults', type: 'readout', label: 'Faults', get: (c, ctx) => { const f = ctx?.faults?.() || []; return f.length ? f.map(x => `${x.name} ${x.status}`).join(', ') : 'none: all systems nominal'; }, warn: (c, ctx) => (ctx?.faults?.() || []).length > 0 },
+      { id: 'ro_jobs', type: 'readout', label: 'Repair teams', get: (c, ctx) => ctx?.repairs?.() || 'none out' },
+      { id: 'dc_send', type: 'button', label: 'Send a repair team', run: (c, ctx) => ctx?.sendTeam?.() },
+      { id: 'dc_report', type: 'button', label: 'Damage report to the bridge', run: (c, ctx) => { const f = ctx?.faults?.() || []; ctx?.announce?.(f.length ? `Engineering to bridge: ${f.map(x => `${x.name} ${x.status}`).join(', ')}.` : 'Engineering to bridge: all systems nominal.'); } },
+    ] },
+    { title: 'Plant', controls: [R.output, R.heat, R.spare,
+      { id: 'ro_sif2', type: 'readout', label: 'Structural integrity', get: (c) => pct(c.sif()), warn: (c) => c.sif() < 0.4 },
+      { id: 'ro_air', type: 'readout', label: 'Air CO2', get: (c) => `${Math.round(c.atmo.co2)} ppm`, warn: (c) => c.atmo.co2 >= 5000 },
+    ] },
   ] },
   coolant: { title: 'Coolant loop', sub: 'Heat exchanger and pumps', seat: false, groups: [
     { title: 'Loop', controls: [
@@ -128,8 +168,8 @@ export const PANELS = {
 export const ALL_CONTROLS = () => Object.entries(PANELS).flatMap(([pid, p]) => p.groups.flatMap(g => g.controls.map(c => ({ pid, ...c }))));
 
 // which panel a station opens: by prop kind, and for a plain console by the room it stands in
-const BY_KIND = { helm: 'helm', navstation: 'nav', opsstation: 'ops', commsstation: 'comms', captain_chair: 'command', reactorstation: 'reactor', warpcore: 'reactor', plottable: 'power', heatexch: 'coolant', pumpskid: 'coolant' };
-const CONSOLE_IN = { bridge: 'science', engineering: 'power', plant: 'coolant' };
+const BY_KIND = { helm: 'helm', navstation: 'nav', opsstation: 'ops', commsstation: 'comms', captain_chair: 'command', reactorstation: 'reactor', warpcore: 'reactor', plottable: 'power', heatexch: 'coolant', pumpskid: 'coolant', fieldgen: 'fields', fieldgen_damp: 'fields', scrubber: 'life' };
+const CONSOLE_IN = { bridge: 'science', engineering: 'damage', plant: 'coolant' };
 export function stationFor(kind, room) { return BY_KIND[kind] || (kind === 'console' ? CONSOLE_IN[room] || null : kind === 'chair' && room === 'bridge' ? 'command' : null); }
 
 const DARK_WITHOUT_COMPUTER = new Set(['helm', 'nav', 'ops', 'command', 'comms', 'science']);   // bridge consoles run on the computer core; hand valves and breakers do not
@@ -156,7 +196,7 @@ export function panelModel(core, pid, ctx = null) {
   return { id: pid, title: p.title, sub: p.sub, seat: p.seat, groups: p.groups.map(g => ({ title: g.title, controls: g.controls.map(c => {
     const v = c.get ? c.get(core, ctx) : null;
     return { id: c.id, type: c.type, label: c.label, value: v, text: c.type === 'toggle' ? (v ? c.on : c.off) : c.type === 'select' ? c.opts.find(o => o[0] === v)?.[1] : c.fmt ? c.fmt(v) : c.type === 'readout' ? v : `${Math.round(v)}${c.unit || ''}`,
-      min: c.min, max: c.max, step: c.step, opts: c.opts, danger: !!c.danger, confirm: !!c.confirm, note: c.note?.(core) || '', warn: !!c.warn?.(core), bar: c.bar?.(core) };
+      min: c.min, max: c.max, step: c.step, opts: c.opts, danger: !!c.danger, confirm: !!c.confirm, note: c.note?.(core, ctx) || '', warn: !!c.warn?.(core, ctx), bar: c.bar?.(core, ctx) };
   }) })) };
 }
 
@@ -171,7 +211,7 @@ const CSS = `
 #sn-panel .grp h3{margin:0 0 6px;font-size:13px;color:#0b0b10;background:#9aa7ff;border-radius:10px 2px 2px 10px;padding:2px 10px;text-transform:uppercase;letter-spacing:.08em}
 #sn-panel .row{display:flex;align-items:center;gap:8px;margin:5px 0}
 #sn-panel .lab{flex:0 0 120px;color:#c9b48d;font-size:13px}
-#sn-panel .val{min-width:74px;text-align:right;font-variant-numeric:tabular-nums}
+#sn-panel .val{min-width:74px;max-width:62%;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #sn-panel .note{color:#8a93ad;font-size:12px;min-width:70px}
 #sn-panel .warn .val,#sn-panel .warn .note{color:#ff6a4d}
 #sn-panel button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:5px 12px;background:#f7a541;color:#111;text-transform:uppercase;letter-spacing:.05em}

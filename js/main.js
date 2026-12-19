@@ -1935,10 +1935,15 @@ function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power br
   else if (ev.type === 'powered') { G.say(`Computer: ${ev.name} power restored.`, 'good'); sound.powerUp(); }
   else if (ev.type === 'scram') { G.say(ev.why === 'overheat' ? 'Computer: reactor overheating, output cut to 40 %. Open the coolant valve.' : 'Engineering: reactor scrammed. Output zero.', 'warn'); sound.powerDown(); }
   else if (ev.type === 'heat') G.say('Computer: reactor core heat high. Open the coolant valve or lower the setting.', 'warn');
+  else if (ev.type === 'jolt') {   // inertial dampers down: a change of speed throws the deck (the same kick as a helm lurch)
+    const a = Math.random() * 6.28, k = 3.2 * ev.k * (G.fx.knockMul || 2.1); if (!G.seat) { P.kbx += Math.cos(a) * k; P.kbz += Math.sin(a) * k; } P.shake = Math.max(P.shake, 0.3 * ev.k * 2); sound.thud(0.3 * ev.k + 0.1);
+    if (ev.k >= 1 && !G.seat) { G.hp -= 3; flash('#c00', 0.2); } G.say(ev.why === 'warp' ? 'The deck heaves: the dampers are down.' : 'The deck shoves under you: the dampers are down.', 'warn'); }
+  else if (ev.type === 'dampers') G.say(ev.on ? 'Engineering: inertial dampers on.' : 'Engineering: inertial dampers off. Brace for any change of speed.', ev.on ? 'comp' : 'warn');
+  else if (ev.type === 'air') G.say(ev.level === 'clear' ? 'Computer: air quality back to normal.' : ev.level === 'stale' ? `Computer: CO2 at ${ev.co2} ppm. The scrubbers are falling behind.` : `Computer: CO2 at ${ev.co2} ppm. Air not safe to breathe for long.`, ev.level === 'clear' ? 'good' : 'warn');
   else if (ev.type === 'shields') G.say(ev.up ? 'Computer: shields up.' : ev.why ? `Computer: shields cannot be raised, ${ev.why}.` : 'Computer: shields down.', 'comp');
 }
 // ---- station panels (js/panels.js): sit or stand at a station, the panel opens, the world keeps running
-const STATION_SAY = { helm: 'You take the helm.', nav: 'You sit at navigation.', ops: 'You sit at operations.', command: 'You take the command chair.', comms: 'You sit at communications.', science: 'You sit at the science station.', reactor: 'Reactor control.', power: 'EPS distribution panel.', coolant: 'Coolant loop controls.' };
+const STATION_SAY = { helm: 'You take the helm.', nav: 'You sit at navigation.', ops: 'You sit at operations.', command: 'You take the command chair.', comms: 'You sit at communications.', science: 'You sit at the science station.', reactor: 'Reactor control.', power: 'EPS distribution panel.', coolant: 'Coolant loop controls.', fields: 'Field generator controls.', life: 'Life support controls.', damage: 'Engineering: damage control.' };
 function sitAt(lp, pid) {
   if (!G.panels || G.phase !== 'play' || P.cart || G.carry) return false;
   const x = (lp.tx + 0.5) * 2.5, z = (lp.ty + 0.5) * 2.5; if (Math.hypot(x - P.x, z - P.z) > 3.4) return false;
@@ -1958,6 +1963,14 @@ const panelCtx = {
   },
   announce(text) { const m = G.comms?.bus.send({ from: commParty(G.player), to: ALL_PARTY, text, priority: 'routine', channel: 'comm' }); G.say(`You, ship-wide: ${text}`, 'comp'); return m; },
   openRadio() { G.comms?.hud?.openPanel('radio'); },
+  faults: () => (G.shipState?.faulted() || []).map(s => ({ id: s.id, name: s.name, status: G.shipState.status(s.id) })),
+  repairs: () => { const j = G.repair?.status().jobs || []; return j.length ? j.map(x => `${SYS[x.sys]?.name || x.sys} ${x.state}${x.lead ? ` (${x.lead})` : ''} ${x.pct} %`).join(', ') : null; },
+  sendTeam() {   // damage control: a repair team to the worst fault nobody is on yet
+    const S = G.shipState, R = G.repair; if (!S || !R) return G.say('Engineering: no repair crew to send.', 'warn');
+    const open = new Set((R.status().jobs || []).map(j => j.sys)), f = S.faulted().filter(s => !open.has(s.id)).sort((a, b) => S.hp(a.id) - S.hp(b.id))[0];
+    if (!f) return G.say(S.faulted().length ? 'Engineering: every fault already has a team on it.' : 'Engineering: nothing to repair. All systems nominal.', 'comp');
+    R.request(f.id); G.say(`Engineering: repair team to ${f.name}.`, 'comp'); return f.id;
+  },
   lastMessage() { const m = G.comms?.bus.recent(1)[0]; return m ? `${m.from?.short || '?'}: ${String(m.text).slice(0, 38)}` : null; },
   internalScan(grain) {
     const n = G.ship?.decks || 5, by = []; let all = 0;
@@ -1984,7 +1997,7 @@ function drawViewStatus(V, C) {
   line(`CONDITION ${m.alert.toUpperCase()}`, 66, acc); line(`HEADING ${String(m.heading).padStart(3, '0')}  ·  ${m.speed.toUpperCase()}`, 94); line(`SHIELDS ${m.shields.toUpperCase()}`, 122);
   line(`REACTOR ${m.reactor} MW  ·  HEAT ${m.heat} %  ·  SPARE ${m.spare} MW`, 150);
   const groups = Object.entries(C.power).filter(([k]) => k !== 'spare'); x.font = '15px Arial Narrow, Arial, sans-serif';
-  groups.forEach(([id, p], i) => { const y = 176 + i * 20, bw = 300; x.fillStyle = '#9aa7c7'; x.fillText(id.toUpperCase(), 32, y + 12); x.fillStyle = '#232838'; x.fillRect(150, y, bw, 12);
+  groups.forEach(([id, p], i) => { const y = 170 + i * 18, bw = 300; x.fillStyle = '#9aa7c7'; x.fillText(id.toUpperCase(), 32, y + 12); x.fillStyle = '#232838'; x.fillRect(150, y, bw, 12);
     x.fillStyle = !C.breakers[id] ? '#555b6e' : p.sat < 0.6 ? '#ff6a4d' : '#9aa7ff'; x.fillRect(150, y, bw * Math.max(0, Math.min(1, p.sat)), 12); });
   V.tex.needsUpdate = true;
 }

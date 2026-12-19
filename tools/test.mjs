@@ -215,7 +215,28 @@ S('ship-core', null, async () => {   // flight, power, alert and shields (js/shi
     core.scram(); ck(core.reactor.output === 0 && core.brown.has('life'), 'scram: no power at all');
     const keep = core.persist(); keep.breakers.life = false; keep.breakers.hotel = false; const next = fresh('quiet_watch').core.loadPersist(JSON.parse(JSON.stringify(keep)));
     ck(next.reactor.setting === 0 && next.breakers.life && !next.breakers.hotel, 'engineering settings carry to the next shift, but life support is closed again'); }
-  ck(POWER_GROUPS.length === 6, 'six power groups');
+  { const { core } = fresh('cargo_run'), ev = []; core.on(e => ev.push(e)); run(core, 5); core.setSif(0.5); run(core, 1); ck(core.warpCap() === 5, `a half-strength SIF holds warp 5 at most (${core.warpCap()})`);
+    core.setWarp(7); run(core, 10); ck(core.flight.warp <= 5 + 1e-9, `warp held at 5 (${core.flight.warp})`);
+    core.setSif(0.2); run(core, 1); ck(core.flight.warp === 0 && ev.some(e => e.type === 'warp' && e.state === 'dropped' && /structural integrity/.test(e.why)), 'a weak SIF drops warp and says why');
+    core.setSif(0.7); core.setDampers(false); ck(ev.some(e => e.type === 'dampers' && !e.on), 'dampers off is announced'); run(core, 3); ck(ev.some(e => e.type === 'jolt' && e.why === 'warp'), 'warp with the dampers down jolts the deck');
+    ck(core.effects({}).lurchHurts && core.effects({}).knockMul >= 2, 'dampers down: lurches hurt');
+    const n = ev.length; core.setWarp(0); core.setImpulse(0.6); run(core, 15); ck(ev.slice(n).filter(e => e.type === 'jolt' && e.why === 'impulse').length >= 3, 'speeding up on impulse with the dampers down jolts too');
+    core.setDampers(true); const m = ev.length; core.setImpulse(0); run(core, 15); ck(!ev.slice(m).some(e => e.type === 'jolt'), 'dampers on: no jolts');
+    core.setGravity(0.5); ck(core.effects({ gravity: 1 }).gravity === 0.5, 'gravity plating set to 0.5 g'); core.setGravity(0.1); ck(core.fields.gravity === 0.3, 'gravity floor 0.3 g'); core.setGravity(1); }
+  { const { core } = fresh('quiet_watch'), ev = []; core.on(e => ev.push(e)); ck(core.atmo.co2 < 2000, `the air starts clean (${core.atmo.co2})`);
+    core.setScrubbers('standby'); ck(core.power.life.demand === 30, 'scrubbers on standby draw less'); run(core, 300); ck(core.atmo.co2 >= 5000 && ev.some(e => e.type === 'air' && e.level === 'stale'), `scrubbers on standby: CO2 builds (${Math.round(core.atmo.co2)})`);
+    ck(core.effects({ staminaRegen: 1 }).staminaRegen <= 0.55, 'stale air slows stamina'); ck(core.o2() < 20, 'oxygen falls as CO2 rises');
+    core.setScrubbers('boost'); run(core, 200); ck(core.atmo.co2 < 1500 && ev.some(e => e.type === 'air' && e.level === 'clear'), `boost clears the air (${Math.round(core.atmo.co2)})`);
+    core.setScrubbers('normal'); core.setBreaker('life', false); run(core, 900); ck(core.atmo.co2 >= 15000 && core.effects({}).suffocate > 0, `life support breaker open: the air goes bad (${Math.round(core.atmo.co2)})`); core.setBreaker('life', true);
+    ck(!core.setScrubbers('max'), 'no such scrubber mode'); }
+  { const { core } = fresh('quiet_watch'); core.state.damage('reactor', 0.9); run(core, 1); ck(core.brown.has('sensors'), 'a damaged reactor starves sensors in the standard order');
+    core.setPriority('sensors'); run(core, 1); ck(core.priority[0] === 'sensors' && !core.brown.has('sensors'), 'sensors fed first once moved to the front'); ck(!core.setPriority('warpdrive'), 'no such group');
+    const keep = JSON.parse(JSON.stringify(core.persist())); keep.fields = { sif: 0.1, dampers: false, gravity: 0.3 }; keep.scrubbers = 'standby';
+    const next = fresh('quiet_watch').core.loadPersist(keep); ck(next.priority[0] === 'sensors' && next.priority.length === POWER_GROUPS.length, 'the feed order carries to the next shift');
+    ck(next.fields.sif >= 0.4 && next.fields.dampers && next.fields.gravity >= 0.6 && next.atmo.scrubbers === 'normal', 'the next shift starts with safe fields and scrubbers');
+    core.setPriority('reset'); ck(core.priority.join() === POWER_GROUPS.map(g => g.id).join(), 'standard order back');
+    const again = new ShipCore({ shipState: core.state }).load(JSON.parse(JSON.stringify(core))); ck(JSON.stringify(again.toJSON()) === JSON.stringify(core.toJSON()), 'save round trip with fields, air and feed order'); }
+  ck(POWER_GROUPS.length === 7, 'seven power groups');
   console.log(`ship core: ${bad.length} problems`); if (bad.length) fail('ship core: ' + bad.slice(0, 6).join('; '));
 });
 S('panels', null, async () => {   // station panels (js/panels.js): every control does what it says, and the save keeps the ship slot clean
@@ -244,15 +265,21 @@ S('panels', null, async () => {   // station panels (js/panels.js): every contro
     PN.setControl(c, 'science', 'sensors', 'passive'); PN.setControl(c, 'science', 'scan_internal', true, ctx); ck(said.includes('scan:coarse') && c.power.sensors.demand === 40, 'passive sensors: low draw, coarse internal scan');
     PN.setControl(c, 'science', 'sensors', 'survey'); ck(c.power.sensors.demand === 130, 'survey sensors draw the most');
     PN.setControl(c, 'command', 'viewscreen', 'status'); ck(c.viewscreen === 'status', 'the chair switches the viewscreen');
-    PN.setControl(c, 'nav', 'course', 200); PN.setControl(c, 'nav', 'reverse', true); ck(c.helm.heading === 20, `reverse course from 200 is 020 (${c.helm.heading})`); PN.setControl(c, 'nav', 'mission_course', true); ck(c.helm.heading === 90, 'mission course for a quiet watch is 090'); }
-  ck(PN.stationFor('helm', 'bridge') === 'helm' && PN.stationFor('console', 'bridge') === 'science' && PN.stationFor('chair', 'bridge') === 'command' && PN.stationFor('chair', 'mess') === null && PN.stationFor('navstation', 'bridge') === 'nav' && PN.stationFor('commsstation', 'bridge') === 'comms' && PN.stationFor('console', 'engineering') === 'power' && PN.stationFor('heatexch', 'plant') === 'coolant' && PN.stationFor('console', 'mess') === null, 'stations map to panels');
-  { const m = PN.panelModel(fresh(), 'ops'); ck(m.groups.flatMap(g => g.controls).filter(c => c.type === 'toggle').length === 6, 'ops shows six breakers'); ck(m.groups[1].controls.some(c => c.note.includes('MW')), 'breakers show their draw'); }
+    PN.setControl(c, 'nav', 'course', 200); PN.setControl(c, 'nav', 'reverse', true); ck(c.helm.heading === 20, `reverse course from 200 is 020 (${c.helm.heading})`); PN.setControl(c, 'nav', 'mission_course', true); ck(c.helm.heading === 90, 'mission course for a quiet watch is 090');
+    ck(PN.controlValue(c, 'damage', 'ro_faults', { faults: () => [] }).startsWith('none') && PN.controlValue(c, 'damage', 'ro_faults', { faults: () => [{ name: 'EPS Power Grid', status: 'degraded' }] }) === 'EPS Power Grid degraded', 'damage control lists the faults');
+    const sent = []; PN.setControl(c, 'damage', 'dc_send', true, { sendTeam: () => sent.push(1) }); PN.setControl(c, 'damage', 'dc_report', true, { faults: () => [], announce: (t) => sent.push(t) }); ck(sent[0] === 1 && /all systems nominal/.test(sent[1]), 'damage control sends a team and reports to the bridge');
+    PN.setControl(c, 'life', 'scrubbers', 'boost'); ck(c.power.life.demand === 130, 'life support boost draws more'); PN.setControl(c, 'fields', 'sif', 0.3); ck(c.warpCap() === 0 && PN.panelModel(c, 'fields').groups[0].controls[0].note === 'too weak for warp', 'SIF lever: too weak for warp');
+    PN.setControl(c, 'power', 'priority', 'shields'); ck(c.priority[0] === 'shields' && PN.panelModel(c, 'power').groups[2].controls[2].text.startsWith('1 Shields'), 'power panel moves shields to the front of the feed');
+    ck(PN.panelModel(c, 'damage', { faults: () => [{ name: 'x', status: 'offline' }] }).groups[0].controls[0].warn, 'readout warnings see the game context'); }
+  ck(PN.stationFor('helm', 'bridge') === 'helm' && PN.stationFor('console', 'bridge') === 'science' && PN.stationFor('chair', 'bridge') === 'command' && PN.stationFor('chair', 'mess') === null && PN.stationFor('navstation', 'bridge') === 'nav' && PN.stationFor('commsstation', 'bridge') === 'comms' && PN.stationFor('console', 'engineering') === 'damage' && PN.stationFor('scrubber', 'engineering') === 'life' && PN.stationFor('fieldgen', 'engineering') === 'fields' && PN.stationFor('heatexch', 'plant') === 'coolant' && PN.stationFor('console', 'mess') === null, 'stations map to panels');
+  { const m = PN.panelModel(fresh(), 'ops'); ck(m.groups.flatMap(g => g.controls).filter(c => c.type === 'toggle').length === 7, 'ops shows seven breakers'); ck(m.groups[1].controls.some(c => c.note.includes('MW')), 'breakers show their draw'); }
   // every station kind the Saint John's rooms put down opens a panel somewhere on the ship
   { const decks = GEN.genShip(SHIPSM.SAINT_JOHN, 1), got = new Set(); for (const d of decks) for (const p of d.props) { const st = PN.stationFor(p.kind, d.room[p.ty]?.[p.tx]); if (st) got.add(st); }
     for (const pid of Object.keys(PN.PANELS)) ck(got.has(pid), `the Saint John has a station for the ${pid} panel`); }
   { const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) }, S = createSave(st), core = fresh();
     core.setBreaker('hotel', false); core.setCoolant(0.35); ck(S.setShip({ core: core.persist() }), 'ship slot saves'); const S2 = createSave(st), back = S2.ship();
     ck(back.core.breakers.hotel === false && back.core.reactor.coolant === 0.35, 'ship slot reloads ' + JSON.stringify(back)); ck(cleanShip({ core: { reactor: { setting: 'x<script>' }, breakers: { 'bad key!': 1 } } }).core.reactor.setting === undefined, 'junk is dropped');
+    const ce = cleanShip({ core: { fields: { sif: 9, dampers: 0, gravity: 0 }, scrubbers: 'boost', priority: ['sensors', 'BAD', 4] } }).core; ck(ce.fields.sif === 1 && ce.fields.gravity === 0.3 && ce.fields.dampers === false && ce.scrubbers === 'boost' && ce.priority.join() === 'sensors', 'fields, scrubbers and feed order are kept, clamped ' + JSON.stringify(ce));
     ck(JSON.parse(S2.exportJSON()).ship?.core, 'export carries the ship slot'); S2.reset(); ck(S2.ship() === null, 'reset clears it'); }
   console.log(`panels: ${n} controls, ${bad.length} problems`); if (bad.length) fail('panels: ' + bad.slice(0, 6).join('; '));
 });
