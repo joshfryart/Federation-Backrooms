@@ -79,7 +79,12 @@ setting, coolant valve, scram). Engineering adds the field generators (structura
 deck gravity), life support (CO2 scrubbers: the air goes stale when they fall behind), the EPS feed order and damage
 control (send a repair team, report to the bridge). Every locker, cabinet, first-aid box, shelf, rack, tool board, drawer unit,
 crate, shelving bay, fridge, suit rack and desk opens with E and lists what is really in it: take a tool onto your belt,
-use first-aid stock or a power cell, carry anything else, and stow things back. What you take stays gone for the run. The stars in every window and on the viewscreen turn with the heading and streak at warp. The reactor setting, coolant valve and breakers stay as you left them
+use first-aid stock or a power cell, carry anything else, and stow things back. What you take stays gone for the run. Decks 2 to 4 are fitted too: the
+transporter beams you to any deck, the replicator makes coffee, meals and tools, sickbay's biobeds scan and treat you,
+the security desk runs the brig fields and internal sensors, the shuttle bay control opens the doors under its force
+field, the airlock is interlocked, the holo-playroom runs programs with or without its safeties, and the computer core
+runs diagnostics. Bunks and sofas rest you, the gym works you out, the galley range cooks, the bar pours, washers and
+dryers run timed cycles, lab benches analyse what you carry, and plants can be tended. The stars in every window and on the viewscreen turn with the heading and streak at warp. The reactor setting, coolant valve and breakers stay as you left them
 for the next shift. Madness mode uses ten ships (named for Canadian provinces) in five hull classes, 7 to 9 decks each, with a
 bridge, engineering, sickbay, galley, cargo, arboretum and hundreds of fixtures. The crew follow schedules: they walk between stations,
 ride the tubelifts, eat, work and gather in groups.

@@ -11,7 +11,7 @@
 //     running: crew walk, the ship flies), and hands clicks / drags / wheel turns to setControl.
 // The ship's engineering settings (reactor, coolant valve, breakers) are kept between shifts by js/save.js (main.js
 // calls core.persist() after a change and core.loadPersist() when a shift starts).
-import { POWER_GROUPS, ALERT_LEVELS, MAX_WARP, REACTOR_MW, SENSOR_MODES, VIEWSCREEN_MODES, SCRUBBER_MODES } from './shipcore.js';
+import { POWER_GROUPS, ALERT_LEVELS, MAX_WARP, REACTOR_MW, SENSOR_MODES, VIEWSCREEN_MODES, SCRUBBER_MODES, HOLO_PROGRAMS, AIRLOCK } from './shipcore.js';
 
 const pct = (x) => `${Math.round(x * 100)} %`;
 const breakerRow = (g) => ({ id: 'brk_' + g.id, type: 'toggle', label: g.name, on: 'Closed', off: 'Open',
@@ -164,15 +164,75 @@ export const PANELS = {
       { id: 'ro_target', type: 'readout', label: 'Heat heading to', get: (c) => pct(Math.min(1.5, c.heatTarget())), warn: (c) => c.heatTarget() >= 1 },
     ] },
   ] },
+  // ---- decks 2 to 4 ----
+  transporter: { title: 'Transporter', sub: 'Site-to-site transport', seat: false, groups: [
+    { title: 'Energize', controls: [
+      { id: 'ro_tr', type: 'readout', label: 'Transporter', get: (c) => ['ready', 'degraded: pattern lock unsure', 'offline'][c.lvl('transport')], warn: (c) => c.lvl('transport') > 0 },
+      ...[1, 2, 3, 4, 5].map(n => ({ id: 'beam' + n, type: 'button', label: `Energize: you to Deck ${n}`, confirm: true, run: (c, ctx) => c.lvl('transport') === 2 ? ctx?.say?.('Transporter: offline. No pattern lock.', 'warn') : ctx?.beamTo?.(n - 1) })),
+    ] },
+  ] },
+  security: { title: 'Security', sub: 'Brig and internal sensors', seat: true, groups: [
+    { title: 'Brig', controls: [
+      { id: 'brig', type: 'toggle', label: 'Cell force fields', on: 'Up', off: 'Down', get: (c) => c.fix.brig, set: (c, v) => c.setFix('brig', v), warn: (c) => !c.fix.brig },
+    ] },
+    { title: 'Internal sensors', controls: [
+      { id: 'isensors', type: 'toggle', label: 'Internal sensors', on: 'On', off: 'Off', get: (c) => c.fix.sensors, set: (c, v) => c.setFix('sensors', v), warn: (c) => !c.fix.sensors },
+      { id: 'sec_scan', type: 'button', label: 'Locate all crew', run: (c, ctx) => c.fix.sensors ? ctx?.internalScan?.('fine') : ctx?.say?.('Security: internal sensors are off.', 'warn') },
+      { id: 'sec_call', type: 'button', label: 'Security team: report', run: (c, ctx) => ctx?.announce?.('Security team, report to the security office.') },
+    ] },
+  ] },
+  shuttlebay: { title: 'Shuttle bay control', sub: 'Bay doors and force field', seat: false, groups: [
+    { title: 'Bay', controls: [
+      { id: 'bayfield', type: 'toggle', label: 'Atmospheric force field', on: 'Up', off: 'Down', get: (c) => c.fix.bayField, set: (c, v) => c.setFix('bayField', v), warn: (c) => !c.fix.bayField && c.fix.bayDoors },
+      { id: 'baydoors', type: 'toggle', label: 'Bay doors', on: 'Open', off: 'Shut', get: (c) => c.fix.bayDoors, set: (c, v) => c.setFix('bayDoors', v), note: (c) => c.fix.bayDoors && !c.fix.bayField ? 'bay open to space' : '' },
+      { id: 'ro_bay', type: 'readout', label: 'Bay', get: (c) => !c.fix.bayDoors ? 'sealed' : c.fix.bayField ? 'doors open, field holding air' : 'OPEN TO SPACE', warn: (c) => c.fix.bayDoors && !c.fix.bayField },
+      { id: 'launch', type: 'button', label: 'Clear shuttle for launch', run: (c, ctx) => ctx?.say?.(c.fix.bayDoors ? 'Flight control: no flight plan filed. The shuttle stays on the deck.' : 'Flight control: open the bay doors first.', 'comp') },
+    ] },
+  ] },
+  holo: { title: 'Holo-playroom', sub: 'Program and safeties', seat: false, groups: [
+    { title: 'Program', controls: [
+      { id: 'program', type: 'select', label: 'Program', opts: HOLO_PROGRAMS.map(p => [p, cap(p)]), get: (c) => c.fix.holo, set: (c, v) => c.setHolo(v) },
+      { id: 'safeties', type: 'toggle', label: 'Safety interlocks', on: 'On', off: 'Off', get: (c) => c.fix.holoSafe, set: (c, v) => c.setFix('holoSafe', v), warn: (c) => !c.fix.holoSafe },
+    ] },
+  ] },
+  replicator: { title: 'Replicator', sub: 'Matter synthesis', seat: false, groups: [
+    { title: 'Make', controls: [
+      ...[['rep_coffee', 'Coffee, black, hot', 'cup'], ['rep_drink', 'Synthehol', 'glass'], ['rep_meal', 'A hot meal', 'tray'], ['rep_padd', 'A PADD', 'padd'], ['rep_lamp', 'A hand lamp', 'flashlight'], ['rep_spanner', 'A spanner', 'spanner']]
+        .map(([id, label, what]) => ({ id, type: 'button', label, run: (c, ctx) => c.sat('hotel') < 0.6 ? ctx?.say?.('Replicator: not enough power.', 'warn') : c.lvl('replicators') === 2 ? ctx?.say?.('Replicator: offline.', 'warn') : ctx?.replicate?.(what, label) })),
+      { id: 'ro_rep', type: 'readout', label: 'Power', get: (c) => pct(c.sat('hotel')), warn: (c) => c.sat('hotel') < 0.6 },
+    ] },
+  ] },
+  airlock: { title: 'Airlock', sub: 'Interlocked doors', seat: false, groups: [
+    { title: 'Doors', controls: [
+      { id: 'airlock', type: 'select', label: 'Open', opts: AIRLOCK.map(a => [a, a === 'sealed' ? 'Both shut' : `${cap(a)} door`]), get: (c) => c.fix.airlock, set: (c, v) => c.setAirlock(v) },
+      { id: 'ro_airlock', type: 'readout', label: 'Chamber', get: (c) => c.fix.airlock === 'outer' ? 'VACUUM' : c.fix.airlock === 'inner' ? 'pressurised, open to the ship' : 'sealed, pressurised', warn: (c) => c.fix.airlock === 'outer' },
+    ] },
+  ] },
+  computer: { title: 'Computer core', sub: 'Isolinear stacks', seat: false, groups: [
+    { title: 'Core', controls: [
+      { id: 'ro_cpu', type: 'readout', label: 'Core power', get: (c) => pct(c.sat('computer')), bar: (c) => c.sat('computer'), warn: (c) => c.sat('computer') < 0.6 },
+      { id: 'diag', type: 'button', label: 'Run a level 3 diagnostic', run: (c, ctx) => { const f = ctx?.faults?.() || []; ctx?.say?.(f.length ? `Computer: diagnostic found ${f.length} fault${f.length > 1 ? 's' : ''}: ${f.map(x => x.name).join(', ')}.` : 'Computer: diagnostic complete. All systems nominal.', f.length ? 'warn' : 'comp'); } },
+      { id: 'terminal', type: 'button', label: 'Open a terminal', run: (c, ctx) => ctx?.terminal?.() },
+    ] },
+  ] },
+  sickbay: { title: 'Sickbay', sub: 'Biobed and nurse station', seat: false, groups: [
+    { title: 'Patient: you', controls: [
+      { id: 'med_scan', type: 'button', label: 'Scan me', run: (c, ctx) => ctx?.medScan?.() },
+      { id: 'med_treat', type: 'button', label: 'Treat me', run: (c, ctx) => c.lvl('sickbay') === 2 ? ctx?.say?.('Sickbay: biobeds offline.', 'warn') : ctx?.heal?.(c.lvl('sickbay') ? 20 : 40, 'The biobed knits you up.') },
+      { id: 'med_call', type: 'button', label: 'Call a medic', run: (c, ctx) => ctx?.announce?.('Medical team to sickbay.') },
+    ] },
+  ] },
 };
 export const ALL_CONTROLS = () => Object.entries(PANELS).flatMap(([pid, p]) => p.groups.flatMap(g => g.controls.map(c => ({ pid, ...c }))));
 
 // which panel a station opens: by prop kind, and for a plain console by the room it stands in
-const BY_KIND = { helm: 'helm', navstation: 'nav', opsstation: 'ops', commsstation: 'comms', captain_chair: 'command', reactorstation: 'reactor', warpcore: 'reactor', plottable: 'power', heatexch: 'coolant', pumpskid: 'coolant', fieldgen: 'fields', fieldgen_damp: 'fields', scrubber: 'life' };
+const BY_KIND = { helm: 'helm', navstation: 'nav', opsstation: 'ops', commsstation: 'comms', captain_chair: 'command', reactorstation: 'reactor', warpcore: 'reactor', plottable: 'power', heatexch: 'coolant', pumpskid: 'coolant', fieldgen: 'fields', fieldgen_damp: 'fields', scrubber: 'life',
+  pad: 'transporter', beampedestal: 'transporter', secdesk: 'security', cellfield: 'security', baycontrol: 'shuttlebay', holocube: 'holo', replicator: 'replicator', fabricator: 'replicator',
+  airlock_doors: 'airlock', servers: 'computer', relayrack: 'comms', sensorstation: 'science', charttable: 'nav', nursestation: 'sickbay', biobed: 'sickbay' };
 const CONSOLE_IN = { bridge: 'science', engineering: 'damage', plant: 'coolant' };
 export function stationFor(kind, room) { return BY_KIND[kind] || (kind === 'console' ? CONSOLE_IN[room] || null : kind === 'chair' && room === 'bridge' ? 'command' : null); }
 
-const DARK_WITHOUT_COMPUTER = new Set(['helm', 'nav', 'ops', 'command', 'comms', 'science']);   // bridge consoles run on the computer core; hand valves and breakers do not
+const DARK_WITHOUT_COMPUTER = new Set(['helm', 'nav', 'ops', 'command', 'comms', 'science', 'transporter', 'security', 'holo', 'replicator', 'sickbay']);   // bridge consoles run on the computer core; hand valves and breakers do not
 const find = (pid, id) => PANELS[pid]?.groups.flatMap(g => g.controls).find(c => c.id === id) || null;
 export function controlValue(core, pid, id, ctx) { const c = find(pid, id); return c?.get ? c.get(core, ctx) : null; }
 // set a control: lever / valve -> number (snapped, clamped), toggle -> bool (or 'flip'), select -> option key, button -> press. Returns { ok, value, why }
@@ -182,7 +242,7 @@ export function setControl(core, pid, id, v, ctx = null) {
   switch (c.type) {
     case 'button': c.run(core, ctx); return { ok: true };
     case 'toggle': { const to = v === 'flip' ? !c.get(core) : !!v; c.set(core, to, ctx); return { ok: true, value: c.get(core) }; }
-    case 'select': if (!c.opts.some(o => o[0] === v)) return { ok: false, why: 'no such setting' }; c.set(core, v, ctx); return { ok: true, value: c.get(core) };
+    case 'select': { if (!c.opts.some(o => o[0] === v)) return { ok: false, why: 'no such setting' }; const r = c.set(core, v, ctx); if (r && r.ok === false) return { ok: false, why: r.why, value: c.get(core) }; return { ok: true, value: c.get(core) }; }
     case 'lever': case 'valve': {
       let x = +v; if (!Number.isFinite(x)) return { ok: false, why: 'not a number' };
       x = Math.max(c.min, Math.min(c.max, Math.round((x - c.min) / c.step) * c.step + c.min)); c.set(core, x, ctx); return { ok: true, value: c.get(core) };

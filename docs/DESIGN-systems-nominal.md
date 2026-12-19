@@ -416,7 +416,20 @@ dampers on, the SIF at 40 % or more, gravity at 0.6 g or more and the scrubbers 
 reel) and floor props (drawers, crate, shelving, sample fridge, suit rack, injector crate, desk, workbench) open as a
 live sheet listing every line of real stock from assets/data/ship-items.json, made once per container from the run
 seed and then remembered. Taking a line: a handheld tool goes on the belt (five at most), first-aid stock heals +15, a
-power cell charges the zapper, anything else is carried; what you carry or hold can be stowed in any container. Windows and the viewscreen share the flight
+power cell charges the zapper, anything else is carried; what you carry or hold can be stowed in any container. Decks 2
+to 4 (js/panels.js, js/fixtures.js): transporter pad and pedestal -> Transporter (energize you to any deck: fade, the
+far deck's pad, else its ladder well, else its lift car; offline transport = no lock); security desk and cell field ->
+Security (brig fields, internal sensors: off = no crew scan and no life signs, locate crew, call the team); bay control ->
+Shuttle bay (doors, atmospheric field: doors open with the field down = open to space; launch is honest: no flight
+plan); holo-emitter -> Holo-playroom (program, safeties: off = holo hazards x1.65); replicator and fabricator ->
+Replicator (coffee, synthehol, a hot meal to carry; a PADD, hand lamp or spanner to the belt; needs hotel power at 60 %);
+airlock doors -> Airlock (inner / sealed / outer, never inner straight to outer); servers -> Computer core (diagnostic,
+terminal); biobed and nurse station -> Sickbay (scan, treat +40, +20 degraded). These settings are saved with the core.
+Everyday fittings answer E with one action ([E] verb prompt): bunk, bed, sofa and bench rest you; treadmill, weights and
+sparring cost stamina; the range, servery and bar put a meal or drink in your hands; the sink washes; the waste bin
+takes what you carry; washer, dryer and dishwasher run a timed cycle and say when done; lab bench and spectrometer
+analyse what you carry; grow beds, plants and the arboretum tree can be tended; tank, nutrient and feedstock levels
+read out; the shuttle and work pod are honest about staying put. Windows and the viewscreen share the flight
 (SPACE_F in js/world.js): the sky turns with the heading, drifts with impulse and streaks at warp; reactor station and warp core -> Reactor control; engineering
 consoles and the plot table -> Power distribution; heat exchanger, pump skid and plant room consoles -> Coolant loop.
 Shutting the coolant valve at high load overheats the core, which trips back to 40 %, which can brown out the

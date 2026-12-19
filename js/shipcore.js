@@ -25,6 +25,8 @@ export const POWER_GROUPS = [
 export const SCRUBBER_MODES = ['standby', 'normal', 'boost'];
 const SCRUB_MW = { standby: 30, normal: 80, boost: 130 }, SCRUB_RATE = { standby: 0.25, normal: 1, boost: 1.8 };
 export const CREW_CO2 = 1200;   // ppm above outside air that the crew's breathing holds the air at with the scrubbers at normal
+export const HOLO_PROGRAMS = ['off', 'forest', 'ocean', 'training', 'concert'];
+export const AIRLOCK = ['inner', 'sealed', 'outer'];
 export const SENSOR_MODES = ['passive', 'active', 'survey'];
 const SENSOR_MW = { passive: 40, active: 90, survey: 130 };
 export const VIEWSCREEN_MODES = ['forward', 'aft', 'status', 'off'];
@@ -65,7 +67,8 @@ export class ShipCore {
     this.viewscreen = 'forward';                                                                 // command chair: forward / aft / status / off
     this.fields = { sif: 0.7, dampers: true, gravity: 1 };                                    // field generators: SIF strength 0..1, dampers on, gravity plating 0.3..1 g
     this.atmo = { scrubbers: 'normal', co2: 400 + CREW_CO2 };                                    // life support: scrubber mode, air CO2 in ppm
-    this.priority = POWER_GROUPS.map(g => g.id);                                                 // the order the EPS grid feeds the groups in (engineering can move one to the front)
+    this.priority = POWER_GROUPS.map(g => g.id);
+    this.fix = { bayDoors: false, bayField: true, brig: true, sensors: true, holoSafe: true, holo: 'off', airlock: 'sealed' };   // decks 2 to 4: shuttle bay, brig, internal sensors, holo-playroom, airlock                                                 // the order the EPS grid feeds the groups in (engineering can move one to the front)
     this.brown = new Set();                                                                      // groups browned out (got < 60 % of demand)
     this.flight.kms = this.speedOf(this.flight);
     this.distribute();
@@ -91,6 +94,11 @@ export class ShipCore {
   setScrubbers(mode) { if (!SCRUBBER_MODES.includes(mode)) return false; this.atmo.scrubbers = mode; this.distribute(); return true; }
   // put one group at the front of the EPS feed order (the rest keep their order); 'reset' puts the standard order back
   setPriority(id) { if (id === 'reset') { this.priority = POWER_GROUPS.map(g => g.id); this.distribute(); return true; } if (!this.priority.includes(id)) return false; this.priority = [id, ...this.priority.filter(x => x !== id)]; this.distribute(); return true; }
+  // ---- decks 2 to 4: shuttle bay, security, holo-playroom, airlock ----
+  setFix(k, v) { if (!(k in this.fix) || k === 'airlock' || k === 'holo') return false; const was = this.fix[k]; this.fix[k] = !!v; if (was !== !!v) this.emit({ type: 'fix', key: k, on: !!v, exposed: k === 'bayDoors' && v && !this.fix.bayField || k === 'bayField' && !v && this.fix.bayDoors }); return true; }
+  setHolo(p) { if (!HOLO_PROGRAMS.includes(p)) return false; const was = this.fix.holo; this.fix.holo = p; if (was !== p) this.emit({ type: 'holo', program: p }); return true; }
+  // the airlock's doors are interlocked: one opens only when the other is shut. sealed -> inner / outer
+  setAirlock(st) { if (!AIRLOCK.includes(st)) return { ok: false, why: 'no such door state' }; const a = this.fix.airlock; if (st !== 'sealed' && a !== 'sealed' && a !== st) return { ok: false, why: `interlock: close the ${a} door first` }; if (a !== st) { this.fix.airlock = st; this.emit({ type: 'airlock', state: st }); } return { ok: true }; }
   setBreaker(group, closed) { if (!(group in this.breakers)) return false; const was = this.breakers[group]; this.breakers[group] = !!closed; if (was !== !!closed) { this.emit({ type: 'breaker', group, closed: !!closed }); this.distribute(); } return true; }
   setAlert(level) { this.alert.manual = level && ALERT_LEVELS.includes(level) ? level : null; this.updateAlert(this.alertFromConditions); }
   setShields(up) { this.shields.manual = up == null ? null : !!up; this.updateShields(); }
@@ -198,6 +206,8 @@ export class ShipCore {
     if (co2 >= 5000) e.staminaRegen = Math.min(e.staminaRegen ?? 1, co2 >= 15000 ? 0.3 : 0.55);
     if (co2 >= 15000) e.suffocate = Math.max(e.suffocate || 0, 0.35);
     e.gravity = Math.min(e.gravity ?? 1, this.gravityNow());
+    if (!this.fix.holoSafe) e.holoMul = Math.max(e.holoMul ?? 1, 1.65);   // safeties off: Mr. Grinsworth is quicker
+    if (!this.fix.sensors) e.lifeScan = false;                            // internal sensors off: the lifeform scanner is blind
     if (!this.dampersOn()) { e.lurchMul = Math.max(e.lurchMul ?? 1, 2.4); e.knockMul = Math.max(e.knockMul ?? 1, 2.1); e.lurchHurts = true; }
     e.power = Math.min(e.power ?? 1, this.reactor.output / REACTOR_MW);
     return e;
@@ -209,7 +219,7 @@ export class ShipCore {
     return { heading: Math.round(f.heading), pitch: Math.round(f.pitch), speed, kms: Math.round(f.kms), alert: this.alert.level, shields: this.shields.up ? `up ${Math.round(this.shields.strength * 100)} %` : 'down',
       reactor: Math.round(this.reactor.output), heat: Math.round(this.reactor.heat * 100), sif: Math.round(this.sif() * 100), co2: Math.round(this.atmo.co2), spare: Math.round(this.power.spare || 0), brownouts: [...this.brown] };
   }
-  toJSON() { return { mission: this.mission, sensors: { ...this.sensors }, viewscreen: this.viewscreen, helm: { ...this.helm }, flight: { ...this.flight }, reactor: { setting: this.reactor.setting, coolant: this.reactor.coolant, heat: this.reactor.heat }, breakers: { ...this.breakers }, fields: { ...this.fields }, atmo: { ...this.atmo }, priority: [...this.priority], alert: { manual: this.alert.manual }, shields: { manual: this.shields.manual, strength: this.shields.strength } }; }
+  toJSON() { return { mission: this.mission, sensors: { ...this.sensors }, viewscreen: this.viewscreen, helm: { ...this.helm }, flight: { ...this.flight }, reactor: { setting: this.reactor.setting, coolant: this.reactor.coolant, heat: this.reactor.heat }, breakers: { ...this.breakers }, fields: { ...this.fields }, atmo: { ...this.atmo }, priority: [...this.priority], fix: { ...this.fix }, alert: { manual: this.alert.manual }, shields: { manual: this.shields.manual, strength: this.shields.strength } }; }
   // what stays set between shifts (the engineering side; the helm and alert are set fresh by each mission)
   persist() { return { reactor: { setting: this.reactor.setting, coolant: this.reactor.coolant }, breakers: { ...this.breakers }, fields: { ...this.fields }, scrubbers: this.atmo.scrubbers, priority: [...this.priority] }; }
   loadEng(o) {   // the engineering settings shared by load() and loadPersist()
@@ -232,6 +242,7 @@ export class ShipCore {
     if (o.sensors && SENSOR_MODES.includes(o.sensors.mode)) this.sensors.mode = o.sensors.mode; if (VIEWSCREEN_MODES.includes(o.viewscreen)) this.viewscreen = o.viewscreen;
     Object.assign(this.helm, o.helm || {}); Object.assign(this.flight, o.flight || {}); if (o.reactor) { this.reactor.setting = clamp(+o.reactor.setting, 0, 1); if (o.reactor.coolant != null) this.reactor.coolant = clamp(+o.reactor.coolant, 0, 1); if (o.reactor.heat != null) this.reactor.heat = clamp(+o.reactor.heat, 0, 1.2); }
     for (const k in o.breakers || {}) if (k in this.breakers) this.breakers[k] = !!o.breakers[k];
+    if (o.fix) { for (const k of ['bayDoors', 'bayField', 'brig', 'sensors', 'holoSafe']) if (o.fix[k] != null) this.fix[k] = !!o.fix[k]; if (HOLO_PROGRAMS.includes(o.fix.holo)) this.fix.holo = o.fix.holo; if (AIRLOCK.includes(o.fix.airlock)) this.fix.airlock = o.fix.airlock; }
     this.loadEng(o); if (Number.isFinite(+o.atmo?.co2)) this.atmo.co2 = clamp(+o.atmo.co2, 400, 40000);
     if (o.alert) this.alert.manual = o.alert.manual ?? null; if (o.shields) { this.shields.manual = o.shields.manual ?? null; this.shields.strength = clamp(+o.shields.strength || 0, 0, 1); }
     this.distribute(); return this;

@@ -16,8 +16,9 @@ import { Post, Particles, Decals, Dust } from './fx.js';
 import { GI, installGI, bindScene as giBindScene, giUse, giStep, giFrame, giDispose } from './gi.js';   // per-deck baked bounce light + contact occlusion, one shared shader hook (js/gi.js)
 import { shipDeckFor, deckOptions, drawSchematic, deckZone as zoneOfDeck, deckName, SAINT_JOHN } from './ships.js';
 import { ShipCore } from './shipcore.js';   // flight, power, alert and shields on top of ShipState (Systems Nominal)
-import { PanelUI, stationFor } from './panels.js';
+import { PanelUI, stationFor, PANELS } from './panels.js';
 import { Stowage, StowUI, isStowProp, stowName } from './stowage.js';
+import { fixtureFor } from './fixtures.js';
 import { makeComplement, ShipState, SYSTEMS, SYS, DEPT, DEPARTMENTS, DIVISION, HOST_LABEL, DEPT_LINES, pickCrewFor, nextMadness, CAN_TURN, hardwareSites, renderOrgChart, renderLoadout, statusPill, STATUS_CSS } from './crew.js';
 import { makeJunction, setLamp, makeBeacon, setJunctionDoor } from './sysview.js';
 import { Director } from './director.js';
@@ -1442,6 +1443,7 @@ function interact() {
     if (lp && (lp.kind === 'console' || lp.kind === 'servers')) { terminalMenu(); return; }
     const c = !G.carry && nearestClutter(); if (c && world.takeClutter(c)) { G.carry = { name: c.name, real: c.real, item: classifyItem(c.name, c.real) }; sound.pickup(); G.say(`You take: ${c.name}. [G] put it down`, 'good'); return; }
     const so = stowTarget(lp); if (so && G.stowUI.show(so)) { sound.pickup(); return; }   // a container: open it, see everything in it (js/stowage.js)
+    if (useFixture(lp)) return;   // an everyday fitting: rest on a bunk, run the washer, cook a meal (js/fixtures.js)
   }
   if (near) {
     near.used = true; sound.pickup();
@@ -1488,6 +1490,18 @@ function stowTarget(lp = lookedPropObj()) {
   if (lp && isStowProp(lp.kind) && Math.hypot((lp.tx + 0.5) * 2.5 - P.x, (lp.ty + 0.5) * 2.5 - P.z) < 3.4) return { key: Stowage.key(G.shipDeck, lp.tx, lp.ty, lp.kind), room: room(lp.tx, lp.ty), kind: lp.kind };
   const s = nearestFixture(); if (!s) return null; const [tx, ty] = world.tile(s.x, s.z);
   return { key: Stowage.key(G.shipDeck, Math.round(s.x * 4), Math.round(s.z * 4), s.kind), room: s.room || room(tx, ty), kind: s.kind };
+}
+// an everyday fitting under the crosshair that does something (js/fixtures.js)
+function fixtureAt(lp = lookedPropObj()) { const f = lp && G.shipCore && fixtureFor(lp.kind); return f && Math.hypot((lp.tx + 0.5) * 2.5 - P.x, (lp.ty + 0.5) * 2.5 - P.z) < 3.4 ? f : null; }
+G.fixCycles = new Map();
+const fixtureCtx = {
+  carry: () => G.carry, setCarry: (c) => { G.carry = c ? { ...c, item: classifyItem(c.name, c.real || c.name) } : null; },
+  rest: (k) => { G.stamina = Math.max(0, Math.min(100, G.stamina + 100 * k)); }, say: (m, c) => G.say(m, c),
+  cycles: G.fixCycles, t: () => G.time || 0, later: (s, fn) => later(fn, s * 1000), score: () => 1200 + Math.floor(Math.random() * 40) * 50,
+};
+function useFixture(lp = lookedPropObj()) {
+  const f = fixtureAt(lp); if (!f) return false; const r = f.run(fixtureCtx, world.d.room[lp.ty]?.[lp.tx] || 'corridor', `${G.shipDeck}:${lp.tx}:${lp.ty}`);
+  if (r?.text) G.say(r.text, r.cls || 'comp'); sound.pickup(); updateHUD(); return true;
 }
 function nearestFixture() {   // like nearestSite, searched or not (a container can be opened again)
   if (!world?.searchSites) return null; const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); let best = null, bd = 1.9;
@@ -1752,6 +1766,8 @@ function step(dt, t) {
   if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[Hold E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
   else if (npc) prompt = npc.kind === 'body' ? '[E] Search body' : npc.kind === 'emh' ? '[E] Speak to hologram' : `[E] Talk to ${npc.mesh.userData.rank || 'crewman'}`;
   else if (NOM() && G.hud2 && stowTarget()) { const so = stowTarget(); prompt = `[E] Open ${stowName(so.kind)}${G.stow.map.has(so.key) ? ` (${G.stow.count(so.key)} items)` : ''}`; }
+  else if (NOM() && G.hud2 && fixtureAt()) prompt = `[E] ${fixtureAt().verb}`;
+  else if (NOM() && G.hud2 && G.shipCore && !G.carry && (() => { const lp = lookedPropObj(); return lp && stationFor(lp.kind, world.d.room[lp.ty]?.[lp.tx]) && Math.hypot((lp.tx + 0.5) * 2.5 - P.x, (lp.ty + 0.5) * 2.5 - P.z) < 3.4; })()) { const lp = lookedPropObj(); prompt = `[E] Use the ${PANELS[stationFor(lp.kind, world.d.room[lp.ty]?.[lp.tx])]?.title.toLowerCase() || 'station'} panel`; }
   else if (nearestSite()) prompt = `[E] Search ${fixtureName(nearestSite().kind)}`;
   else if (Math.hypot(P.x - world.liftPos.x, P.z - world.liftPos.z) < 2.8) prompt = NOM() ? (G.fx.liftLocked ? 'Tubelift locked out — lift controller offline' : inCarTile() ? '[E] Deck selection' : '') : G.chips >= world.d.chips.length ? '[E] Board tubelift' : 'Tubelift offline';
   if (NOM() && G.sites?.wants()) prompt = G.sites.hint();   // at a work site: E works the site (js/worksite-ui.js), not the clutter beside it
@@ -1976,10 +1992,15 @@ function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power br
     if (ev.k >= 1 && !G.seat) { G.hp -= 3; flash('#c00', 0.2); } G.say(ev.why === 'warp' ? 'The deck heaves: the dampers are down.' : 'The deck shoves under you: the dampers are down.', 'warn'); }
   else if (ev.type === 'dampers') G.say(ev.on ? 'Engineering: inertial dampers on.' : 'Engineering: inertial dampers off. Brace for any change of speed.', ev.on ? 'comp' : 'warn');
   else if (ev.type === 'air') G.say(ev.level === 'clear' ? 'Computer: air quality back to normal.' : ev.level === 'stale' ? `Computer: CO2 at ${ev.co2} ppm. The scrubbers are falling behind.` : `Computer: CO2 at ${ev.co2} ppm. Air not safe to breathe for long.`, ev.level === 'clear' ? 'good' : 'warn');
+  else if (ev.type === 'fix') G.say(FIX_SAY[ev.key]?.[ev.on ? 1 : 0] || `Computer: ${ev.key} ${ev.on ? 'on' : 'off'}.`, ev.exposed ? 'warn' : 'comp');
+  else if (ev.type === 'holo') G.say(ev.program === 'off' ? 'Computer: holo-playroom program ended.' : `Computer: holo-playroom running "${ev.program}".`, 'comp');
+  else if (ev.type === 'airlock') G.say(ev.state === 'outer' ? 'Computer: airlock chamber open to space.' : ev.state === 'inner' ? 'Computer: airlock inner door open.' : 'Computer: airlock sealed.', ev.state === 'outer' ? 'warn' : 'comp');
   else if (ev.type === 'shields') G.say(ev.up ? 'Computer: shields up.' : ev.why ? `Computer: shields cannot be raised, ${ev.why}.` : 'Computer: shields down.', 'comp');
 }
+const cap1 = (s) => s[0].toUpperCase() + s.slice(1);
+const FIX_SAY = { bayDoors: ['Computer: shuttle bay doors shut.', 'Computer: shuttle bay doors opening.'], bayField: ['Computer: shuttle bay force field down.', 'Computer: shuttle bay force field up.'], brig: ['Security: brig force fields down.', 'Security: brig force fields up.'], sensors: ['Computer: internal sensors off.', 'Computer: internal sensors on.'], holoSafe: ['Computer: holo-playroom safeties off. Injuries possible.', 'Computer: holo-playroom safeties on.'] };
 // ---- station panels (js/panels.js): sit or stand at a station, the panel opens, the world keeps running
-const STATION_SAY = { helm: 'You take the helm.', nav: 'You sit at navigation.', ops: 'You sit at operations.', command: 'You take the command chair.', comms: 'You sit at communications.', science: 'You sit at the science station.', reactor: 'Reactor control.', power: 'EPS distribution panel.', coolant: 'Coolant loop controls.', fields: 'Field generator controls.', life: 'Life support controls.', damage: 'Engineering: damage control.' };
+const STATION_SAY = { helm: 'You take the helm.', nav: 'You sit at navigation.', ops: 'You sit at operations.', command: 'You take the command chair.', comms: 'You sit at communications.', science: 'You sit at the science station.', reactor: 'Reactor control.', power: 'EPS distribution panel.', coolant: 'Coolant loop controls.', fields: 'Field generator controls.', life: 'Life support controls.', damage: 'Engineering: damage control.', transporter: 'Transporter controls.', security: 'You sit at the security desk.', shuttlebay: 'Shuttle bay control.', holo: 'Holo-playroom controls.', replicator: 'The replicator chimes, ready.', airlock: 'Airlock controls.', computer: 'Computer core access.', sickbay: 'Sickbay: biobed controls.' };
 function sitAt(lp, pid) {
   if (!G.panels || G.phase !== 'play' || P.cart || G.carry) return false;
   const x = (lp.tx + 0.5) * 2.5, z = (lp.ty + 0.5) * 2.5; if (Math.hypot(x - P.x, z - P.z) > 3.4) return false;
@@ -2007,6 +2028,25 @@ const panelCtx = {
     if (!f) return G.say(S.faulted().length ? 'Engineering: every fault already has a team on it.' : 'Engineering: nothing to repair. All systems nominal.', 'comp');
     R.request(f.id); G.say(`Engineering: repair team to ${f.name}.`, 'comp'); return f.id;
   },
+  beamTo(i) {   // the transporter: you to another deck's pad (or its ladder well, or its lift car); the same fade as the ladder
+    const D = G.ship?.decks || 5; if (!(i >= 0 && i < D) || G.phase !== 'play') return false; if (i === G.shipDeck) { G.say('Transporter: you are on that deck already.', 'comp'); return false; }
+    if (G.carry) { G.say('Transporter: put down what you carry first. Cargo goes by the cargo pad.', 'warn'); return false; }
+    G.panels?.hide?.(); standUp(); G.phase = 'lift'; sound.tone?.(880, 0.9, 'sine', 0.06, 600); flash('#9cf', 0.5); fade(1, 400);
+    later(() => { loadDeck(i + 1); deckPrograms(); const pad = world.d.props.find(p => p.kind === 'pad'), w = world.d.ladderWell;
+      if (pad) { const [cx, cz] = world.center(pad.tx, pad.ty); P.x = cx; P.z = cz; } else if (w) { const [cx, cz] = world.center(w[0] + w[2], w[1] + w[3]); P.x = cx; P.z = cz; } else { P.x = world.liftPos.x; P.z = world.liftPos.z; }
+      P.vx = P.vz = 0; P.pitch = 0; G.phase = 'play'; fade(0, 500); G.say(`You materialise on Deck ${i + 1}.`, 'good'); }, 600);
+    return true;
+  },
+  replicate(what, label) {   // a tool to your belt, a cup or tray to your hands
+    if (['cup', 'glass', 'tray'].includes(what)) { if (G.carry) { G.say(`Your hands are full (${G.carry.name}).`, 'warn'); return false; }
+      const name = { cup: 'cup of coffee, black', glass: 'glass of synthehol', tray: 'meal tray, hot' }[what]; G.carry = { name, real: name, item: classifyItem(name, name) }; G.say(`The replicator hums. ${cap1(name)}. [G] put it down.`, 'good'); return true; }
+    const K = G.kit; if (!K || !HANDHELDS[what]) { G.say('Replicator: pattern not on file.', 'warn'); return false; }
+    if (K.belt.length >= 5) { G.say('Your belt is full: five things. Stow one first.', 'warn'); return false; }
+    K.add(newInstance(what, G.runSeed + 977 + (G.repN = (G.repN || 0) + 1))); G.say(`The replicator hums. ${label}, on your belt.`, 'good'); return true;
+  },
+  terminal() { G.panels?.hide?.(); standUp(); terminalMenu(); },
+  medScan() { const t = `Biobed: health ${Math.round(G.hp)} of ${G.maxHp}, stamina ${Math.round(G.stamina)} %.${G.hp < G.maxHp * 0.5 ? ' Treatment advised.' : ' No treatment needed.'}`; G.say(t, 'comp'); return t; },
+  heal(n, msg) { if (G.hp >= G.maxHp) { G.say('Biobed: no injuries to treat.', 'comp'); return 0; } const was = G.hp; G.hp = Math.min(G.maxHp, G.hp + n); sound.heal?.(); G.say(`${msg} (+${Math.round(G.hp - was)} health)`, 'good'); updateHUD(); return G.hp - was; },
   lastMessage() { const m = G.comms?.bus.recent(1)[0]; return m ? `${m.from?.short || '?'}: ${String(m.text).slice(0, 38)}` : null; },
   internalScan(grain) {
     const n = G.ship?.decks || 5, by = []; let all = 0;
@@ -2431,7 +2471,7 @@ const ready = (async () => {
   Loading.hide(TEST_MODE); mark('boot:title');
 })();
 $('begin').disabled = true; $('begin').textContent = 'Loading assets…';
-window.__game = { ready, outfitStats, renderStats, SAVE, recordRun, titleBoard, gov, get cullStats() { return cullStatsRef; }, lodCfg, lodStats, lodsSettled, get jobgame() { return G.jobgame; }, get sites() { return G.sites; }, startJob, goJob, atJob, jobFor, dutyHere, enterHide, exitHide, get hands() { return hands; }, get warmed() { return ready.then(() => warmed); }, CFG, setQuality, decals, blood, sparks, post, die, G, P, get world() { return world; }, get director() { return G.director; }, get repairPts() { return repairPts; }, get shipState() { return G.shipState; }, get shipCore() { return G.shipCore; }, get panels() { return G.panels; }, sitAt, standUp, get stow() { return G.stow; }, get stowUI() { return G.stowUI; }, stowTarget, get alerts() { return G.comms?.alerts; }, get comms() { return G.comms?.bus; }, get commsSim() { return G.comms?.sim; }, get bridge() { return G.comms?.bridge; }, get clock() { return G.comms?.clock; }, get commsHud() { return G.comms?.hud; }, get roster() { return G.roster; }, get sim() { return G.sim; }, get social() { return G.social; }, get duty() { return G.duty; }, get phases() { return G.phases; }, nomDie, nomEnd, switchPlayer, talkMenu, terminalMenu, startWalk, pathField, gaitFor, describeGait, fidgetStep, dodgeCheck, evacuationStep, simBodies, simTileFor, liftWaitSpots: () => world?.car ? liftWaitSpots(world.car) : [], liftQueueSpots: () => world?.car ? liftQueueSpots(world.car) : [], refuseReact, get hud2() { return G.hud2; }, get gorns() { return gorns; }, get ents() { return ents; }, newRun, loadDeck, fire, killMad, advance, renderOnce: () => render(1 / 30, elapsed), panelLights, updatePanelLights, get manualTimers() { return timers.length; }, S, spawnRepairer, complete: completeDeck, step: (dt, t) => { if (G.manual) scene.updateMatrixWorld();   /* what the skipped render did: world matrices for look-at raycasts, name tags */ const r = (G.phase === 'ride' || G.phase === 'select') ? liftStep(dt, t) : step(dt, t); if (G.manual) runTimers(dt); return r; }, liftTo: chooseDeck, rollRider, boardLift, leaveRider, destOf, riderDest, get rider() { return G.lift?.rider; }, speak, liftLine, openLiftPanel, closeLiftPanel, inCarTile, setMode(m) { G.mode = m === 'madness' ? 'madness' : 'nominal'; }, shipPlan, camera, scene, renderer, makeEnemy, sound };
+window.__game = { ready, outfitStats, renderStats, SAVE, recordRun, titleBoard, gov, get cullStats() { return cullStatsRef; }, lodCfg, lodStats, lodsSettled, get jobgame() { return G.jobgame; }, get sites() { return G.sites; }, startJob, goJob, atJob, jobFor, dutyHere, enterHide, exitHide, get hands() { return hands; }, get warmed() { return ready.then(() => warmed); }, CFG, setQuality, decals, blood, sparks, post, die, G, P, get world() { return world; }, get director() { return G.director; }, get repairPts() { return repairPts; }, get shipState() { return G.shipState; }, get shipCore() { return G.shipCore; }, get panels() { return G.panels; }, sitAt, standUp, useFixture, fixtureAt, panelCtx, get stow() { return G.stow; }, get stowUI() { return G.stowUI; }, stowTarget, get alerts() { return G.comms?.alerts; }, get comms() { return G.comms?.bus; }, get commsSim() { return G.comms?.sim; }, get bridge() { return G.comms?.bridge; }, get clock() { return G.comms?.clock; }, get commsHud() { return G.comms?.hud; }, get roster() { return G.roster; }, get sim() { return G.sim; }, get social() { return G.social; }, get duty() { return G.duty; }, get phases() { return G.phases; }, nomDie, nomEnd, switchPlayer, talkMenu, terminalMenu, startWalk, pathField, gaitFor, describeGait, fidgetStep, dodgeCheck, evacuationStep, simBodies, simTileFor, liftWaitSpots: () => world?.car ? liftWaitSpots(world.car) : [], liftQueueSpots: () => world?.car ? liftQueueSpots(world.car) : [], refuseReact, get hud2() { return G.hud2; }, get gorns() { return gorns; }, get ents() { return ents; }, newRun, loadDeck, fire, killMad, advance, renderOnce: () => render(1 / 30, elapsed), panelLights, updatePanelLights, get manualTimers() { return timers.length; }, S, spawnRepairer, complete: completeDeck, step: (dt, t) => { if (G.manual) scene.updateMatrixWorld();   /* what the skipped render did: world matrices for look-at raycasts, name tags */ const r = (G.phase === 'ride' || G.phase === 'select') ? liftStep(dt, t) : step(dt, t); if (G.manual) runTimers(dt); return r; }, liftTo: chooseDeck, rollRider, boardLift, leaveRider, destOf, riderDest, get rider() { return G.lift?.rider; }, speak, liftLine, openLiftPanel, closeLiftPanel, inCarTile, setMode(m) { G.mode = m === 'madness' ? 'madness' : 'nominal'; }, shipPlan, camera, scene, renderer, makeEnemy, sound };
 window.__game.GI = GI;   // js/gi.js shared uniforms (tools/test.mjs smoke)
 Object.defineProperty(window.__game, 'menus', { get: () => G.menus }); Object.defineProperty(window.__game, 'ui', { get: () => G.menus?.UI });   // js/menus.js, js/ui-mode.js
 Object.defineProperty(window.__game, 'haul', { get: () => G.haul }); Object.defineProperty(window.__game, 'kit', { get: () => G.kit }); window.__game.repairTime = (r) => repairTime(r); Object.assign(window.__game, { opStart, opEnd });   // equipment / carts (js/haul.js)
