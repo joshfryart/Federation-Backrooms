@@ -1551,9 +1551,14 @@ function lookedProp() {
   const p = world.d.props.find(p => p.tx === h.tx && p.ty === h.ty); if (!p) return null;
   const e = examineProp(world.d.room[p.ty][p.tx] || 'corridor', p.kind, p.tx, p.ty); return e ? { name: e[0], real: e[1] } : null;
 }
+// the prop under the crosshair. The prompt and E ask for it several times a frame, so one raycast is kept while the camera
+// and the deck stay put.
+const lpMemo = { key: '', d: null, v: null }, lpDir = new THREE.Vector3();
 function lookedPropObj() {
-  if (!world) return null; const o = camera.position, dir = camera.getWorldDirection(new THREE.Vector3()), h = world.raycast(o.x, o.y, o.z, dir.x, dir.y, dir.z, 3.0);
-  return h && h.kind === 'prop' ? world.d.props.find(p => p.tx === h.tx && p.ty === h.ty) || null : null;
+  if (!world) return null; const o = camera.position, q = camera.quaternion, key = `${o.x},${o.y},${o.z},${q.x},${q.y},${q.z},${q.w}`;
+  if (lpMemo.key === key && lpMemo.d === world.d) return lpMemo.v;
+  const dir = camera.getWorldDirection(lpDir), h = world.raycast(o.x, o.y, o.z, dir.x, dir.y, dir.z, 3.0);
+  lpMemo.key = key; lpMemo.d = world.d; lpMemo.v = h && h.kind === 'prop' ? world.d.props.find(p => p.tx === h.tx && p.ty === h.ty) || null : null; return lpMemo.v;
 }
 function giveLoot(forced) {
   const r = Math.random();
@@ -1651,6 +1656,7 @@ function smokeStep(dt) {
 }
 function later(fn, ms) { if (G.manual) timers.push({ at: manT + ms / 1000, fn }); else setTimeout(fn, ms); }
 function step(dt, t) {
+  lpMemo.key = '';   // a new frame: look again (doors move, crew walk in front)
   sound.setListener(P.x, P.z, P.yaw);   // positional audio: enemies / screams / footsteps pan and fade from here (js/audio.js)
   if (NOM() && G.menuPause) return;   // a menu / wheel / panel / map is open: the whole world holds still (js/menus.js keeps the UI alive)
   if (shot > 0) shot -= dt;
@@ -2033,7 +2039,8 @@ const panelCtx = {
     if (G.carry) { G.say('Transporter: put down what you carry first. Cargo goes by the cargo pad.', 'warn'); return false; }
     G.panels?.hide?.(); standUp(); G.phase = 'lift'; sound.tone?.(880, 0.9, 'sine', 0.06, 600); flash('#9cf', 0.5); fade(1, 400);
     later(() => { loadDeck(i + 1); deckPrograms(); const pad = world.d.props.find(p => p.kind === 'pad'), w = world.d.ladderWell;
-      if (pad) { const [cx, cz] = world.center(pad.tx, pad.ty); P.x = cx; P.z = cz; } else if (w) { const [cx, cz] = world.center(w[0] + w[2], w[1] + w[3]); P.x = cx; P.z = cz; } else { P.x = world.liftPos.x; P.z = world.liftPos.z; }
+      const free = pad && [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => [pad.tx + a, pad.ty + b]).find(([x, y]) => !world.solid(x, y));   // the pad is a solid prop: step off it beside it
+      if (free) { const [cx, cz] = world.center(free[0], free[1]); P.x = cx; P.z = cz; P.yaw = Math.atan2(-(pad.tx - free[0]), -(pad.ty - free[1])) + Math.PI; } else if (w) { const [cx, cz] = world.center(w[0] + w[2], w[1] + w[3]); P.x = cx; P.z = cz; } else { P.x = world.liftPos.x; P.z = world.liftPos.z; }
       P.vx = P.vz = 0; P.pitch = 0; G.phase = 'play'; fade(0, 500); G.say(`You materialise on Deck ${i + 1}.`, 'good'); }, 600);
     return true;
   },
