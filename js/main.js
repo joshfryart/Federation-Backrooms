@@ -3,7 +3,7 @@ import { iconSvg } from './icons.js';
 import { setMapPalette } from './minimap.js';
 import { Loading, paint } from './loading.js';
 import { SHIPS, ROOMS, PERKS, REDSHIRT_LINES, DEATH_LINES, pick } from './data.js';
-import { generate, World, TS, genShip, shipPlan } from './world.js';
+import { generate, World, TS, genShip, shipPlan, setSpaceFlight, viewscreenCanvas } from './world.js';
 import { tubeStep } from './tube.js';
 import { Sound } from './audio.js';
 import { makeEnemy, S, THREATS } from './enemies.js';
@@ -62,7 +62,7 @@ import { cullCrowd, uncullCrowd, cullStats as cullStatsRef, lodCfg } from './per
 import { lodStats, lodsSettled } from './meshlod.js';   // crowd LODs built in a worker (js/humans.js queues them)
 import { NavHUD } from './nav-hud.js';   // Systems Nominal navigation + visual HUD: pins, routes, minimap, compass, big map (M), schematic (js/nav.js, minimap.js)
 import { SMOKE_DEFS, smokeAlerts, smokeDeckOf, pickSourceRoom, densityAt, smokeEffects } from './smoke.js';   // per-deck / per-room alert smoke that hurts (js/smoke.js)
-import { BRIDGE_PARTY } from './comms.js';   // NPC schedules (abstract everywhere, bodies only on the player's deck)   // bridge comms + ship-wide alerts (js/alerts.js, comms.js, bridge.js, hud-comms.js)
+import { BRIDGE_PARTY, ALL_PARTY } from './comms.js';   // NPC schedules (abstract everywhere, bodies only on the player's deck)   // bridge comms + ship-wide alerts (js/alerts.js, comms.js, bridge.js, hud-comms.js)
 
 const $ = (id) => document.getElementById(id);
 { const st = document.createElement('style'); st.textContent = STATUS_CSS; document.head.appendChild(st); }
@@ -651,7 +651,7 @@ const data0 = () => mulberry32((G.runSeed ^ 0x5eed) >>> 0);
 initHaul({ get gorns() { return gorns; }, killMad, nearestRepair, get world() { return world; }, get ents() { return ents; }, scene, P, G, vmScene, sound, startWalk, simTileFor, gaitFor, pathField, cue: (p, c) => voiceCue(p, c), speak });   // js/haul.js glue context
 G.nav = new NavHUD({ G, P, TS, NOM, get world() { return world; }, get repairPts() { return repairPts; } });   // js/nav-hud.js
 G.menus = new Menus({ G, P, NOM, camera, renderer, canvas, get world() { return world; }, get ents() { return ents; }, isLocked: () => locked, requestLock, resumeGame, pause: () => { G.phase = 'paused'; showScreen('pause'); }, interact, talkMenu, terminalMenu, dutyMenu, showStatus });   // js/menus.js (key router: registered before main's keydown)
-G.panels = new PanelUI({ getCore: () => G.shipCore, ui: G.ui, say: (m, c) => G.say(m, c), onChange: panelChanged, onClose: standUp });   // js/panels.js: station panels (live: the world keeps running)
+G.panels = new PanelUI({ getCore: () => G.shipCore, getCtx: () => panelCtx, ui: G.ui, say: (m, c) => G.say(m, c), onChange: panelChanged, onClose: standUp });   // js/panels.js: station panels (live: the world keeps running)
 G.pad = new PadInput({ G, P, CFG, NOM, fire, secondary: () => { if (!(NOM() && G.combat?.secondary(true))) fireGrapple(); }, resume: () => resumeGame() });
 G.jobgame = new JobGameUI({ G, CFG, sound, caption: (t) => caption(t), store: learnedStore(() => CFG.learned, (v) => { CFG.learned = v; saveCfg(); }) });   // the job mini-game layer (js/jobgame-ui.js); CFG.learned = tools already explained
 // Do a duty round / mission task "properly": at a station, the mini-game for what the job is (js/jobgames.js gameFor: label / room / sys, then the
@@ -1938,7 +1938,7 @@ function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power br
   else if (ev.type === 'shields') G.say(ev.up ? 'Computer: shields up.' : ev.why ? `Computer: shields cannot be raised, ${ev.why}.` : 'Computer: shields down.', 'comp');
 }
 // ---- station panels (js/panels.js): sit or stand at a station, the panel opens, the world keeps running
-const STATION_SAY = { helm: 'You take the helm.', ops: 'You sit at operations.', reactor: 'Reactor control.', power: 'EPS distribution panel.', coolant: 'Coolant loop controls.' };
+const STATION_SAY = { helm: 'You take the helm.', nav: 'You sit at navigation.', ops: 'You sit at operations.', command: 'You take the command chair.', comms: 'You sit at communications.', science: 'You sit at the science station.', reactor: 'Reactor control.', power: 'EPS distribution panel.', coolant: 'Coolant loop controls.' };
 function sitAt(lp, pid) {
   if (!G.panels || G.phase !== 'play' || P.cart || G.carry) return false;
   const x = (lp.tx + 0.5) * 2.5, z = (lp.ty + 0.5) * 2.5; if (Math.hypot(x - P.x, z - P.z) > 3.4) return false;
@@ -1947,6 +1947,47 @@ function sitAt(lp, pid) {
   G.say(STATION_SAY[pid] || 'Station panel.', 'comp'); return true;
 }
 function standUp() { G.seat = null; }
+// what the panels reach beyond the ship core (js/panels.js ctx)
+const panelCtx = {
+  say: (m, c) => G.say(m, c),
+  condition(v) {   // the bridge sets the condition through the ship's alert system: klaxon, PA, crew to stations, lockdown (js/alerts.js, comms.js)
+    const A = G.comms?.alerts, C = G.shipCore; if (!A) return C?.setAlert(v); C.setAlert(null);
+    const o = { source: 'bridge', byPerson: G.player, reason: 'Ordered from the bridge' };
+    if (v === 'red') { A.raise('red', o); A.clear('yellow'); } else if (v === 'yellow') { A.raise('yellow', o); A.clear('red'); } else { A.clear('red'); A.clear('yellow'); }
+    C.updateAlert(A.condition()); if (C.alert.level !== v) { const t = A.top(); G.say(`Condition stays ${C.alert.level}: ${t ? t.def.label.toLowerCase() : 'an active alert'}.`, 'warn'); }
+  },
+  announce(text) { const m = G.comms?.bus.send({ from: commParty(G.player), to: ALL_PARTY, text, priority: 'routine', channel: 'comm' }); G.say(`You, ship-wide: ${text}`, 'comp'); return m; },
+  openRadio() { G.comms?.hud?.openPanel('radio'); },
+  lastMessage() { const m = G.comms?.bus.recent(1)[0]; return m ? `${m.from?.short || '?'}: ${String(m.text).slice(0, 38)}` : null; },
+  internalScan(grain) {
+    const n = G.ship?.decks || 5, by = []; let all = 0;
+    for (let d = 1; d <= n; d++) { const k = G.sim ? G.sim.onDeck(d).length : 0; all += k; by.push(k); }
+    const text = grain === 'fine' ? `Internal scan: ${all} crew aboard. ${by.map((k, i) => `Deck ${i + 1}: ${k}`).join(', ')}.` : `Internal scan (coarse): about ${Math.round(all / 5) * 5} life signs aboard.`;
+    G.say(text, 'comp'); return text;
+  },
+};
+// the bridge's view of the flight: windows and viewscreen turn and streak with it; the viewscreen's mode; its status page
+let vsT = 0;
+function bridgeTick(dt) {
+  const C = G.shipCore; if (!C || !world) return;
+  setSpaceFlight(C.flight);
+  if (world.vsMode !== C.viewscreen) world.setViewscreen(C.viewscreen);
+  { const red = C.alert.level === 'red' ? 1 : 0; if (world.alertTarget !== red && !wasChased) world.setAlert(red); }   // red alert: the deck's lights go red (js/world.js)
+  if (C.viewscreen === 'status' && (vsT -= dt) <= 0) { vsT = 0.5; drawViewStatus(viewscreenCanvas(), C); }
+}
+function drawViewStatus(V, C) {
+  const cv = V?.canvas; if (!cv) return; const x = cv.getContext('2d'), W = cv.width, H = cv.height, m = C.summary();
+  const red = C.alert.level === 'red', yel = C.alert.level === 'yellow', acc = red ? '#ff4a3a' : yel ? '#ffd23f' : '#f7a541';
+  x.fillStyle = '#05070c'; x.fillRect(0, 0, W, H); x.fillStyle = acc; x.fillRect(0, 0, 18, H); x.fillRect(0, 0, W, 34);
+  x.fillStyle = '#05070c'; x.font = 'bold 22px Arial Narrow, Arial, sans-serif'; x.fillText(`${(G.ship?.name || 'Saint John').toUpperCase()} · SHIP STATUS`, 30, 25);
+  x.font = '20px Arial Narrow, Arial, sans-serif'; const line = (t, y, c = '#f3d9a9') => { x.fillStyle = c; x.fillText(t, 32, y); };
+  line(`CONDITION ${m.alert.toUpperCase()}`, 66, acc); line(`HEADING ${String(m.heading).padStart(3, '0')}  ·  ${m.speed.toUpperCase()}`, 94); line(`SHIELDS ${m.shields.toUpperCase()}`, 122);
+  line(`REACTOR ${m.reactor} MW  ·  HEAT ${m.heat} %  ·  SPARE ${m.spare} MW`, 150);
+  const groups = Object.entries(C.power).filter(([k]) => k !== 'spare'); x.font = '15px Arial Narrow, Arial, sans-serif';
+  groups.forEach(([id, p], i) => { const y = 176 + i * 20, bw = 300; x.fillStyle = '#9aa7c7'; x.fillText(id.toUpperCase(), 32, y + 12); x.fillStyle = '#232838'; x.fillRect(150, y, bw, 12);
+    x.fillStyle = !C.breakers[id] ? '#555b6e' : p.sat < 0.6 ? '#ff6a4d' : '#9aa7ff'; x.fillRect(150, y, bw * Math.max(0, Math.min(1, p.sat)), 12); });
+  V.tex.needsUpdate = true;
+}
 let shipSaveT = 0;
 function panelChanged(pid, id, r) {   // engineering settings are kept between shifts (js/save.js ship slot)
   if (!r?.ok || !G.shipCore) return; G.fx = shipFx();
@@ -1978,7 +2019,7 @@ function onShipEvent(ev) {
   updateFaultHud();
 }
 function updateShipSystems(dt, tension) {
-  const S = SHIP(); if (!worldPaused()) { S.tick(dt, { deckTime: G.deckTime, tension, deck: G.deck }); G.shipCore?.tick(dt, G.comms?.alerts?.condition()); } G.fx = shipFx();
+  const S = SHIP(); if (!worldPaused()) { S.tick(dt, { deckTime: G.deckTime, tension, deck: G.deck }); G.shipCore?.tick(dt, G.comms?.alerts?.condition()); } bridgeTick(dt); G.fx = shipFx();
   const t = performance.now() / 1000;
   // repair: hold E at a faulted point. Noisy — whatever is hunting you will hear it.
   const rp = nearestRepair();
@@ -2144,7 +2185,7 @@ function carStep(dt) {
 }
 function liftStep(dt, t) {
   const L = G.lift; G.time += dt; world.update(dt, t); dust.update(dt, P.x, P.z, camera, P.torch); updatePanelLights(dt);
-  if (!worldPaused()) { SHIP().tick(dt, { deckTime: G.deckTime, tension: 0, deck: G.deck }); G.shipCore?.tick(dt, G.comms?.alerts?.condition()); G.comms?.tick(dt); } G.fx = shipFx(); nomTick(dt);
+  if (!worldPaused()) { SHIP().tick(dt, { deckTime: G.deckTime, tension: 0, deck: G.deck }); G.shipCore?.tick(dt, G.comms?.alerts?.condition()); G.comms?.tick(dt); } bridgeTick(dt); G.fx = shipFx(); nomTick(dt);
   let sh = 0;
   if (G.phase === 'ride') {
     L.t += dt; const k = Math.min(1, L.t / L.dur), e = k * k * (3 - 2 * k), disp = Math.round(L.from + (L.to - L.from) * e);

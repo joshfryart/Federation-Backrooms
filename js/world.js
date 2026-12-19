@@ -340,6 +340,15 @@ function model(name, height, x = 0, z = 0, ry = 0, y = 0) {
   if (!hasModel(name)) return null; const i = instance(name, { height }); i.root.position.set(x, y, z); i.root.rotation.y = ry;
   i.root.traverse(o => { if (o.isMesh) { o.frustumCulled = true; o.material.envMapIntensity = 0.6; } }); return i.root;
 }
+// the bridge viewscreen's modes (js/panels.js command chair): forward / aft / status (a canvas the game draws) / off
+let VSTAT = null;
+function viewStatusMat() {
+  if (VSTAT) return VSTAT.mat;
+  const cv = typeof document !== 'undefined' ? document.createElement('canvas') : null; if (cv) { cv.width = 512; cv.height = 304; }
+  const tex = cv ? new THREE.CanvasTexture(cv) : null; if (tex) tex.colorSpace = THREE.SRGBColorSpace;
+  VSTAT = { canvas: cv, tex, mat: new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff }) }; return VSTAT.mat;
+}
+export function viewscreenCanvas() { viewStatusMat(); return VSTAT; }
 export function buildProp(kind) {
   const m = mats(); const g = new THREE.Group(); const R = Math.random;
   switch (kind) {
@@ -357,7 +366,8 @@ export function buildProp(kind) {
       for (const sx of [-1, 1]) { g.add(rbox(0.12, 0.28, 0.66, m.dark, sx * 0.43, 0.46, 0.0, 0.05)); g.add(rbox(0.13, 0.03, 0.3, m.screenB, sx * 0.43, 0.745, -0.14, 0.01)); }
       break; }
     case 'viewscreen': {
-      g.add(rbox(2.5, 1.56, 0.12, m.dark, 0, 0.72, 0, 0.05)); g.add(box(2.3, 1.36, 0.02, m.view, 0, 0.82, 0.062));
+      g.add(rbox(2.5, 1.56, 0.12, m.dark, 0, 0.72, 0, 0.05)); const sp = box(2.3, 1.36, 0.02, m.view, 0, 0.82, 0.062); g.add(sp);
+      const st = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.36), viewStatusMat()); st.position.set(0, 0.82, 0.074); st.visible = false; g.add(st); g.userData.vscreen = { space: sp, status: st };
       g.add(rbox(2.6, 0.72, 0.5, m.dark, 0, 0, 0, 0.06)); g.add(box(2.2, 0.03, 0.02, m.glowB, 0, 0.6, 0.26)); g.add(rbox(2.2, 0.3, 0.02, m.screenB, 0, 0.2, 0.255, 0.01)); break; }
     case 'warpcore': {
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, WH, 20), m.core); c.position.y = WH / 2; c.name = 'core'; g.add(c);
@@ -588,6 +598,10 @@ class Kit {
 // a planet limb sits low on the horizon, a two-tone nebula band crosses part of the sky and an escort ship holds station off the bow (dark silhouette,
 // lit rim, running lights). speed > 1 gives the viewscreen its forward drift. SPACE_T.value is advanced by World.update.
 export const SPACE_T = { value: 0 };
+// the ship's flight, shared by every window and the viewscreen (js/shipcore.js through setSpaceFlight): the sky turns with the
+// heading, drifts faster with impulse and streaks at warp; the planet falls behind once the ship goes to warp
+export const SPACE_F = { yaw: { value: 0 }, warp: { value: 0 }, drift: { value: 1 } };
+export function setSpaceFlight(f) { if (!f) return; SPACE_F.yaw.value = (f.heading || 0) * Math.PI / 180; SPACE_F.warp.value += ((f.warp > 0 ? Math.min(1, 0.35 + f.warp / 8) : 0) - SPACE_F.warp.value) * 0.08; SPACE_F.drift.value = 0.4 + 3 * (f.impulse || 0) + (f.warp > 0 ? 6 : 0); }
 // what a doorway's leaves are made of (by the room it opens into): sets its open / close / seal / pry sounds (js/audio.js Sound.door)
 const HEAVY_DOOR = new Set(['engineering', 'cargo', 'shuttlebay', 'plant', 'workshop', 'brig', 'armory', 'airlock', 'datacore', 'stores', 'transporter']);
 const LIGHT_DOOR = new Set(['quarters', 'lounge', 'washroom', 'arboretum', 'holodeck', 'readyroom', 'gym', 'laundry', 'atrium', 'mess']);
@@ -595,9 +609,9 @@ export const doorMaterial = (room) => HEAVY_DOOR.has(room) ? 'heavy' : LIGHT_DOO
 export function spaceMaterial(stars, speed = 1) {
   stars.wrapS = stars.wrapT = THREE.RepeatWrapping;
   return new THREE.ShaderMaterial({
-    uniforms: { stars: { value: stars }, time: SPACE_T, speed: { value: speed } },
+    uniforms: { stars: { value: stars }, time: SPACE_T, speed: { value: speed }, yaw: SPACE_F.yaw, warp: SPACE_F.warp, drift: SPACE_F.drift, aft: { value: 0 } },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * ' + '\n#ifdef USE_INSTANCING\n instanceMatrix * \n#endif\n vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform sampler2D stars; uniform float time, speed; varying vec3 vW;
+    fragmentShader: `uniform sampler2D stars; uniform float time, speed, yaw, warp, drift, aft; varying vec3 vW;
       float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
@@ -611,13 +625,18 @@ export function spaceMaterial(stars, speed = 1) {
         m = max(m, step(abs(p.x - 0.7), 0.03) * step(abs(p.y + 0.02), 0.2));
         m = max(m, step(abs(p.x - 0.86), 0.36) * step(abs(p.y - 0.2), 0.045));
         return m; }
+      vec3 rotY(vec3 d, float a){ float ca = cos(a), sa = sin(a); return vec3(ca * d.x - sa * d.z, d.y, sa * d.x + ca * d.z); }
+      vec2 skyUv(vec3 d){ d = rotY(d, time * 0.004 * speed * drift); return vec2(atan(d.z, d.x) / 6.2832 * 3.0, asin(clamp(d.y, -1.0, 1.0)) / 3.1416 * 1.5 + 0.5); }
       void main(){
-        vec3 d = normalize(vW - cameraPosition);
-        float a = time * 0.004 * speed;
-        float ca = cos(a), sa = sin(a); d = vec3(ca * d.x - sa * d.z, d.y, sa * d.x + ca * d.z);
-        vec2 uv = vec2(atan(d.z, d.x) / 6.2832 * 3.0, asin(clamp(d.y, -1.0, 1.0)) / 3.1416 * 1.5 + 0.5);
+        vec3 d0 = normalize(vW - cameraPosition);
+        vec3 d = rotY(d0, yaw + aft * 3.14159);   // the deck's -z is the bow: the sky turns with the ship's heading
+        vec2 uv = skyUv(d);
         vec3 c = texture2D(stars, uv).rgb;
         c += texture2D(stars, uv * 2.7 + 0.31).rgb * 0.35;
+        // warp: stars stretch into streaks pulled away from the bow (aft view: toward the stern)
+        if (warp > 0.01) { vec3 F = vec3(0.0, 0.0, aft > 0.5 ? 1.0 : -1.0); vec3 sc = vec3(0.0);
+          for (int k = 1; k < 7; k++) { vec3 dk = normalize(d0 - F * float(k) * 0.035 * warp); sc += texture2D(stars, skyUv(rotY(dk, yaw + aft * 3.14159))).rgb / float(k); }
+          c = mix(c, c * 0.6 + sc * vec3(0.7, 0.85, 1.25) * 0.75, warp); }
         // nebula: two-tone fbm clouds in a broad band across part of the sky, dimming the stars behind them a little
         float band = smoothstep(0.75, 0.05, abs(dot(d, normalize(vec3(0.3, 0.9, -0.3))) - 0.1));
         float n = fbm(d * 3.4 + vec3(0.0, time * 0.002, 0.0)), n2 = fbm(d * 7.0 + 3.0);
@@ -625,15 +644,16 @@ export function spaceMaterial(stars, speed = 1) {
         vec3 nc = mix(vec3(0.32, 0.08, 0.36), vec3(0.06, 0.28, 0.42), smoothstep(0.3, 0.7, n2));
         c = c * (1.0 - neb * 0.45) + nc * neb * (0.55 + 0.6 * n2);
         vec3 pc = normalize(vec3(0.55, -0.32, 0.77)); float pd = dot(d, pc);
+        pd -= warp * 0.2;   // at warp the planet is gone
         if (pd > 0.9) { float k = smoothstep(0.9, 0.903, pd); float lit = clamp(dot(normalize(d - pc * pd), normalize(vec3(-0.6, 0.7, 0.2))) * 0.5 + 0.55, 0.15, 1.0); vec3 pl = mix(vec3(0.10, 0.22, 0.42), vec3(0.45, 0.62, 0.78), lit) * (0.35 + 0.65 * lit); c = mix(c, pl, k); }
         else if (pd > 0.88) c += vec3(0.1, 0.25, 0.5) * smoothstep(0.88, 0.9, pd) * 0.6;
         // the escort ship: holds station off the bow, bobbing slowly; dark hull with a lit upper rim, running lights and blue nacelle glow
         float sb = time * 0.01;
         vec3 sd = normalize(vec3(-0.78, 0.16 + 0.02 * sin(sb), -0.6 + 0.03 * sin(sb * 0.7)));
-        float sdd = dot(d, sd);
+        float sdd = dot(d0, sd) - warp * 0.2;   // the escort holds station off our bow (turns with us); at warp it is out of sight
         if (sdd > 0.94) {
           vec3 t1 = normalize(cross(vec3(0.0, 1.0, 0.0), sd)), t2 = cross(sd, t1);
-          vec2 q = vec2(dot(d, t1), dot(d, t2)) / 0.14;
+          vec2 q = vec2(dot(d0, t1), dot(d0, t2)) / 0.14;
           float m = shipMask(q);
           if (m > 0.0) {
             float rim = 1.0 - shipMask(q + vec2(0.0, 0.04));
@@ -1187,6 +1207,7 @@ export class World {
       if (p.kind === 'drawers' && d.room[p.ty]?.[p.tx] === 'morgue' && !morgueTray) { morgueTray = true; m.add(buildPropArt('morgue_tray', null, { col: 1, row: 0, pull: 0.75 })); }   // one drawer pulled out (MED-11)
       if (m.userData.field) (this.fieldMats || (this.fieldMats = new Set())).add(m.userData.field);   // SEC-2 force-field planes (one shared material): shimmer, drop with the security grid (update)
       if (m.userData.sight) (this.sights || (this.sights = [])).push(m.userData.sight);   // OPS-6 pattern buffer sight glass: slow glow (update)
+      if (m.userData.vscreen) (this.vscreens || (this.vscreens = [])).push(m.userData.vscreen);   // the bridge viewscreen's space / status faces (setViewscreen)
       g.add(m); if (m.userData.top) this.tops[p.tx + p.ty * this.W] = m.userData.top; if (m.userData.walkUnder) this.under[p.tx + p.ty * this.W] = 1;
       if (m.userData.box) {   // footprint wider than the default collision square: grow it (never shrink), rotated with the prop, kept inside the tile
         const [x0, x1, z0, z1] = m.userData.box, r = m.rotation.y, c = Math.cos(r), sn = Math.sin(r), H = this.propHalf, L = 1.15;
@@ -1678,6 +1699,7 @@ export class World {
   setFancy(on) { this.cones.visible = on; }
   setPower(on) { this.powerTarget = on ? 1 : 0; if (on) this.restoreT = 1.4; }
   setAlert(on) { this.alertTarget = on ? 1 : 0; }
+  setViewscreen(mode) { this.vsMode = mode; mats().view.uniforms.aft.value = mode === 'aft' ? 1 : 0; for (const v of this.vscreens || []) { v.space.visible = mode === 'forward' || mode === 'aft'; v.status.visible = mode === 'status'; } }
   // door lock mode: false (doors work), 'power' (blackout: walkers force a door after ~2.5 s, it then stays open 10 s) or 'alert' (red-alert
   // lockdown: crew key a door with their codes in ~1 s and it reseals right behind them). `true` means 'power'. The player pries either (pryDoor)
   setDoorLock(on) { on = on === true ? 'power' : on || false; if (this.doorLock === on) return; this.doorLock = on; if (this.doors) for (const d of this.doors) { d.pry = 0; d.npry = 0; d.keyed = 0; } }
