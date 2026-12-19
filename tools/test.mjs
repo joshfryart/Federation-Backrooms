@@ -272,6 +272,18 @@ S('fixtures', null, async () => {   // everyday fittings (js/fixtures.js): every
   { const decks = GEN.genShip(SHIPSM.SAINT_JOHN, 1), seen = new Set(); for (const d of decks) for (const p of d.props) if (FX.fixtureFor(p.kind)) seen.add(p.kind); ck(seen.size >= 15, `the Saint John has everyday fittings (${seen.size}: ${[...seen].join(' ')})`); }
   console.log(`fixtures: ${Object.keys(FX.FIXTURES).length} kinds, ${bad.length} problems`); if (bad.length) fail('fixtures: ' + bad.slice(0, 6).join('; '));
 });
+S('saint-john-walk', null, async () => {   // step 8 walk check: every room on every Saint John deck can be walked to from the lift, and every fitting does something
+  const PN = await imp('js/panels.js'), ST = await imp('js/stowage.js'), FX = await imp('js/fixtures.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
+  const DECOR = new Set(['table', 'ship_ladder', 'console', 'cart', 'viewscreen']);   // a table holds clutter to take; ladders climb; a plain console is a terminal; carts are pushed (js/haul.js); the viewscreen is set from the bridge
+  for (const seed of [1, 7, 42]) { const decks = GEN.genShip(SHIPSM.SAINT_JOHN, seed); ck(decks.length === 5, `seed ${seed}: five decks`);
+    decks.forEach((d, i) => { const W = d.W, H = d.H, seen = new Set([d.start.join()]), q = [d.start];
+      while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen.has(k) || d.grid[ny][nx] !== 0) continue; seen.add(k); q.push([nx, ny]); } }
+      for (const r of d.rooms) { let ok = false; for (let y = r.y; y < r.y + r.h && !ok; y++) for (let x = r.x; x < r.x + r.w; x++) if (seen.has(x + ',' + y)) { ok = true; break; } ck(ok, `seed ${seed} deck ${i + 1}: ${r.type} can be walked to`); }
+      { const open = d.openTiles.filter(([x, y]) => d.grid[y][x] === 0).length; ck(seen.size >= open * 0.97, `seed ${seed} deck ${i + 1}: the open deck joins up (${seen.size} of ${open})`); }
+      if (d.ladderWell) { const [wx, wy, dx, dy] = d.ladderWell; ck(seen.has(`${wx + dx},${wy + dy}`), `seed ${seed} deck ${i + 1}: ladder well reachable`); }
+      for (const p of d.props) { const room = d.room[p.ty]?.[p.tx] || 'corridor'; ck(PN.stationFor(p.kind, room) || ST.isStowProp(p.kind) || FX.fixtureFor(p.kind) || DECOR.has(p.kind), `seed ${seed} deck ${i + 1}: ${p.kind} in ${room} does nothing`); } }); }
+  console.log(`saint john walk: ${bad.length} problems`); if (bad.length) fail('saint john walk: ' + [...new Set(bad)].slice(0, 8).join('; '));
+});
 S('panels', null, async () => {   // station panels (js/panels.js): every control does what it says, and the save keeps the ship slot clean
   const PN = await imp('js/panels.js'), { ShipCore, MAX_WARP } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { createSave, cleanShip } = await imp('js/save.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
   const fresh = () => { const ss = new ShipState(SHIPSM.SAINT_JOHN, 5); for (const s of SYSTEMS) ss.repair(s.id); return new ShipCore({ shipState: ss, mission: 'quiet_watch' }); };
