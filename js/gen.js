@@ -383,6 +383,7 @@ function furnish(d) {
     if (open.length !== 1 || rnd() > 0.55) continue;
     const [ox, oy] = open[0];
     const kind = ['lonechair', 'plant', 'cart', 'replicator', 'lonechair'][Math.floor(rnd() * 5)];
+    if (d.ladderWell && x === d.ladderWell[0] + d.ladderWell[2] && y === d.ladderWell[1] + d.ladderWell[3]) continue;   // never wall off the foot of the ship's ladder (the ladder itself turns this tile into a dead end)
     d.grid[y][x] = 2; d.used.add(x + ',' + y);
     d.props.push({ kind, tx: x, ty: y, rot: kind === 'lonechair' ? Math.atan2(ox, oy) : Math.atan2(-ox, -oy), liminal: true });
   }

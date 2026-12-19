@@ -429,7 +429,10 @@ Everyday fittings answer E with one action ([E] verb prompt): bunk, bed, sofa an
 sparring cost stamina; the range, servery and bar put a meal or drink in your hands; the sink washes; the waste bin
 takes what you carry; washer, dryer and dishwasher run a timed cycle and say when done; lab bench and spectrometer
 analyse what you carry; grow beds, plants and the arboretum tree can be tended; tank, nutrient and feedstock levels
-read out; the shuttle and work pod are honest about staying put. Windows and the viewscreen share the flight
+read out; the shuttle and work pod are honest about staying put. Walk check (tools/test.mjs 'saint-john-walk', three seeds):
+every room on every deck can be walked to from the lift, the foot of the service ladder is always clear (dead-end
+furnishing never fills it), and every prop the Saint John puts down is a station, a container, a fitting with an action,
+or one of a short list (tables with clutter, ladders, terminals, carts, the viewscreen). Windows and the viewscreen share the flight
 (SPACE_F in js/world.js): the sky turns with the heading, drifts with impulse and streaks at warp; reactor station and warp core -> Reactor control; engineering
 consoles and the plot table -> Power distribution; heat exchanger, pump skid and plant room consoles -> Coolant loop.
 Shutting the coolant valve at high load overheats the core, which trips back to 40 %, which can brown out the

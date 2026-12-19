@@ -51,6 +51,13 @@ export const FIXTURES = {
   // cargo and shuttle deck
   shuttle: { verb: 'Board the shuttle', run: () => ({ text: 'You sit in the pilot seat. Systems cold, no flight plan filed. You climb back out.', cls: 'comp' }) },
   workpod: { verb: 'Climb into the work pod', run: () => ({ text: 'The work pod is docked and locked for maintenance.', cls: 'comp' }) },
+  pallet_loaded: { verb: 'Read the manifest', run: () => ({ text: 'Manifest: research supplies, sample cases and spares, strapped down and signed for.', cls: 'comp' }) },
+  fuelbowser: { verb: 'Check the fuel', run: () => ({ text: 'Shuttle fuel bowser: deuterium 81 %, hose stowed, valves shut.', cls: 'comp' }) },
+  hoversled: { verb: 'Check the sled', run: () => ({ text: 'The hover sled is parked and powered down. Batteries 90 %.', cls: 'comp' }) },
+  stool: { verb: 'Sit down', run: (ctx) => { ctx.rest(0.2); return { text: 'You perch on the stool for a moment.', cls: 'good' }; } },
+  lonechair: { verb: 'Sit down', run: (ctx) => { ctx.rest(0.3); return { text: 'You sit down and catch your breath.', cls: 'good' }; } },
+  briefing_table: { verb: 'Look over the table', run: () => ({ text: 'The table display shows this watch\'s survey plan and the crew rota.', cls: 'comp' }) },
+  folding_table: { verb: 'Look over the table', run: () => ({ text: 'A folding table, set up for the watch. Nothing on it needs you.', cls: 'comp' }) },
   weaponrack: { verb: 'Check the rack', run: () => ({ text: 'Phaser rifles, racked and locked. Security officers only.', cls: 'comp' }) },
 };
 export const fixtureFor = (kind) => FIXTURES[kind] || null;
