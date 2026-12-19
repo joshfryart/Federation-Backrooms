@@ -239,6 +239,28 @@ S('ship-core', null, async () => {   // flight, power, alert and shields (js/shi
   ck(POWER_GROUPS.length === 7, 'seven power groups');
   console.log(`ship core: ${bad.length} problems`); if (bad.length) fail('ship core: ' + bad.slice(0, 6).join('; '));
 });
+S('stowage', null, async () => {   // containers (js/stowage.js): fixed contents per container, take and stow, every kind on the Saint John opens
+  const ST = await imp('js/stowage.js'), { HANDHELDS } = await imp('js/handhelds.js'), data = JSON.parse(readFileSync(join(ROOT, 'assets/data/ship-items.json'), 'utf8')), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
+  const a = new ST.Stowage({ seed: 7, data }), b = new ST.Stowage({ seed: 7, data }), k = ST.Stowage.key(4, 10, 3, 'locker');
+  const ca = a.contents(k, 'engineering', 'locker'), cb = b.contents(k, 'engineering', 'locker'); ck(ca.lines.length >= 3 && JSON.stringify(ca.lines) === JSON.stringify(cb.lines), 'the same locker holds the same things for a run seed');
+  ck(JSON.stringify(new ST.Stowage({ seed: 8, data }).contents(k, 'engineering', 'locker').lines) !== JSON.stringify(ca.lines), 'another run fills it differently');
+  const n0 = a.count(k), first = { ...ca.lines[0] }, got = a.take(k, 0); ck(got && got.name === first.name && a.count(k) === n0 - 1, 'take one');
+  ck(a.put(k, got) && a.count(k) === n0 && a.contents(k).lines.find(l => l.name === first.name).qty === first.qty, 'stow it back: same line again');
+  ck(a.put(k, { name: 'mug of coffee' }) && a.contents(k).lines.some(l => l.name === 'mug of coffee'), 'stow something new');
+  const back = new ST.Stowage({ seed: 7, data }).load(JSON.parse(JSON.stringify(a))); ck(back.count(k) === a.count(k), 'contents survive a save round trip');
+  { const s1 = new ST.Stowage({ seed: 1, data }), k1 = 'x', c1 = s1.contents(k1, 'corridor', 'kit'), all = c1.lines.reduce((x, l) => x + l.qty, 0); for (let i = 0; i < all + 3; i++) s1.take(k1, 0); ck(s1.count(k1) === 0 && s1.take(k1, 0) === null, 'empty it: nothing left to take'); }
+  ck(ST.classifyStock('Junction spanner, adjustable, 300 mm', 'engineering').tool === 'spanner' && ST.classifyStock('hand scan-o-matic, security issue', 'armory').tool === 'tricorder_sec' && ST.classifyStock('First-aid kit, trauma-capable').use === 'heal'
+    && ST.classifyStock('battery packs, medical device, charged').use === 'cell' && ST.classifyStock('Bucket, 10 L, spare').use === 'thing', 'stock lines are tools, first aid, cells or things');
+  ck(ST.classifyStock('medical reference library padd stack').use === 'thing', 'a stack of PADDs is not one PADD');
+  // every container kind the Saint John puts down has stock in every room it stands in, and every tool line names a real handheld
+  { const decks = GEN.genShip(SHIPSM.SAINT_JOHN, 1), S = new ST.Stowage({ seed: 3, data }); let props = 0, tools = 0;
+    decks.forEach((d, dn) => { for (const p of d.props) if (ST.isStowProp(p.kind)) { props++; const room = d.room[p.ty]?.[p.tx] || 'corridor', c = S.contents(ST.Stowage.key(dn, p.tx, p.ty, p.kind), room, p.kind);
+      ck(c.lines.length >= 3, `${p.kind} in ${room} on deck ${dn + 1} has stock (${c.lines.length})`); for (const l of c.lines) if (l.use === 'tool') { tools++; ck(!!HANDHELDS[l.tool], `${l.name}: ${l.tool} is a handheld`); } } });
+    ck(props >= 15, `the Saint John has floor containers (${props})`);
+    for (const kind of Object.keys(ST.STOW_FIXTURES)) for (const room of Object.keys(data.rooms)) { const c = S.contents(`f:${room}:${kind}`, room, kind); ck(c.lines.length >= 3, `${kind} in ${room} has stock`); for (const l of c.lines) if (l.use === 'tool') { tools++; ck(!!HANDHELDS[l.tool], `${l.name} -> ${l.tool}`); } }
+    ck(tools >= 20, `containers hold handheld tools (${tools})`); }
+  console.log(`stowage: ${bad.length} problems`); if (bad.length) fail('stowage: ' + bad.slice(0, 6).join('; '));
+});
 S('panels', null, async () => {   // station panels (js/panels.js): every control does what it says, and the save keeps the ship slot clean
   const PN = await imp('js/panels.js'), { ShipCore, MAX_WARP } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { createSave, cleanShip } = await imp('js/save.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
   const fresh = () => { const ss = new ShipState(SHIPSM.SAINT_JOHN, 5); for (const s of SYSTEMS) ss.repair(s.id); return new ShipCore({ shipState: ss, mission: 'quiet_watch' }); };

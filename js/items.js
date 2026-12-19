@@ -28,3 +28,6 @@ export function examineProp(room, kind, tx = 0, ty = 0) {
 }
 // small loose items for a room: [[name, real, shape 0 box | 1 cylinder | 2 flat]]
 export const clutterFor = (room) => DATA?.clutter?.[room] || [];
+// the raw stock list for a room's fixture ([[name, qty]]), for js/stowage.js; data = an optional ship-items.json object (tests)
+export const fixtureList = (room, kind, data = DATA) => data?.rooms?.[room]?.[kind] || data?.rooms?.corridor?.[kind] || [];
+export const setItemsData = (d) => { DATA = d; };   // tests: load ship-items.json without fetch

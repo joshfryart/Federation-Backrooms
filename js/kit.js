@@ -26,6 +26,7 @@ export class Kit {
   get inst() { return this.hand >= 0 ? this.belt[this.hand] : null; }
   add(inst) { if (this.belt.length >= 5) return false; this.belt.push(inst); this.hand = this.belt.length - 1; return true; }
   cycle() { this.hand = this.hand + 1 >= this.belt.length ? -1 : this.hand + 1; const G = this.C.G; G.say(this.inst ? `In hand: ${displayName(this.inst)}` : 'Hands empty.', ''); return this.inst; }
+  takeOff() { const it = this.inst; if (!it || it.id === 'commbadge') return null; this.belt.splice(this.hand, 1); this.hand = -1; return it; }   // off the belt (stowed in a container: js/stowage.js)
   equip(id) { const i = this.belt.findIndex(x => x.id === id); if (i < 0) return null; this.hand = i; return this.inst; }
   repairMul() { const it = this.inst, h = HANDHELDS[it?.id], carry = ITEMS[this.C.G.carry?.item]?.tool || 1; return Math.max(carry, h && !isBroken(it) ? (h.job.repairMul || 1) : 1); }
   front(list, range, dot = 0.75) { const P = this.C.P, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); let best = null, bd = range; for (const t of list) { const dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz); if (d < bd && (dx * fx + dz * fz) / (d || 1) > dot && this.C.world.los(P.x, P.z, t.x, t.z)) { bd = d; best = t; } } return best; }
@@ -42,7 +43,8 @@ export class Kit {
       case 'room': { C.world.reveal(P.x, P.z, 9); const [tx, ty] = C.world.tile(P.x, P.z), room = C.world.d.room[ty]?.[tx]; const items = (C.world.clutter || []).filter(c => Math.hypot(c.x - P.x, c.z - P.z) < 9).map(c => c.name); say(`${room || 'corridor'}: ${items.length ? items.slice(0, 4).join(', ') : 'nothing loose'}${items.length > 4 ? '…' : ''}. Map updated.`); break; }
       case 'people': { const c = this.crew(), fake = c.filter(e => e.fake && Math.hypot(e.x - P.x, e.z - P.z) < 14); say(`${c.length} life signs on this deck${fake.length ? ` — one ${Math.round(Math.hypot(fake[0].x - P.x, fake[0].z - P.z))} m away does not read human` : ''}.`, fake.length ? 'warn' : 'comp'); break; }
       case 'hull': { const ph = G.phases?.status?.(); say(ph?.mode === 'hull_fatigue' ? `microfractures — ${Math.round((ph.severity || 0) * 100)}% fatigue.` : 'hull plating within tolerance.'); break; }
-      case 'air': say(`life support ${S?.status?.('life') || 'nominal'}; O2 ${S?.status?.('life') === 'nominal' ? '20.9' : '18.4'}%.`); break;
+      case 'air': { const core = G.shipCore; if (core) { say(`life support ${S?.status?.('life') || 'nominal'}; O2 ${core.o2().toFixed(1)}%, CO2 ${Math.round(core.atmo.co2)} ppm.`, core.atmo.co2 >= 5000 ? 'warn' : 'comp'); break; }
+        say(`life support ${S?.status?.('life') || 'nominal'}; O2 ${S?.status?.('life') === 'nominal' ? '20.9' : '18.4'}%.`); break; }
       case 'radio': press('KeyH'); break;
       case 'duty': press('KeyJ'); break;
       case 'light': press('KeyF'); break;
