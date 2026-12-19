@@ -11,7 +11,7 @@
 //     running: crew walk, the ship flies), and hands clicks / drags / wheel turns to setControl.
 // The ship's engineering settings (reactor, coolant valve, breakers) are kept between shifts by js/save.js (main.js
 // calls core.persist() after a change and core.loadPersist() when a shift starts).
-import { POWER_GROUPS, ALERT_LEVELS, MAX_WARP, REACTOR_MW } from './shipcore.js';
+import { POWER_GROUPS, ALERT_LEVELS, MAX_WARP, REACTOR_MW, SENSOR_MODES, VIEWSCREEN_MODES } from './shipcore.js';
 
 const pct = (x) => `${Math.round(x * 100)} %`;
 const breakerRow = (g) => ({ id: 'brk_' + g.id, type: 'toggle', label: g.name, on: 'Closed', off: 'Open',
@@ -25,7 +25,16 @@ const R = {   // readouts used on several panels
   output: { id: 'ro_output', type: 'readout', label: 'Reactor output', get: (c) => `${Math.round(c.reactor.output)} MW`, bar: (c) => c.reactor.output / REACTOR_MW },
   spare: { id: 'ro_spare', type: 'readout', label: 'Spare power', get: (c) => `${Math.round(c.power.spare || 0)} MW`, warn: (c) => (c.power.spare || 0) < 40 },
   heat: { id: 'ro_heat', type: 'readout', label: 'Core heat', get: (c) => pct(c.reactor.heat), bar: (c) => c.reactor.heat, warn: (c) => c.reactor.heat >= 0.9 },
+  shields: { id: 'ro_shields', type: 'readout', label: 'Shields', get: (c) => c.shields.up ? `up ${pct(c.shields.strength)}` : 'down' },
 };
+const cap = (w) => w[0].toUpperCase() + w.slice(1);
+// condition: in the game it goes through the ship's alert system (ctx.condition: crew go to stations, klaxon, lockdown);
+// with no game around (tests) it sets the core's manual level
+const CONDITION = { id: 'alert', type: 'select', label: 'Set condition', opts: ALERT_LEVELS.map(l => [l, cap(l)]),
+  get: (c) => c.alert.level, set: (c, v, ctx) => ctx?.condition ? ctx.condition(v) : c.setAlert(v) };
+const SHIELDS = { id: 'shields', type: 'select', label: 'Shields', opts: [['auto', 'Auto'], ['up', 'Raise'], ['down', 'Lower']],
+  get: (c) => c.shields.manual == null ? 'auto' : c.shields.manual ? 'up' : 'down', set: (c, v) => c.setShields(v === 'auto' ? null : v === 'up'),
+  note: (c) => c.shields.up ? `up ${pct(c.shields.strength)}` : 'down' };
 
 export const PANELS = {
   helm: { title: 'Helm', sub: 'Flight control', seat: true, groups: [
@@ -43,15 +52,55 @@ export const PANELS = {
     ] },
   ] },
   ops: { title: 'Operations', sub: 'Power and condition', seat: true, groups: [
-    { title: 'Condition', controls: [
-      R.alert,
-      { id: 'alert', type: 'select', label: 'Set condition', opts: [['auto', 'Auto'], ...ALERT_LEVELS.map(l => [l, l[0].toUpperCase() + l.slice(1)])],
-        get: (c) => c.alert.manual || 'auto', set: (c, v) => c.setAlert(v === 'auto' ? null : v) },
-      { id: 'shields', type: 'select', label: 'Shields', opts: [['auto', 'Auto'], ['up', 'Raise'], ['down', 'Lower']],
-        get: (c) => c.shields.manual == null ? 'auto' : c.shields.manual ? 'up' : 'down', set: (c, v) => c.setShields(v === 'auto' ? null : v === 'up'),
-        note: (c) => c.shields.up ? `up ${pct(c.shields.strength)}` : 'down' },
-    ] },
+    { title: 'Condition', controls: [R.alert, CONDITION, SHIELDS] },
     { title: 'Power', controls: [R.output, R.spare, ...POWER_GROUPS.map(breakerRow)] },
+  ] },
+  nav: { title: 'Navigation', sub: 'Course plotting', seat: true, groups: [
+    { title: 'Course', controls: [
+      R.heading,
+      { id: 'ro_pitch', type: 'readout', label: 'Pitch', get: (c) => `${Math.round(c.flight.pitch)}°` },
+      { id: 'course', type: 'lever', label: 'Plot heading', min: 0, max: 359, step: 1, unit: '°', get: (c) => c.helm.heading, set: (c, v) => c.setCourse(v) },
+      { id: 'pitch', type: 'lever', label: 'Plot pitch', min: -30, max: 30, step: 1, unit: '°', get: (c) => c.helm.pitch, set: (c, v) => c.setCourse(c.helm.heading, v) },
+    ] },
+    { title: 'Plots', controls: [
+      { id: 'mission_course', type: 'button', label: 'Resume mission course', run: (c) => c.setCourse(c.missionHeading(), 0) },
+      { id: 'reverse', type: 'button', label: 'Reverse course', run: (c) => c.setCourse(c.helm.heading + 180, -c.helm.pitch) },
+      { id: 'level', type: 'button', label: 'Level off', run: (c) => c.setCourse(c.helm.heading, 0) },
+      R.speed,
+    ] },
+  ] },
+  command: { title: 'Command chair', sub: 'Captain\'s arm panel', seat: true, groups: [
+    { title: 'Ship', controls: [R.alert, CONDITION, SHIELDS, R.heading, R.speed,
+      { id: 'allstop', type: 'button', label: 'All stop', danger: true, run: (c) => c.allStop() }] },
+    { title: 'Viewscreen', controls: [
+      { id: 'viewscreen', type: 'select', label: 'Show', opts: VIEWSCREEN_MODES.map(m => [m, cap(m)]), get: (c) => c.viewscreen, set: (c, v) => c.setViewscreen(v) },
+      { id: 'ship_call', type: 'button', label: 'All hands: to stations', run: (c, ctx) => ctx?.announce?.('All hands, report to your stations.') },
+      { id: 'ship_ease', type: 'button', label: 'All hands: stand easy', run: (c, ctx) => ctx?.announce?.('All hands, stand easy. Resume normal duties.') },
+    ] },
+  ] },
+  comms: { title: 'Communications', sub: 'Internal comm and hails', seat: true, groups: [
+    { title: 'Internal', controls: [
+      { id: 'radio', type: 'button', label: 'Open comm channels', run: (c, ctx) => ctx?.openRadio?.() },
+      { id: 'pa_stations', type: 'button', label: 'All hands: to stations', run: (c, ctx) => ctx?.announce?.('All hands, report to your stations.') },
+      { id: 'pa_ease', type: 'button', label: 'All hands: stand easy', run: (c, ctx) => ctx?.announce?.('All hands, stand easy. Resume normal duties.') },
+      { id: 'pa_status', type: 'button', label: 'Broadcast ship status', run: (c, ctx) => { const m = c.summary(); ctx?.announce?.(`Ship status: condition ${m.alert}, ${m.speed}, heading ${String(m.heading).padStart(3, '0')}.`); } },
+      { id: 'ro_last', type: 'readout', label: 'Last message', get: (c, ctx) => ctx?.lastMessage?.() || 'none' },
+    ] },
+    { title: 'External', controls: [
+      { id: 'hail', type: 'button', label: 'Open hailing frequencies', run: (c, ctx) => ctx?.say?.('Comms: hailing frequencies open. No reply: nothing in range.', 'comp') },
+      { id: 'ro_sat', type: 'readout', label: 'Comm array power', get: (c) => pct(c.sat('computer')), warn: (c) => c.sat('computer') < 0.6 },
+    ] },
+  ] },
+  science: { title: 'Science station', sub: 'Sensors', seat: true, groups: [
+    { title: 'Sensors', controls: [
+      { id: 'sensors', type: 'select', label: 'Sensor mode', opts: SENSOR_MODES.map(m => [m, cap(m)]), get: (c) => c.sensors.mode, set: (c, v) => c.setSensors(v),
+        note: (c) => `${Math.round(c.power.sensors?.demand || 0)} MW` },
+      { id: 'ro_sens', type: 'readout', label: 'Sensor power', get: (c) => pct(c.sat('sensors')), bar: (c) => c.sat('sensors'), warn: (c) => c.sat('sensors') < 0.6 },
+    ] },
+    { title: 'Scans', controls: [
+      { id: 'scan_internal', type: 'button', label: 'Internal scan', run: (c, ctx) => ctx?.internalScan?.(c.sat('sensors') < 0.6 || c.sensors.mode === 'passive' ? 'coarse' : 'fine') },
+      { id: 'scan_long', type: 'button', label: 'Long-range scan', run: (c, ctx) => ctx?.say?.(c.sat('sensors') < 0.6 ? 'Science: not enough power to the sensors for a long-range scan.' : 'Science: long-range scan complete. No contacts in range.', 'comp') },
+    ] },
   ] },
   reactor: { title: 'Reactor control', sub: 'Main reactor', seat: false, groups: [
     { title: 'Core', controls: [
@@ -79,32 +128,33 @@ export const PANELS = {
 export const ALL_CONTROLS = () => Object.entries(PANELS).flatMap(([pid, p]) => p.groups.flatMap(g => g.controls.map(c => ({ pid, ...c }))));
 
 // which panel a station opens: by prop kind, and for a plain console by the room it stands in
-const BY_KIND = { helm: 'helm', navstation: 'helm', opsstation: 'ops', reactorstation: 'reactor', warpcore: 'reactor', plottable: 'power', heatexch: 'coolant', pumpskid: 'coolant' };
-const CONSOLE_IN = { bridge: 'ops', engineering: 'power', plant: 'coolant' };
-export function stationFor(kind, room) { return BY_KIND[kind] || (kind === 'console' ? CONSOLE_IN[room] || null : null); }
+const BY_KIND = { helm: 'helm', navstation: 'nav', opsstation: 'ops', commsstation: 'comms', captain_chair: 'command', reactorstation: 'reactor', warpcore: 'reactor', plottable: 'power', heatexch: 'coolant', pumpskid: 'coolant' };
+const CONSOLE_IN = { bridge: 'science', engineering: 'power', plant: 'coolant' };
+export function stationFor(kind, room) { return BY_KIND[kind] || (kind === 'console' ? CONSOLE_IN[room] || null : kind === 'chair' && room === 'bridge' ? 'command' : null); }
 
+const DARK_WITHOUT_COMPUTER = new Set(['helm', 'nav', 'ops', 'command', 'comms', 'science']);   // bridge consoles run on the computer core; hand valves and breakers do not
 const find = (pid, id) => PANELS[pid]?.groups.flatMap(g => g.controls).find(c => c.id === id) || null;
-export function controlValue(core, pid, id) { const c = find(pid, id); return c?.get ? c.get(core) : null; }
+export function controlValue(core, pid, id, ctx) { const c = find(pid, id); return c?.get ? c.get(core, ctx) : null; }
 // set a control: lever / valve -> number (snapped, clamped), toggle -> bool (or 'flip'), select -> option key, button -> press. Returns { ok, value, why }
-export function setControl(core, pid, id, v) {
+export function setControl(core, pid, id, v, ctx = null) {
   const c = find(pid, id); if (!c || !core) return { ok: false, why: 'no such control' };
-  if (core.state?.status?.('computer') === 'offline' && (pid === 'helm' || pid === 'ops')) return { ok: false, why: 'The console is dark. Computer Core offline.' };
+  if (core.state?.status?.('computer') === 'offline' && DARK_WITHOUT_COMPUTER.has(pid)) return { ok: false, why: 'The console is dark. Computer Core offline.' };
   switch (c.type) {
-    case 'button': c.run(core); return { ok: true };
-    case 'toggle': { const to = v === 'flip' ? !c.get(core) : !!v; c.set(core, to); return { ok: true, value: c.get(core) }; }
-    case 'select': if (!c.opts.some(o => o[0] === v)) return { ok: false, why: 'no such setting' }; c.set(core, v); return { ok: true, value: c.get(core) };
+    case 'button': c.run(core, ctx); return { ok: true };
+    case 'toggle': { const to = v === 'flip' ? !c.get(core) : !!v; c.set(core, to, ctx); return { ok: true, value: c.get(core) }; }
+    case 'select': if (!c.opts.some(o => o[0] === v)) return { ok: false, why: 'no such setting' }; c.set(core, v, ctx); return { ok: true, value: c.get(core) };
     case 'lever': case 'valve': {
       let x = +v; if (!Number.isFinite(x)) return { ok: false, why: 'not a number' };
-      x = Math.max(c.min, Math.min(c.max, Math.round((x - c.min) / c.step) * c.step + c.min)); c.set(core, x); return { ok: true, value: c.get(core) };
+      x = Math.max(c.min, Math.min(c.max, Math.round((x - c.min) / c.step) * c.step + c.min)); c.set(core, x, ctx); return { ok: true, value: c.get(core) };
     }
     default: return { ok: false, why: 'read-only' };
   }
 }
 // the panel as plain rows (what PanelUI draws; tests read it too)
-export function panelModel(core, pid) {
+export function panelModel(core, pid, ctx = null) {
   const p = PANELS[pid]; if (!p) return null;
   return { id: pid, title: p.title, sub: p.sub, seat: p.seat, groups: p.groups.map(g => ({ title: g.title, controls: g.controls.map(c => {
-    const v = c.get ? c.get(core) : null;
+    const v = c.get ? c.get(core, ctx) : null;
     return { id: c.id, type: c.type, label: c.label, value: v, text: c.type === 'toggle' ? (v ? c.on : c.off) : c.type === 'select' ? c.opts.find(o => o[0] === v)?.[1] : c.fmt ? c.fmt(v) : c.type === 'readout' ? v : `${Math.round(v)}${c.unit || ''}`,
       min: c.min, max: c.max, step: c.step, opts: c.opts, danger: !!c.danger, confirm: !!c.confirm, note: c.note?.(core) || '', warn: !!c.warn?.(core), bar: c.bar?.(core) };
   }) })) };
@@ -141,7 +191,7 @@ const CSS = `
 #sn-panel .x{position:absolute;right:14px;top:12px}
 `;
 export class PanelUI {
-  // o: { getCore, onChange(pid, id, result), onClose(), ui (js/ui-mode.js router), say(msg, cls) }
+  // o: { getCore, getCtx (game hooks: condition, announce, openRadio, internalScan, lastMessage, say), onChange(pid, id, result), onClose(), ui (js/ui-mode.js router), say(msg, cls) }
   constructor(o = {}) {
     this.o = o; this.pid = null; this.el = null; this.armed = null;
     if (typeof document === 'undefined') return;
@@ -155,6 +205,7 @@ export class PanelUI {
     this.el.addEventListener('pointerup', () => { this.drag = null; });
   }
   get core() { return this.o.getCore?.(); }
+  get ctx() { return this.o.getCtx?.() || null; }
   get open() { return !!this.pid; }
   show(pid) {
     if (!PANELS[pid] || !this.el) return false; this.pid = pid; this.armed = null; this.built = null; this.render(true); this.el.classList.add('show');
@@ -171,10 +222,10 @@ export class PanelUI {
     else if (b.dataset.tog) this.apply(id, 'flip');
     else this.apply(id, b.dataset.v);
   }
-  apply(id, v) { const r = setControl(this.core, this.pid, id, v); if (!r.ok && r.why) this.o.say?.(r.why, 'warn'); this.o.onChange?.(this.pid, id, r); this.render(); return r; }
+  apply(id, v) { const r = setControl(this.core, this.pid, id, v, this.ctx); if (!r.ok && r.why) this.o.say?.(r.why, 'warn'); this.o.onChange?.(this.pid, id, r); this.render(); return r; }
   // live: the structure is built once, values refresh in place (so a drag on a lever is never interrupted)
   render(full = false) {
-    if (!this.el || !this.pid) return; const m = panelModel(this.core, this.pid); if (!m) return;
+    if (!this.el || !this.pid) return; const m = panelModel(this.core, this.pid, this.ctx); if (!m) return;
     if (full || !this.built) {
       const esc = (s) => String(s ?? '').replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
       const row = (c) => {

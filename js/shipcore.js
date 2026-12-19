@@ -14,11 +14,14 @@ export const ALERT_LEVELS = ['green', 'yellow', 'red'];
 export const POWER_GROUPS = [
   { id: 'life',     name: 'Life support',        demand: () => 80 },
   { id: 'computer', name: 'Computer core',       demand: () => 60 },
-  { id: 'sensors',  name: 'Sensors',             demand: (c) => c.mission === 'survey' ? 130 : 90 },
+  { id: 'sensors',  name: 'Sensors',             demand: (c) => SENSOR_MW[c.sensors.mode] ?? 90 },
   { id: 'shields',  name: 'Shields',             demand: (c) => c.shields.up ? 260 : 20 },
   { id: 'engines',  name: 'Engines',             demand: (c) => c.flight.warp > 0 || c.helm.warp > 0 ? 320 + 70 * Math.max(c.flight.warp, c.helm.warp) : 40 + 160 * Math.max(c.flight.impulse, c.helm.impulse) },
   { id: 'hotel',    name: 'Lights and services', demand: () => 120 },   // lighting, replicators, galley, holo-playroom
 ];
+export const SENSOR_MODES = ['passive', 'active', 'survey'];
+const SENSOR_MW = { passive: 40, active: 90, survey: 130 };
+export const VIEWSCREEN_MODES = ['forward', 'aft', 'status', 'off'];
 export const REACTOR_MW = 1200;   // a Saint John's reactor at 100 % output
 export const MAX_WARP = 7.5;      // the class's rated top speed (warp 6 cruising)
 const C_KMS = 299792;
@@ -52,6 +55,8 @@ export class ShipCore {
     this.power = {};                                                                             // per group: { demand, got, sat }
     this.alert = { level: 'green', manual: null };                                               // manual: a level set by hand (bridge), else follows the alerts
     this.shields = { up: false, manual: null, strength: 1 };                                     // strength 0..1 (charge of the emitters)
+    this.sensors = { mode: mission === 'survey' ? 'survey' : 'active' };                         // science station: passive (quiet, short range) / active / survey (deep scans, most power)
+    this.viewscreen = 'forward';                                                                 // command chair: forward / aft / status / off
     this.brown = new Set();                                                                      // groups browned out (got < 60 % of demand)
     this.flight.kms = this.speedOf(this.flight);
     this.distribute();
@@ -64,6 +69,9 @@ export class ShipCore {
   setCourse(heading, pitch = this.helm.pitch) { this.helm.heading = wrap360(+heading || 0); this.helm.pitch = clamp(+pitch || 0, -90, 90); return this.helm; }
   setImpulse(frac) { this.helm.impulse = clamp(+frac || 0, 0, 1); if (this.helm.impulse > 0) this.helm.warp = 0; return this.helm; }
   setWarp(wf) { const w = clamp(+wf || 0, 0, MAX_WARP); this.helm.warp = w < 1 ? 0 : Math.round(w * 10) / 10; if (this.helm.warp > 0) this.helm.impulse = 0; return this.helm; }
+  setSensors(mode) { if (!SENSOR_MODES.includes(mode)) return false; this.sensors.mode = mode; this.distribute(); return true; }
+  setViewscreen(mode) { if (!VIEWSCREEN_MODES.includes(mode)) return false; const was = this.viewscreen; this.viewscreen = mode; if (was !== mode) this.emit({ type: 'viewscreen', mode }); return true; }
+  missionHeading() { return (MISSION_FLIGHT[this.mission] || MISSION_FLIGHT.quiet_watch).heading; }
   allStop() { this.helm.impulse = 0; this.helm.warp = 0; return this.helm; }
   setReactor(setting) { this.reactor.setting = clamp(+setting, 0, 1); if (this.reactor.setting > 0) this.reactor.scram = false; this.distribute(); return this.reactor; }
   setCoolant(open) { this.reactor.coolant = clamp(+open, 0, 1); return this.reactor; }
@@ -148,6 +156,7 @@ export class ShipCore {
     if (s('life') < 0.2) e.suffocate = Math.max(e.suffocate || 0, 0.35);
     if (s('hotel') < 0.6) { e.lightFlicker = Math.max(e.lightFlicker || 0, s('hotel') < 0.2 ? 2 : 1); e.holoMul = Math.max(e.holoMul || 1, 1.3); e.supplies = Math.min(e.supplies || 0, -1); }
     if (s('sensors') < 0.6) e.scanMul = Math.min(e.scanMul ?? 1, 0.5);
+    else if (this.sensors.mode === 'passive') e.scanMul = Math.min(e.scanMul ?? 1, 0.75);   // passive sensors: quieter, coarser scans
     if (s('computer') < 0.6) { e.mapItems = false; if (s('computer') < 0.2) e.mapOff = true; }
     e.power = Math.min(e.power ?? 1, this.reactor.output / REACTOR_MW);
     return e;
@@ -159,7 +168,7 @@ export class ShipCore {
     return { heading: Math.round(f.heading), pitch: Math.round(f.pitch), speed, kms: Math.round(f.kms), alert: this.alert.level, shields: this.shields.up ? `up ${Math.round(this.shields.strength * 100)} %` : 'down',
       reactor: Math.round(this.reactor.output), heat: Math.round(this.reactor.heat * 100), spare: Math.round(this.power.spare || 0), brownouts: [...this.brown] };
   }
-  toJSON() { return { mission: this.mission, helm: { ...this.helm }, flight: { ...this.flight }, reactor: { setting: this.reactor.setting, coolant: this.reactor.coolant, heat: this.reactor.heat }, breakers: { ...this.breakers }, alert: { manual: this.alert.manual }, shields: { manual: this.shields.manual, strength: this.shields.strength } }; }
+  toJSON() { return { mission: this.mission, sensors: { ...this.sensors }, viewscreen: this.viewscreen, helm: { ...this.helm }, flight: { ...this.flight }, reactor: { setting: this.reactor.setting, coolant: this.reactor.coolant, heat: this.reactor.heat }, breakers: { ...this.breakers }, alert: { manual: this.alert.manual }, shields: { manual: this.shields.manual, strength: this.shields.strength } }; }
   // what stays set between shifts (the engineering side; the helm and alert are set fresh by each mission)
   persist() { return { reactor: { setting: this.reactor.setting, coolant: this.reactor.coolant }, breakers: { ...this.breakers } }; }
   loadPersist(o) {
@@ -171,6 +180,7 @@ export class ShipCore {
   }
   load(o) {
     if (!o) return this;
+    if (o.sensors && SENSOR_MODES.includes(o.sensors.mode)) this.sensors.mode = o.sensors.mode; if (VIEWSCREEN_MODES.includes(o.viewscreen)) this.viewscreen = o.viewscreen;
     Object.assign(this.helm, o.helm || {}); Object.assign(this.flight, o.flight || {}); if (o.reactor) { this.reactor.setting = clamp(+o.reactor.setting, 0, 1); if (o.reactor.coolant != null) this.reactor.coolant = clamp(+o.reactor.coolant, 0, 1); if (o.reactor.heat != null) this.reactor.heat = clamp(+o.reactor.heat, 0, 1.2); }
     for (const k in o.breakers || {}) if (k in this.breakers) this.breakers[k] = !!o.breakers[k];
     if (o.alert) this.alert.manual = o.alert.manual ?? null; if (o.shields) { this.shields.manual = o.shields.manual ?? null; this.shields.strength = clamp(+o.shields.strength || 0, 0, 1); }

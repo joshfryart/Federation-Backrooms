@@ -401,8 +401,13 @@ Every step stays seed-deterministic so `tools/test.mjs` can run headless sim-day
 `js/shipcore.js` (G.shipCore) holds what the ship is doing: helm orders and actual flight, reactor output and heat,
 six power groups fed in priority order (life support, computer, sensors, shields, engines, lights and services),
 the alert condition and the shields. `js/panels.js` puts it in your hands: E at a station opens its panel as a live
-layer (free cursor, the world keeps running, you stay put; E or Esc steps away). Stations: helm and nav station ->
-Helm; ops station and bridge consoles -> Operations; reactor station and warp core -> Reactor control; engineering
+layer (free cursor, the world keeps running, you stay put; E or Esc steps away). Stations: helm -> Helm; nav
+station -> Navigation; ops station -> Operations; comms station -> Communications (comm channels, ship-wide calls);
+the bridge's console -> Science (sensor mode passive / active / survey, internal and long-range scans); the bridge
+chair -> Command (condition, shields, viewscreen forward / aft / status / off, all stop). Setting the condition from
+the bridge raises or clears the real alert (js/alerts.js), so the klaxon, the PA, the lockdown and crew going to
+stations all follow; the deck lights go red at red alert. Windows and the viewscreen share the flight
+(SPACE_F in js/world.js): the sky turns with the heading, drifts with impulse and streaks at warp; reactor station and warp core -> Reactor control; engineering
 consoles and the plot table -> Power distribution; heat exchanger, pump skid and plant room consoles -> Coolant loop.
 Shutting the coolant valve at high load overheats the core, which trips back to 40 %, which can brown out the
 engines and drop warp. The engineering side (reactor setting, coolant valve, breakers) is saved in the `ship` slot of
