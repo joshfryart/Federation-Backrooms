@@ -13,7 +13,7 @@ people and a pacing director. This design adds a *player-as-roster-member*, a *d
 
 ## 1. The premise in one paragraph
 
-At run start the game picks a ship, a mission, a hidden failure seed, and **one roster member to be you**. You wake
+At run start the game boards USF Saint John (a fixed 5-deck research vessel, `SAINT_JOHN` in js/ships.js), picks a mission, a hidden failure seed, and **one roster member to be you**. You wake
 up as that person at the start of your watch with their uniform, access, quarters, superior, subordinates, friends,
 grudges and a duty card. The ship is running normally. Every duty you do (or skip, or fake) feeds a ledger that
 changes system health, crew morale, what your superior thinks of you, and how fast the ship slides from

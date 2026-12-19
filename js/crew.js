@@ -5,7 +5,7 @@
 //    and effects() — the single place the game reads gameplay consequences from.
 // Pure data/logic, no three.js: used by the game (js/main.js) and the review page (crew.html).
 import { RANKS, mulberry32 } from './data.js';
-import { zoneOf } from './ships.js';
+import { deckZone } from './ships.js';
 import { makeVoice } from './voice.js';
 
 // uniform colours by division (matches js/humans.js DIVISIONS)
@@ -73,7 +73,7 @@ export const BILLETS = [
   B('services', 'cargo', 'Cargo Handler', 0, 3, 'qm', true),
   B('services', 'holo', 'Holo-Recreation Technician', 0, 1, 'qm'),
 ];
-const CREW_SCALE = { cairn: 1.4, longhouse: 1.0, tandem: 1.3, cruller: 0.8, plough: 1.1 };
+const CREW_SCALE = { cairn: 1.4, longhouse: 1.0, tandem: 1.3, cruller: 0.8, plough: 1.1, saintjohn: 0.4 };
 
 // systems: what each department runs. host = where its main hardware is on a deck:
 //   a prop kind ('warpcore', 'biobed', …, 'console@bridge' = a console in a bridge), 'lift' (the tubelift), or 'junction'
@@ -265,7 +265,7 @@ export class ShipState {
 }
 // home deck (index on the ship) for a zone label
 export function homeDeck(ship, zone) {
-  for (let i = 0; i < ship.decks; i++) if (zoneOf(ship.decks > 1 ? i / (ship.decks - 1) : 0).label === zone) return i;
+  for (let i = 0; i < ship.decks; i++) if (deckZone(ship, i).label === zone) return i;
   return ship.decks - 1;
 }
 

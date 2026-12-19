@@ -68,7 +68,7 @@ export function generate(deck, seed, opts = {}) {
   }
   if (missing.length && (opts.grow || 0) < 9) return generate(deck, seed, { ...opts, grow: (opts.grow || 0) + 1 });
   const nReq = rooms.length;
-  for (let tries = 0; tries < 200 && rooms.length < want + nReq; tries++) {
+  for (let tries = 0; tries < (opts.noFill ? 0 : 200) && rooms.length < want + nReq; tries++) {   // noFill: a fixed ship plan (USF Saint John) has exactly its listed rooms
     let type = typeBag[Math.floor(rnd() * typeBag.length)];
     if (type === 'bridge' && (bridgeUsed || (deck < 1 && !opts.weights))) continue;
     const def = ROOMS[type];
@@ -391,7 +391,7 @@ function furnish(d) {
 // ---- whole ship (Systems Nominal): every deck's data at once ----
 export const deckSeed = (seed, i) => seed * 131 + i * 7919 + 11;
 // data for every deck of a ship, with the ship-level room guarantees applied (deterministic per ship + seed)
-export function genShip(ship, seed = 0) { return Array.from({ length: ship.decks }, (_, i) => generate(i, deckSeed(seed, i), deckOptions(ship, i, { require: true }))); }
+export function genShip(ship, seed = 0) { const s = ship.planSeed ?? seed; return Array.from({ length: ship.decks }, (_, i) => generate(i, deckSeed(s, i), deckOptions(ship, i, { require: true }))); }   // a fixed ship (planSeed) has the same layout every run
 // where each room type landed: { roomType: [{ deck (0 = top, Deck N = deck + 1), deckNo, tx, ty }] } (tile coordinates of the room centre on that deck's grid)
 export function shipPlan(ship, seed = 0, decks = genShip(ship, seed)) {
   const out = {};

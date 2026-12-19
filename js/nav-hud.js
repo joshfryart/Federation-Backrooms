@@ -14,7 +14,7 @@ import { Compass, bearing, relAngle } from './compass.js';
 import { schematicHTML, SCHEMATIC_CSS } from './schematic.js';
 import { mountBrief } from './briefmap.js';
 import { ROOMS } from './data.js';
-import { zoneOf } from './ships.js';
+import { deckZone } from './ships.js';
 
 const ZCOL = { Command: '#6ea8ff', Habitat: '#58c9b9', Services: '#c6d25e', Engineering: '#e8892b' };
 const OPEN = '#8fb8ff';   // an open task (due by end of shift: no countdown)
@@ -229,7 +229,7 @@ export class NavHUD {
     const decks = this.decks() || [], G = this.G, cur = G.shipDeck ?? 0, N = decks.length, pin = this.pin;
     const due = this.items.filter(i => i.due && i.room).map(i => ({ i, deck: (G.plan?.[i.room] || []).map(c => c.deck).sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur))[0] }));
     this.map.querySelector('.decks').innerHTML = decks.map((d, i) => {
-      const z = zoneOf(i / Math.max(1, N - 1)).label, has = this.findType && d.rooms.some(r => r.type === this.findType);
+      const z = deckZone(G.ship, i).label, has = this.findType && d.rooms.some(r => r.type === this.findType);
       const mk = due.filter(x => x.deck === i).map(x => { const s = this.status(x.i); return `<svg width="14" height="14" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="rgba(5,8,14,.8)" stroke="${s.color}" stroke-width="2.4"/><g transform="translate(5 5) scale(.58)" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="${ICONS[x.i.icon] || ICONS.dots}"/></g></svg>`; }).join('');
       return `<div class="dk ${i === cur ? 'cur' : ''} ${i === this.selDeck ? 'sel' : ''} ${has ? 'has' : ''}" style="--z:${ZCOL[z] || '#6f8fb8'}" data-d="${i}"><span>D${i + 1}</span><span class="z" style="color:${ZCOL[z] || '#6f8fb8'}">${z.slice(0, 4).toUpperCase()}</span><span class="mk">${i === cur ? ico('guide', 13, ROUTE) : ''}${this.dest?.deck === i ? ico('pin', 13, ROUTE) : ''}${mk}</span></div>`;
     }).join('');
@@ -311,7 +311,7 @@ export class NavHUD {
     const G = this.G, S = G.shipState; if (!S || !el || !this.on()) return false;
     const here = {}; for (const r of this.c.repairPts || []) here[r.sys] = `${r.where} · ${Math.round(Math.hypot(r.x - this.P.x, r.z - this.P.z))} m`;
     const ppl = G.roster?.people || [], cnt = (s) => ppl.filter(p => p.status === s).length, N = G.ship.decks;
-    el.innerHTML = schematicHTML(S, { here, head: `<span><b>${esc(G.ship.name)}</b> ${esc(G.ship.reg)} · D${(G.shipDeck ?? 0) + 1}/${N} · ${esc(zoneOf((G.shipDeck ?? 0) / Math.max(1, N - 1)).label)}</span>`, foot: `crew ${ppl.length} · ${cnt('dead') + cnt('corpse')} dead · ${cnt('crazed')} crazed · ${cnt('evacuated')} evacuated · hold Tab` });
+    el.innerHTML = schematicHTML(S, { here, head: `<span><b>${esc(G.ship.name)}</b> ${esc(G.ship.reg)} · D${(G.shipDeck ?? 0) + 1}/${N} · ${esc(deckZone(G.ship, G.shipDeck ?? 0).label)}</span>`, foot: `crew ${ppl.length} · ${cnt('dead') + cnt('corpse')} dead · ${cnt('crazed')} crazed · ${cnt('evacuated')} evacuated · hold Tab` });
     return true;
   }
 }

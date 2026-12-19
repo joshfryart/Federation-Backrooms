@@ -15,9 +15,9 @@ canvas{width:100%;display:block}input{width:100%;accent-color:var(--u,var(--am))
 <div class="legend"><span><i style="background:#e2bb4d"></i>Command</span><span><i style="background:#58c9b9"></i>Habitat</span><span><i style="background:#7f9be6"></i>Services</span><span><i style="background:#f2803d"></i>Engineering</span><span><i style="background:rgba(120,200,255,.6)"></i>Engine pods (not walkable)</span><span>▶ current deck</span></div>
 <div class="grid" id="g"></div>
 <script type="module">
-import { SHIPS, drawSchematic } from './js/ships.js';
+import { SHIPS, SAINT_JOHN, drawSchematic } from './js/ships.js';
 const q = new URLSearchParams(location.search), fixed = q.get('deck');
-for (const s of SHIPS) {
+for (const s of [SAINT_JOHN, ...SHIPS]) {   // USF Saint John first: Systems Nominal's ship
   const d = document.createElement('div'); d.className = 'ship'; d.style.setProperty('--u', '#' + s.accent.toString(16).padStart(6, '0')); const lb = document.createElement('div'); lb.className = 'dk'; const c = document.createElement('canvas'); c.width = 960; c.height = 380; const r = document.createElement('input'); r.type = 'range'; r.min = 0; r.max = s.decks - 1; r.value = fixed !== null ? Math.min(s.decks - 1, +fixed) : Math.floor(s.decks / 2);
   const draw = () => { drawSchematic(c, s, +r.value); lb.innerHTML = `<span>Deck ${String(+r.value + 1).padStart(2, '0')} / ${s.decks}</span><span>${s.cls}-class</span>`; }; r.oninput = draw; draw(); d.append(c, r, lb); document.getElementById('g').append(d);
 }
