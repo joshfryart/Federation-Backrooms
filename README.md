@@ -70,8 +70,10 @@ superior, subordinates and duty card. The ship runs normally. Every duty you do 
 ledger that moves system health, crew trust and what your superior thinks of you. Nothing is scripted to fail: a
 ship whose duties are done stays nominal for a long time.
 
-Ten ships (named for Canadian provinces) in five hull classes, 8 to 9 decks each, with a bridge, engineering,
-sickbay, galley, cargo, arboretum and hundreds of fixtures. The crew follow schedules: they walk between stations,
+Systems Nominal boards USF Saint John, lead ship of the Saint John Class Research Vessel: about 155 m, 5 decks
+(Command, Habitat, Science, Services, Engineering) and a crew of about 48, with the same rooms on the same decks
+every run. Madness mode uses ten ships (named for Canadian provinces) in five hull classes, 7 to 9 decks each, with a
+bridge, engineering, sickbay, galley, cargo, arboretum and hundreds of fixtures. The crew follow schedules: they walk between stations,
 ride the tubelifts, eat, work and gather in groups.
 
 <h2 align="center"><img src="docs/readme/h-modes.svg" width="100%" alt="Two modes"></h2>
@@ -212,7 +214,7 @@ Open these from the same server (or on the Pages site):
 | Page | What it shows |
 |---|---|
 | `crew.html` | chain of command, department loadouts; break and repair any system and see its effects |
-| `ships.html` | fleet schematics: profile and deck plans for all ten ships |
+| `ships.html` | fleet schematics: profile and deck plans for USF Saint John and the ten province ships |
 | `social.html` | the social tracker: groups, friendships, rivalries |
 | `models.html` | model viewer (`?set=crew\|enemies\|misc\|props\|moves\|styles`, `?clip=<name>`) |
 | `voices.html` | crew voice sampler |

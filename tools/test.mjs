@@ -156,7 +156,7 @@ const shipTest = (() => {
   const { SHIPS } = SHIPSM, { genShip, shipPlan } = GEN;
   const NEED = ['bridge', 'readyroom', 'engineering', 'sickbay', 'mess', 'lounge', 'gym', 'holodeck', 'lab', 'quarters', 'shuttlebay', 'cargo', 'transporter', 'armory', 'brig', 'datacore', 'arboretum', 'stores'];
   const bad = [], dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]]; let decks = 0;
-  for (const ship of SHIPS) for (const seed of [0, 1, 2, 3, 4, 5]) {
+  for (const ship of [...SHIPS, SHIPSM.SAINT_JOHN]) for (const seed of [0, 1, 2, 3, 4, 5]) {
     const ds = genShip(ship, seed), plan = shipPlan(ship, seed, ds); decks += ds.length;
     if (ds.length !== ship.decks) bad.push(`${ship.name}: ${ds.length} decks`);
     for (const t of NEED) if (!plan[t]) bad.push(`${ship.name}/${seed}: no ${t}`); else for (const r of plan[t]) if (ds[r.deck].room[r.ty][r.tx] !== t) bad.push(`${ship.name}/${seed}: ${t} not at ${r.deck},${r.tx},${r.ty}`);
@@ -164,6 +164,11 @@ const shipTest = (() => {
     if ((plan.quarters || []).length < 3) bad.push(`${ship.name}/${seed}: few quarters`);
     if (!ds.some(d => d.props.some(p => p.kind === 'warpcore'))) bad.push(`${ship.name}/${seed}: no warp core`);
     ds.forEach((d, i) => { if (!d.exitBlocks) bad.push(`${ship.name}/${seed}/${i}: lift is not a dead-end car`); });
+  }
+  { // USF Saint John (Systems Nominal's ship): the same decks every run, exactly the rooms its plan lists, deck by deck
+    const SJ = SHIPSM.SAINT_JOHN, key = (ds) => JSON.stringify(ds.map(d => [d.rooms, d.exit])), a = genShip(SJ, 1), b = genShip(SJ, 4242);
+    if (key(a) !== key(b)) bad.push('Saint John: layout changes with the run seed');
+    a.forEach((d, i) => { const got = d.rooms.filter(r => r.type !== 'jefferies').map(r => r.type).sort().join(), want = SJ.plan[i].slice().sort().join(); if (got !== want) bad.push(`Saint John D${i + 1}: rooms ${got} != plan ${want}`); });
   }
   return { decks, bad };
 })();
