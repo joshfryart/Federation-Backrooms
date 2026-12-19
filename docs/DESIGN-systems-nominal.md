@@ -439,7 +439,7 @@ rooms; switching the holo-playroom safeties off empties it; and the nearest crew
 stale air, a lighting brownout, a damper jolt or any of the above (each kind at most once every 45 s). The deck shows the
 settings (js/world.js liveTick): the brig's cell fields go dark when the security desk drops them, the holo-emitter's
 cube shows only while a program runs, tinted for it, the airlock doors slide open and shut with the panel, and washers,
-dryers and dishwashers blink a green lamp while a cycle runs. Windows and the viewscreen share the flight
+dryers and dishwashers blink a green lamp while a cycle runs. Finding your way: the tubelift's deck list names every room you would ride there for (laundry, workshop, plant room and airlock included), the title card shows this mode's keys (E use, Q quick wheel, G put down, J duty board) and the in-game controls card (?) lists the same. Windows and the viewscreen share the flight
 (SPACE_F in js/world.js): the sky turns with the heading, drifts with impulse and streaks at warp; reactor station and warp core -> Reactor control; engineering
 consoles and the plot table -> Power distribution; heat exchanger, pump skid and plant room consoles -> Coolant loop.
 Shutting the coolant valve at high load overheats the core, which trips back to 40 %, which can brown out the
