@@ -436,7 +436,10 @@ or one of a short list (tables with clutter, ladders, terminals, carts, the view
 to the ship (js/crewresp.js): a scram, an overheating core, CO2 at danger level or a life-support or field brownout sends
 free engineers to engineering under orders; opening the shuttle bay to space or the outer airlock door clears those
 rooms; switching the holo-playroom safeties off empties it; and the nearest crew member within 12 m says something about
-stale air, a lighting brownout, a damper jolt or any of the above (each kind at most once every 45 s). Windows and the viewscreen share the flight
+stale air, a lighting brownout, a damper jolt or any of the above (each kind at most once every 45 s). The deck shows the
+settings (js/world.js liveTick): the brig's cell fields go dark when the security desk drops them, the holo-emitter's
+cube shows only while a program runs, tinted for it, the airlock doors slide open and shut with the panel, and washers,
+dryers and dishwashers blink a green lamp while a cycle runs. Windows and the viewscreen share the flight
 (SPACE_F in js/world.js): the sky turns with the heading, drifts with impulse and streaks at warp; reactor station and warp core -> Reactor control; engineering
 consoles and the plot table -> Power distribution; heat exchanger, pump skid and plant room consoles -> Coolant loop.
 Shutting the coolant valve at high load overheats the core, which trips back to 40 %, which can brown out the

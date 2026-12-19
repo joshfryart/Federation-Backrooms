@@ -2079,6 +2079,7 @@ let vsT = 0;
 function bridgeTick(dt) {
   const C = G.shipCore; if (!C || !world) return;
   setSpaceFlight(C.flight);
+  world.setFixState?.(C.fix); world.liveTick?.(dt, G.time || 0, (tx, ty) => (G.fixCycles.get(`${G.shipDeck}:${tx}:${ty}`) || 0) > (G.time || 0));   // brig fields, holo program, airlock doors, laundry running (js/world.js)
   if (world.vsMode !== C.viewscreen) world.setViewscreen(C.viewscreen);
   { const red = C.alert.level === 'red' ? 1 : 0; if (world.alertTarget !== red && !wasChased) world.setAlert(red); }   // red alert: the deck's lights go red (js/world.js)
   if (C.viewscreen === 'status' && (vsT -= dt) <= 0) { vsT = 0.5; drawViewStatus(viewscreenCanvas(), C); }

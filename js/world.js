@@ -1217,6 +1217,12 @@ export class World {
         if (b[0] < -H - 0.01 || b[1] > H + 0.01 || b[2] < -H - 0.01 || b[3] > H + 0.01) this.propExt[p.tx + p.ty * this.W] = [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[1] - b[0]) / 2, (b[3] - b[2]) / 2];   // [offset x, offset z, half x, half z]
       }
       m.traverse(o => { if (o.isMesh) { o.castShadow = !o.userData.noShadow; o.receiveShadow = true; } if (o.name === 'spin') this.spin.push(o); if (o.name === 'core') this.core = o; });
+      if (LIVE_KINDS.has(p.kind)) {   // Systems Nominal: fittings that show the ship's settings (setFixState / liveTick)
+        const L = { kind: p.kind, tx: p.tx, ty: p.ty, m }; (this.live || (this.live = [])).push(L);
+        if (p.kind === 'holocube') { const c = m.getObjectByName('spin'); if (c) { c.material = c.material.clone(); L.cube = c; L.base = c.material.color.getHex(); } }
+        if (p.kind === 'airlock_doors') { L.doors = m.userData.doors; L.slide = m.userData.slide || 0.9; L.open = [0, 0]; }
+        if (LIVE_LED.has(p.kind)) { L.led = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.03), new THREE.MeshBasicMaterial({ color: 0x223322 })); L.led.position.set(0.3, (m.userData.top || 0.9) - 0.12, 0.42); L.led.userData.noShadow = true; m.add(L.led); }
+      }
       yield;
     }
     yield;
@@ -1787,6 +1793,16 @@ export class World {
       const o = d.open * (d.hw - 0.04); d.L.position.z = -d.hw / 2 - o; d.R.position.z = d.hw / 2 + o;
     }
   }
+  // the ship's settings shown on the deck (js/shipcore.js fix): brig fields, the holo-playroom program, the airlock doors, machines running
+  setFixState(st) { this.fixState = st; }
+  liveTick(dt, t, running) {
+    const st = this.fixState; if (!st || !this.live) return;
+    for (const L of this.live) {
+      if (L.cube) { const on = st.holo && st.holo !== 'off'; L.cube.visible = on; if (on) L.cube.material.color.setHex(HOLO_TINT[st.holo] || L.base); }
+      else if (L.doors) { const want = [st.airlock === 'inner' ? 1 : 0, st.airlock === 'outer' ? 1 : 0]; for (let i = 0; i < 2; i++) { const d = L.doors[i]; if (!d) continue; L.open[i] += Math.max(-dt * 1.2, Math.min(dt * 1.2, want[i] - L.open[i])); d.position.x = L.slide * L.open[i]; } }
+      else if (L.led) L.led.material.color.setHex(running?.(L.tx, L.ty) ? (Math.sin(t * 6) > 0 ? 0x40ff70 : 0x20a040) : 0x223322);
+    }
+  }
   update(dt, t) {
     SPACE_T.value = t;
     if (this.hatches) for (const h of this.hatches) {   // tube hatches: open while anyone is near, close again behind them
@@ -1795,7 +1811,7 @@ export class World {
     }
     this.directory?.userData.pulse?.(t);   // "you are here" lamp
     const lv = (id) => this.shipState?.level?.(id) || 0;   // 0 nominal, 1 degraded, 2 offline (main.js sets world.shipState)
-    if (this.fieldMats) { const L = lv('security'), on = L >= 2 ? 0 : this.powerAmt * (L === 1 && Math.sin(t * 23) + Math.sin(t * 7.7) > 1.1 ? 0.25 : 1);
+    if (this.fieldMats) { const L = lv('security'), on = L >= 2 || this.fixState?.brig === false ? 0 : this.powerAmt * (L === 1 && Math.sin(t * 23) + Math.sin(t * 7.7) > 1.1 ? 0.25 : 1);   // the security desk can drop the cell fields
       for (const f of this.fieldMats) f.opacity = (0.12 + 0.035 * Math.sin(t * 9) + 0.015 * Math.sin(t * 37)) * on; }
     if (this.sights) { const L = lv('transport'); for (let i = 0; i < this.sights.length; i++) { const k = L >= 2 ? 0.12 : (0.55 + 0.45 * Math.sin(t * 1.3 + i * 2.1)) * (L === 1 && Math.sin(t * 17 + i) > 0.6 ? 0.3 : 1); this.sights[i].color.setRGB(0.25 * k, k, 0.88 * k).multiplyScalar(0.35 + 0.65 * this.powerAmt); } }
     if (this.podMat) { const a = this.alertAmt > 0.5, k = a ? (Math.sin(t * 8) > 0 ? 1 : 0.15) : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2)); this.podMat.color.setRGB((a ? 1 : 0.25) * k, (a ? 0.6 : 0.88) * k, (a ? 0.1 : 0.44) * k); }
@@ -1834,6 +1850,8 @@ export class World {
   }
 }
 function yy(y, H) { return y < 0 || y >= H; }
+const LIVE_KINDS = new Set(['holocube', 'airlock_doors', 'washer', 'dryer', 'dishwasher']), LIVE_LED = new Set(['washer', 'dryer', 'dishwasher']);
+const HOLO_TINT = { forest: 0x4fd06a, ocean: 0x3a9cff, training: 0xffa040, concert: 0xc070ff };
 export const PROP_KINDS = ['console', 'chair', 'viewscreen', 'warpcore', 'shuttle', 'holocube', 'pad', 'bunk', 'table', 'biobed', 'crate', 'tree', 'lonechair', 'plant', 'cart', 'replicator', 'desk', 'cell', 'weaponrack', 'treadmill', 'weightbench', 'labbench', 'washer', 'sofa', 'lathe', 'workbench', 'tank', 'drawers', 'servers', 'shelving', 'suitrack', 'sinkunit',
   'helm', 'baycontrol', 'beampedestal', 'secdesk', 'nursestation', 'holodesk', 'reactorstation', 'range', 'servery', 'bar', 'dishwasher', 'wastebin', 'pumpskid', 'heatexch', 'scrubber', 'fieldgen', 'fieldgen_damp', 'fabricator', 'steriliser', 'surgical_table', 'med_dispenser', 'exam_couch', 'autopsy_table', 'infusion_stand',
   // batches 5-11 (docs/propart-integration.md "Batches 5-11")
