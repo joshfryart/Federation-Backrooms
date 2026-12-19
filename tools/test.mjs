@@ -284,6 +284,24 @@ S('saint-john-walk', null, async () => {   // step 8 walk check: every room on e
       for (const p of d.props) { const room = d.room[p.ty]?.[p.tx] || 'corridor'; ck(PN.stationFor(p.kind, room) || ST.isStowProp(p.kind) || FX.fixtureFor(p.kind) || DECOR.has(p.kind), `seed ${seed} deck ${i + 1}: ${p.kind} in ${room} does nothing`); } }); }
   console.log(`saint john walk: ${bad.length} problems`); if (bad.length) fail('saint john walk: ' + [...new Set(bad)].slice(0, 8).join('; '));
 });
+S('crew-response', null, async () => {   // the crew answer the ship (js/crewresp.js): engineers respond, the bay and holo-playroom clear, lines do not repeat
+  const { CrewResponse, RESPONSE_LINES } = await imp('js/crewresp.js'), { ShipCore } = await imp('js/shipcore.js'), { ShipState, SYSTEMS, makeComplement } = await imp('js/crew.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
+  const R = makeComplement(SHIPSM.SAINT_JOHN, 3), people = R.people.slice(1), rooms = new Map(people.map((p, i) => [p.id, i % 5 === 0 ? 'shuttlebay' : i % 7 === 0 ? 'holodeck' : 'mess'])), held = new Set();
+  const ctx = (t) => ({ people, where: (p) => ({ room: rooms.get(p.id), deckNo: 1 }), overridden: (p) => held.has(p.id), t });
+  const cr = new CrewResponse({ seed: 3 });
+  { const r = cr.on({ type: 'scram', why: 'ordered' }, ctx(0)); ck(r.orders.length === 2 && r.orders.every(o => o.person.dept === 'engineering' && o.room === 'engineering' && o.prio === 2), 'a scram sends two engineers ' + r.orders.map(o => o.person.dept)); ck(r.bark && RESPONSE_LINES.heat.includes(r.bark.line), 'and someone says so');
+    ck(cr.on({ type: 'heat' }, ctx(10)).bark === null, 'the same kind of line waits before it is said again'); ck(cr.on({ type: 'heat' }, ctx(60)).bark, 'then it comes back'); }
+  { held.add(people.find(p => p.dept === 'engineering').id); const r = cr.on({ type: 'air', level: 'danger', co2: 16000 }, ctx(100)); ck(r.orders.length === 2 && !r.orders.some(o => held.has(o.person.id)), 'anyone already under orders is left alone'); held.clear(); }
+  ck(cr.on({ type: 'air', level: 'stale', co2: 6000 }, ctx(200)).orders.length === 0, 'stale air is a grumble, not an order');
+  { const r = cr.on({ type: 'fix', key: 'bayDoors', on: true, exposed: true }, ctx(300)), inBay = people.filter(p => rooms.get(p.id) === 'shuttlebay'); ck(r.orders.length === inBay.length && r.orders.every(o => o.prio === 3 && o.activity === 'evacuating'), 'the shuttle bay clears when it is open to space'); }
+  { const r = cr.on({ type: 'fix', key: 'holoSafe', on: false }, ctx(400)); ck(r.orders.length === people.filter(p => rooms.get(p.id) === 'holodeck').length && r.orders.length > 0, 'the holo-playroom empties without its safeties'); }
+  ck(cr.on({ type: 'brownout', group: 'hotel', name: 'Lights and services' }, ctx(500)).bark?.kind === 'lights' && cr.on({ type: 'brownout', group: 'life', name: 'Life support' }, ctx(501)).orders.length === 1, 'brownouts: lights grumble, life support gets an engineer');
+  ck(cr.on({ type: 'warp', state: 'engaged' }, ctx(600)).orders.length === 0, 'ordinary events leave the crew to their day');
+  // the real core's events go through without a throw, end to end
+  { const ss = new ShipState(SHIPSM.SAINT_JOHN, 5); for (const s of SYSTEMS) ss.repair(s.id); const core = new ShipCore({ shipState: ss, mission: 'quiet_watch' }), got = []; const c2 = new CrewResponse(); core.on?.((ev) => got.push(c2.on(ev, ctx(0))));
+    core.setFix('bayField', false); core.setFix('bayDoors', true); core.setReactor?.(0); for (let i = 0; i < 10; i++) core.tick(0.1); ck(!core.on || got.length > 0, 'core events reach the crew'); }
+  console.log(`crew response: ${bad.length} problems`); if (bad.length) fail('crew response: ' + bad.slice(0, 6).join('; '));
+});
 S('panels', null, async () => {   // station panels (js/panels.js): every control does what it says, and the save keeps the ship slot clean
   const PN = await imp('js/panels.js'), { ShipCore, MAX_WARP } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { createSave, cleanShip } = await imp('js/save.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
   const fresh = () => { const ss = new ShipState(SHIPSM.SAINT_JOHN, 5); for (const s of SYSTEMS) ss.repair(s.id); return new ShipCore({ shipState: ss, mission: 'quiet_watch' }); };

@@ -432,7 +432,11 @@ analyse what you carry; grow beds, plants and the arboretum tree can be tended; 
 read out; the shuttle and work pod are honest about staying put. Walk check (tools/test.mjs 'saint-john-walk', three seeds):
 every room on every deck can be walked to from the lift, the foot of the service ladder is always clear (dead-end
 furnishing never fills it), and every prop the Saint John puts down is a station, a container, a fitting with an action,
-or one of a short list (tables with clutter, ladders, terminals, carts, the viewscreen). Windows and the viewscreen share the flight
+or one of a short list (tables with clutter, ladders, terminals, carts, the viewscreen). The crew answer what you do
+to the ship (js/crewresp.js): a scram, an overheating core, CO2 at danger level or a life-support or field brownout sends
+free engineers to engineering under orders; opening the shuttle bay to space or the outer airlock door clears those
+rooms; switching the holo-playroom safeties off empties it; and the nearest crew member within 12 m says something about
+stale air, a lighting brownout, a damper jolt or any of the above (each kind at most once every 45 s). Windows and the viewscreen share the flight
 (SPACE_F in js/world.js): the sky turns with the heading, drifts with impulse and streaks at warp; reactor station and warp core -> Reactor control; engineering
 consoles and the plot table -> Power distribution; heat exchanger, pump skid and plant room consoles -> Coolant loop.
 Shutting the coolant valve at high load overheats the core, which trips back to 40 %, which can brown out the
