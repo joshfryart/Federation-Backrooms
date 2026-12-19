@@ -111,7 +111,12 @@ export async function uiBrowser(page, fail) {
       // engineering: life support scrubbers, the field generators, damage control
       g.sitAt(lp, 'life'); document.querySelector('#sn-panel [data-sel="scrubbers"][data-v="boost"]')?.click(); out.panel.boost = C.atmo.scrubbers === 'boost' && C.power.life.demand === 130; key('Escape');
       g.sitAt(lp, 'fields'); document.querySelector('#sn-panel [data-tog="dampers"]')?.click(); out.panel.dampers = C.fields.dampers === false; document.querySelector('#sn-panel [data-tog="dampers"]')?.click(); key('Escape');
-      g.shipState.damage('eps', 0.5); g.sitAt(lp, 'damage'); tick(6); out.panel.faults = /EPS/.test(document.querySelector('#sn-panel [data-row="ro_faults"]')?.textContent || ''); g.shipState.repair('eps'); C.setScrubbers('normal'); key('Escape'); }
+      g.shipState.damage('eps', 0.5); g.sitAt(lp, 'damage'); tick(6); out.panel.faults = /EPS/.test(document.querySelector('#sn-panel [data-row="ro_faults"]')?.textContent || ''); g.shipState.repair('eps'); C.setScrubbers('normal'); key('Escape');
+      // a container (js/stowage.js): open, every item listed, take a thing into your hands, stow it back, E closes
+      G.carry = null; const so = { key: 'test:locker', room: 'corridor', kind: 'locker' }; out.stow = { open: g.stowUI.show(so) && document.getElementById('sn-stow').classList.contains('show') && UI.frozen && !G.menuPause };
+      const st = g.stow, c0 = st.count(so.key), li = st.contents(so.key).lines.findIndex(l => l.use === 'thing'); out.stow.listed = document.querySelectorAll('#sn-stow .ln').length === st.contents(so.key).lines.length;
+      if (li >= 0) { document.querySelector(`#sn-stow [data-take="${li}"]`)?.click(); out.stow.carry = !!G.carry && st.count(so.key) === c0 - 1; document.querySelector('#sn-stow [data-put="carry"]')?.click(); out.stow.back = !G.carry && st.count(so.key) === c0; } else { out.stow.carry = out.stow.back = true; }
+      key('KeyE'); out.stow.closed = !g.stowUI.open && !UI.frozen; }
     g.shipState.repair('computer'); g.terminalMenu(); key('Digit1'); out.term = { depth: g.hud2.menuStack.length }; key('Escape'); out.term.after1 = g.hud2.menuStack.length; key('Escape'); out.term.closed = !g.hud2.menuOpen && !UI.frozen;
     // radio cards: tap H, portraits, Esc
     key('KeyH'); out.radio = { open: g.commsHud.panel === 'radio', cards: document.querySelectorAll('#cm-radio .card').length, imgs: document.querySelectorAll('#cm-radio .card img').length }; key('Escape'); out.radio.closed = !g.commsHud.panel && !UI.frozen;
@@ -145,7 +150,7 @@ export async function uiBrowser(page, fail) {
   ck(!r.talk || (r.talk.open && r.talk.layer && r.talk.closed), 'talk menu layer');
   { const p = r.panel || {}; ck(p.sat && p.shown && p.frozen && !p.pause && p.seat, 'E at a station opens its live panel ' + JSON.stringify(p));
     ck(p.runs && p.still, 'the world keeps running and you stay seated ' + JSON.stringify(p)); ck(p.stop && p.lever, 'panel buttons and levers move the ship ' + JSON.stringify(p));
-    ck(p.closed && p.eClosed, 'Esc / E step away from the panel ' + JSON.stringify(p)); ck(p.boost && p.dampers && p.faults, 'engineering panels: scrubbers, dampers, damage control ' + JSON.stringify(p)); ck(p.armed && p.scram, 'scram asks for a second click ' + JSON.stringify(p)); }
+    ck(p.closed && p.eClosed, 'Esc / E step away from the panel ' + JSON.stringify(p)); ck(p.boost && p.dampers && p.faults, 'engineering panels: scrubbers, dampers, damage control ' + JSON.stringify(p)); { const so = r.stow || {}; ck(so.open && so.listed && so.carry && so.back && so.closed, 'container: open, list, take, stow back, close ' + JSON.stringify(so)); } ck(p.armed && p.scram, 'scram asks for a second click ' + JSON.stringify(p)); }
   ck(r.term.depth === 2 && r.term.after1 === 1 && r.term.closed, 'terminal: Esc pops one level at a time ' + JSON.stringify(r.term));
   ck(r.radio.open && r.radio.cards > 3 && r.radio.imgs === r.radio.cards && r.radio.closed, 'radio contact cards ' + JSON.stringify(r.radio));
   ck(r.wheel.open && r.wheel.frozen && r.wheel.sectors === 8 && r.wheel.ids === 'this,duty,order,radio,map,tools,carry,sys' && r.wheel.sel === 3 && r.wheel.pick === 'r.bridge' && r.wheel.closed && r.wheel.hailed, 'hold Q wheel: flick + release selects ' + JSON.stringify(r.wheel));

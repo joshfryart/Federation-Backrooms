@@ -412,7 +412,11 @@ support (standby / normal / boost; the air's CO2 heads toward 400 ppm + 1200 / s
 unsafe at 15000), plot table -> Power distribution (breakers plus the feed order: move one group to the front),
 engineering console -> Damage control (faults, repair teams, send a team, damage report). The field generators are a
 seventh power group. Between shifts the fields, scrubbers and feed order carry over, but the next watch starts with the
-dampers on, the SIF at 40 % or more, gravity at 0.6 g or more and the scrubbers off standby. Windows and the viewscreen share the flight
+dampers on, the SIF at 40 % or more, gravity at 0.6 g or more and the scrubbers off standby. Containers (js/stowage.js): wall fixtures (locker, medicine cabinet, first-aid box, shelf, rack, tool board, hose
+reel) and floor props (drawers, crate, shelving, sample fridge, suit rack, injector crate, desk, workbench) open as a
+live sheet listing every line of real stock from assets/data/ship-items.json, made once per container from the run
+seed and then remembered. Taking a line: a handheld tool goes on the belt (five at most), first-aid stock heals +15, a
+power cell charges the zapper, anything else is carried; what you carry or hold can be stowed in any container. Windows and the viewscreen share the flight
 (SPACE_F in js/world.js): the sky turns with the heading, drifts with impulse and streaks at warp; reactor station and warp core -> Reactor control; engineering
 consoles and the plot table -> Power distribution; heat exchanger, pump skid and plant room consoles -> Coolant loop.
 Shutting the coolant valve at high load overheats the core, which trips back to 40 %, which can brown out the
