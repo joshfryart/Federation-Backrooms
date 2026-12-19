@@ -311,8 +311,13 @@ export class NavHUD {
     const G = this.G, S = G.shipState; if (!S || !el || !this.on()) return false;
     const here = {}; for (const r of this.c.repairPts || []) here[r.sys] = `${r.where} · ${Math.round(Math.hypot(r.x - this.P.x, r.z - this.P.z))} m`;
     const ppl = G.roster?.people || [], cnt = (s) => ppl.filter(p => p.status === s).length, N = G.ship.decks;
-    el.innerHTML = schematicHTML(S, { here, head: `<span><b>${esc(G.ship.name)}</b> ${esc(G.ship.reg)} · D${(G.shipDeck ?? 0) + 1}/${N} · ${esc(deckZone(G.ship, G.shipDeck ?? 0).label)}</span>`, foot: `crew ${ppl.length} · ${cnt('dead') + cnt('corpse')} dead · ${cnt('crazed')} crazed · ${cnt('evacuated')} evacuated · hold Tab` });
+    el.innerHTML = schematicHTML(S, { here, head: `<span><b>${esc(G.ship.name)}</b> ${esc(G.ship.reg)} · D${(G.shipDeck ?? 0) + 1}/${N} · ${esc(deckZone(G.ship, G.shipDeck ?? 0).label)}</span>`, foot: `${this.coreLine()}crew ${ppl.length} · ${cnt('dead') + cnt('corpse')} dead · ${cnt('crazed')} crazed · ${cnt('evacuated')} evacuated · hold Tab` });
     return true;
+  }
+  // heading, speed, alert, shields and power from the ship core (js/shipcore.js), as one line over the crew count
+  coreLine() {
+    const c = this.G.shipCore?.summary(); if (!c) return '';
+    return `heading ${String(c.heading).padStart(3, '0')} · ${c.speed} · condition ${c.alert} · shields ${c.shields} · reactor ${c.reactor} MW, ${c.spare} spare${c.brownouts.length ? ' · brownout: ' + c.brownouts.join(', ') : ''}<br>`;
   }
 }
 export const _test = { ring, legendHTML, WALK };

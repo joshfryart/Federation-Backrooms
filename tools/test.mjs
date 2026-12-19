@@ -191,6 +191,27 @@ S('director-cascade', null, async () => {   // Director pacing + ShipState casca
   const dir = { quietActs, acts, peaked, relaxed: phases.has('relax'), backToBuild: D.phase === 'build', cascadeReactor: SS.status('reactor') };
   console.log('director:', JSON.stringify(dir)); if (!(dir.quietActs >= 4 && dir.peaked && dir.relaxed && dir.cascadeReactor !== 'nominal')) fail('director');
 });
+S('ship-core', null, async () => {   // flight, power, alert and shields (js/shipcore.js) on top of ShipState, in node
+  const { ShipCore, POWER_GROUPS } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { SAINT_JOHN } = SHIPSM, bad = [], ck = (c, m) => { if (!c) bad.push(m); };
+  const fresh = (mission) => { const ss = new ShipState(SAINT_JOHN, 3); for (const s of SYSTEMS) ss.repair(s.id); return { ss, core: new ShipCore({ shipState: ss, mission }) }; };
+  const run = (core, secs, cond = null) => { for (let t = 0; t < secs; t += 0.1) core.tick(0.1, cond); };
+  { const { core } = fresh('cargo_run'), ev = []; core.on(e => ev.push(e)); run(core, 10); ck(core.flight.warp === 4, `cargo run cruises at warp 4 (${core.flight.warp})`); ck(core.flight.kms > 299792, 'warp is faster than light');
+    core.setWarp(6); run(core, 5); ck(Math.abs(core.flight.warp - 6) < 1e-9, `warp 6 reached (${core.flight.warp})`); ck(!core.brown.size, `nominal ship has no brownouts (${[...core.brown]})`);
+    core.setCourse(120); run(core, 60); ck(core.flight.heading === 120, `course 120 reached (${core.flight.heading})`);
+    core.state.damage('reactor', 0.9); run(core, 1); ck(core.flight.warp === 0 && ev.some(e => e.type === 'warp' && e.state === 'dropped'), 'reactor offline drops warp');
+    ck(core.reactor.output < 300, `damaged reactor makes less power (${core.reactor.output})`); ck(core.brown.has('hotel'), 'low-priority group browns out first');
+    ck(!core.brown.has('life'), 'life support is fed first'); }
+  { const { core } = fresh('quiet_watch'), ev = []; core.on(e => ev.push(e)); core.setBreaker('life', false); run(core, 1);
+    ck(core.brown.has('life') && ev.some(e => e.type === 'brownout' && e.group === 'life' && e.breaker), 'open breaker browns out its group');
+    ck(core.effects({ staminaRegen: 1, power: 1 }).staminaRegen <= 0.55, 'life support brownout slows stamina'); core.setBreaker('life', true); run(core, 1); ck(!core.brown.has('life') && ev.some(e => e.type === 'powered'), 'closing the breaker restores power');
+    run(core, 1, { severity: 4 }); ck(core.alert.level === 'red' && core.shields.up, 'red alert raises shields'); ck(core.power.shields.demand > 200, 'raised shields draw more power');
+    run(core, 1, { severity: 1 }); ck(core.alert.level === 'yellow' && !core.shields.up, 'yellow alert lowers them again');
+    core.setAlert('red'); run(core, 1, null); ck(core.alert.level === 'red', 'a manual alert holds with no alert condition'); core.setAlert(null); run(core, 1, null); ck(core.alert.level === 'green', 'clearing it goes back to the conditions');
+    core.setImpulse(0.5); run(core, 20); ck(Math.abs(core.flight.impulse - 0.5) < 1e-9, `impulse eases to half (${core.flight.impulse})`);
+    const saved = JSON.parse(JSON.stringify(core)), again = new ShipCore({ shipState: core.state, mission: 'quiet_watch' }).load(saved); ck(JSON.stringify(again.toJSON()) === JSON.stringify(core.toJSON()), 'save round trip'); }
+  ck(POWER_GROUPS.length === 6, 'six power groups');
+  console.log(`ship core: ${bad.length} problems`); if (bad.length) fail('ship core: ' + bad.slice(0, 6).join('; '));
+});
 S('voices', null, async () => {   // crew voices / tags / lift lines over every ship x 3 seeds (js/voice.js + js/crew.js in node; personas from assets/data/personas.json)
 const V = await imp('js/voice.js'); V.setPersonas(JSON.parse(readFileSync(join(ROOT, 'assets/data/personas.json'), 'utf8')));
 const vox = await (async () => {
