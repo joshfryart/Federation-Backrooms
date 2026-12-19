@@ -996,7 +996,11 @@ function recordRun(extra) {
   G.best = SAVE.best(); G.lastRank = r.rank; return r;
 }
 function endBoard(screenId, rank) { const host = $(screenId)?.querySelector('.in'); if (!host) return; let el = host.querySelector('.sv-board'); if (!el) { el = document.createElement('div'); host.appendChild(el); } renderBoard(el, SAVE, G.mode, rank); }
-function titleBoard() { let el = $('svtitle'); if (!el) { el = document.createElement('div'); el.id = 'svtitle'; $('best').after(el); } renderBoard(el, SAVE, G.mode); $('best').textContent = G.best ? `Best run: Deck ${G.best}` : ''; }
+// The title's controls card: the roguelike's keys (index.html) or Systems Nominal's, swapped with the mode.
+const KEYS_NOM = [['W A S D', 'move'], ['Shift', 'run'], ['E', 'use · talk · sit · open'], ['Q', 'quick wheel (hold)'], ['G', 'put down what you carry'], ['J', 'duty board'], ['Tab', 'ship status · M map'], ['P / Esc', 'pause · ? all keys']];
+let keysMad = null;   // index.html's own card, kept for ?mode=madness
+function titleKeys() { const el = document.querySelector('#title .keys'); if (!el) return; if (keysMad == null) keysMad = el.innerHTML; el.innerHTML = NOM() ? KEYS_NOM.map(([k, v]) => `<span><b>${k}</b> ${v}</span>`).join('') : keysMad; el.dataset.mode = NOM() ? 'nominal' : 'madness'; }
+function titleBoard() { titleKeys(); let el = $('svtitle'); if (!el) { el = document.createElement('div'); el.id = 'svtitle'; $('best').after(el); } renderBoard(el, SAVE, G.mode); $('best').textContent = G.best ? `Best run: Deck ${G.best}` : ''; }
 const META_UNLOCKS = [[(M) => M.bestDeck >= 3, 'boots', 'Reached deck 3'], [(M) => M.kills >= 8, 'cell', '8 hostiles stunned or downed'], [(M) => M.wins >= 1, 'legs', 'Escaped a ship'], [(M) => M.runs >= 5, 'hypo', '5 shifts survived or not']];
 function metaGrant() { const M = metaGet(), got = []; for (const [ok, id, why] of META_UNLOCKS) if (ok(M)) { G.perks[id] = (G.perks[id] || 0) + 1; if (id === 'hypo') { G.maxHp += 25; G.hp = G.maxHp; } if (id === 'cell') { G.maxPhaser++; G.phaser++; } got.push(`${PERKS.find(p => p.id === id).name} (${why})`); } G.metaBonus = got; if (got.length) later(() => { if (G.phase === 'play') G.say('Career bonus: ' + got.join(', '), 'good'); }, 3500); }
 G.metaGet = metaGet;
@@ -2189,8 +2193,8 @@ function showCompany() {
 // ---------------- tubelift (Systems Nominal): a real car at every deck's lift ----------------
 // The exit tile of each deck is the car; its doors sit at the mouth. Walk in and the doors close behind you, the deck panel opens, you pick a deck,
 // the car rides for 3-8 s (by distance, deck indicator ticking, hum, shake) and the doors open on the destination deck with you still inside.
-const NOTABLE = ['bridge', 'readyroom', 'engineering', 'sickbay', 'mess', 'lounge', 'gym', 'holodeck', 'lab', 'arboretum', 'shuttlebay', 'cargo', 'transporter', 'armory', 'brig', 'datacore', 'stores', 'quarters'];
-const NOTE_LABEL = { mess: 'Galley', holodeck: 'Holodeck', transporter: 'Transporter', lab: 'Lab', gym: 'Gym', lounge: 'Lounge', datacore: 'Datacore', cargo: 'Cargo', stores: 'Stores', quarters: 'Quarters', readyroom: 'Ready Room' };
+const NOTABLE = ['bridge', 'readyroom', 'engineering', 'sickbay', 'mess', 'lounge', 'gym', 'holodeck', 'lab', 'arboretum', 'shuttlebay', 'cargo', 'transporter', 'armory', 'brig', 'datacore', 'stores', 'quarters', 'laundry', 'workshop', 'plant', 'airlock'];   // the lift's deck directory lists every room a visitor would ride there for
+const NOTE_LABEL = { mess: 'Galley', holodeck: 'Holodeck', transporter: 'Transporter', lab: 'Lab', gym: 'Gym', lounge: 'Lounge', datacore: 'Datacore', cargo: 'Cargo', stores: 'Stores', quarters: 'Quarters', readyroom: 'Ready Room', laundry: 'Laundry', workshop: 'Workshop', plant: 'Plant Room', airlock: 'Airlock' };
 // icon badges for the lift panel: one small room-type icon per notable room on the deck (labels are the tooltips)
 const deckBadges = (i) => NOTABLE.filter(t => G.plan?.[t]?.some(r => r.deck === i)).map(t => { let s = ''; try { s = iconSvg(t, { size: 14 }) || ''; } catch (e) { /* unknown icon */ } return s ? `<em title="${NOTE_LABEL[t] || ROOMS[t].label}">${s}</em>` : ''; }).join('');
 const deckNotes = (i) => NOTABLE.filter(t => G.plan?.[t]?.some(r => r.deck === i)).map(t => NOTE_LABEL[t] || ROOMS[t].label);
