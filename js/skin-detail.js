@@ -177,3 +177,37 @@ export function skinDetailPatch(sh, face, detail) {
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP)
     .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + SPEC);
 }
+
+// Painted toon face for the cel + TV set look (crew target, Dec 20: "make sure lips are good"). Only while uLook is on (classic is untouched):
+//   paint   the head's skin goes to the person's flat tone (no mottle, freckles, blush): a painted face, not a photo one
+//   shape   the head's normals lean toward a smooth ellipsoid round the skull, so the cel bands fall in big clean shapes instead of every crease
+//   lips    a rosier shade of their own tone, a fuller toon shape (thin upper lip with a cupid's bow, fuller lower lip), outlined in a dark ink
+//           line a couple of pixels wide, and the line between the lips; the lines fade out where the lips are under ~10 px (far bodies, crowds)
+// Needs uLook (js/look.js lookPatch) and the face frame (skinDetailPatch above); call after both.
+export function toonFacePatch(sh) {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vToonN; varying float vHeadW;')
+    .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
+    { vec3 hf = (uFaceM * vec4(position, 1.0)).xyz, hr = vec3(0.082, 0.118, 0.1), d = (hf - vec3(0.0, -0.012, -0.068)) / hr;
+      vec3 tn = transpose(mat3(uFaceM)) * normalize(d / hr);   // ellipsoid normal, face space -> mesh space
+      #ifdef USE_SKINNING
+      tn = (skinMatrix * vec4(tn, 0.0)).xyz;
+      #endif
+      vToonN = normalMatrix * tn; vHeadW = 1.0 - smoothstep(0.9, 1.25, length(d)); }`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vToonN; varying float vHeadW;')
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    if (uLook > 0.001 && vHeadW > 0.0) normal = normalize(mix(normal, normalize(vToonN), vHeadW * 0.6 * uLook));`)
+    .replace('#include <metalnessmap_fragment>', `if (uLook > 0.001) {
+      vec3 f = vFace; float mY = uFaceA.y, mZ = uFaceA.z, hw = vHeadW * uLook;
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuse, 0.85 * hw);   // flat painted tone
+      float up = step(mY, f.y), bow = up * 0.3 * exp(-pow(f.x / 0.0065, 2.0));
+      vec2 lq = vec2(f.x / 0.024, (f.y - mY - 0.0005) / mix(0.0125, 0.0085, up) + bow);
+      float ld = length(lq), front = smoothstep(mZ - 0.032, mZ - 0.014, f.z) * hw;
+      float pw = max(fwidth(ld), 1e-5), lipIn = (1.0 - smoothstep(1.0 - pw, 1.0 + pw, ld)) * front;
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.92, 0.6, 0.6), lipIn * 0.9);
+      float far = 1.0 - smoothstep(0.06, 0.16, pw);   // a lip under ~10 px across: no lines
+      float edge = (1.0 - smoothstep(1.2 * pw, 2.4 * pw, abs(ld - 1.0))) * front;
+      float py = max(fwidth(f.y), 1e-6), seam = (1.0 - smoothstep(0.7 * py, 1.8 * py, abs(f.y - mY - 0.0005))) * (1.0 - smoothstep(0.8, 0.98, abs(lq.x))) * front;
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.22, 0.12, 0.12), max(edge * 0.8, seam) * far);
+    }
+    #include <metalnessmap_fragment>`);
+}

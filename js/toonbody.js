@@ -6,7 +6,9 @@
 //   shoulders: vertices on the clavicles (and the top of the upper arms, half) move out sideways, TOON.shoulder of their distance from the spine
 //   waist:     vertices on spine_01 (and the pelvis, half) pull in toward the spine axis by TOON.waist in x and z
 import * as THREE from 'three';
-export const TOON = { head: 1.09, shoulder: 0.1, waist: 0.075, eye: 0.32 };
+export const TOON = { head: 1.09, shoulder: 0.17, waist: 0.075, eye: 0.32, bulk: { upperarm: 1.24, lowerarm: 1.14, neck_01: 1.18, spine_03: 1.1, spine_02: 1.07, thigh: 1.08, calf: 1.05 } };
+//   bulk:      the muscular action-hero build (Joshua, Dec 20: "overly muscular", everyone): vertices on these bones push out from the bone's own
+//              line (bone -> its child) by the factor, blended by skin weight, before the shoulder / waist moves: thick arms, neck, chest and thighs
 //   eyes:      design target (Dec 20), big painted eyes: everything on the head within ~3 eye radii of each eyeball (lids, lashes, brows, the ball)
 //              grows about the ball's centre, TOON.eye at the centre, fading to 0 at the edge (in x / y; a third of it in depth). Done in world space.
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3();
@@ -38,12 +40,23 @@ export function toonBody(root, t = TOON) {
     const neck = boneAt(o, iNeck, new THREE.Vector3()), pel = boneAt(o, iPel, new THREE.Vector3()), axis = boneAt(o, iSp >= 0 ? iSp : iPel, new THREE.Vector3());
     floatPositions(o.geometry);   // the GLB positions are quantised to each mesh's own bounds: a grown head pushed brows / lashes / hair past them and they clamped into long streaks
     const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = pos.count;
+    // bulk segments: bone origin -> first child bone origin, in mesh space
+    const SEG = bones.map((b, i) => { const key = b.name.replace(/_[lr]$/, ''), k = t.bulk?.[key]; if (!k) return null;
+      const side = (b.name.match(/_[lr]$/) || [''])[0], cn = { upperarm: 'lowerarm', lowerarm: 'hand', thigh: 'calf', calf: 'foot', neck_01: 'Head', spine_03: 'neck_01', spine_02: 'spine_03' }[key];
+      const ch = bones.findIndex(c => c.name === (/_0\d$|Head/.test(cn) ? cn : cn + side)); if (ch < 0) return null;
+      const A = boneAt(o, i, new THREE.Vector3()), B = boneAt(o, ch, new THREE.Vector3()); return { A, d: B.clone().sub(A), k }; });
+    const _q = new THREE.Vector3();
     const morphs = g.morphAttributes.position || [], rel = g.morphTargetsRelative;
     for (let i = 0; i < n; i++) {
       let h = 0, s = 0, w = 0, tot = 0;
       for (let k = 0; k < 4; k++) { const wk = sw.getComponent(i, k); if (!wk) continue; const f = F[si.getComponent(i, k)]; tot += wk; if (!f) continue; h += f.head * wk; s += f.shoulder * wk; w += f.waist * wk; }
-      if (!tot) continue; h /= tot; s /= tot; w /= tot; if (!h && !s && !w) continue;
+      if (!tot) continue; h /= tot; s /= tot; w /= tot; if (!h && !s && !w && !t.bulk) continue;
       _v.fromBufferAttribute(pos, i); const x0 = _v.x, y0 = _v.y, z0 = _v.z;
+      if (t.bulk) { let dx = 0, dy = 0, dz = 0;
+        for (let k = 0; k < 4; k++) { const wk = sw.getComponent(i, k), S = wk && SEG[si.getComponent(i, k)]; if (!S) continue;
+          const L2 = S.d.lengthSq() || 1, f = Math.max(0, Math.min(1, _q.copy(_v).sub(S.A).dot(S.d) / L2)); _q.copy(S.A).addScaledVector(S.d, f);   // nearest point on the bone line
+          const e = (S.k - 1) * wk / tot; dx += (_v.x - _q.x) * e; dy += (_v.y - _q.y) * e; dz += (_v.z - _q.z) * e; }
+        _v.x += dx; _v.y += dy; _v.z += dz; }
       if (h) { const k = 1 + (t.head - 1) * h; _v.sub(neck).multiplyScalar(k).add(neck); for (const m of morphs) { if (rel) m.setXYZ(i, m.getX(i) * k, m.getY(i) * k, m.getZ(i) * k); } }
       if (s) _v.x = axis.x + (_v.x - axis.x) * (1 + t.shoulder * s);
       if (w) { const k = 1 - t.waist * w; _v.x = axis.x + (_v.x - axis.x) * k; _v.z = pel.z + (_v.z - pel.z) * k; }

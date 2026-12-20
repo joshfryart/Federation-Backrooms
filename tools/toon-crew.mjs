@@ -107,7 +107,7 @@ export function toonUniform(G, kind, { meshOf, nodeWorld, storeMesh, packWeights
 
   // ---- every part is a polar sweep: an axis A->B and a radius per (t, angle) cast from the axis onto the old garment, smoothed
   const grid = triGrid(gar.pw, gar.idx, 0.02);
-  const sweep = (A, B, up, nT, nP, { t0 = 0, t1 = 1, maxR = 0.25, keep = null, k = () => 1, capA = false, capB = true, round = 0 } = {}) => {
+  const sweep = (A, B, up, nT, nP, { t0 = 0, t1 = 1, maxR = 0.25, keep = null, k = () => 1, capA = false, capB = true, round = 0, cap = null } = {}) => {
     const ax = B.clone().sub(A), L = ax.length(); ax.normalize(); const u = up.clone().addScaledVector(ax, -up.dot(ax)).normalize(), v = new THREE.Vector3().crossVectors(ax, u);
     const R = Array.from({ length: nT }, () => new Array(nP).fill(NaN));
     for (let i = 0; i < nT; i++) { const t = t0 + (t1 - t0) * i / (nT - 1), o = A.clone().addScaledVector(ax, t * L);
@@ -116,6 +116,7 @@ export function toonUniform(G, kind, { meshOf, nodeWorld, storeMesh, packWeights
     // fill misses: along the ring, then along the axis
     for (const row of R) { const ok = row.map((x, j) => isNaN(x) ? -1 : j).filter(j => j >= 0); if (!ok.length) continue; for (let j = 0; j < nP; j++) if (isNaN(row[j])) { let bj = ok[0], bd = 1e9; for (const q of ok) { const dd = Math.min(Math.abs(q - j), nP - Math.abs(q - j)); if (dd < bd) { bd = dd; bj = q; } } row[j] = row[bj]; } }
     for (let i = 0; i < nT; i++) if (isNaN(R[i][0])) { let bi = -1, bd = 1e9; for (let q = 0; q < nT; q++) if (!isNaN(R[q][0]) && Math.abs(q - i) < bd) { bd = Math.abs(q - i); bi = q; } R[i] = bi >= 0 ? R[bi].slice() : new Array(nP).fill(0.05); }
+    if (cap) for (let i = 0; i < nT; i++) { const c = cap(t0 + (t1 - t0) * i / (nT - 1)); for (let j = 0; j < nP; j++) R[i][j] = Math.min(R[i][j], c); }   // no bell sleeves: the old flares stay out
     // smooth (wrapping round the ring), style
     const S = R.map((row, i) => row.map((_, j) => { let a = 0, w = 0; for (let di = -3; di <= 3; di++) for (let dj = -3; dj <= 3; dj++) { const ii = i + di; if (ii < 0 || ii >= nT) continue; const kk = Math.exp(-(di * di) / 3.2 - (dj * dj) / 2.2); a += R[ii][(j + dj + nP) % nP] * kk; w += kk; } return a / w * k(i / (nT - 1), j / nP); }));
     // Catmull-Rom in both t and angle: linear blending would leave a crease line along every bin
@@ -138,10 +139,13 @@ export function toonUniform(G, kind, { meshOf, nodeWorld, storeMesh, packWeights
   const torsoS = sweep(new THREE.Vector3(0, yBot, spineZ(yBot)), new THREE.Vector3(0, yTop, spineZ(yTop)), new THREE.Vector3(1, 0, 0), 30, 24, { maxR: 0.24, keep: (p) => Math.abs(p.x) < shX + 0.02, k: torsoK, capA: true, round: 0.06 });
   const armEnd = (s) => hand[s].clone().setX(hand[s].x + Math.sign(hand[s].x) * 0.012), armBeg = (s) => sh[s].clone().setX(sh[s].x * 0.7);
   const cuff = (t) => 1 + 0.09 * Math.exp(-(((t - 0.955) / 0.025) ** 2));
+  // a fitted sleeve, shoulder to wrist (crew_m frame): the old sleeves set it where they are narrower; skin poking through still widens it (below)
+  const armCap = (t) => 0.056 - 0.02 * sstep(0.2, 0.95, t) + 0.004 * Math.exp(-(((t - 0.3) / 0.12) ** 2));
+  const legCap = (t) => 0.095 - 0.045 * sstep(0.1, 0.85, t);   // fitted trouser legs: a robe or wide trousers would web between the legs
   const arms = {}, legs = {}, ank = { l: foot.l.clone().setY(foot.l.y + 0.06), r: foot.r.clone().setY(foot.r.y + 0.06) };
   for (const s of ['l', 'r']) {
-    arms[s] = sweep(armBeg(s), armEnd(s), new THREE.Vector3(0, 1, 0), 26, 16, { t0: 0.1, maxR: 0.12, k: (t) => (st.arm + (1 - st.arm) * (1 - sstep(0.1, 0.35, t))) * cuff(t) });
-    legs[s] = sweep(hip[s].clone().setY(hip[s].y + 0.02), ank[s], new THREE.Vector3(0, 0, 1), 30, 16, { t0: 0.06, maxR: 0.16, k: (t) => st.leg + (1 - st.leg) * (1 - sstep(0.06, 0.3, t)), keep: (p) => Math.sign(p.x) === Math.sign(hip[s].x) || Math.abs(p.x) < 0.01 });
+    arms[s] = sweep(armBeg(s), armEnd(s), new THREE.Vector3(0, 1, 0), 26, 16, { t0: 0.1, maxR: 0.12, cap: armCap, k: (t) => (st.arm + (1 - st.arm) * (1 - sstep(0.1, 0.35, t))) * cuff(t) });
+    legs[s] = sweep(hip[s].clone().setY(hip[s].y + 0.02), ank[s], new THREE.Vector3(0, 0, 1), 30, 16, { t0: 0.06, maxR: 0.16, cap: legCap, k: (t) => st.leg + (1 - st.leg) * (1 - sstep(0.06, 0.3, t)), keep: (p) => Math.sign(p.x) === Math.sign(hip[s].x) || Math.abs(p.x) < 0.01 });
   }
   // ---- collar band round the neck base
   let nrx = 0, nrz = 0, ncz = 0, nn = 0; for (let i = 0; i < body.n; i++) { if (bD[i] !== 'neck_01') continue; const p = P(body, i); if (Math.abs(p.y - yTop) > 0.025) continue; nrx = Math.max(nrx, Math.abs(p.x)); ncz += p.z; nn++; }
@@ -159,7 +163,7 @@ export function toonUniform(G, kind, { meshOf, nodeWorld, storeMesh, packWeights
     for (const p of hide) { if (p.y < 0.28) continue; const d = F(p.x, p.y, p.z); if (d < -SKIN_GAP) continue; bad++; let best = null, bd = Infinity; for (const q of parts) { const dd = Math.abs(q.f(p.x, p.y, p.z)); if (dd < bd) { bd = dd; best = q; } } best.grow(p, d + SKIN_GAP + 0.001); grown++; }
     if (!bad) break; }
   stats.skinFixes = grown;
-  const gb = new THREE.Box3(); for (let i = 0; i < gar.n; i++) gb.expandByPoint(P(gar, i)); gb.expandByScalar(0.05); gb.min.y = Math.max(gb.min.y, foot.l.y - 0.02);
+  const gb = new THREE.Box3(); for (let i = 0; i < gar.n; i++) gb.expandByPoint(P(gar, i)); for (const s of ['l', 'r']) gb.expandByPoint(armEnd(s)); gb.expandByScalar(0.05); gb.min.y = Math.max(gb.min.y, foot.l.y - 0.02);
   // the legs stop inside the boot shafts (top 0.30)
   let suit = meshField((x, y, z) => Math.max(F(x, y, z), 0.2 - y), gb); const raw = suit.idx.length / 3; suit = decimate(suit, 7000, 0.0012); stats.suit = [raw, suit.idx.length / 3, suit.pos.length / 3];
   let missed = 0; for (const p of hide) if (p.y > 0.28 && F(p.x, p.y, p.z) > -0.001) missed++; stats.skinShowing = missed;

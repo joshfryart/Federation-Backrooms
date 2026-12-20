@@ -52,13 +52,20 @@ function buildHairShell(kind, root) {
   fill(RH); for (let i = 0; i < F; i++) if (!RH[i]) RH[i] = RS[i];
   blur(RH, 10); blur(RS, 3); blur(M, 1);
   for (const A of [RH, RS, M]) { let a = 0; for (let t = 0; t < NT; t++) a += A[at(t, 0)]; for (let t = 0; t < NT; t++) A[at(t, 0)] = a / NT; }   // one value at the pole
-  const male = /crew_m|crew_heavy/.test(kind), R = new Float32Array(F);
+  // the target's cuts (Dec 20): men a short back and sides with a tall pompadour; women a bob to the jaw with a fringe. thf: angle from the
+  // front (0) round to the back (pi); ph: down from the crown. The style mask joins the cards' own mask, the style shape adds to their envelope.
+  const male = /crew_m|crew_heavy/.test(kind), R = new Float32Array(F), SM = new Float32Array(F);
+  const ss = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
   for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const i = at(t, p), th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX;
-    const thf = Math.min(Math.abs(th), Math.abs(th - 2 * Math.PI));
-    let out = Math.max(RH[i], RS[i] + 0.009 * u);
-    if (male) out += 0.022 * u * Math.exp(-((thf / 0.7) ** 2)) * Math.exp(-(((ph - 0.55) / 0.32) ** 2));   // pompadour lift over the front of the crown
-    const m = Math.max(0, Math.min(1, (M[i] - 0.3) / 0.4)), s = m * m * (3 - 2 * m);
-    R[i] = (RS[i] - 0.007 * u) + (out - (RS[i] - 0.007 * u)) * s; }
+    const thf = Math.min(Math.abs(th), Math.abs(th - 2 * Math.PI)), back = ss(0.9, 1.6, thf);   // 0 at the face, 1 from the ears back
+    // how far down the hair comes at this azimuth: the fringe / hairline at the front, the bob or the short sides round the back
+    const low = male ? 0.98 + 0.42 * back : 1.08 + 0.72 * back;
+    const sm = 1 - ss(low - 0.08, low + 0.06, ph); SM[i] = sm;
+    let out = Math.max(RH[i], RS[i] + (male ? 0.006 : 0.011) * u);
+    if (male) { out = Math.min(out, RS[i] + 0.014 * u) + 0.06 * u * Math.exp(-((thf / 0.75) ** 2)) * Math.exp(-(((ph - 0.5) / 0.36) ** 2)) * (1 - 0.5 * back);   // tight sides, tall quiff over the front of the crown
+    } else { out += 0.014 * u * back * ss(1.15, 1.7, ph) + 0.005 * u * (1 - back) * ss(0.6, 1.0, ph); }   // the bob flares out at the jaw; the fringe stands off the brow
+    const m0 = Math.max(M[i], sm), m = Math.max(0, Math.min(1, (m0 - 0.3) / 0.4)), s = m * m * (3 - 2 * m);
+    SM[i] = s; R[i] = (RS[i] - 0.007 * u) + (out - (RS[i] - 0.007 * u)) * s; }
   blur(R, 2);
   // mesh: pole + NP rings of NT, positions in the hair mesh's own (quantised, skinned) space through the head bone's bind skin
   const bi = hair.skeleton.bones.findIndex(b => b.name === 'Head'); if (bi < 0) return null;
@@ -69,10 +76,11 @@ function buildHairShell(kind, root) {
   for (let p = 1; p <= NP; p++) for (let t = 0; t < NT; t++) c.clone().addScaledVector(dir(t, p), R[at(t, p)]).applyMatrix4(Mi).toArray(P, (1 + (p - 1) * NT + t) * 3);
   const idx = [], ring = (p, t) => 1 + (p - 1) * NT + ((t + NT) % NT);
   for (let t = 0; t < NT; t++) idx.push(0, ring(1, t), ring(1, t + 1));
-  for (let p = 1; p < NP; p++) for (let t = 0; t < NT; t++) { const a = ring(p, t), b = ring(p, t + 1), cc = ring(p + 1, t), d = ring(p + 1, t + 1); idx.push(a, cc, b, b, cc, d); }
+  for (let p = 1; p < NP; p++) for (let t = 0; t < NT; t++) { if (Math.max(SM[at(t, p)], SM[at(t + 1, p)], SM[at(t, p + 1)], SM[at(t + 1, p + 1)]) < 0.02) continue;   // no shell over the face: it poked through the eye sockets and cheeks
+    const a = ring(p, t), b = ring(p, t + 1), cc = ring(p + 1, t), d = ring(p + 1, t + 1); idx.push(a, cc, b, b, cc, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(idx);
   // winding: make the triangles face out (the mesh space may be mirrored / z-up)
-  g.computeVertexNormals(); { const n0 = new THREE.Vector3().fromBufferAttribute(g.attributes.normal, ring(NP >> 1, 0)), p0 = new THREE.Vector3().fromBufferAttribute(g.attributes.position, ring(NP >> 1, 0)).applyMatrix4(Mw), q0 = p0.clone().add(n0.clone().transformDirection(Mw));
+  g.computeVertexNormals(); { const n0 = new THREE.Vector3().fromBufferAttribute(g.attributes.normal, ring(NP >> 2, NT >> 1)), p0 = new THREE.Vector3().fromBufferAttribute(g.attributes.position, ring(NP >> 2, NT >> 1)).applyMatrix4(Mw), q0 = p0.clone().add(n0.clone().transformDirection(Mw));
     if (q0.distanceTo(c) < p0.distanceTo(c)) { for (let i = 0; i < idx.length; i += 3) { const x = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = x; } g.setIndex(idx); g.computeVertexNormals(); } }
   const SI = new Uint16Array(nv * 4), SW = new Float32Array(nv * 4); for (let i = 0; i < nv; i++) { SI[i * 4] = bi; SW[i * 4] = 1; }
   g.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4));

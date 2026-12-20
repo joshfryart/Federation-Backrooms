@@ -14,7 +14,7 @@ import { addInk } from './ink.js';
 import { toonBody } from './toonbody.js';   // round 3 crew proportions (larger head, broader shoulders, narrower waist): js/toonbody.js   // cel + TV set ink outlines (inverted hull, every graphics level): js/ink.js   // cel + TV set crew finish (rim, warm skin shadows, hair shine): js/look.js   // baked deck GI on the custom crew programs too (same programs: code added, no new cache key)
 import { hairShellOf, attachHairShell } from './toonhair.js';   // solid sculpted toon hair in cel + TV set (design target Dec 20): js/toonhair.js
 import { addFaceShapes, faceShapeFor, applyFaceShape } from './faceshape.js';   // per-person face shape morphs (stream C1)
-import { skinFaceOf, skinDetailFor, skinDetailPatch } from './skin-detail.js';   // stream C2: face-space skin detail in the skin program (pores, blush, lips, stubble, freckles, ...)
+import { skinFaceOf, skinDetailFor, skinDetailPatch, toonFacePatch } from './skin-detail.js';   // stream C2: face-space skin detail in the skin program (pores, blush, lips, stubble, freckles, ...)
 import { EYE_VERT_PARS, EYE_VERT_ROT, EYE_VERT_N, EYE_FRAG_PARS, EYE_ILLUM, EYE_SURFACE, EYE_DIRECT, EYE_END, eyeGlsl, eyeUniforms, eyeLook, eyeRig, EYE_LIDS } from './eyes.js';   // C3 eyes
 import { bakeHairWear, hairUniforms, hairPatch, hairStyleFor, pickHairStyle, clothUniforms, clothPatch } from './hairwear.js';   // hair strands / styles / flyaways and uniform seams / folds / wear (stream C5)
 
@@ -431,9 +431,9 @@ export function skinShader(m, { wound = 0, seed = 0, pale = 0, kind = null } = {
       .replace('float gWound = 0.0', 'float pore_r(){ return sh_n(vObj * 120.0); }\nfloat gWound = 0.0')
       .replace('#include <lights_fragment_end>', SKIN_AMBIENT);
     skinDetailPatch(sh, sdFace, sdD.value);   // C2
-    giPatch(sh); lookPatch(sh, 'skin');
+    giPatch(sh); lookPatch(sh, 'skin'); toonFacePatch(sh);   // painted toon face + outlined lips in cel + TV set (js/skin-detail.js)
   };
-  m.customProgramCacheKey = () => 'skin2';
+  m.customProgramCacheKey = () => 'skin3';
   m.needsUpdate = true;
   return u;
 }
