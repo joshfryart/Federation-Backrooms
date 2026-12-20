@@ -121,7 +121,7 @@ export class GameBloomPass extends UnrealBloomPass {
 const FINAL_VERT = `precision highp float; uniform mat4 modelViewMatrix, projectionMatrix; attribute vec3 position; attribute vec2 uv; varying vec2 vUv;
   void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const FINAL_FRAG = `precision highp float;
-  uniform sampler2D tDiffuse, tBloom; uniform float time, danger, hurt, calm, bloomOn, sharpen, dither; uniform vec2 res, texel;
+  uniform sampler2D tDiffuse, tBloom; uniform float time, danger, hurt, calm, bloomOn, sharpen, dither, look; uniform vec2 res, texel;
   uniform vec3 gLift, gGain; uniform float gSat, gContrast, gExpo;
   #include <tonemapping_pars_fragment>
   #include <colorspace_pars_fragment>
@@ -129,6 +129,15 @@ const FINAL_FRAG = `precision highp float;
   float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
   ${COMP_GLSL}
   vec3 src(vec2 uv){ return comp(clamp(texture2D(tDiffuse, uv).rgb, 0.0, 1000.0)); }
+  // ---- the cel + retro TV set look (look = 1; 0 = the classic look). Ink: a thin Sobel edge on log luminance (one texel, no depth buffer needed).
+  float ll(vec2 uv){ return log2(dot(src(uv), vec3(0.299,0.587,0.114)) + 0.06); }
+  float ink(vec2 uv){
+    vec2 t = texel; float a = ll(uv + vec2(-t.x, t.y)), b = ll(uv + vec2(0.0, t.y)), c = ll(uv + t), d = ll(uv - vec2(t.x, 0.0)), e = ll(uv + vec2(t.x, 0.0)), f = ll(uv - t), g = ll(uv - vec2(0.0, t.y)), h = ll(uv + vec2(t.x, -t.y));
+    float gx = (c + 2.0 * e + h) - (a + 2.0 * d + f), gy = (a + 2.0 * b + c) - (f + 2.0 * g + h);
+    return smoothstep(2.0, 4.0, length(vec2(gx, gy)));
+  }
+  // six soft shading bands on display luminance, hue kept; 25 % of the smooth gradient stays so faces and props keep their detail
+  vec3 bands(vec3 c){ float l = dot(c, vec3(0.2126,0.7152,0.0722)), x = l * 6.0, q = (floor(x) + smoothstep(0.38, 0.62, fract(x))) / 6.0; return mix(c, c * (q / max(l, 1e-4)), 0.75); }
   void main(){
     vec2 d = vUv - 0.5; float r2 = dot(d,d);
     vec2 ca = d * (0.0006 + r2 * 0.007 + danger * 0.006 + hurt * 0.02) * (1.0 - calm * 0.8);
@@ -152,6 +161,13 @@ const FINAL_FRAG = `precision highp float;
     c *= 1.0 - smoothstep(0.25, 0.95, r2 * 2.6) * (0.55 + danger * 0.3);
     c.r += danger * 0.08 * (1.0 - r2 * 2.0) + hurt * 0.25;
     c *= 1.0 - 0.012 * (1.0 - calm) * sin(vUv.y * res.y * 1.3);
+    float inkK = 0.0;
+    if (look > 0.001) {   // retro TV set: magenta wash from the top left, teal from the bottom right, a warm haze lifting the blacks
+      float wm = smoothstep(1.1, 0.0, length(vUv - vec2(0.0, 1.0))), wt = smoothstep(1.1, 0.0, length(vUv - vec2(1.0, 0.0)));
+      c *= mix(vec3(1.0), vec3(1.1, 0.93, 1.08), wm * 0.55 * look) * mix(vec3(1.0), vec3(0.9, 1.05, 1.1), wt * 0.55 * look);
+      c += vec3(0.014, 0.009, 0.016) * look;
+      inkK = ink(uv) * 0.78 * look;
+    }
     gl_FragColor = vec4(max(c, 0.0), 1.0);
     #ifdef LINEAR_TONE_MAPPING
       gl_FragColor.rgb = LinearToneMapping(gl_FragColor.rgb);
@@ -166,6 +182,7 @@ const FINAL_FRAG = `precision highp float;
     #elif defined( NEUTRAL_TONE_MAPPING )
       gl_FragColor.rgb = NeutralToneMapping(gl_FragColor.rgb);
     #endif
+    if (look > 0.001) { gl_FragColor.rgb = mix(gl_FragColor.rgb, bands(clamp(gl_FragColor.rgb, 0.0, 1.0)), look); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.025, 0.02, 0.035), inkK); }   // cel bands + ink, in display space
     #ifdef SRGB_TRANSFER
       gl_FragColor = sRGBTransferOETF(gl_FragColor);
     #endif
@@ -178,7 +195,7 @@ export class FinalPass extends Pass {
   constructor() {
     super();
     this.uniforms = { tDiffuse: { value: null }, tBloom: { value: null }, bloomOn: { value: 1 }, time: { value: 0 }, danger: { value: 0 }, hurt: { value: 0 }, calm: { value: 0 },
-      res: { value: new THREE.Vector2(1, 1) }, texel: { value: new THREE.Vector2(1, 1) }, sharpen: { value: 0 }, dither: { value: 1 / 255 }, toneMappingExposure: { value: 1 },
+      res: { value: new THREE.Vector2(1, 1) }, texel: { value: new THREE.Vector2(1, 1) }, sharpen: { value: 0 }, dither: { value: 1 / 255 }, look: { value: 1 }, toneMappingExposure: { value: 1 },
       gLift: { value: new THREE.Vector3(...GRADE_BASE.lift) }, gGain: { value: new THREE.Vector3(...GRADE_BASE.gain) }, gSat: { value: 1 }, gContrast: { value: GRADE_BASE.contrast }, gExpo: { value: 1 } };
     this.material = new THREE.RawShaderMaterial({ name: 'FinalPass', uniforms: this.uniforms, vertexShader: FINAL_VERT, fragmentShader: FINAL_FRAG, depthTest: false, depthWrite: false });
     this._fsQuad = new FullScreenQuad(this.material); this._key = null;
@@ -249,6 +266,8 @@ export class Post {
   setAO(wanted) { this.aoWanted = !!wanted; this.ao.enabled = this.aoWanted && this.aoAllowed; }
   allowAO(ok) { this.aoAllowed = !!ok; this.ao.enabled = this.aoWanted && this.aoAllowed; }
   setCalm(v) { this.final.uniforms.calm.value = v ? 1 : 0; }   // accessibility: no grain / scanline / wobble, weaker aberration, static dither
+  // the art style (pause menu, CFG.look): 'celtv' = cel shading with thin ink + the retro TV set wash (default), 'classic' = the earlier PBR look
+  setLook(v) { const on = v !== 'classic'; this.final.uniforms.look.value = on ? 1 : 0; this.bloom.strength = on ? 0.42 : 0.3; }
   setSize(w, h) { this.composer.setSize(w, h); this.final.uniforms.res.value.set(w, h); }
   // ---- colour grade. setGrade(grade | partial layer, { instant, dur }): blend to it over dur s (0.8 default). setGradeFor(ship, roomType, { mode }) looks it up in GRADES.
   applyGrade(g) { const U = this.final.uniforms; U.gLift.value.set(...g.lift); U.gGain.value.set(...g.gain); U.gSat.value = g.sat; U.gContrast.value = g.contrast; U.gExpo.value = g.expo; }
