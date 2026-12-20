@@ -46,10 +46,11 @@ function buildHairShell(kind, root) {
   const morph = (A, grow) => { const B = A.slice(); for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { let m = A[at(t, p)];
     for (const [dt, dp] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const pp = p + dp; if (pp < 0 || pp > NP) continue; m = grow ? Math.max(m, A[at(t + dt, pp)]) : Math.min(m, A[at(t + dt, pp)]); } B[at(t, p)] = m; } return B; };
   M = morph(morph(M, true), true); M = morph(M, false);
+  for (let p = 0; p <= NP; p++) { const ph = p / NP * PHI_MAX, top = 1 - Math.min(1, Math.max(0, (ph - 0.85) / 0.35)); for (let t = 0; t < NT; t++) M[at(t, p)] = Math.max(M[at(t, p)], top); }   // the crown is always hair (no gaps where the cards part)
   for (let t = 0; t < NT; t++) M[at(t, 0)] = M[at(t, 1)] = Math.max(M[at(t, 0)], M[at(t, 1)]);
   fill(RS); for (let i = 0; i < F; i++) if (!RS[i]) RS[i] = 0.09 * u;
   fill(RH); for (let i = 0; i < F; i++) if (!RH[i]) RH[i] = RS[i];
-  blur(RH, 6); blur(RS, 2); blur(M, 1);
+  blur(RH, 10); blur(RS, 3); blur(M, 1);
   for (const A of [RH, RS, M]) { let a = 0; for (let t = 0; t < NT; t++) a += A[at(t, 0)]; for (let t = 0; t < NT; t++) A[at(t, 0)] = a / NT; }   // one value at the pole
   const male = /crew_m|crew_heavy/.test(kind), R = new Float32Array(F);
   for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const i = at(t, p), th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX;
@@ -58,6 +59,7 @@ function buildHairShell(kind, root) {
     if (male) out += 0.022 * u * Math.exp(-((thf / 0.7) ** 2)) * Math.exp(-(((ph - 0.55) / 0.32) ** 2));   // pompadour lift over the front of the crown
     const m = Math.max(0, Math.min(1, (M[i] - 0.3) / 0.4)), s = m * m * (3 - 2 * m);
     R[i] = (RS[i] - 0.007 * u) + (out - (RS[i] - 0.007 * u)) * s; }
+  blur(R, 2);
   // mesh: pole + NP rings of NT, positions in the hair mesh's own (quantised, skinned) space through the head bone's bind skin
   const bi = hair.skeleton.bones.findIndex(b => b.name === 'Head'); if (bi < 0) return null;
   const Mw = new THREE.Matrix4().multiplyMatrices(hair.matrixWorld, hair.bindMatrixInverse).multiply(hair.skeleton.bones[bi].matrixWorld).multiply(hair.skeleton.boneInverses[bi]).multiply(hair.bindMatrix), Mi = Mw.clone().invert();
@@ -95,7 +97,7 @@ function ownRandom(fn) { const R = Math.random; let s = 0x7a11ce; Math.random = 
 
 // per person: the shell in the hair colour, cel banded with a crisp shine band like a painted highlight; the cards hide while it shows
 function hairShellLook(m, rgb) {
-  m.color.setRGB(Math.min(1, rgb[0] * 0.2), Math.min(1, rgb[1] * 0.2), Math.min(1, rgb[2] * 0.2)); m.roughness = 0.5;   // the card multipliers sit on a dark hair texture
+  m.color.setRGB(Math.min(1, rgb[0] * 0.3), Math.min(1, rgb[1] * 0.2), Math.min(1, rgb[2] * 0.13)); m.roughness = 0.5;   // the card multipliers sit on a dark hair texture
   Object.defineProperty(m, 'visible', { get: () => LOOK.value > 0.5, set() {}, configurable: true });
   m.onBeforeCompile = (sh) => { giPatch(sh); lookPatch(sh, 'hair');
     sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 nh = normalize(normal); float sb = smoothstep(0.50, 0.56, nh.y) * smoothstep(0.80, 0.74, nh.y) * smoothstep(-0.2, 0.25, nh.z);

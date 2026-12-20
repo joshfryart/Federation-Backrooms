@@ -133,7 +133,7 @@ export function pinToBone(inner, boneName, obj) {
 
 // ---- uniform kit: fleet emblem (a four-point compass star in a ring — right breast), name plate (left breast), department shoulder
 // boards and a utility belt with buckle, pouch and canister. Geometry is fitted once per body type, in that body's native units. ----
-const kitGeo = {}, kitMat = { board: {}, plate: {} }, KIT_FULL = false;
+const kitGeo = {}, kitMat = { board: {}, plate: {} }, KIT_SHOW = false;   // KIT_SHOW: name plate, shoulder boards and belt drawn (the target uniform has none; still built, hidden, so seeded runs draw the same random numbers)
 // kit / pip / name-plate materials are cached and used by every body that wears them: flagged so a caller that throws one body away (js/portraits.js) does not dispose them
 const shared = (m) => { m.userData.shared = true; return m; };
 const paint = (g, r, gg, b) => { const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c[i * 3] = r; c[i * 3 + 1] = gg; c[i * 3 + 2] = b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
@@ -152,7 +152,6 @@ function fitKit(kind, inner, height) {
   { const yb = shL.y - 0.115 * u, h = first(np.x + sgnL * half * 0.55, yb, np.z + 1, 0, 0, -1);
     if (h) { const m = basisAt(h.p, h.n.lerp(new THREE.Vector3(0, 0, 1), 0.5), undefined, 0.004 * u), k = new THREE.Matrix4().makeScale(0.019 * u, 0.024 * u, 0.008 * u);
       out.gold = fin([new THREE.SphereGeometry(1, 16, 10).applyMatrix4(k).applyMatrix4(m)]); } }
-  if (!KIT_FULL) return kitGeo[kind] = out;   // the name plate, shoulder boards and belt are off: the target uniform has none
   // name plate
   { const h = first(np.x + sgnL * half * 0.5, yc, np.z + 1, 0, 0, -1);
     if (h) { const g = new THREE.BoxGeometry(0.07 * u, 0.019 * u, 0.003 * u); g.applyMatrix4(basisAt(h.p, h.n.lerp(new THREE.Vector3(0, 0, 1), 0.6), undefined, 0.003 * u)); out.plate = fin([g]); } }
@@ -197,8 +196,8 @@ function addKit(kind, inner, height, uniform, name) {
   const geo = fitKit(kind, inner, height); if (!pipMats) pipSetup();
   kitMat.belt = kitMat.belt || shared(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide }));
   const ck = uniform.getHex(), board = kitMat.board[ck] || (kitMat.board[ck] = shared(new THREE.MeshStandardMaterial({ vertexColors: true, color: uniform.clone().lerp(new THREE.Color(0x101014), 0.55), roughness: 0.7, metalness: 0.2 })));
-  const put = (g, mat, bone) => { if (!g) return; const m = new THREE.Mesh(g, mat); m.castShadow = false; m.frustumCulled = false; inner.add(m); inner.updateMatrixWorld(true); inner.getObjectByName(bone)?.attach(m); };
-  put(geo.gold, pipMats.gold, 'spine_03'); put(geo.plate, plateMat(name), 'spine_03'); put(geo.boards, board, 'spine_03'); put(geo.belt, kitMat.belt, 'pelvis');
+  const put = (g, mat, bone, show = true) => { if (!g) return; const m = new THREE.Mesh(g, mat); m.castShadow = false; m.frustumCulled = false; m.visible = show; inner.add(m); inner.updateMatrixWorld(true); inner.getObjectByName(bone)?.attach(m); };
+  put(geo.gold, pipMats.gold, 'spine_03'); put(geo.plate, plateMat(name), 'spine_03', KIT_SHOW); put(geo.boards, board, 'spine_03', KIT_SHOW); put(geo.belt, kitMat.belt, 'pelvis', KIT_SHOW);
 }
 
 // ---- rank pips: solid = gold disc, hollow = dark disc with a gold rim; pinned to the collar (wearer's right) ----

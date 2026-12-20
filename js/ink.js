@@ -42,7 +42,7 @@ function addInk0(root, pick, color) {
     const ink = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, inkMaterial(color)) : new THREE.Mesh(o.geometry, inkMaterial(color));
     if (o.isSkinnedMesh) { ink.bindMode = o.bindMode; ink.bind(o.skeleton, o.bindMatrix); }
     if (o.morphTargetInfluences) { ink.morphTargetInfluences = o.morphTargetInfluences; ink.morphTargetDictionary = o.morphTargetDictionary; }
-    ink.name = 'ink'; ink.userData.ink = true; ink.userData.noAO = true; ink.castShadow = false; ink.receiveShadow = false; ink.frustumCulled = o.frustumCulled;
+    ink.name = 'ink'; ink.visible = o.visible; ink.userData.ink = true; ink.userData.noAO = true; ink.castShadow = false; ink.receiveShadow = false; ink.frustumCulled = o.frustumCulled;
     ink.position.copy(o.position); ink.quaternion.copy(o.quaternion); ink.scale.copy(o.scale); ink.renderOrder = o.renderOrder;
     o.parent.add(ink); out.push(ink);
   }

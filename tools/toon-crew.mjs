@@ -10,7 +10,7 @@
 // joined with smooth unions (the toon look: no folds, clean silhouettes; js/hairwear.js still adds seams / folds in the shader), meshed with
 // surface nets at 6 mm, every vertex pushed onto the zero surface along the field gradient (normals = gradient), decimated (js/meshlod.js).
 // Every bare skin vertex the uniform has to hide (neck base, wrists, ankles) is checked against the field and the fit is widened where needed.
-// Skin weights: inverse-distance blend of the 8 nearest vertices of the old garment (boots: old shoes + lower trouser legs), top four bones.
+// Skin weights: inverse-distance blend of the 8 nearest vertices of the old garment and the body under it (boots: old shoes + lower trouser legs), top four bones.
 // UVs: a front projection (the uniform's cloth weave / js/hairwear.js stitch spacing read it); the old garment textures are dropped.
 import * as THREE from '../vendor/three.module.js';
 import { simplifyIndex } from '../js/meshlod.js';
@@ -191,7 +191,7 @@ export function toonUniform(G, kind, { meshOf, nodeWorld, storeMesh, packWeights
   // ---- skin, uvs, store
   const uvOf = (M) => { const n = M.pos.length / 3, uv = new Float64Array(n * 2); for (let i = 0; i < n; i++) { uv[i * 2] = 0.5 + M.pos[i * 3] * 0.55 + M.pos[i * 3 + 2] * 0.2; uv[i * 2 + 1] = 1 - M.pos[i * 3 + 1] * 0.52; } return uv; };
   const store = (m, M, srcs) => { const { joints, w } = skinFrom(srcs, M.pos); storeMesh(G, m, { pos: Array.from(M.pos, (v) => v * SC), nor: Array.from(M.nor), joints, weights: packWeights(Array.from(w)), uv: Array.from(uvOf(M)), idx: Array.from(M.idx), targets: [], keep: 0, rawP: null }); };
-  store(gar, suit, [{ m: gar }]);
+  store(gar, suit, [{ m: gar }, { m: body, keep: (i) => !/^(Head|neck_01)$/.test(bD[i]) }]);   // the body too: the old sleeves stop at the elbow, so a cuff skinned from them alone hung off the forearm
   store(sho, boots, [{ m: sho }, { m: gar, keep: (i) => /^calf/.test(gD[i]) && gar.pw[i * 3 + 1] < 0.4 }]);
   for (const m of [gar, sho]) { const mat = J.materials[m.prim.material]; delete mat.pbrMetallicRoughness.baseColorTexture; mat.extras = { ...(mat.extras || {}), toon: true }; }
   for (const M of [suit, boots]) for (let i = 0; i < M.pos.length; i++) M.pos[i] *= SC;
