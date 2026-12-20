@@ -1,0 +1,241 @@
+// Ship events (Systems Nominal): things that happen to the Saint John while you are on watch, and that the bridge has to handle.
+// Every few minutes of play one starts (never two at once): it raises its alert, does its damage, and walks the bridge through
+// the steps that deal with it. Each step is checked against the ship (js/shipcore.js, js/crew.js), so you do the real thing:
+// raise shields, slow down, push the structural integrity field, boost the scrubbers, send the crew, answer the hail.
+// Leave it too long and it gets worse: storms knock systems out, breaches cost lives, cascades spread.
+//
+// Six kinds:
+//   ion_storm     shields up, slow to a quarter impulse, Engineering tunes the shields, ride it out (shields down = systems hit)
+//   hull_breach   a breach on one deck: SIF to full, damage control to the room, hold the force fields while they seal it
+//   outbreak      a contagion aboard: Medical to sickbay, scrubbers to boost, hold quarantine, Sciences finds the cure
+//   power_cascade EPS grid overloading: reactor to 70 % or less, Engineering to engineering, wait for the grid, power back up
+//   first_contact an unknown ship hails: go to yellow alert, then answer at the comms station (greet, warn off, or ignore)
+//   drill         the captain's general quarters drill: red alert, hold while the crew reach stations, stand down
+//
+// Plain data and logic, no DOM, no three.js: node-testable (tools/test-events.mjs).
+//   const E = new ShipEvents({ seed, enabled }); E.tick(dt, { core, alerts, ship, plan }) -> [{ what: 'start'|'step'|'worse'|'done'|'fail', text }]
+//   E.start(type, ctx) (the board's "Run a drill" and tests) / E.order() -> { ok, dept, room, text } / E.answer(choice, ctx) (first contact)
+//   E.current() -> { title, step, n, of, progress, type, hail } | null / E.stats() / E.toJSON() / E.load(o)
+// An event in progress is not saved: a new shift starts clean. The log and the record are.
+
+export const EVENT_TYPES = {
+  ion_storm: { name: 'Ion storm', par: 240, alert: 'yellow', weight: 3 },
+  hull_breach: { name: 'Hull breach', par: 240, alert: 'hull_breach', weight: 2 },
+  outbreak: { name: 'Outbreak', par: 300, alert: 'medical_emergency', weight: 2 },
+  power_cascade: { name: 'Power cascade', par: 300, alert: 'power_failure', weight: 2 },
+  first_contact: { name: 'First contact', par: 150, alert: null, weight: 2 },
+  drill: { name: 'Drill', par: 120, alert: null, weight: 1 },
+};
+export const EVENT_ORDER = Object.keys(EVENT_TYPES);
+export const HAIL_ANSWERS = [['greet', 'Greet them'], ['warn', 'Warn them off'], ['ignore', 'Do not answer']];
+const BREACH_ROOMS = ['lounge', 'gym', 'mess', 'arboretum', 'holodeck', 'cargo', 'shuttlebay', 'stores', 'workshop'];
+const ROOM_NAME = { lounge: 'lounge', gym: 'gym', mess: 'galley', arboretum: 'arboretum', holodeck: 'holodeck', cargo: 'cargo bay', shuttlebay: 'shuttlebay', stores: 'stores', workshop: 'machine shop' };
+const STORM_HITS = ['sensors', 'comms', 'computer', 'helm', 'eps', 'lighting'];
+const VESSELS = ['Teshari', 'Ovonn', 'Qellan', 'Marrish', 'Ithrae', 'Velk', 'Sundari', 'Haskaan'];
+const HULLS = ['survey skiff', 'trader', 'long-range explorer', 'patrol cutter', 'pilgrim ship'];
+const STEP_KINDS = new Set(['shields', 'slow', 'sif', 'scrub', 'order', 'hold', 'repair', 'reactor', 'alert', 'answer']);
+const LEVELS = { green: 0, yellow: 1, red: 2 };
+
+function rng(seed) { let a = (seed >>> 0) || 1; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// the steps of an event. Kinds: shields (up/down), slow (out of warp, impulse <= max), sif (field >= min), scrub (scrubber mode),
+// order (crew orders from the board), hold (secs while its own condition holds), repair (system hp >= min), reactor (setting <= max or >= min),
+// alert (condition at least level, or exactly green), answer (first contact: the hail answered at the comms station)
+function stepsFor(type, x) {
+  switch (type) {
+    case 'ion_storm': return [
+      { k: 'shields', up: true, text: 'Raise shields against the storm' },
+      { k: 'slow', max: 0.25, text: 'Drop out of warp and slow to a quarter impulse or less' },
+      { k: 'order', dept: 'engineering', room: 'engineering', text: 'Order Engineering to tune the shields to the storm' },
+      { k: 'hold', secs: 90, need: 'shields', text: 'Ride out the storm with shields up' }];
+    case 'hull_breach': return [
+      { k: 'sif', min: 0.95, text: 'Structural integrity field to full (engineering, field generators)' },
+      { k: 'order', dept: 'engineering', room: x.room, text: `Order a damage control team to the ${ROOM_NAME[x.room] || x.room}, deck ${x.deck + 1}` },
+      { k: 'hold', secs: 60, need: 'sif', min: 0.95, text: 'Hold the field while they seal the breach' }];
+    case 'outbreak': return [
+      { k: 'order', dept: 'medical', room: 'sickbay', text: 'Order Medical to sickbay to treat the sick' },
+      { k: 'scrub', mode: 'boost', text: 'Life support scrubbers to boost' },
+      { k: 'hold', secs: 75, need: 'scrub', mode: 'boost', text: 'Hold quarantine with the scrubbers on boost' },
+      { k: 'order', dept: 'sciences', room: 'lab', text: 'Order Sciences to the lab to find a cure' }];
+    case 'power_cascade': return [
+      { k: 'reactor', max: 0.7, text: 'Lower the reactor to 70 % or less to stop the overload' },
+      { k: 'order', dept: 'engineering', room: 'engineering', text: 'Order Engineering to reroute the EPS grid' },
+      { k: 'repair', sys: 'eps', min: 0.75, text: 'Wait for the EPS grid to come back (keep the reactor low)' },
+      { k: 'reactor', min: 0.9, text: 'Bring the reactor back up to 90 % or more' }];
+    case 'first_contact': return [
+      { k: 'alert', level: 'yellow', text: 'Go to yellow alert' },
+      { k: 'answer', text: `Answer the hail from the ${x.vessel} at the comms station` }];
+    case 'drill': return [
+      { k: 'alert', level: 'red', text: 'Sound general quarters: red alert' },
+      { k: 'hold', secs: 45, need: 'red', text: 'Hold while the crew reach their stations' },
+      { k: 'alert', level: 'green', exact: true, text: 'Stand down: condition green' }];
+  }
+  return [];
+}
+
+export class ShipEvents {
+  constructor({ seed = 1, enabled = true } = {}) {
+    this.r = rng((seed * 2654435761) >>> 0); this.enabled = enabled; this.active = null; this.log = []; this.record = []; this.seq = 0;
+    this.gap = 300 + this.r() * 180; this.lastType = null; this.queue = []; this.toClear = [];
+  }
+  note(t, text) { this.log.push({ t: Math.round(t || 0), text }); if (this.log.length > 40) this.log.splice(0, this.log.length - 40); return text; }
+  trim() { if (this.record.length > 50) this.record.splice(0, this.record.length - 50); }
+  step() { const a = this.active; return a ? a.steps[a.i] || null : null; }
+
+  // pick what comes next: weighted, not the same kind twice running
+  pickType() {
+    const c = EVENT_ORDER.filter(k => k !== this.lastType), tot = c.reduce((s, k) => s + EVENT_TYPES[k].weight, 0);
+    let x = this.r() * tot; for (const k of c) { x -= EVENT_TYPES[k].weight; if (x <= 0) return k; } return c[0];
+  }
+
+  // start one (the scheduler, the board's drill button, tests). ctx: { core, alerts, ship, plan }
+  start(type, ctx = {}, t = 0) {
+    if (this.active) return { ok: false, why: `Already dealing with: ${this.active.title}.` };
+    const T = EVENT_TYPES[type]; if (!T) return { ok: false, why: 'No such event.' };
+    const x = {}, ship = ctx.ship || ctx.core?.state, plan = ctx.plan;
+    if (type === 'hull_breach') {
+      const opts = []; (plan || [[], [], [], ['cargo']]).forEach((d, i) => d.forEach(rm => { if (BREACH_ROOMS.includes(rm)) opts.push([rm, i]); }));
+      const [room, deck] = opts.length ? opts[Math.floor(this.r() * opts.length)] : ['cargo', 3]; x.room = room; x.deck = deck;
+    }
+    if (type === 'first_contact') { x.vessel = `${VESSELS[Math.floor(this.r() * VESSELS.length)]} ${HULLS[Math.floor(this.r() * HULLS.length)]}`; x.wary = this.r() < 0.4; }
+    const title = { ion_storm: 'Ion storm', hull_breach: `Hull breach, deck ${(x.deck ?? 0) + 1}`, outbreak: 'Outbreak aboard', power_cascade: 'EPS power cascade', first_contact: `Hail from a ${x.vessel}`, drill: 'General quarters drill' }[type];
+    const brief = { ion_storm: 'An ion storm is sweeping over the ship. Sensors and comms are hit.',
+      hull_breach: `Hull breach in the ${ROOM_NAME[x.room] || x.room}, deck ${(x.deck ?? 0) + 1}. Force fields are holding, just.`,
+      outbreak: 'Sickbay reports a fast-spreading illness among the crew.',
+      power_cascade: 'The EPS grid is overloading. Power is failing deck by deck.',
+      first_contact: `An unknown ${x.vessel} has dropped out of warp nearby and is hailing us.`,
+      drill: 'The captain has called a general quarters drill. The crew is being timed.' }[type];
+    this.active = { id: `${type}-${++this.seq}`, type, title, brief, x, steps: stepsFor(type, x).map(s => ({ ...s, done: false, held: 0 })), i: 0, spent: 0, hits: 0, harm: 0, hitT: 0 };
+    this.lastType = type;
+    if (T.alert && ctx.alerts) { const a = ctx.alerts.raise(T.alert, { source: 'event', reason: brief, deck: x.deck, scope: type === 'hull_breach' ? 'deck' : undefined }); if (a) a.fromEvent = this.active.id; }
+    if (ship) {   // the first blow
+      if (type === 'ion_storm') { ship.damage('sensors', 0.3, { part: 'ion discharge' }); ship.damage('comms', 0.25, { part: 'ion discharge' }); }
+      else if (type === 'hull_breach') ship.damage('gravity', 0.2, { part: 'deck plating buckled' });
+      else if (type === 'outbreak') ship.damage('sickbay', 0.15, { part: 'biobeds full' });
+      else if (type === 'power_cascade') ship.damage('eps', Math.max(0, ship.hp('eps') - 0.45), { part: 'conduit overload' });
+    }
+    this.note(t, `${title}: ${brief}`);
+    return { ok: true, event: this.active, text: `${title}. ${brief} First: ${this.active.steps[0].text}.` };
+  }
+
+  current() {
+    const a = this.active, s = this.step(); if (!a || !s) return null;
+    return { title: a.title, type: a.type, brief: a.brief, step: s.text, k: s.k, n: a.i + 1, of: a.steps.length, progress: s.k === 'hold' ? Math.min(1, s.held / s.secs) : 0, hail: a.type === 'first_contact' ? a.x.vessel : null, room: a.x.room || null, deck: a.x.deck ?? null };
+  }
+
+  // the board's "Give the crew their orders" (main.js sends the people)
+  order(t = 0) {
+    const s = this.step(); if (!s) return { ok: false, why: 'No ship event under way.' };
+    if (s.k !== 'order') return { ok: false, why: `Nothing to order yet. Next: ${s.text}.` };
+    const out = { ok: true, dept: s.dept, room: s.room, text: s.text.replace(/^Order /, '') };
+    this.advance(t, `Ordered: ${out.text}.`); return out;
+  }
+  // first contact: the comms station's answer. Greeting with shields down is the good answer; a wary crew reads raised shields as a threat
+  answer(choice, ctx = {}, t = 0) {
+    const a = this.active, s = this.step(); if (!a || a.type !== 'first_contact') return { ok: false, why: 'No one is hailing us.' };
+    if (s.k !== 'answer') return { ok: false, why: `Not yet. First: ${s.text}.` };
+    const core = ctx.core, sh = !!core?.shields?.up, ship = ctx.ship || core?.state, v = a.x.vessel;
+    let say, result;
+    if (choice === 'greet') {
+      if (a.x.wary && sh) { result = 'tense'; a.harm++; ship?.damage('helm', 0.15, { part: 'warning shot' }); say = `The ${v} reads our raised shields as a threat and fires a warning shot across the bow before they warp away.`; }
+      else { result = 'friendly'; say = `The ${v} returns the greeting. They share star charts and wish us a safe voyage.`; }
+    } else if (choice === 'warn') { result = 'warned'; say = `The ${v} acknowledges and leaves the system. No harm done, no friends made.`; }
+    else { result = 'ignored'; a.harm++; say = `No answer from us. The ${v} waits, then leaves.`; }
+    a.result = result; s.text = `${s.text}: ${{ friendly: 'greeted', tense: 'greeted, shields up', warned: 'warned off', ignored: 'not answered' }[result]}`;
+    const ev = this.advance(t, say); return { ok: true, result, text: say, ev };
+  }
+
+  // what each step needs, read off the ship
+  met(s, ctx) {
+    const core = ctx.core, ship = ctx.ship || core?.state;
+    switch (s.k) {
+      case 'shields': return !!core?.shields && core.shields.up === s.up;
+      case 'slow': return !!core && !(core.flight.warp > 0) && !(core.helm.warp > 0) && core.helm.impulse <= s.max + 1e-6;
+      case 'sif': return (core?.fields?.sif ?? 0) >= s.min - 1e-6;
+      case 'scrub': return core?.atmo?.scrubbers === s.mode;
+      case 'repair': return !!ship && ship.hp(s.sys) >= s.min;
+      case 'reactor': return !!core && (s.max != null ? core.reactor.setting <= s.max + 1e-6 : core.reactor.setting >= s.min - 1e-6);
+      case 'alert': { const lv = core?.alert?.level || 'green'; return s.exact ? lv === s.level : LEVELS[lv] >= LEVELS[s.level]; }
+      case 'hold': return s.need === 'shields' ? !!core?.shields?.up : s.need === 'sif' ? (core?.fields?.sif ?? 0) >= s.min - 1e-6 : s.need === 'scrub' ? core?.atmo?.scrubbers === s.mode : s.need === 'red' ? core?.alert?.level === 'red' : true;
+    }
+    return false;
+  }
+
+  // ctx: { core, alerts, ship, plan }. Returns this tick's news: [{ what, text }]
+  tick(dt, ctx = {}, t = 0) {
+    const out = [];
+    if (!this.active) {
+      this.drain(ctx, out); if (!this.enabled) return out;
+      this.gap -= dt; if (this.gap > 0) return out;
+      this.gap = 420 + this.r() * 360; const r = this.start(this.pickType(), ctx, t); if (r.ok) out.push({ what: 'start', text: r.text, type: r.event.type });
+      return out;
+    }
+    const a = this.active, ship = ctx.ship || ctx.core?.state, T = EVENT_TYPES[a.type]; a.spent += dt;
+    this.worsen(dt, ctx, out, t);
+    for (let guard = 0; guard < 8 && this.active === a; guard++) {
+      const s = this.step(); if (!s || s.k === 'order' || s.k === 'answer') break;
+      if (s.k === 'hold') { if (this.met(s, ctx)) s.held += dt; if (s.held < s.secs) break; }
+      else if (!this.met(s, ctx)) break;
+      this.advance(t, `Done: ${s.text}.`, ctx);
+    }
+    // the crew's own work: the grid comes back while Engineering reroutes and the reactor stays low
+    if (this.active === a && a.type === 'power_cascade' && a.i >= 2 && ship && (ctx.core?.reactor.setting ?? 1) <= 0.7 + 1e-6) { const hp = ship.hp('eps') + 0.01 * dt; if (hp < 0.75) ship.sys.eps.hp = hp; else if (ship.hp('eps') < 0.75) ship.repair('eps', { hp: 0.8, by: 'npc' }); }   // quiet until it is back, then one 'patched' event
+    // left far too long: it ends badly
+    if (this.active === a && a.spent > T.par * 3) this.fail(t, ctx);
+    return this.drain(ctx, out);
+  }
+
+  // what happens while it is not handled
+  worsen(dt, ctx, out, t) {
+    const a = this.active, ship = ctx.ship || ctx.core?.state, core = ctx.core; a.hitT += dt;
+    if (a.hitT < 15) return; a.hitT = 0;
+    let text = null;
+    if (a.type === 'ion_storm' && !core?.shields?.up) { const id = STORM_HITS[Math.floor(this.r() * STORM_HITS.length)]; ship?.damage(id, 0.12, { part: 'ion strike' }); a.harm++; text = `The storm hits us unshielded: ${id} damaged.`; }
+    else if (a.type === 'hull_breach' && !((core?.fields?.sif ?? 0) >= 0.95 - 1e-6)) { a.hits++; if (a.hits % 2 === 0) { a.harm++; text = `The breach is widening. ${a.hits / 2 === 1 ? 'One crew member' : `${a.hits / 2} crew`} hurt.`; } }
+    else if (a.type === 'outbreak' && a.i < 2) { a.hits++; if (a.hits % 2 === 0) { a.harm++; text = `More crew are falling sick (${2 + a.hits} now).`; } }
+    else if (a.type === 'power_cascade' && a.i === 0) { ship?.damage('lighting', 0.08, { part: 'cascade' }); ship?.damage('eps', 0.04, { part: 'cascade' }); a.harm++; text = 'The cascade spreads: lights failing on another deck.'; }
+    if (text) { this.note(t, text); this.queue.push({ what: 'worse', text }); }
+  }
+
+  advance(t, text, ctx = {}) {
+    const a = this.active, s = a.steps[a.i]; s.done = true; a.i++; this.note(t, text);
+    if (a.i < a.steps.length) { const ev = { what: 'step', text: `Next: ${a.steps[a.i].text}.` }; this.queue.push(ev); return ev; }
+    return this.finish(t, ctx, null);
+  }
+  finish(t, ctx, forced) {
+    const a = this.active, T = EVENT_TYPES[a.type], secs = a.spent;
+    let grade = forced || (secs <= T.par && a.harm === 0 ? 'Commendation' : secs <= T.par * 2 && a.harm <= 2 ? 'Handled' : 'Handled late');
+    if (!forced && a.type === 'first_contact') grade = { friendly: 'Commendation', warned: 'Handled', tense: 'Handled late', ignored: 'Missed' }[a.result] || grade;
+    if (T.alert) this.toClear.push([T.alert, a.id]);
+    this.record.push({ title: a.title, type: a.type, grade, mins: Math.round(secs / 60), harm: a.harm }); this.trim();
+    const done = { ion_storm: 'The storm has passed.', hull_breach: 'The breach is sealed.', outbreak: 'The outbreak is contained.', power_cascade: 'The EPS grid is stable.', first_contact: 'Contact logged.', drill: 'Drill over.' }[a.type];
+    const text = forced ? `${a.title}: ${forced.toLowerCase()}. ${a.harm} harmed along the way.` : `${done} ${a.title}: ${grade}.`;
+    this.note(t, text); this.active = null;
+    const ev = { what: forced ? 'fail' : 'done', text, grade, type: a.type }; this.queue.push(ev); this.drain(ctx); return ev;
+  }
+  // the clock ran out: the event ends on its own, badly (and leaves its damage behind)
+  fail(t, ctx) {
+    const a = this.active, ship = ctx.ship || ctx.core?.state;
+    if (a.type === 'hull_breach') ship?.damage('life', 0.25, { part: 'decompression' });
+    if (a.type === 'power_cascade') ship?.damage('eps', 0.3, { part: 'cascade burnout' });
+    if (a.type === 'first_contact' && !a.result) a.result = 'ignored';
+    return this.finish(t, ctx, a.type === 'first_contact' ? 'Missed' : a.type === 'drill' ? 'Drill failed' : 'Failed');
+  }
+  // alerts this class raised come down once their event is over (also when it ended from a button, with no alerts at hand); news goes out
+  drain(ctx, out) {
+    if (ctx?.alerts) for (const [id, eid] of this.toClear.splice(0)) { const al = ctx.alerts.get(id); if (al && al.fromEvent === eid) ctx.alerts.clear(id); }
+    if (out !== undefined) out.push(...this.queue.splice(0)); return out;
+  }
+  stats() { const ok = this.record.filter(r => /^Commend|^Handled/.test(r.grade)); return { handled: ok.length, commended: ok.filter(r => r.grade === 'Commendation').length, total: this.record.length }; }
+
+  toJSON() { return { seq: this.seq, gap: Math.round(this.gap), log: this.log.slice(-40), record: this.record.slice(-50) }; }
+  load(o) {
+    if (!o || typeof o !== 'object') return this;
+    if (Number.isFinite(+o.seq)) this.seq = Math.max(0, Math.min(1e6, +o.seq | 0));
+    if (Number.isFinite(+o.gap)) this.gap = Math.max(120, Math.min(900, +o.gap));
+    if (Array.isArray(o.log)) this.log = o.log.filter(e => e && typeof e.text === 'string').slice(-40).map(e => ({ t: +e.t || 0, text: e.text.slice(0, 160) }));
+    if (Array.isArray(o.record)) this.record = o.record.filter(e => e && typeof e.title === 'string').slice(-50).map(e => ({ title: e.title.slice(0, 80), type: EVENT_TYPES[e.type] ? e.type : 'drill', grade: String(e.grade || '').slice(0, 20), mins: Math.max(0, +e.mins | 0), harm: Math.max(0, +e.harm | 0) }));
+    return this;
+  }
+}
+export const isEventStep = (k) => STEP_KINDS.has(k);
