@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>Crew lineup — Starfarers: The Backdecks</title>
+<style>html,body{margin:0;background:#11131a;overflow:hidden;font-family:Arial;color:#fff}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas id="c"></canvas>
+<!-- Crew lineup in the game's look (cel bands, ink outline, TV set rim light): to compare the crew models with a design target.
+     ?n=4 people (one per body kind first: crew_m, crew_f, crew_f2, crew_heavy) · ?seed=1 · ?frame=waist|full|face · ?yaw=0.25 · ?pose=idle -->
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
+import { loadModels, loadTextures } from './js/assets.js';
+import { makeHuman } from './js/humans.js';
+import { makeComplement } from './js/crew.js';
+import { SHIPS } from './js/data.js';
+const q = new URLSearchParams(location.search), N = +(q.get('n') || 4), frame = q.get('frame') || 'waist', yaw = +(q.get('yaw') || 0.2), pose = q.get('pose') || 'idle';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+r.setPixelRatio(1); r.setSize(innerWidth, innerHeight, false); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.2;
+const s = new THREE.Scene(); s.background = new THREE.Color(0x9a9ea8);
+{ const pm = new THREE.PMREMGenerator(r); s.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.5; }
+const key = new THREE.DirectionalLight(0xfff0dc, 2.4); key.position.set(-1.5, 3, 4); s.add(key);
+const fillM = new THREE.DirectionalLight(0xff70d0, 0.7); fillM.position.set(-4, 1, 1); s.add(fillM);   // the TV set wash: magenta from the left, teal from the right
+const fillT = new THREE.DirectionalLight(0x60e0ff, 0.7); fillT.position.set(4, 1, 1); s.add(fillT);
+s.add(new THREE.HemisphereLight(0xdfe6ff, 0x2a2420, 0.45));
+await Promise.all([loadModels(), loadTextures().catch(() => null)]);
+const roster = makeComplement(SHIPS[+(q.get('ship') || 0)] || SHIPS[0], +(q.get('seed') || 1));
+const KINDS = ['crew_m', 'crew_f', 'crew_f2', 'crew_heavy'], DEPTS = ['command', 'sciences', 'operations', 'engineering', 'medical', 'security'], people = [];
+for (let i = 0; i < N; i++) { const want = KINDS[i % KINDS.length], d = DEPTS[i % DEPTS.length]; const p = roster.people.find(x => x.dept === d && !people.includes(x)) || roster.people[i]; people.push({ p, kind: want }); }
+const W = 0.62, x0 = -(N - 1) * W / 2; let top = 0;
+people.forEach(({ p, kind }, i) => {
+  const g = makeHuman({ person: p, kind, rank: p.rank, uniform: roster.uniformOf(p), shadow: false }); if (!g) return;
+  const H = g.userData.human; H.play(pose, { fade: 0 }); H.mixer.setTime(0.5);
+  g.position.set(x0 + i * W, 0, Math.abs(i - (N - 1) / 2) * -0.08); g.rotation.y = (i - (N - 1) / 2) * -0.08; s.add(g); g.updateMatrixWorld(true);
+  top = Math.max(top, H.bones.Head.getWorldPosition(new THREE.Vector3()).y);
+});
+const cam = new THREE.PerspectiveCamera(frame === 'full' ? 30 : 24, innerWidth / innerHeight, 0.05, 30);
+const cy = frame === 'full' ? 0.95 : frame === 'face' ? top + 0.02 : top - 0.22, dist = frame === 'full' ? 4.4 : frame === 'face' ? 1.5 : 2.6;
+cam.position.set(Math.sin(yaw) * dist, cy + (frame === 'full' ? 0.1 : 0.03), Math.cos(yaw) * dist); cam.lookAt(0, cy, 0);
+const draw = () => r.render(s, cam);
+draw(); requestAnimationFrame(() => { draw(); window.__ready = true; });
+</script>
