@@ -409,3 +409,17 @@ body #bd-panel { background: rgb(7, 11, 19); }
 body:has(#bd-panel.show) :is(#nv-turn, #ws-result) { display: none !important; }
 body:has(#prompt:not(:empty)) #nv-turn { display: none !important; }
 body #bd-brief .bdc { padding-bottom: 1.6rem; scrollbar-width: thin; scrollbar-color: var(--kc) transparent; }   /* room under the last line + a visible scrollbar */
+
+/* ---------------------------------------------------------------- refined LCARS (the cel + TV set look, body.lc-refined) ---------
+   Thinner frame bars and elbows, dark glass plates that let the ship show through (blurred), and bigger buttons for touch and gamepad.
+   Colours, fonts and layout are the same tokens as above; js/main.js toggles the class with the pause menu Look setting. */
+body.lc-refined {
+  --bar-w: .55rem; --bar-h: .32rem; --r-elbow: 1.35rem;
+  --k-plate: rgba(8, 10, 20, .66); --k-plate-hi: rgba(8, 10, 20, .8); --k-plate-lo: rgba(8, 10, 20, .4);
+  --k-line: rgba(185, 155, 230, .22);
+  --lc-h: 3.25rem; --lc-capw: 1.6rem; --lc-gapw: .26rem;
+}
+@supports (backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px)) {
+  body.lc-refined :is(.dhud, .k-elbow-tl, .k-elbow-tr, .k-elbow-bl, .k-elbow-br, .k-cap-l, .k-cap-r) { -webkit-backdrop-filter: blur(6px) saturate(1.15); backdrop-filter: blur(6px) saturate(1.15); }
+}
+body.lc-refined.lc-calm :is(.dhud, .k-elbow-tl, .k-elbow-tr, .k-elbow-bl, .k-elbow-br, .k-cap-l, .k-cap-r) { -webkit-backdrop-filter: none; backdrop-filter: none; }
