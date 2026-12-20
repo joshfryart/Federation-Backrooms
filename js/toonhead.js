@@ -68,7 +68,7 @@ function buildToonHead(kind, root) {
   const neck = { c: new THREE.Vector3(0, -0.15, -0.078), r: new THREE.Vector3(0.036, 0.07, 0.038) };
   const ell = (q, e) => { const x = (q.x - e.c.x) / e.r.x, y = (q.y - e.c.y) / e.r.y, z = (q.z - e.c.z) / e.r.z; return (Math.hypot(x, y, z) - 1) * Math.min(e.r.x, e.r.y, e.r.z); };
   const smin = (a, b, kk) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / kk)); return b + (a - b) * h - kk * h * (1 - h); };
-  const ears = [-1, 1].map(sx => ({ c: new THREE.Vector3(sx * (cran.r.x * 0.9 - 0.004), -0.014, -0.088), r: new THREE.Vector3(0.008, 0.024, 0.014) }));
+  const ears = [-1, 1].map(sx => ({ c: new THREE.Vector3(sx * (cran.r.x * 0.88 - 0.004), -0.016, -0.097), r: new THREE.Vector3(female ? 0.001 : 0.007, 0.022, 0.012) }));   // women's ears are under the hair
   const taper = (q) => new THREE.Vector3(q.x / (1 - (female ? 0.24 : 0.18) * ss(0.005, -0.06, q.y)), q.y, q.z);   // the skull narrows below the eye line into the cheeks
   const sdf = (q) => { let d = smin(ell(taper(q), cran), ell(q, jaw), 0.028); d = smin(d, ell(q, chin), 0.014); d = smin(d, ell(q, neck), 0.016); for (const e of ears) d = smin(d, ell(q, e), 0.006); return d; };
   const rayR = (d) => { let lo = 0.004, hi = 0.3; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (sdf(C.clone().addScaledVector(d, m)) < 0) lo = m; else hi = m; } return (lo + hi) / 2; };
