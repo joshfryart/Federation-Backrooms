@@ -67,8 +67,9 @@ function buildHairShell(kind, root) {
     const thf = Math.min(Math.abs(th), Math.abs(th - 2 * Math.PI)), fy = fyOf(t, p, RS[i]), hl = lerpT(HL, thf);
     const sm = ss(hl - 0.006, hl + 0.006, fy);
     let out = RS[i] + (male ? 0.007 : 0.011) * u;
-    if (male) { const fw = Math.exp(-((thf / 0.9) ** 2));   // the pompadour: swept up and back from a clean hairline into a tall front, no fringe over the brow
-      out += fw * 0.036 * u * ss(0.05, 0.1, fy) * (1 - 0.35 * ss(0.105, 0.125, fy)) + 0.008 * u * ss(0.05, 0.095, fy) * (1 - ss(1.3, 2.3, thf));
+    if (male) { const sp = c.clone().addScaledVector(dirW(t, p), RS[i]).sub(ff ? ff.E : c).multiplyScalar(ff ? ff.k : 1);   // the scalp point in face space
+      const q = Math.exp(-((sp.x / 0.06) ** 2) - (((sp.y - 0.088) / 0.042) ** 2) - (((sp.z + 0.01) / 0.055) ** 2));   // the pompadour: one rounded mass over the front-top
+      out += 0.034 * u * q * ss(hl, hl + 0.022, fy) + 0.006 * u * ss(0.05, 0.095, fy) * (1 - ss(1.3, 2.3, thf));   // rising steeply from a clean hairline
     } else { const sd = ss(0.75, 1.1, thf); out += 0.013 * u * sd * ss(0.03, -0.07, fy) + 0.004 * u * (1 - sd) + 0.004 * u * ss(0.07, 0.11, fy); }   // fuller towards the ends; the fringe stands off the brow
     SM[i] = sm; R[i] = (RS[i] - 0.007 * u) + (out - (RS[i] - 0.007 * u)) * sm; }
   blur(R, 2);
