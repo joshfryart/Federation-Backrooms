@@ -15,7 +15,8 @@ import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
 import { Post, Particles, Decals, Dust } from './fx.js';
 import { GI, installGI, bindScene as giBindScene, giUse, giStep, giFrame, giDispose } from './gi.js';   // per-deck baked bounce light + contact occlusion, one shared shader hook (js/gi.js)
 import { shipDeckFor, deckOptions, drawSchematic, deckZone as zoneOfDeck, deckName, SAINT_JOHN } from './ships.js';
-import { ShipCore } from './shipcore.js';   // flight, power, alert and shields on top of ShipState (Systems Nominal)
+import { ShipCore } from './shipcore.js';
+import { Space } from './space.js';   // the sector outside: course to a contact, scans, finds beamed aboard (G.shipCore.space)   // flight, power, alert and shields on top of ShipState (Systems Nominal)
 import { PanelUI, stationFor, PANELS } from './panels.js';
 import { Stowage, StowUI, isStowProp, stowName } from './stowage.js';
 import { fixtureFor } from './fixtures.js';
@@ -1016,7 +1017,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
     G.player = NOM() ? pickBillet(G.roster, G.runSeed, inRoster ? want : null) : (G.roster.byBillet.comp?.[0] || G.roster.people[G.roster.people.length - 1]);
     if (NOM()) { G.player.isPlayer = true; G.mission = readMission(location.search) ?? pickMission(G.runSeed); G.role = { choice: G.roleChoice, billet: G.player.billet, mission: G.mission, miss: G.roleChoice !== 'random' && !inRoster }; } }   // Systems Nominal: you are dealt (or pick) a billet; the old mode keeps a stable crew member whose voice speaks for you
   G.liftRnd = mulberry32((G.runSeed ^ 0x11f7a3) >>> 0);
-  G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; if (NOM()) for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = NOM() ? new ShipCore({ shipState: G.shipState, mission: G.mission }) : null; G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
+  G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; if (NOM()) for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = NOM() ? new ShipCore({ shipState: G.shipState, mission: G.mission }) : null; if (G.shipCore) G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
   G.director = NOM() ? null : new Director();   // no pacing pressure in Systems Nominal
   G.comms?.destroy(); G.comms = NOM() ? createShipComms({ roster: G.roster, shipState: G.shipState, seed: G.runSeed, mission: G.mission, player: G.player, sound: { alertTone: (p) => { caption('alarm klaxon'); if (G.fx?.alert !== false) sound.alertTone(p); } }, G, onLighting: (on) => { if (world && (!on || G.fx?.alert !== false)) world.setAlert(on); }, urlAlert: new URLSearchParams(location.search).get('alert') }) : null;   // bridge comms + alerts: Systems Nominal only
   document.body.classList.toggle('nominal', NOM()); P.torch = !NOM(); torch.visible = P.torch; if (beamCone) beamCone.visible = P.torch && CFG.quality === 'high';
@@ -1999,6 +2000,12 @@ function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power br
   else if (ev.type === 'brownout') { G.say(`Computer: ${ev.name} ${ev.breaker ? 'breaker open, no power' : 'brownout, not enough power'}.`, 'warn'); sound.powerDown(); }
   else if (ev.type === 'powered') { G.say(`Computer: ${ev.name} power restored.`, 'good'); sound.powerUp(); }
   else if (ev.type === 'scram') { G.say(ev.why === 'overheat' ? 'Computer: reactor overheating, output cut to 40 %. Open the coolant valve.' : 'Engineering: reactor scrammed. Output zero.', 'warn'); sound.powerDown(); }
+  else if (ev.type === 'space') {   // js/space.js: arriving, dropping out of warp, scan results, a new system ahead
+    const SAY = { arrive: [`Helm: arriving at ${ev.name}. All stop.`, 'comp'], dropout: [`Helm: dropping out of warp, ${ev.name} ahead.`, 'comp'], manual: ['Helm: autopilot off, flying by hand.', 'comp'],
+      scan: [`Science: ${ev.name}, ${ev.kind}, ${{ passive: 'identified', active: 'scanned', survey: 'surveyed' }[ev.mode]}.${ev.finds?.length ? ` Found: ${ev.finds.join(', ')}.` : ' Nothing new.'}`, ev.finds?.length ? 'good' : 'comp'],
+      scanlost: [`Science: lost the scan of ${ev.name}.`, 'warn'], sector: [`Helm: we have left the system. Long-range sensors show the ${ev.name} ahead.`, 'comp'] }[ev.what];
+    if (SAY) G.say(SAY[0], SAY[1]); if (ev.what !== 'manual' && ev.what !== 'dropout') saveShip();
+  }
   else if (ev.type === 'heat') G.say('Computer: reactor core heat high. Open the coolant valve or lower the setting.', 'warn');
   else if (ev.type === 'jolt') {   // inertial dampers down: a change of speed throws the deck (the same kick as a helm lurch)
     const a = Math.random() * 6.28, k = 3.2 * ev.k * (G.fx.knockMul || 2.1); if (!G.seat) { P.kbx += Math.cos(a) * k; P.kbz += Math.sin(a) * k; } P.shake = Math.max(P.shake, 0.3 * ev.k * 2); sound.thud(0.3 * ev.k + 0.1);
@@ -2035,6 +2042,10 @@ function standUp() { G.seat = null; }
 // what the panels reach beyond the ship core (js/panels.js ctx)
 const panelCtx = {
   say: (m, c) => G.say(m, c),
+  takeFind(it) {   // the transporter pad: a find beamed aboard goes into your hands (G put it down, like anything you carry)
+    if (G.carry) { G.say(`Your hands are full (${G.carry.name}). [G] to put it down first.`, 'warn'); return false; }
+    G.carry = { name: it.name, real: it.name, item: classifyItem(it.name, it.name), from: `transporter pad, from ${it.from}` }; sound.pickup?.(); G.say(`You take: ${it.name}. [G] put it down`, 'good'); return true;
+  },
   condition(v) {   // the bridge sets the condition through the ship's alert system: klaxon, PA, crew to stations, lockdown (js/alerts.js, comms.js)
     const A = G.comms?.alerts, C = G.shipCore; if (!A) return C?.setAlert(v); C.setAlert(null);
     const o = { source: 'bridge', byPerson: G.player, reason: 'Ordered from the bridge' };
@@ -2105,10 +2116,11 @@ function drawViewStatus(V, C) {
 let shipSaveT = 0;
 function panelChanged(pid, id, r) {   // engineering settings are kept between shifts (js/save.js ship slot)
   if (!r?.ok || !G.shipCore) return; G.fx = shipFx();
-  if (G.testMode) return; clearTimeout(shipSaveT); shipSaveT = setTimeout(() => SAVE.setShip({ core: G.shipCore?.persist() }), 400);
+  if (G.testMode) return; clearTimeout(shipSaveT); shipSaveT = setTimeout(saveShip, 400);
 }
+function saveShip() { if (!G.shipCore || G.testMode) return; SAVE.setShip({ core: G.shipCore.persist(), space: G.shipCore.space?.toJSON() }); }   // the sector, the scans and the pad's finds are kept between shifts too
 function shipCarryOver() {   // a new shift: the reactor, coolant valve and breakers are as the last watch left them
-  const C = G.shipCore; if (!C || G.testMode) return; const sv = SAVE.ship(); if (!sv?.core) return; C.loadPersist(sv.core);
+  const C = G.shipCore; if (!C || G.testMode) return; const sv = SAVE.ship(); if (!sv?.core) return; C.loadPersist(sv.core); if (sv.space) C.space?.load(sv.space);
   const open = Object.entries(C.breakers).filter(([, v]) => !v).length, r = C.reactor;
   if (open || r.setting < 1 || Math.abs(r.coolant - 0.7) > 0.01) later(() => G.say(`Engineering log: reactor ${Math.round(r.setting * 100)} %, coolant valve ${Math.round(r.coolant * 100)} %${open ? `, ${open} breaker${open > 1 ? 's' : ''} open` : ''}.`, 'comp'), 4000);
 }

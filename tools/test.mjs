@@ -302,15 +302,60 @@ S('crew-response', null, async () => {   // the crew answer the ship (js/crewres
     core.setFix('bayField', false); core.setFix('bayDoors', true); core.setReactor?.(0); for (let i = 0; i < 10; i++) core.tick(0.1); ck(!core.on || got.length > 0, 'core events reach the crew'); }
   console.log(`crew response: ${bad.length} problems`); if (bad.length) fail('crew response: ' + bad.slice(0, 6).join('; '));
 });
+S('space', null, async () => {   // the sector outside (js/space.js): course to a contact and arrive, scans by sensor mode, finds beamed aboard, saves, panels
+  const SP = await imp('js/space.js'), PN = await imp('js/panels.js'), { ShipCore } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { cleanShip } = await imp('js/save.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
+  const fresh = (seed = 7) => { const ss = new ShipState(SHIPSM.SAINT_JOHN, 5); for (const s of SYSTEMS) ss.repair(s.id); const core = new ShipCore({ shipState: ss, mission: 'quiet_watch' }); core.space = new SP.Space({ seed }); core.allStop(); core.flight.impulse = 0; return core; };
+  const run = (core, secs, dt = 0.1) => { for (let t = 0; t < secs; t += dt) core.tick(dt); };
+  // the sector: deterministic, every kind there, every contact has finds, the ship starts near its home planet
+  { const a = SP.makeSector(5), b = SP.makeSector(5); ck(JSON.stringify(a) === JSON.stringify(b), 'same seed, same sector');
+    for (const k of ['star', 'derelict', 'station', 'nebula', 'anomaly', 'comet', 'asteroids', 'moon']) ck(a.pois.some(p => p.kind === k), `sector has a ${k}`);
+    ck(a.pois.every(p => p.finds.length >= 2 && p.finds.every(f => f.tier >= 1)), 'every contact has two or more finds'); ck(new Set(a.pois.map(p => p.id)).size === a.pois.length, 'contact ids unique');
+    for (let sd = 1; sd < 30; sd++) { const s = SP.makeSector(sd); ck(s.pois.length >= 12 && s.pois.length <= 30, `sector ${sd}: ${s.pois.length} contacts`); } }
+  // a short hop at impulse: plot, engage, arrive and stop, with the course followed by the helm
+  { const c = fresh(), S = c.space, moon = S.nearest(20).find(p => p.kind === 'moon' || p.kind === 'derelict'), r = S.courseTo(moon.id, c); ck(r.ok && Math.abs(c.helm.heading - r.heading) < 1e-6, 'plotting a course turns the helm');
+    const e = S.engage(c); ck(e.ok && c.helm.impulse === 1 && c.helm.warp === 0, `a near contact is an impulse hop (${JSON.stringify(e)})`); const got = []; c.on(ev => ev.type === 'space' && got.push(ev.what));
+    run(c, 240); ck(got.includes('arrive') && S.arrived && c.flight.kms === 0 && c.helm.impulse === 0, `arrives and stops at ${moon.name} (${got}, ${SP.fmtKm(S.dist(moon))})`);
+    ck(Math.abs(S.dist(moon) - SP.arriveAt(moon)) < 2000, `stops at the arrival distance (${Math.round(S.dist(moon))} vs ${Math.round(SP.arriveAt(moon))})`); }
+  // a long hop at warp: lines up first, drops out of warp short of it, arrives without overshooting
+  { const c = fresh(), S = c.space, far = S.sector.pois.filter(p => p.kind === 'planet' || p.kind === 'giant').sort((a, b) => S.dist(b) - S.dist(a))[0]; S.courseTo(far.id, c); const e = S.engage(c), got = []; c.on(ev => ev.type === 'space' && got.push(ev.what));
+    ck(e.ok && c.helm.warp >= 1, 'a far contact is a warp hop'); run(c, 600, 0.05); ck(got.includes('dropout') && got.includes('arrive'), `drops out of warp and arrives at ${far.name} (${got})`); ck(S.dist(far) < SP.arriveAt(far) + 5e4, `ends near ${far.name} (${SP.fmtKm(S.dist(far))})`); }
+  // turning the helm by hand lets the autopilot go
+  { const c = fresh(), S = c.space; S.courseTo(S.sector.pois[0].id, c); c.tick(0.1); PN.setControl(c, 'helm', 'turn_port', true); c.tick(0.1); ck(!S.auto && S.target == null, 'a hand on the helm cancels the plotted course'); }
+  // scans: range by mode, power, time; passive identifies, active finds tier 1, survey finds the rest
+  { const c = fresh(), S = c.space, p = S.nearest(20).find(q => q.kind === 'derelict'); S.setFocus(p.id); c.setSensors('survey');
+    if (S.dist(p) > SP.SCAN_MODES.survey.range) ck(!S.startScan(p.id, c).ok, 'survey is short range');
+    c.setSensors('active'); ck(S.startScan(p.id, c).ok, `active scan in range (${SP.fmtKm(S.dist(p))})`); run(c, 3); ck(S.scans[p.id] == null, 'a scan takes time'); run(c, 3); ck(S.scans[p.id] === 1 && S.findsAt(p.id).length === p.finds.filter(f => f.tier === 1).length, 'active scan shows tier-one finds');
+    S.courseTo(p.id, c); S.engage(c); run(c, 200); c.setSensors('survey'); ck(S.startScan(p.id, c).ok, 'survey in range once there'); run(c, 11); ck(S.findsAt(p.id).length === p.finds.length, 'survey shows every find');
+    c.setSensors('active'); S.startScan(p.id, c); c.setSensors('passive'); c.tick(0.1); ck(!S.scanning, 'changing the sensor mode drops a scan');
+    // the transporter: shields, warp, range; beamed finds wait on the pad; nothing twice
+    c.setShields(true); c.tick(0.1); if (c.shields.up) ck(!S.beam(p.id, c).ok, 'no beaming through raised shields'); c.setShields(false); c.tick(0.1);
+    const n = p.finds.filter(f => f.beam).length; let k = 0; while (S.beam(p.id, c).ok) k++; ck(k === n && S.hold.length === n, `beams each find once (${k}/${n})`); ck(!S.beam(p.id, c).ok, 'nothing left to beam');
+    const it = S.takeFromPad(); ck(it && S.hold.length === n - 1, 'a find comes off the pad');
+    // saves: round trip, and the save slot keeps it clean
+    const again = new SP.Space({ seed: 1 }).load(JSON.parse(JSON.stringify(S))); ck(JSON.stringify(again.toJSON()) === JSON.stringify(S.toJSON()), 'space save round trip');
+    const cl = cleanShip({ core: c.persist(), space: S.toJSON() }); ck(cl.space && new SP.Space().load(cl.space).hold.length === S.hold.length, 'the ship slot keeps the sector');
+    ck(cleanShip({ core: {}, space: { seed: 'x', pos: [1, 'a'], hold: [{ name: 5 }, 'bad'], scans: { 'x y': 1 } } }).space.hold.length === 0, 'the ship slot drops a bad sector');
+    // transporter far away refuses
+    const far = S.sector.pois.find(q => S.dist(q) > 1e7 && q.finds.some(f => f.beam)); S.setFocus(far.id); S.scans[far.id] = 2; ck(/range/.test(S.beam(far.id, c).why || ''), 'out of transporter range'); }
+  // panels: nav plots and engages, science scans, the transporter beams and hands a find over
+  { const c = fresh(), said = [], held = [], ctx = { say: (t) => said.push(t), takeFind: (it) => (held.push(it), true) }, S = c.space, d = S.nearest(20).find(p => p.kind === 'derelict');
+    const opts = PN.panelModel(c, 'nav').groups.flatMap(g => g.controls).find(x => x.id === 'dest').opts; ck(opts.length >= 8 && opts.some(o => o[0] === S.focus), 'nav lists the nearest contacts');
+    ck(PN.setControl(c, 'nav', 'dest', d.id).ok && S.target === d.id, 'nav plots a course'); PN.setControl(c, 'nav', 'engage', true, ctx); ck(c.helm.impulse === 1, 'nav engages'); run(c, 200);
+    PN.setControl(c, 'science', 'contact', d.id); c.setSensors('survey'); PN.setControl(c, 'science', 'scan_contact', true, ctx); run(c, 11); ck(/Hull|log|Alien|beacon/.test(PN.controlValue(c, 'science', 'ro_finds')), `science shows the finds (${PN.controlValue(c, 'science', 'ro_finds')})`);
+    PN.setControl(c, 'transporter', 'beam_find', true, ctx); ck(S.hold.length === 1 && /aboard/.test(said.at(-1)), `transporter beams a find (${said.at(-1)})`); PN.setControl(c, 'transporter', 'take_pad', true, ctx); ck(held.length === 1 && !S.hold.length, 'a find off the pad goes into your hands'); }
+  // flying out of the system: a new one comes up ahead
+  { const c = fresh(), S = c.space, s0 = S.sector.name, got = []; c.on(ev => ev.what === 'sector' && got.push(ev.name)); S.pos = [SP.EDGE * 0.999, 0, 0]; c.setCourse(90, 0); c.setWarp(7); run(c, 30); ck(got.length === 1 && S.sector.name !== s0 && Math.hypot(...S.pos) < SP.EDGE, `leaving the system enters the next (${got})`); }
+  console.log(`space: ${bad.length} problems`); if (bad.length) fail('space: ' + bad.slice(0, 6).join('; '));
+});
 S('panels', null, async () => {   // station panels (js/panels.js): every control does what it says, and the save keeps the ship slot clean
-  const PN = await imp('js/panels.js'), { ShipCore, MAX_WARP } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { createSave, cleanShip } = await imp('js/save.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
+  const SP = await imp('js/space.js'), PN = await imp('js/panels.js'), { ShipCore, MAX_WARP } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { createSave, cleanShip } = await imp('js/save.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
   const fresh = () => { const ss = new ShipState(SHIPSM.SAINT_JOHN, 5); for (const s of SYSTEMS) ss.repair(s.id); return new ShipCore({ shipState: ss, mission: 'quiet_watch' }); };
   let n = 0;
   for (const c of PN.ALL_CONTROLS()) {
     const core = fresh(); n++;
     if (c.type === 'readout') { ck(PN.setControl(core, c.pid, c.id, 1).ok === false, `${c.pid}.${c.id} readout takes no input`); ck(PN.controlValue(core, c.pid, c.id) != null, `${c.pid}.${c.id} reads`); continue; }
     if (c.type === 'toggle') { const v0 = PN.controlValue(core, c.pid, c.id), r = PN.setControl(core, c.pid, c.id, 'flip'); ck(r.ok && r.value === !v0, `${c.pid}.${c.id} flips`); continue; }
-    if (c.type === 'select') { for (const [k] of c.opts) { const r = PN.setControl(core, c.pid, c.id, k); ck(r.ok && r.value === k, `${c.pid}.${c.id} -> ${k} (${r.value})`); } ck(!PN.setControl(core, c.pid, c.id, 'nope').ok, `${c.pid}.${c.id} refuses a bad key`); continue; }
+    if (c.type === 'select') { core.space = new SP.Space({ seed: 3 }); for (const [k] of PN.optsOf(c, core)) { const r = PN.setControl(core, c.pid, c.id, k); ck(r.ok && r.value === k, `${c.pid}.${c.id} -> ${k} (${r.value})`); } ck(!PN.setControl(core, c.pid, c.id, 'nope').ok, `${c.pid}.${c.id} refuses a bad key`); continue; }
     if (c.type === 'lever' || c.type === 'valve') { for (const x of [c.min, c.max, (c.min + c.max) / 2]) { const r = PN.setControl(core, c.pid, c.id, x); ck(r.ok && r.value >= c.min - 1e-9 && r.value <= c.max + 1e-9, `${c.pid}.${c.id} = ${x} -> ${r.value}`); }
       ck(PN.setControl(core, c.pid, c.id, c.max * 9 + 5).value <= c.max, `${c.pid}.${c.id} clamps`); continue; }
     if (c.type === 'button') { ck(PN.setControl(core, c.pid, c.id, true).ok, `${c.pid}.${c.id} presses`); continue; }

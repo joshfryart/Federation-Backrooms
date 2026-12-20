@@ -12,6 +12,7 @@
 // The ship's engineering settings (reactor, coolant valve, breakers) are kept between shifts by js/save.js (main.js
 // calls core.persist() after a change and core.loadPersist() when a shift starts).
 import { POWER_GROUPS, ALERT_LEVELS, MAX_WARP, REACTOR_MW, SENSOR_MODES, VIEWSCREEN_MODES, SCRUBBER_MODES, HOLO_PROGRAMS, AIRLOCK } from './shipcore.js';
+import { fmtKm, KIND_NAME, SCAN_MODES } from './space.js';
 
 const pct = (x) => `${Math.round(x * 100)} %`;
 const breakerRow = (g) => ({ id: 'brk_' + g.id, type: 'toggle', label: g.name, on: 'Closed', off: 'Open',
@@ -28,6 +29,24 @@ const R = {   // readouts used on several panels
   shields: { id: 'ro_shields', type: 'readout', label: 'Shields', get: (c) => c.shields.up ? `up ${pct(c.shields.strength)}` : 'down' },
 };
 const cap = (w) => w[0].toUpperCase() + w.slice(1);
+// ---- the sector outside (js/space.js, on core.space in the game): contacts, course, scans, the transporter's finds
+const SP = (c) => c.space || null;
+const contacts = (c) => { const S = SP(c); return S ? S.nearest(8, [S.target, S.focus].filter(Boolean)).map(p => [p.id, `${S.label(p)} · ${fmtKm(S.dist(p))}`]) : []; };
+const secs = (t) => t == null ? '' : t < 90 ? `${Math.round(t)} s` : t < 5400 ? `${Math.round(t / 60)} min` : `${(t / 3600).toFixed(1)} h`;
+const SPACE = {
+  dest: { id: 'dest', type: 'select', label: 'Plot course to', opts: contacts, get: (c) => SP(c)?.target ?? null, set: (c, v) => SP(c)?.courseTo(v, c) || { ok: false, why: 'no sector data' } },
+  ro_dest: { id: 'ro_dest', type: 'readout', label: 'Course', get: (c) => { const S = SP(c), t = S?.poi(S.target); if (!t) return S?.arrived ? 'arrived' : 'none plotted'; const e = S.eta(c); return `${S.label(t)}, ${fmtKm(S.dist(t))}${e != null ? `, ${secs(e)}` : ''}`; } },
+  engage: { id: 'engage', type: 'button', label: 'Engage', run: (c, ctx) => { const r = SP(c)?.engage(c); if (r && !r.ok) ctx?.say?.(`Helm: ${r.why}.`, 'warn'); else if (r) ctx?.say?.(r.warp ? `Helm: course laid in. Warp ${r.warp}, engage.` : 'Helm: course laid in. Full impulse.', 'comp'); } },
+  clear: { id: 'clear_course', type: 'button', label: 'Clear course', run: (c) => SP(c)?.cancel() },
+  contact: { id: 'contact', type: 'select', label: 'Contact', opts: contacts, get: (c) => SP(c)?.focus ?? null, set: (c, v) => SP(c)?.setFocus(v) },
+  ro_contact: { id: 'ro_contact', type: 'readout', label: 'Contact data', get: (c) => { const S = SP(c), p = S?.poi(S.focus); if (!p) return 'no sensor data'; return `${S.known(p) ? cap(KIND_NAME[p.kind]) : 'Unidentified'}, ${fmtKm(S.dist(p))}${S.scans[p.id] != null ? `, ${['identified', 'scanned', 'surveyed'][S.scans[p.id]]}` : ''}`; } },
+  scan: { id: 'scan_contact', type: 'button', label: 'Scan contact', run: (c, ctx) => { const S = SP(c); if (!S) return ctx?.say?.('Science: no sensor data.', 'warn'); const r = S.startScan(S.focus, c); ctx?.say?.(r.ok ? `Science: ${r.mode} scan of ${S.label(S.focus)}, ${r.secs} seconds.` : `Science: ${r.why}`, r.ok ? 'comp' : 'warn'); } },
+  ro_scan: { id: 'ro_scan', type: 'readout', label: 'Scan', get: (c) => { const s = SP(c)?.scanning; return s ? `${s.mode} ${Math.round(100 * s.t / SCAN_MODES[s.mode].secs)} %` : 'idle'; }, bar: (c) => { const s = SP(c)?.scanning; return s ? s.t / SCAN_MODES[s.mode].secs : 0; } },
+  ro_finds: { id: 'ro_finds', type: 'readout', label: 'Found there', get: (c) => { const S = SP(c), f = S ? S.findsAt(S.focus) : []; return f.length ? f.map(x => `${x.name}${x.taken ? ' (aboard)' : x.beam ? '' : ' (data)'}`).join(', ') : 'nothing yet'; } },
+  beam: { id: 'beam_find', type: 'button', label: 'Beam a find aboard', confirm: true, run: (c, ctx) => { const S = SP(c); if (!S) return ctx?.say?.('Transporter: no target.', 'warn'); const r = S.beam(S.focus, c); ctx?.say?.(r.ok ? `Transporter: ${r.item.name} aboard, on the pad.` : `Transporter: ${r.why}`, r.ok ? 'good' : 'warn'); } },
+  ro_pad: { id: 'ro_pad', type: 'readout', label: 'On the pad', get: (c) => { const h = SP(c)?.hold || []; return h.length ? h.map(x => x.name).join(', ') : 'empty'; } },
+  take: { id: 'take_pad', type: 'button', label: 'Take one off the pad', run: (c, ctx) => { const S = SP(c), it = S?.hold[0]; if (!it) return ctx?.say?.('The pad is empty.', 'warn'); if (ctx?.takeFind && !ctx.takeFind(it)) return; S.takeFromPad(); if (!ctx?.takeFind) ctx?.say?.(`You take: ${it.name}.`, 'good'); } },
+};
 // condition: in the game it goes through the ship's alert system (ctx.condition: crew go to stations, klaxon, lockdown);
 // with no game around (tests) it sets the core's manual level
 const CONDITION = { id: 'alert', type: 'select', label: 'Set condition', opts: ALERT_LEVELS.map(l => [l, cap(l)]),
@@ -50,6 +69,7 @@ export const PANELS = {
       { id: 'warp', type: 'lever', label: 'Warp factor', min: 0, max: MAX_WARP, step: 0.5, fmt: (v) => v < 1 ? 'off' : `warp ${(+v).toFixed(1)}`, get: (c) => c.helm.warp, set: (c, v) => c.setWarp(v), note: (c) => c.warpCap() < 1 ? 'no warp' : c.warpCap() < MAX_WARP ? `max warp ${c.warpCap().toFixed(1)}` : '', warn: (c) => c.helm.warp > 0 && c.warpCap() < 1 },
       { id: 'allstop', type: 'button', label: 'All stop', danger: true, run: (c) => c.allStop() },
     ] },
+    { title: 'Plotted course', controls: [SPACE.ro_dest, SPACE.engage, SPACE.clear] },
   ] },
   ops: { title: 'Operations', sub: 'Power and condition', seat: true, groups: [
     { title: 'Condition', controls: [R.alert, CONDITION, SHIELDS] },
@@ -68,6 +88,7 @@ export const PANELS = {
       { id: 'level', type: 'button', label: 'Level off', run: (c) => c.setCourse(c.helm.heading, 0) },
       R.speed,
     ] },
+    { title: 'Sector', controls: [SPACE.dest, SPACE.ro_dest, SPACE.engage, SPACE.clear] },
   ] },
   command: { title: 'Command chair', sub: 'Captain\'s arm panel', seat: true, groups: [
     { title: 'Ship', controls: [R.alert, CONDITION, SHIELDS, R.heading, R.speed,
@@ -99,8 +120,9 @@ export const PANELS = {
     ] },
     { title: 'Scans', controls: [
       { id: 'scan_internal', type: 'button', label: 'Internal scan', run: (c, ctx) => ctx?.internalScan?.(c.sat('sensors') < 0.6 || c.sensors.mode === 'passive' ? 'coarse' : 'fine') },
-      { id: 'scan_long', type: 'button', label: 'Long-range scan', run: (c, ctx) => ctx?.say?.(c.sat('sensors') < 0.6 ? 'Science: not enough power to the sensors for a long-range scan.' : 'Science: long-range scan complete. No contacts in range.', 'comp') },
+      { id: 'scan_long', type: 'button', label: 'Long-range scan', run: (c, ctx) => { const S = SP(c), n = S ? S.sector.pois.filter(p => S.dist(p) < 20 * 1.496e8).length : 0; ctx?.say?.(c.sat('sensors') < 0.6 ? 'Science: not enough power to the sensors for a long-range scan.' : n ? `Science: long-range scan complete. ${n} contacts within 20 AU${S.sector ? `, ${S.sector.name}` : ''}.` : 'Science: long-range scan complete. No contacts in range.', 'comp'); } },
     ] },
+    { title: 'Contacts', controls: [SPACE.contact, SPACE.ro_contact, SPACE.scan, SPACE.ro_scan, SPACE.ro_finds] },
   ] },
   reactor: { title: 'Reactor control', sub: 'Main reactor', seat: false, groups: [
     { title: 'Core', controls: [
@@ -170,6 +192,7 @@ export const PANELS = {
       { id: 'ro_tr', type: 'readout', label: 'Transporter', get: (c) => ['ready', 'degraded: pattern lock unsure', 'offline'][c.lvl('transport')], warn: (c) => c.lvl('transport') > 0 },
       ...[1, 2, 3, 4, 5].map(n => ({ id: 'beam' + n, type: 'button', label: `Energize: you to Deck ${n}`, confirm: true, run: (c, ctx) => c.lvl('transport') === 2 ? ctx?.say?.('Transporter: offline. No pattern lock.', 'warn') : ctx?.beamTo?.(n - 1) })),
     ] },
+    { title: 'Away finds', controls: [SPACE.contact, SPACE.ro_contact, SPACE.ro_finds, SPACE.beam, SPACE.ro_pad, SPACE.take] },
   ] },
   security: { title: 'Security', sub: 'Brig and internal sensors', seat: true, groups: [
     { title: 'Brig', controls: [
@@ -233,6 +256,7 @@ const CONSOLE_IN = { bridge: 'science', engineering: 'damage', plant: 'coolant' 
 export function stationFor(kind, room) { return BY_KIND[kind] || (kind === 'console' ? CONSOLE_IN[room] || null : kind === 'chair' && room === 'bridge' ? 'command' : null); }
 
 const DARK_WITHOUT_COMPUTER = new Set(['helm', 'nav', 'ops', 'command', 'comms', 'science', 'transporter', 'security', 'holo', 'replicator', 'sickbay']);   // bridge consoles run on the computer core; hand valves and breakers do not
+export const optsOf = (c, core, ctx) => typeof c.opts === 'function' ? c.opts(core, ctx) : c.opts;   // a select's keys: fixed, or (contacts) worked out from the ship
 const find = (pid, id) => PANELS[pid]?.groups.flatMap(g => g.controls).find(c => c.id === id) || null;
 export function controlValue(core, pid, id, ctx) { const c = find(pid, id); return c?.get ? c.get(core, ctx) : null; }
 // set a control: lever / valve -> number (snapped, clamped), toggle -> bool (or 'flip'), select -> option key, button -> press. Returns { ok, value, why }
@@ -242,7 +266,7 @@ export function setControl(core, pid, id, v, ctx = null) {
   switch (c.type) {
     case 'button': c.run(core, ctx); return { ok: true };
     case 'toggle': { const to = v === 'flip' ? !c.get(core) : !!v; c.set(core, to, ctx); return { ok: true, value: c.get(core) }; }
-    case 'select': { if (!c.opts.some(o => o[0] === v)) return { ok: false, why: 'no such setting' }; const r = c.set(core, v, ctx); if (r && r.ok === false) return { ok: false, why: r.why, value: c.get(core) }; return { ok: true, value: c.get(core) }; }
+    case 'select': { if (!optsOf(c, core, ctx).some(o => o[0] === v)) return { ok: false, why: 'no such setting' }; const r = c.set(core, v, ctx); if (r && r.ok === false) return { ok: false, why: r.why, value: c.get(core) }; return { ok: true, value: c.get(core) }; }
     case 'lever': case 'valve': {
       let x = +v; if (!Number.isFinite(x)) return { ok: false, why: 'not a number' };
       x = Math.max(c.min, Math.min(c.max, Math.round((x - c.min) / c.step) * c.step + c.min)); c.set(core, x, ctx); return { ok: true, value: c.get(core) };
@@ -254,9 +278,9 @@ export function setControl(core, pid, id, v, ctx = null) {
 export function panelModel(core, pid, ctx = null) {
   const p = PANELS[pid]; if (!p) return null;
   return { id: pid, title: p.title, sub: p.sub, seat: p.seat, groups: p.groups.map(g => ({ title: g.title, controls: g.controls.map(c => {
-    const v = c.get ? c.get(core, ctx) : null;
-    return { id: c.id, type: c.type, label: c.label, value: v, text: c.type === 'toggle' ? (v ? c.on : c.off) : c.type === 'select' ? c.opts.find(o => o[0] === v)?.[1] : c.fmt ? c.fmt(v) : c.type === 'readout' ? v : `${Math.round(v)}${c.unit || ''}`,
-      min: c.min, max: c.max, step: c.step, opts: c.opts, danger: !!c.danger, confirm: !!c.confirm, note: c.note?.(core, ctx) || '', warn: !!c.warn?.(core, ctx), bar: c.bar?.(core, ctx) };
+    const v = c.get ? c.get(core, ctx) : null, opts = c.type === 'select' ? optsOf(c, core, ctx) : undefined;
+    return { id: c.id, type: c.type, label: c.label, value: v, text: c.type === 'toggle' ? (v ? c.on : c.off) : c.type === 'select' ? opts.find(o => o[0] === v)?.[1] ?? 'none' : c.fmt ? c.fmt(v) : c.type === 'readout' ? v : `${Math.round(v)}${c.unit || ''}`,
+      min: c.min, max: c.max, step: c.step, opts, danger: !!c.danger, confirm: !!c.confirm, note: c.note?.(core, ctx) || '', warn: !!c.warn?.(core, ctx), bar: c.bar?.(core, ctx) };
   }) })) };
 }
 
@@ -326,8 +350,8 @@ export class PanelUI {
   // live: the structure is built once, values refresh in place (so a drag on a lever is never interrupted)
   render(full = false) {
     if (!this.el || !this.pid) return; const m = panelModel(this.core, this.pid, this.ctx); if (!m) return;
+    const esc = (s) => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     if (full || !this.built) {
-      const esc = (s) => String(s ?? '').replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
       const row = (c) => {
         let mid = '';
         if (c.type === 'readout') mid = c.bar != null ? `<span class="bar"><i></i></span>` : '<span style="flex:1"></span>';
@@ -350,7 +374,12 @@ export class PanelUI {
       const nt = r.querySelector('.note'); if (nt) nt.textContent = c.note;
       if (c.type === 'readout' && c.bar != null) r.querySelector('.bar i').style.width = `${Math.max(0, Math.min(100, c.bar * 100))}%`;
       if (c.type === 'toggle') { const b = r.querySelector('button'); b.textContent = c.text; b.className = c.value ? 'on' : 'off'; }
-      if (c.type === 'select') for (const b of r.querySelectorAll('button')) b.classList.toggle('sel', b.dataset.v === c.value);
+      if (c.type === 'select') {   // a contact list changes as the ship flies: new keys rebuild the keys, new distances relabel them
+        const seg = r.querySelector('.seg'), keys = c.opts.map(o => o[0]).join('|');
+        if (seg && (seg.dataset.k ?? keys) !== keys) seg.innerHTML = c.opts.map(([k, l]) => `<button data-sel="${c.id}" data-v="${esc(k)}">${esc(l)}</button>`).join('');
+        if (seg) { seg.dataset.k = keys; c.opts.forEach(([, l], i) => { const b = seg.children[i]; if (b && b.textContent !== String(l)) b.textContent = l; }); }
+        for (const b of r.querySelectorAll('button')) b.classList.toggle('sel', b.dataset.v === c.value);
+      }
       if (c.type === 'lever') { const i = r.querySelector('input'); if (document.activeElement !== i && !this.drag) i.value = c.value; }
       if (c.type === 'valve') r.querySelector('.valve i').style.transform = `rotate(${(c.value - c.min) / (c.max - c.min) * 270 - 135}deg)`;
       if (c.type === 'button') { const b = r.querySelector('button'); b.textContent = this.armed === c.id ? `${c.label}: click again` : c.label; }
