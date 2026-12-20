@@ -30,8 +30,12 @@ export function inkMaterial(color = INK_COLOR) {
   m.customProgramCacheKey = () => 'ink-hull';
   mats.set(color, m); return m;
 }
+// three draws Math.random for every object's and material's uuid; the hulls are made on a private stream so a seeded run's
+// page stream (crowd sim, test seeds) is exactly what it was without them
+function ownRandom(fn) { const R = Math.random; let s = 0x1c0ffee; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; try { return fn(); } finally { Math.random = R; } }
 // add an ink hull behind each mesh of root that pick(name) accepts (skinned or not); returns the hulls
-export function addInk(root, pick, color = INK_COLOR) {
+export function addInk(root, pick, color = INK_COLOR) { return ownRandom(() => addInk0(root, pick, color)); }
+function addInk0(root, pick, color) {
   const list = []; root.traverse(o => { if (o.isMesh && !o.userData.ink && pick(o.material?.name || o.name || '', o)) list.push(o); });
   const out = [];
   for (const o of list) {
