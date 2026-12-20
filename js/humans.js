@@ -51,12 +51,23 @@ function info(kind) {
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); o.material.vertexColors = true;
   });
-  // uniform style zones on the garment geometry (shared by every body of this kind): x = legs, y = forearms / hands, z = shoulders / upper chest; makeHuman styles per person from them
+  // uniform style zones on the garment geometry (shared by every body of this kind): x = legs, y = forearms / hands, z = the coloured yoke (design target, Dec 20):
+  // the division colour over the shoulders and upper chest down to a level line under the arms, and over a cap on each upper arm; the collar band and the rest
+  // of the jumpsuit are dark. z is a signed distance to the yoke's edge in metres, mapped 0..1 around 0.5 (it interpolates linearly, so the shader can cut a crisp line).
   if (kind !== 'suit') src.scene.traverse(o => {
     if (!o.isSkinnedMesh || !(o.material.name || '').startsWith('garment') || (o.material.name || '').includes('shoes')) return;
-    const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = si.count, z = new Float32Array(n * 3), bn = o.skeleton.bones.map(b => b.name);
-    const isLeg = bn.map(s => /^(thigh|calf|foot|ball)_[lr]$/.test(s)), isCuff = bn.map(s => /^(lowerarm|hand|index|thumb|middle|ring|pinky)/.test(s)), isYoke = bn.map(s => /^(clavicle|upperarm)_[lr]$|^neck_01$/.test(s));
-    for (let i = 0; i < n; i++) { let l = 0, c = 0, y = 0, tot = 0; for (let k = 0; k < 4; k++) { const wk = sw.getComponent(i, k), b = si.getComponent(i, k); tot += wk; if (isLeg[b]) l += wk; if (isCuff[b]) c += wk; if (isYoke[b]) y += wk; } tot = tot || 1; z[i * 3] = l / tot; z[i * 3 + 1] = c / tot; z[i * 3 + 2] = y / tot; }
+    const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position, n = si.count, z = new Float32Array(n * 3), bn = o.skeleton.bones.map(b => b.name);
+    const isLeg = bn.map(s => /^(thigh|calf|foot|ball)_[lr]$/.test(s)), isCuff = bn.map(s => /^(lowerarm|hand|index|thumb|middle|ring|pinky)/.test(s)), isArm = bn.map(s => /^(upperarm|lowerarm|hand|index|thumb|middle|ring|pinky)/.test(s));
+    src.scene.updateMatrixWorld(true); o.skeleton.update();   // world space of the bind pose: the GLB positions are quantised per axis, so distances are only true after skinning
+    const at = (nm) => { const b = o.skeleton.bones[bn.indexOf(nm)]; return b ? b.getWorldPosition(new THREE.Vector3()) : null; };
+    const nk = at('neck_01'), ua = at('upperarm_l'), ub = at('upperarm_r'), sp = at('spine_01') || at('pelvis'), v = new THREE.Vector3();
+    const u = nk && sp ? (nk.y - sp.y) / 0.42 : 1, yLine = ua ? ua.y - 0.115 * u : 0, collar = nk ? nk.y - 0.012 * u : 1e9, capX = ua && ub ? (Math.abs(ua.x - ub.x) / 2) + 0.075 * u : 1e9, mx = ua && ub ? (ua.x + ub.x) / 2 : 0;
+    for (let i = 0; i < n; i++) {
+      let l = 0, c = 0, a = 0, tot = 0; for (let k = 0; k < 4; k++) { const wk = sw.getComponent(i, k), b = si.getComponent(i, k); tot += wk; if (isLeg[b]) l += wk; if (isCuff[b]) c += wk; if (isArm[b]) a += wk; } tot = tot || 1; a /= tot;
+      o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld);
+      const dT = v.y - yLine, dA = capX - Math.abs(v.x - mx), d = Math.min(dT * (1 - a) + Math.min(dT + 0.2 * u, dA) * a, collar - v.y);
+      z[i * 3] = l / tot; z[i * 3 + 1] = c / tot; z[i * 3 + 2] = ua ? Math.max(0, Math.min(1, 0.5 + d / (0.04 * u))) : 0;
+    }
     g.setAttribute('zone', new THREE.BufferAttribute(z, 3));
   });
   if (kind !== 'suit') addFaceShapes(kind, src.scene);   // face shape targets (js/faceshape.js): before the LODs, so every LOD carries the same morph count
@@ -119,7 +130,7 @@ export function pinToBone(inner, boneName, obj) {
 
 // ---- uniform kit: fleet emblem (a four-point compass star in a ring — right breast), name plate (left breast), department shoulder
 // boards and a utility belt with buckle, pouch and canister. Geometry is fitted once per body type, in that body's native units. ----
-const kitGeo = {}, kitMat = { board: {}, plate: {} };
+const kitGeo = {}, kitMat = { board: {}, plate: {} }, KIT_FULL = false;
 // kit / pip / name-plate materials are cached and used by every body that wears them: flagged so a caller that throws one body away (js/portraits.js) does not dispose them
 const shared = (m) => { m.userData.shared = true; return m; };
 const paint = (g, r, gg, b) => { const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c[i * 3] = r; c[i * 3 + 1] = gg; c[i * 3 + 2] = b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
@@ -134,11 +145,11 @@ function fitKit(kind, inner, height) {
   const first = (ox, oy, oz, dx, dy, dz) => cast(ox, oy, oz, dx, dy, dz).find(h => h.front);
   const out = {}, unscale = new THREE.Matrix4().makeScale(1 / sc, 1 / sc, 1 / sc), fin = (list) => { const g = mergeGeometries(list.map(flat)); g.applyMatrix4(unscale); return g; };
   const yc = np.y - 0.165 * u;
-  // emblem
-  { const h = first(np.x - sgnL * half * 0.5, yc, np.z + 1, 0, 0, -1);
-    if (h) { const m = basisAt(h.p, h.n.lerp(new THREE.Vector3(0, 0, 1), 0.5), undefined, 0.003 * u), k = new THREE.Matrix4().makeScale(u, u, u);
-      const ring = new THREE.TorusGeometry(0.0155, 0.0022, 6, 20), star = new THREE.ExtrudeGeometry(starShape(), { depth: 0.003, bevelEnabled: false }); star.translate(0, 0, -0.0005);
-      out.gold = fin([ring, star].map(g => g.applyMatrix4(k).applyMatrix4(m))); } }
+  // comm badge (design target, Dec 20): a gold oval on the wearer's left breast, on the line where the coloured yoke ends
+  { const yb = shL.y - 0.115 * u, h = first(np.x + sgnL * half * 0.55, yb, np.z + 1, 0, 0, -1);
+    if (h) { const m = basisAt(h.p, h.n.lerp(new THREE.Vector3(0, 0, 1), 0.5), undefined, 0.004 * u), k = new THREE.Matrix4().makeScale(0.019 * u, 0.024 * u, 0.008 * u);
+      out.gold = fin([new THREE.SphereGeometry(1, 16, 10).applyMatrix4(k).applyMatrix4(m)]); } }
+  if (!KIT_FULL) return kitGeo[kind] = out;   // the name plate, shoulder boards and belt are off: the target uniform has none
   // name plate
   { const h = first(np.x + sgnL * half * 0.5, yc, np.z + 1, 0, 0, -1);
     if (h) { const g = new THREE.BoxGeometry(0.07 * u, 0.019 * u, 0.003 * u); g.applyMatrix4(basisAt(h.p, h.n.lerp(new THREE.Vector3(0, 0, 1), 0.6), undefined, 0.003 * u)); out.plate = fin([g]); } }
@@ -434,6 +445,7 @@ export function skinShader(m, { wound = 0, seed = 0, pale = 0, kind = null } = {
 // uploads a bone DataTexture that nothing else frees: ~10-20 GPU textures leaked per body / portrait). Safe on a mesh that is shown again: three.js rebuilds the texture.
 export function releaseHuman(obj) { if (!obj?.traverse) return; const seen = new Set(); obj.traverse(o => { const sk = o.isSkinnedMesh && o.skeleton; if (sk && !seen.has(sk)) { seen.add(sk); sk.dispose(); } }); }
 // Uniform styles on top of the division colour, driven by the per-vertex `zone` mask baked in info(): duty = darker trousers, trim = contrast cuffs, yoke = darker shoulders / collar.
+const BODY_COL = new THREE.Color(0x35333a);   // the jumpsuit under the yoke: near black with a cool cast
 const STYLE_MIX = { plain: [0, 0, 0], duty: [1, 0, 0], trim: [0, 1, 0], yoke: [0, 0, 1], 'trim-duty': [1, 1, 0] };
 // Every uniform garment (any style, plain included) shares ONE program: the style mix is a uniform (0,0,0 = plain), plus the cloth weave maps and the fuzz term.
 // (Before, plain garments and styled ones were two programs.) Garments without the zone attribute (none today) read zone = 0 and stay plain.
@@ -443,15 +455,15 @@ function styleGarment(m, style, uniform, cu = null) {   // cu: js/hairwear.js cl
   if (cm) { m.normalMap = cm.n; m.normalScale = new THREE.Vector2(0.45, 0.45); m.roughnessMap = cm.r; m.roughness = 1.05; m.aoMap = cm.r; m.aoMapIntensity = 0.5; }   // ORM: R = AO, G = roughness
   m.onBeforeCompile = (sh) => {
     m.userData.styleCompiled = true;
-    sh.uniforms.uStyleMix = { value: new THREE.Vector3(...mix) }; sh.uniforms.uTrim = { value: trim }; sh.uniforms.uDark = { value: dark };
+    sh.uniforms.uStyleMix = { value: new THREE.Vector3(...mix) }; sh.uniforms.uTrim = { value: trim }; sh.uniforms.uDark = { value: dark }; sh.uniforms.uBody = { value: BODY_COL };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 zone; varying vec3 vZone;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = zone;');
     if (cu) clothPatch(sh, cu);
     sh.fragmentShader = directHook(sh.fragmentShader, 'Cloth', CLOTH_FUZZ).replace('#include <lights_fragment_end>', FUZZ_AMBIENT)
-      .replace('#include <common>', '#include <common>\nvarying vec3 vZone; uniform vec3 uStyleMix, uTrim, uDark;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= mix(vec3(1.0), uDark, smoothstep(0.2, 0.5, vZone.x) * uStyleMix.x);\n  diffuseColor.rgb = mix(diffuseColor.rgb, uTrim, smoothstep(0.3, 0.6, vZone.y) * uStyleMix.y);\n  diffuseColor.rgb *= mix(vec3(1.0), uDark, smoothstep(0.35, 0.65, vZone.z) * uStyleMix.z);');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vZone; uniform vec3 uStyleMix, uTrim, uDark, uBody;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = mix(uBody, diffuseColor.rgb, smoothstep(0.45, 0.55, vZone.z));   // the division colour on the yoke, the dark jumpsuit everywhere else');
     giPatch(sh); lookPatch(sh, 'cloth');
   };
-  m.customProgramCacheKey = () => cu ? 'garstyle3' : 'garstyle2'; m.needsUpdate = true;
+  m.customProgramCacheKey = () => cu ? 'garstyle4' : 'garstyle5'; m.needsUpdate = true;
 }
 // eyeball centres for eyeShader, per body kind: split the eye mesh at its middle in x, each eyeball (a closed low-poly sphere) centred in its box. The GLBs are
 // quantised (positions normalised per axis, the scale lives in the bone inverses), so only box centres are meaningful here: an affine map keeps them; the
