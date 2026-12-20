@@ -17,6 +17,7 @@ import { GI, installGI, bindScene as giBindScene, giUse, giStep, giFrame, giDisp
 import { shipDeckFor, deckOptions, drawSchematic, deckZone as zoneOfDeck, deckName, SAINT_JOHN } from './ships.js';
 import { ShipCore } from './shipcore.js';
 import { setInkHeight } from './ink.js';   // cel look ink outlines: line width in px follows the canvas height
+import { CEL_WASH } from './gi.js';   // the TV set wash in the materials when the post chain is off (Low)
 import { Space } from './space.js';
 import { PilotView } from './pilotview.js';   // the helm's outside view: fly the ship from outside (V at the helm)   // the sector outside: course to a contact, scans, finds beamed aboard (G.shipCore.space)   // flight, power, alert and shields on top of ShipState (Systems Nominal)
 import { PanelUI, stationFor, PANELS } from './panels.js';
@@ -101,7 +102,7 @@ const vmScene = new THREE.Scene(), vmCam = new THREE.PerspectiveCamera(55, 1, 0.
 const vmHemi = new THREE.HemisphereLight(0xffffff, 0x30343c, 1); vmScene.add(vmHemi);
 const vmKey = new THREE.DirectionalLight(0xfff2dc, 1); vmKey.position.set(-0.6, 0.9, 0.5); vmScene.add(vmKey);
 const vmRim = new THREE.DirectionalLight(0xfff6e0, 0); vmRim.position.set(0.3, 0.1, -1); vmScene.add(vmRim);
-function resize() { renderer.setSize(innerWidth, innerHeight, false); setInkHeight(innerHeight * renderer.getPixelRatio()); camera.aspect = vmCam.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); vmCam.updateProjectionMatrix(); post?.setSize(innerWidth, innerHeight); }
+function resize() { renderer.setSize(innerWidth, innerHeight, false); setInkHeight(innerHeight * renderer.getPixelRatio()); CEL_WASH.value.y = innerWidth * renderer.getPixelRatio(); CEL_WASH.value.z = innerHeight * renderer.getPixelRatio(); camera.aspect = vmCam.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); vmCam.updateProjectionMatrix(); post?.setSize(innerWidth, innerHeight); }
 addEventListener('resize', resize); resize();
 post = new Post(renderer, scene, camera, { scene: vmScene, camera: vmCam });
 // Reflections / IBL: the real HDRI (assets/env/lobby.exr, loadEnv in ready()) is set before anything is drawn. RoomEnvironment used to be baked here first, at
@@ -174,7 +175,7 @@ const gov = new Governor(); let perfWorld = null;
 const applyPerf = () => { perfWorld = world; applyLevel(gov.cfg, { post, torch, world }); };
 function setQuality(q, auto = false) {   // auto: the governor (js/perfgov.js) moved it: not saved, so the next session starts on High again
   if (!auto) gov.setManual(q);
-  CFG.quality = q; torch.castShadow = q === 'high'; world?.setFancy(q === 'high'); if (beamCone) beamCone.visible = q === 'high' && P.torch; renderer.setPixelRatio(q === 'high' && !TEST_MODE ? Math.min(devicePixelRatio, 1.5) : 1); resize(); if (!auto) saveCfg(); applyPerf();
+  CFG.quality = q; CEL_WASH.value.x = q === 'high' ? 0 : 1; torch.castShadow = q === 'high'; world?.setFancy(q === 'high'); if (beamCone) beamCone.visible = q === 'high' && P.torch; renderer.setPixelRatio(q === 'high' && !TEST_MODE ? Math.min(devicePixelRatio, 1.5) : 1); resize(); if (!auto) saveCfg(); applyPerf();
   const el = $('qsel'); if (el) el.value = q;
   if (q === 'high' && !TEST_MODE) try { G.talk?.warmDof?.(); } catch { /* not built yet */ }   // resize re-created the post buffers: draw the talk depth-of-field pass into them now, not on the next talk
 }

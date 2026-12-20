@@ -107,7 +107,7 @@ if ( giAmt.x > 0.5 ) {
 // the albedo) is quantised in log2 steps, CEL_STEPS per stop, with a soft edge between bands, and CEL_KEEP of the smooth gradient stays so
 // textures and faces keep their detail. Specular is left alone (the highlights stay crisp). uCel is the shared LOOK uniform: toggling the look
 // in the pause menu costs no recompile. Every lit program gets it through giPatch (the shared prototype hook and the hand-written hooks alike).
-export const CEL_STEPS = 1.5, CEL_KEEP = 0.28;
+export const CEL_STEPS = 1.5, CEL_KEEP = 0.28, CEL_SAT = 1.12;
 export const CEL_FRAG = /* glsl */`
 if ( uCel > 0.001 ) {
   vec3 celT = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
@@ -119,14 +119,30 @@ if ( uCel > 0.001 ) {
     float celS = mix( 1.0, celQ / celE, ${(1 - CEL_KEEP).toFixed(2)} * uCel );
     reflectedLight.directDiffuse *= celS; reflectedLight.indirectDiffuse *= celS;
   }
+  // a little more colour in the light (the animated-series palette): saturation CEL_SAT around the light's own luminance
+  vec3 celD = reflectedLight.directDiffuse, celI = reflectedLight.indirectDiffuse; float celK = 1.0 + ${(CEL_SAT - 1).toFixed(2)} * uCel;
+  reflectedLight.directDiffuse = max( mix( vec3( dot( celD, vec3( 0.2126, 0.7152, 0.0722 ) ) ), celD, celK ), 0.0 );
+  reflectedLight.indirectDiffuse = max( mix( vec3( dot( celI, vec3( 0.2126, 0.7152, 0.0722 ) ) ), celI, celK ), 0.0 );
+}
+`;
+// The TV set wash where the post chain is off (Low graphics): the same magenta-from-the-top-left / teal-from-the-bottom-right tint and warm
+// black lift that js/fx.js FinalPass puts on High, done per pixel in the main scene's lit materials instead. CEL_WASH.value: x = on (Low only,
+// js/main.js setQuality), y / z = drawing buffer width / height (resize).
+export const CEL_WASH = { value: new THREE.Vector3(0, 1920, 1080) };
+export const WASH_FRAG = /* glsl */`
+if ( uCel > 0.001 && uWash.x > 0.5 && giAmt.x > 0.5 ) {
+  vec2 wUv = gl_FragCoord.xy / uWash.yz;
+  float wm = smoothstep( 1.1, 0.0, length( wUv - vec2( 0.0, 1.0 ) ) ), wt = smoothstep( 1.1, 0.0, length( wUv - vec2( 1.0, 0.0 ) ) );
+  outgoingLight *= mix( vec3( 1.0 ), vec3( 1.1, 0.93, 1.08 ), wm * 0.55 * uCel ) * mix( vec3( 1.0 ), vec3( 0.9, 1.05, 1.1 ), wt * 0.55 * uCel );
+  outgoingLight += vec3( 0.014, 0.009, 0.016 ) * uCel;
 }
 `;
 // the hook: patch a built-in lit material's shader (call it from your own onBeforeCompile; anything without <lights_fragment_maps> is left alone)
 export function giPatch(shader) {
   if (!shader.fragmentShader.includes('#include <lights_fragment_maps>') || shader.fragmentShader.includes('uniform vec4 giAmt;')) return shader;
-  Object.assign(shader.uniforms, GI.u); shader.uniforms.uCel = LOOK;
-  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + GI_PARS + 'uniform float uCel;\n').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + GI_FRAG)
-    .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + CEL_FRAG);
+  Object.assign(shader.uniforms, GI.u); shader.uniforms.uCel = LOOK; shader.uniforms.uWash = CEL_WASH;
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + GI_PARS + 'uniform float uCel; uniform vec3 uWash;\n').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + GI_FRAG)
+    .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + CEL_FRAG).replace('#include <opaque_fragment>', WASH_FRAG + '#include <opaque_fragment>');
   return shader;
 }
 let installed = false;

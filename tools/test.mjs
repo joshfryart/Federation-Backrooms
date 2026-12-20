@@ -355,6 +355,7 @@ S('cel-materials', 'nominal', async (page) => {   // the cel look is in the mate
       const lib = T.ShaderLib[id], sh = { uniforms: T.UniformsUtils.clone(lib.uniforms), vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
       G.giPatch(sh); ck(sh.uniforms.uCel === LOOK, `${id}: uCel is the shared LOOK uniform`); ck(sh.fragmentShader.includes('uniform float uCel;'), `${id}: uCel declared`);
       ck(sh.fragmentShader.indexOf(G.CEL_FRAG) > sh.fragmentShader.indexOf('#include <aomap_fragment>'), `${id}: banding after the lights and AO`);
+      ck(sh.uniforms.uWash === G.CEL_WASH && sh.fragmentShader.indexOf(G.WASH_FRAG) >= 0 && sh.fragmentShader.indexOf(G.WASH_FRAG) < sh.fragmentShader.indexOf('#include <opaque_fragment>'), `${id}: TV set wash for Low, before the output`);
       const n = sh.fragmentShader.length; G.giPatch(sh); ck(sh.fragmentShader.length === n, `${id}: patching twice adds nothing`);
     }
     { const b = T.ShaderLib.basic, sh = { uniforms: {}, vertexShader: b.vertexShader, fragmentShader: b.fragmentShader }; G.giPatch(sh); ck(!sh.uniforms.uCel, 'unlit materials are left alone'); }
