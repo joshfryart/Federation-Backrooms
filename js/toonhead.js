@@ -63,8 +63,8 @@ function buildToonHead(kind, root) {
   for (let t = 0; t < NT; t++) for (let p = 0; p <= NP; p++) { const f = C.clone().addScaledVector(dir(t, p), R[at(t, p)]);
     if (f.y > -0.03) { xMax = Math.max(xMax, Math.abs(f.x)); zBack = Math.min(zBack, f.z); } yTop = Math.max(yTop, f.y); if (Math.abs(f.x) < 0.01 && f.y > 0.015 && f.y < 0.04) zFront = Math.max(zFront, f.z); }
   const cy = -0.012, cz = (zBack + zFront) / 2, cran = { c: new THREE.Vector3(0, cy, cz), r: new THREE.Vector3(xMax * 0.97, yTop - cy, (zFront - zBack) / 2) };
-  const jaw = female ? { c: new THREE.Vector3(0, -0.047, -0.032), r: new THREE.Vector3(0.042, 0.05, 0.046) } : { c: new THREE.Vector3(0, -0.05, -0.034), r: new THREE.Vector3(0.05, 0.053, 0.048) };
-  const chin = female ? { c: new THREE.Vector3(0, -0.094, -0.004), r: new THREE.Vector3(0.015, 0.011, 0.014) } : { c: new THREE.Vector3(0, -0.097, -0.006), r: new THREE.Vector3(0.022, 0.012, 0.016) };
+  const jaw = female ? { c: new THREE.Vector3(0, -0.052, -0.032), r: new THREE.Vector3(0.04, 0.055, 0.046) } : { c: new THREE.Vector3(0, -0.056, -0.034), r: new THREE.Vector3(0.048, 0.058, 0.048) };
+  const chin = female ? { c: new THREE.Vector3(0, -0.1, -0.004), r: new THREE.Vector3(0.015, 0.011, 0.014) } : { c: new THREE.Vector3(0, -0.104, -0.006), r: new THREE.Vector3(0.022, 0.013, 0.016) };
   const neck = { c: new THREE.Vector3(0, -0.15, -0.078), r: new THREE.Vector3(0.036, 0.07, 0.038) };
   const ell = (q, e) => { const x = (q.x - e.c.x) / e.r.x, y = (q.y - e.c.y) / e.r.y, z = (q.z - e.c.z) / e.r.z; return (Math.hypot(x, y, z) - 1) * Math.min(e.r.x, e.r.y, e.r.z); };
   const smin = (a, b, kk) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / kk)); return b + (a - b) * h - kk * h * (1 - h); };
@@ -76,7 +76,7 @@ function buildToonHead(kind, root) {
     const keep = ss(0.42, 0.62, d.y) * (1 - back) + ss(-0.15, 0.15, d.y) * back;   // crown and back of the skull: the real one
     const j = at(t, p), rp = rayR(d); R[j] = rp + (Math.min(rp + 0.004, R[j]) - rp) * keep; }
   blur(R, 2); pole(R);
-  noseY = -0.033; mY = -0.06; chinY = -0.102; noseZ = zFront - 0.002;
+  noseY = -0.035; mY = -0.064; chinY = -0.11; noseZ = zFront - 0.002;
   // mesh: two poles + rings, in the body mesh's own (skinned) space through the head bone's bind skin
   const Mw = new THREE.Matrix4().multiplyMatrices(body.matrixWorld, body.bindMatrixInverse).multiply(head.matrixWorld).multiply(body.skeleton.boneInverses[iHead]).multiply(body.bindMatrix), Mi = Mw.clone().invert();
   const nv = 2 + (NP - 1) * NT, P = new Float32Array(nv * 3), FA = new Float32Array(nv * 3), put = (i, f) => { f.toArray(FA, i * 3); toW(f).applyMatrix4(Mi).toArray(P, i * 3); };
@@ -127,13 +127,15 @@ void toonFace(inout vec3 col, vec3 f, vec3 skin) {
     eye = mix(eye, vec3(0.03, 0.02, 0.02), tAA(ir - irR * 0.42, px));
     eye = mix(eye, vec3(1.0), tAA(length(ic - vec2(0.0028, 0.003)) - 0.0019, px));   // glint
     eye = mix(eye, eye * 0.72, smoothstep(top - 0.004, top, e.y));   // lid shadow on the white
+    float lidY = top - 0.36 * (top - bot) * (0.6 + 0.4 * (1.0 - u * u)), inLid = inE * tAA(lidY - e.y, px);   // a heavy upper lid over the top of the iris (design target)
+    eye = mix(eye, skin * 0.86, inLid);
     col = mix(col, eye, inE * fr);
     // upper lid line: thick, sweeping past the outer corner in a small flick (heavier on women); thin lower line on the outer half
     float lw = mix(0.0016, 0.0024, fem), ux = e.x / hw, flick = smoothstep(0.85, 1.25, ux) * 0.004 * (ux - 0.85);
-    float dU = abs(e.y - (top + 0.0004 + flick)) - lw * (1.0 - 0.6 * smoothstep(0.9, 1.35, abs(ux)));
+    float dU = abs(e.y - (mix(top, lidY, 0.92) + flick)) - lw * (1.0 - 0.6 * smoothstep(0.9, 1.35, abs(ux)));
     float lidU = tAA(dU, px) * tAA(abs(e.x) - hw * mix(1.22, 1.32, fem), px) * step(-1.05, ux);
     float lidL = tAA(abs(e.y - bot) - 0.0006, px) * smoothstep(-0.1, 0.6, ux) * inX * 0.8;
-    float crease = tAA(abs(e.y - top - 0.0055 * (1.0 - u * u)) - 0.00045, px) * inX * smoothstep(-0.8, 0.0, u) * 0.55;   // lid crease
+    float crease = tAA(abs(e.y - top - 0.0012 * (1.0 - u * u)) - 0.0005, px) * inX * smoothstep(-0.8, 0.0, u) * 0.55;   // lid crease
     col = mix(col, vec3(0.06, 0.035, 0.035), max(lidU, max(lidL, crease)) * fr);
     // brows: thick, dark, a strong arch on women, straighter and heavier on men; taper to the tail
     float bx = (abs(q.x) - 0.030) / 0.023, by = mix(0.0215, 0.0235, fem) - mix(0.003, 0.006, fem) * bx * bx + mix(0.0015, 0.003, fem) * (1.0 - abs(bx));

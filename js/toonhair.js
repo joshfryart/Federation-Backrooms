@@ -64,12 +64,13 @@ function buildHairShell(kind, root) {
   const dirW = (t, p) => { const th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX; return new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); };
   const fyOf = (t, p, r) => ff ? (c.y + dirW(t, p).y * r - ff.E.y) * ff.k : 0.12 - p / NP * 0.25;
   for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const i = at(t, p), th = t / NT * 2 * Math.PI;
-    const thf = Math.min(Math.abs(th), Math.abs(th - 2 * Math.PI)), fy = fyOf(t, p, RS[i]), hl = lerpT(HL, thf);
+    const thf = Math.min(Math.abs(th), Math.abs(th - 2 * Math.PI)), fy = fyOf(t, p, RS[i]), ts = th > Math.PI ? th - 2 * Math.PI : th;
+    const hl = lerpT(HL, thf) + (male ? 0 : 0.011 * Math.max(-1, Math.min(1, ts / 0.55)) * (1 - ss(0.5, 0.7, thf)));   // women: the fringe swept to one side
     const sm = ss(hl - 0.006, hl + 0.006, fy);
     let out = RS[i] + (male ? 0.007 : 0.011) * u;
     if (male) { const sp = c.clone().addScaledVector(dirW(t, p), RS[i]).sub(ff ? ff.E : c).multiplyScalar(ff ? ff.k : 1);   // the scalp point in face space
-      const q = Math.exp(-((sp.x / 0.06) ** 2) - (((sp.y - 0.088) / 0.042) ** 2) - (((sp.z + 0.01) / 0.055) ** 2));   // the pompadour: one rounded mass over the front-top
-      out += 0.034 * u * q * ss(hl, hl + 0.022, fy) + 0.006 * u * ss(0.05, 0.095, fy) * (1 - ss(1.3, 2.3, thf));   // rising steeply from a clean hairline
+      const q = Math.exp(-((sp.x / 0.052) ** 2) - (((sp.y - 0.094) / 0.04) ** 2) - (((sp.z - 0.002) / 0.05) ** 2));   // the pompadour: one rounded mass over the front-top
+      out += -0.005 * u * (1 - ss(hl, hl + 0.016, fy)) + 0.056 * u * q * ss(hl, hl + 0.02, fy) + 0.006 * u * ss(0.05, 0.095, fy) * (1 - ss(1.3, 2.3, thf));   // thin at the hairline, then a tall quiff   // rising steeply from a clean hairline
     } else { const sd = ss(0.75, 1.1, thf); out += 0.013 * u * sd * ss(0.03, -0.07, fy) + 0.004 * u * (1 - sd) + 0.004 * u * ss(0.07, 0.11, fy); }   // fuller towards the ends; the fringe stands off the brow
     SM[i] = sm; R[i] = (RS[i] - 0.007 * u) + (out - (RS[i] - 0.007 * u)) * sm; }
   blur(R, 2);
