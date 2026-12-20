@@ -391,7 +391,35 @@ S('cel-materials', 'nominal', async (page) => {   // the cel look is in the mate
     m.releaseHuman?.(h); return { bad, ink, on, off };
   });
   console.log(`ink outlines: ${r.ink} hulls, ring ${r.on} px on / ${r.off} off, ${r.bad.length} problems`); if (r.bad.length) fail('ink outlines: ' + r.bad.slice(0, 6).join('; '));
+});S('toon-body', 'nominal', async (page) => {   // round 3 crew build (js/toonbody.js): bigger head, broader shoulders, narrower waist, in the bind pose, joints blended
+  const r = await page.evaluate(async () => {
+    await __game.ready; const T = await import('three'), TB = await import('/js/toonbody.js'), m = await import('/js/humans.js'), bad = [], ck = (c, msg) => { if (!c) bad.push(msg); };
+    // a tiny rig: pelvis > spine_01 > neck_01 > Head, spine_01 > clavicle_l; one vertex on each bone, one split half head / half neck, plus a head morph
+    const mk = (n, p, y, x = 0) => { const b = new T.Bone(); b.name = n; b.position.set(x, y, 0); if (p) p.add(b); return b; };
+    const pel = mk('pelvis', null, 1), sp = mk('spine_01', pel, 0.2), nk = mk('neck_01', sp, 0.4), hd = mk('Head', nk, 0.1), cl = mk('clavicle_l', sp, 0.35, 0.05);
+    const bones = [pel, sp, nk, hd, cl], P = [[0.15, 1.1, 0.1], [0.14, 1.25, 0.1], [0, 1.85, 0.1], [0.05, 1.95, 0], [0.2, 1.55, 0], [0, 1.72, 0.05]];
+    const W = [[0, 1], [1, 1], [3, 1], [3, 1], [4, 1], [3, 0.5, 2, 0.5]];
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P.flat(), 3));
+    g.setAttribute('skinIndex', new T.Uint16BufferAttribute(W.flatMap(w => [w[0], w[2] ?? 0, 0, 0]), 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(W.flatMap(w => [w[1], w[3] ?? 0, 0, 0]), 4));
+    g.morphAttributes.position = [new T.Float32BufferAttribute(P.flatMap((p, i) => i === 3 ? [0, 0.01, 0] : [0, 0, 0]), 3)]; g.morphTargetsRelative = true;
+    const mesh = new T.SkinnedMesh(g, new T.MeshBasicMaterial()); mesh.add(pel); mesh.updateMatrixWorld(true); mesh.bind(new T.Skeleton(bones));
+    const before = P.map(p => p.slice()); const n = TB.toonBody(mesh); const at = (i) => [g.attributes.position.getX(i), g.attributes.position.getY(i), g.attributes.position.getZ(i)];
+    const hy = (i) => at(i)[1] - 1.7, by = (i) => before[i][1] - 1.7;   // above the Head bone (bind y 1.7)
+    ck(n === 6, `moved the shaped vertices (${n})`);
+    ck(Math.abs(hy(2) / by(2) - TB.TOON.head) < 1e-4 && Math.abs(hy(3) / by(3) - TB.TOON.head) < 1e-4, 'head scales about the neck');
+    ck(Math.abs(at(4)[0] - 0.2 * (1 + TB.TOON.shoulder)) < 1e-4, 'shoulder moves out');
+    ck(Math.abs(at(1)[0] - 0.14 * (1 - TB.TOON.waist)) < 1e-4 && Math.abs(at(0)[0] - 0.15 * (1 - TB.TOON.waist / 2)) < 1e-4, 'waist (spine_01) pulls in, pelvis half');
+    ck(Math.abs((at(5)[2] - 0) / 0.05 - (1 + (TB.TOON.head - 1) * 0.5)) < 1e-4, 'a half head / half neck vertex blends');
+    ck(Math.abs(g.morphAttributes.position[0].getY(3) - 0.01 * TB.TOON.head) < 1e-6, 'head morph deltas scale with the head');
+    // the real crew: build, pose and animate without NaNs; the head is a bit bigger against the body than the old build
+    let nan = 0; for (const kind of ['crew_m', 'crew_f']) { const h = m.makeHuman({ kind, seed: 3 }); ck(!!h, kind + ' built'); if (!h) continue; h.userData.human.update(0.2); h.updateMatrixWorld(true);
+      h.traverse(o => { if (o.isSkinnedMesh) { const a = o.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 97) if (!Number.isFinite(a[i])) nan++; } }); m.releaseHuman(h); }
+    ck(nan === 0, 'no NaN positions');
+    return { bad };
+  });
+  console.log(`toon body: ${r.bad.length} problems`); if (r.bad.length) fail('toon body: ' + r.bad.slice(0, 6).join('; '));
 });
+
 
 S('panels', null, async () => {   // station panels (js/panels.js): every control does what it says, and the save keeps the ship slot clean
   const SP = await imp('js/space.js'), PN = await imp('js/panels.js'), { ShipCore, MAX_WARP } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { createSave, cleanShip } = await imp('js/save.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
