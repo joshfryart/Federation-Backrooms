@@ -347,6 +347,33 @@ S('space', null, async () => {   // the sector outside (js/space.js): course to 
   { const c = fresh(), S = c.space, s0 = S.sector.name, got = []; c.on(ev => ev.what === 'sector' && got.push(ev.name)); S.pos = [SP.EDGE * 0.999, 0, 0]; c.setCourse(270, 0); c.flight.heading = 270; c.setWarp(7); run(c, 30); ck(got.length === 1 && S.sector.name !== s0 && Math.hypot(...S.pos) < SP.EDGE, `leaving the system enters the next (${got})`); }
   console.log(`space: ${bad.length} problems`); if (bad.length) fail('space: ' + bad.slice(0, 6).join('; '));
 });
+S('cel-materials', 'nominal', async (page) => {   // the cel look is in the materials (js/gi.js CEL_FRAG), so it shows on every graphics level, not only with the post chain
+  const r = await page.evaluate(async () => {
+    const T = await import('three'), G = await import('./js/gi.js'), { LOOK } = await import('./js/look.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
+    for (const id of ['standard', 'physical', 'lambert', 'phong']) {
+      const lib = T.ShaderLib[id], sh = { uniforms: T.UniformsUtils.clone(lib.uniforms), vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
+      G.giPatch(sh); ck(sh.uniforms.uCel === LOOK, `${id}: uCel is the shared LOOK uniform`); ck(sh.fragmentShader.includes('uniform float uCel;'), `${id}: uCel declared`);
+      ck(sh.fragmentShader.indexOf(G.CEL_FRAG) > sh.fragmentShader.indexOf('#include <aomap_fragment>'), `${id}: banding after the lights and AO`);
+      const n = sh.fragmentShader.length; G.giPatch(sh); ck(sh.fragmentShader.length === n, `${id}: patching twice adds nothing`);
+    }
+    { const b = T.ShaderLib.basic, sh = { uniforms: {}, vertexShader: b.vertexShader, fragmentShader: b.fragmentShader }; G.giPatch(sh); ck(!sh.uniforms.uCel, 'unlit materials are left alone'); }
+    // compile and draw: a lit sphere, banded (look on) and smooth (classic) differ, and the toggle needs no new program
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const R = new T.WebGLRenderer({ canvas: cv, preserveDrawingBuffer: true });
+    const sc = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, 0.1, 10); cam.position.set(0, 0, 3); const pl = new T.PointLight(0xffffff, 6, 0, 1); pl.position.set(1.5, 1.2, 2); sc.add(pl, new T.HemisphereLight(0x8899aa, 0x221a14, 0.4));
+    const mats = [new T.MeshStandardMaterial({ color: 0xc0a080, roughness: 0.8 }), new T.MeshLambertMaterial({ color: 0x80a0c0 }), new T.MeshPhongMaterial({ color: 0xa0c080 })];
+    const read = () => { const gl = R.getContext(), px = new Uint8Array(64 * 64 * 4); gl.readPixels(0, 0, 64, 64, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+    const out = {}; const keep = LOOK.value;
+    for (const m of mats) { const mesh = new T.Mesh(new T.SphereGeometry(1, 48, 32), m); sc.add(mesh);
+      LOOK.value = 1; R.render(sc, cam); const on = read(), progs = R.info.programs.length; LOOK.value = 0; R.render(sc, cam); const off = read();
+      ck(R.info.programs.length === progs, `${m.type}: switching the look made no new program`);
+      let diff = 0, lit = 0; for (let i = 0; i < on.length; i += 4) { if (off[i] + off[i + 1] + off[i + 2] > 30) lit++; if (Math.abs(on[i] - off[i]) + Math.abs(on[i + 1] - off[i + 1]) + Math.abs(on[i + 2] - off[i + 2]) > 6) diff++; }
+      out[m.type] = { lit, diff }; ck(lit > 400, `${m.type}: sphere drawn`); ck(diff > 40, `${m.type}: cel bands change the shading`);
+      sc.remove(mesh); }
+    LOOK.value = keep; R.dispose();
+    return { bad, out };
+  });
+  console.log(`cel materials: ${JSON.stringify(r.out)}, ${r.bad.length} problems`); if (r.bad.length) fail('cel materials: ' + r.bad.slice(0, 6).join('; '));
+});
 S('panels', null, async () => {   // station panels (js/panels.js): every control does what it says, and the save keeps the ship slot clean
   const SP = await imp('js/space.js'), PN = await imp('js/panels.js'), { ShipCore, MAX_WARP } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { createSave, cleanShip } = await imp('js/save.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
   const fresh = () => { const ss = new ShipState(SHIPSM.SAINT_JOHN, 5); for (const s of SYSTEMS) ss.repair(s.id); return new ShipCore({ shipState: ss, mission: 'quiet_watch' }); };
