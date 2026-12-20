@@ -63,19 +63,20 @@ function buildToonHead(kind, root) {
   for (let t = 0; t < NT; t++) for (let p = 0; p <= NP; p++) { const f = C.clone().addScaledVector(dir(t, p), R[at(t, p)]);
     if (f.y > -0.03) { xMax = Math.max(xMax, Math.abs(f.x)); zBack = Math.min(zBack, f.z); } yTop = Math.max(yTop, f.y); if (Math.abs(f.x) < 0.01 && f.y > 0.015 && f.y < 0.04) zFront = Math.max(zFront, f.z); }
   const cy = -0.012, cz = (zBack + zFront) / 2, cran = { c: new THREE.Vector3(0, cy, cz), r: new THREE.Vector3(xMax * 0.97, yTop - cy, (zFront - zBack) / 2) };
-  const jaw = female ? { c: new THREE.Vector3(0, -0.052, -0.03), r: new THREE.Vector3(0.05, 0.054, 0.046) } : { c: new THREE.Vector3(0, -0.055, -0.032), r: new THREE.Vector3(0.058, 0.056, 0.048) };
-  const neck = { c: new THREE.Vector3(0, -0.13, -0.075), r: new THREE.Vector3(0.046, 0.075, 0.048) };
+  const jaw = female ? { c: new THREE.Vector3(0, -0.047, -0.032), r: new THREE.Vector3(0.046, 0.05, 0.046) } : { c: new THREE.Vector3(0, -0.05, -0.034), r: new THREE.Vector3(0.053, 0.053, 0.048) };
+  const chin = female ? { c: new THREE.Vector3(0, -0.094, -0.004), r: new THREE.Vector3(0.015, 0.011, 0.014) } : { c: new THREE.Vector3(0, -0.097, -0.006), r: new THREE.Vector3(0.022, 0.012, 0.016) };
+  const neck = { c: new THREE.Vector3(0, -0.15, -0.078), r: new THREE.Vector3(0.036, 0.07, 0.038) };
   const ell = (q, e) => { const x = (q.x - e.c.x) / e.r.x, y = (q.y - e.c.y) / e.r.y, z = (q.z - e.c.z) / e.r.z; return (Math.hypot(x, y, z) - 1) * Math.min(e.r.x, e.r.y, e.r.z); };
   const smin = (a, b, kk) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / kk)); return b + (a - b) * h - kk * h * (1 - h); };
   const ears = [-1, 1].map(sx => ({ c: new THREE.Vector3(sx * (cran.r.x - 0.006), -0.022, -0.072), r: new THREE.Vector3(0.011, 0.028, 0.017) }));
-  const sdf = (q) => { let d = smin(ell(q, cran), ell(q, jaw), 0.03); d = smin(d, ell(q, neck), 0.03); for (const e of ears) d = smin(d, ell(q, e), 0.006); return d; };
+  const sdf = (q) => { let d = smin(ell(q, cran), ell(q, jaw), 0.028); d = smin(d, ell(q, chin), 0.014); d = smin(d, ell(q, neck), 0.016); for (const e of ears) d = smin(d, ell(q, e), 0.006); return d; };
   const rayR = (d) => { let lo = 0.004, hi = 0.3; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (sdf(C.clone().addScaledVector(d, m)) < 0) lo = m; else hi = m; } return (lo + hi) / 2; };
   const ss = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
   for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const d = dir(t, p), th = t / NT * 2 * Math.PI, thf = Math.min(th, 2 * Math.PI - th), back = ss(0.9, 1.7, thf);
     const keep = ss(0.42, 0.62, d.y) * (1 - back) + ss(-0.15, 0.15, d.y) * back;   // crown and back of the skull: the real one
     const j = at(t, p), rp = rayR(d); R[j] = rp + (Math.min(rp + 0.004, R[j]) - rp) * keep; }
   blur(R, 2); pole(R);
-  noseY = -0.033; mY = -0.061; chinY = -0.104; noseZ = zFront - 0.002;
+  noseY = -0.033; mY = -0.06; chinY = -0.102; noseZ = zFront - 0.002;
   // mesh: two poles + rings, in the body mesh's own (skinned) space through the head bone's bind skin
   const Mw = new THREE.Matrix4().multiplyMatrices(body.matrixWorld, body.bindMatrixInverse).multiply(head.matrixWorld).multiply(body.skeleton.boneInverses[iHead]).multiply(body.bindMatrix), Mi = Mw.clone().invert();
   const nv = 2 + (NP - 1) * NT, P = new Float32Array(nv * 3), FA = new Float32Array(nv * 3), put = (i, f) => { f.toArray(FA, i * 3); toW(f).applyMatrix4(Mi).toArray(P, i * 3); };
@@ -99,6 +100,14 @@ function buildToonHead(kind, root) {
   return g;
 }
 const heads = {};
+export function faceFrameOf(root) {   // eye mid point (world) and the scale to face space (62 mm between the eyes), from the bind pose
+  let eyes = null; root.traverse(o => { if (o.isSkinnedMesh && o.material?.name === 'eyes') eyes = o; }); if (!eyes) return null;
+  root.updateMatrixWorld(true); eyes.skeleton.update(); const v = new THREE.Vector3(), W = [], eb = new THREE.Box3();
+  for (let i = 0; i < eyes.geometry.attributes.position.count; i++) { eyes.getVertexPosition(i, v).applyMatrix4(eyes.matrixWorld); W.push(v.clone()); eb.expandByPoint(v); }
+  const midX = (eb.min.x + eb.max.x) / 2, b0 = new THREE.Box3(), b1 = new THREE.Box3(); for (const p of W) (p.x < midX ? b0 : b1).expandByPoint(p);
+  const c0 = b0.getCenter(new THREE.Vector3()), c1 = b1.getCenter(new THREE.Vector3());
+  return { E: c0.clone().add(c1).multiplyScalar(0.5), k: 0.031 / Math.max(c0.distanceTo(c1) / 2, 1e-4) };
+}
 export function toonHeadOf(kind, root) { if (!(kind in heads)) heads[kind] = ownRandom(() => buildToonHead(kind, root)); return heads[kind]; }
 function ownRandom(fn) { const R = Math.random; let s = 0x70011ead; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; try { return fn(); } finally { Math.random = R; } }
 

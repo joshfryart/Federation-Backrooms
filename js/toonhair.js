@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { LOOK, lookPatch } from './look.js';
 import { giPatch } from './gi.js';
+import { faceFrameOf } from './toonhead.js';
 
 const NT = 48, NP = 30, PHI_MAX = 2.25;   // azimuth columns, polar rows (pole excluded), lowest polar angle (rad from straight up)
 
@@ -52,21 +53,24 @@ function buildHairShell(kind, root) {
   fill(RH); for (let i = 0; i < F; i++) if (!RH[i]) RH[i] = RS[i];
   blur(RH, 10); blur(RS, 3); blur(M, 1);
   for (const A of [RH, RS, M]) { let a = 0; for (let t = 0; t < NT; t++) a += A[at(t, 0)]; for (let t = 0; t < NT; t++) A[at(t, 0)] = a / NT; }   // one value at the pole
-  // the target's cuts (Dec 20): men a short back and sides with a tall pompadour; women a bob to the jaw with a fringe. thf: angle from the
-  // front (0) round to the back (pi); ph: down from the crown. The style mask joins the cards' own mask, the style shape adds to their envelope.
-  const male = /crew_m|crew_heavy/.test(kind), R = new Float32Array(F), SM = new Float32Array(F);
+  // the target's cuts (Dec 20, second pass): men a tall dark pompadour over short back and sides; women long hair with a fringe to the brows,
+  // falling past the shoulders from beside the cheeks. The hairline is set in face space (js/toonhead.js faceFrameOf: metres, 0 = eye line,
+  // the brows at ~0.022), so it lands on the drawn toon face the same way on every body kind. thf: angle from the front (0) round to the back (pi).
+  const male = /crew_m|crew_heavy/.test(kind), R = new Float32Array(F), SM = new Float32Array(F), ff = faceFrameOf(root);
   const ss = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
-  for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const i = at(t, p), th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX;
-    const thf = Math.min(Math.abs(th), Math.abs(th - 2 * Math.PI)), back = ss(0.9, 1.6, thf);   // 0 at the face, 1 from the ears back
-    // how far down the hair comes at this azimuth: the fringe / hairline at the front, the bob or the short sides round the back
-    const side = ss(0.65, 1.15, thf), low = male ? 0.98 + 0.42 * back : 1.06 + 0.98 * side;   // women: long hair, framing the face from the cheeks back
-    const sm = 1 - ss(low - 0.08, low + 0.06, ph); SM[i] = sm;
-    let out = Math.max(RH[i], RS[i] + (male ? 0.006 : 0.011) * u);
-    if (male) { const front = Math.exp(-((thf / 0.95) ** 2));   // tight sides; a broad pompadour: a raised plateau from the crown to the hairline, rolling forward over the brow
-      out = Math.min(out, RS[i] + 0.012 * u) + front * (0.042 * u * ss(0.1, 0.55, ph) * (1 - ss(0.92, 1.08, ph)) + 0.016 * u * Math.exp(-(((ph - 0.86) / 0.12) ** 2)));
-    } else { out += 0.014 * u * back * ss(1.15, 1.7, ph) + 0.005 * u * (1 - back) * ss(0.6, 1.0, ph); }   // the bob flares out at the jaw; the fringe stands off the brow
-    const m0 = Math.max(M[i], sm), m = Math.max(0, Math.min(1, (m0 - 0.3) / 0.4)), s = m * m * (3 - 2 * m);
-    SM[i] = s; R[i] = (RS[i] - 0.007 * u) + (out - (RS[i] - 0.007 * u)) * s; }
+  const lerpT = (T, x) => { for (let i = 1; i < T.length; i++) if (x <= T[i][0]) { const [x0, y0] = T[i - 1], [x1, y1] = T[i], q = (x - x0) / (x1 - x0); return y0 + (y1 - y0) * q; } return T[T.length - 1][1]; };
+  const HL = male ? [[0, 0.049], [0.45, 0.052], [0.8, 0.036], [1.05, 0.018], [1.35, 0.012], [1.75, -0.03], [2.3, -0.07], [Math.PI, -0.08]]
+    : [[0, 0.032], [0.55, 0.034], [0.7, 0.024], [0.86, -0.32], [Math.PI, -0.32]];
+  const dirW = (t, p) => { const th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX; return new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); };
+  const fyOf = (t, p, r) => ff ? (c.y + dirW(t, p).y * r - ff.E.y) * ff.k : 0.12 - p / NP * 0.25;
+  for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const i = at(t, p), th = t / NT * 2 * Math.PI;
+    const thf = Math.min(Math.abs(th), Math.abs(th - 2 * Math.PI)), fy = fyOf(t, p, RS[i]), hl = lerpT(HL, thf);
+    const sm = ss(hl - 0.006, hl + 0.006, fy);
+    let out = RS[i] + (male ? 0.007 : 0.011) * u;
+    if (male) { const fw = Math.exp(-((thf / 0.8) ** 2));   // the pompadour: a tall mass over the front, rolling forward at the hairline
+      out += fw * (0.034 * u * ss(0.047, 0.075, fy) + 0.011 * u * Math.exp(-(((fy - 0.06) / 0.009) ** 2))) + 0.005 * u * ss(0.06, 0.1, fy) * (1 - ss(1.2, 2.2, thf));
+    } else { const sd = ss(0.75, 1.1, thf); out += 0.013 * u * sd * ss(0.03, -0.07, fy) + 0.004 * u * (1 - sd) + 0.004 * u * ss(0.07, 0.11, fy); }   // fuller towards the ends; the fringe stands off the brow
+    SM[i] = sm; R[i] = (RS[i] - 0.007 * u) + (out - (RS[i] - 0.007 * u)) * sm; }
   blur(R, 2);
   if (!male) for (let t = 0; t < NT; t++) for (let p = 2; p <= NP; p++) {   // long hair hangs straight down from the widest point (no hugging the neck)
     const i = at(t, p), j = at(t, p - 1), ph = p / NP * PHI_MAX, pj = (p - 1) / NP * PHI_MAX; if (ph < 1.35 || SM[i] < 0.02) continue;
@@ -74,18 +78,20 @@ function buildHairShell(kind, root) {
   // mesh: pole + NP rings of NT, positions in the hair mesh's own (quantised, skinned) space through the head bone's bind skin
   const bi = hair.skeleton.bones.findIndex(b => b.name === 'Head'); if (bi < 0) return null;
   const Mw = new THREE.Matrix4().multiplyMatrices(hair.matrixWorld, hair.bindMatrixInverse).multiply(hair.skeleton.bones[bi].matrixWorld).multiply(hair.skeleton.boneInverses[bi]).multiply(hair.bindMatrix), Mi = Mw.clone().invert();
-  const NX = male ? 0 : 5, NR = NP + NX, drop = 0.024 * u;   // women: extra rings below the shell, hanging straight down to the shoulders
+  const NX = male ? 0 : 7, NR = NP + NX, drop = 0.024 * u;   // women: extra rings below the shell, hanging straight down to the shoulders
   const nv = 1 + NR * NT, P = new Float32Array(nv * 3), dir = (t, p) => { const th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX; return new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); };
   let r0 = 0; for (let t = 0; t < NT; t++) r0 += R[at(t, 0)]; r0 /= NT;
   c.clone().addScaledVector(new THREE.Vector3(0, 1, 0), r0).applyMatrix4(Mi).toArray(P, 0);
-  for (let p = 1; p <= NR; p++) for (let t = 0; t < NT; t++) { const q = Math.min(p, NP), w = c.clone().addScaledVector(dir(t, q), R[at(t, q)]); w.y -= (p - q) * drop * (0.6 + 0.4 * SM[at(t, NP)]);
+  for (let p = 1; p <= NR; p++) for (let t = 0; t < NT; t++) { const q = Math.min(p, NP), w = c.clone().addScaledVector(dir(t, q), R[at(t, q)]); w.y -= (p - q) * drop * (0.6 + 0.4 * SM[at(t, NP)]) * (1 + 0.12 * (t % 2 ? 1 : -1));   // the ends in pointed locks
     w.applyMatrix4(Mi).toArray(P, (1 + (p - 1) * NT + t) * 3); }
   const idx = [], ring = (p, t) => 1 + (p - 1) * NT + ((t + NT) % NT);
   for (let t = 0; t < NT; t++) idx.push(0, ring(1, t), ring(1, t + 1));
   const sm = (t, p) => SM[at(t, Math.min(p, NP))] * (p > NP ? (SM[at(t, NP)] > 0.5 ? 1 : 0) : 1);
   for (let p = 1; p < NR; p++) for (let t = 0; t < NT; t++) { if (Math.max(sm(t, p), sm(t + 1, p), sm(t, p + 1), sm(t + 1, p + 1)) < 0.02) continue;   // no shell over the face: it poked through the eye sockets and cheeks
     const a = ring(p, t), b = ring(p, t + 1), cc = ring(p + 1, t), d = ring(p + 1, t + 1); idx.push(a, cc, b, b, cc, d); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(idx);
+  const HA = new Float32Array(nv * 3); HA[0] = 1; HA[2] = 0;
+  for (let p = 1; p <= NR; p++) for (let t = 0; t < NT; t++) { const j = 1 + (p - 1) * NT + t; HA[j * 3] = sm(t, p); HA[j * 3 + 1] = t / NT; HA[j * 3 + 2] = Math.min(p, NP) / NP * PHI_MAX + Math.max(0, p - NP) * 0.12; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aHair', new THREE.BufferAttribute(HA, 3)); g.setIndex(idx);
   // winding: make the triangles face out (the mesh space may be mirrored / z-up)
   g.computeVertexNormals(); { const n0 = new THREE.Vector3().fromBufferAttribute(g.attributes.normal, ring(NP >> 2, NT >> 1)), p0 = new THREE.Vector3().fromBufferAttribute(g.attributes.position, ring(NP >> 2, NT >> 1)).applyMatrix4(Mw), q0 = p0.clone().add(n0.clone().transformDirection(Mw));
     if (q0.distanceTo(c) < p0.distanceTo(c)) { for (let i = 0; i < idx.length; i += 3) { const x = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = x; } g.setIndex(idx); g.computeVertexNormals(); } }
@@ -115,8 +121,16 @@ function hairShellLook(m, rgb) {
   m.color.setRGB(Math.min(1, rgb[0] * 0.3), Math.min(1, rgb[1] * 0.2), Math.min(1, rgb[2] * 0.13)); m.roughness = 0.5;   // the card multipliers sit on a dark hair texture
   Object.defineProperty(m, 'visible', { get: () => LOOK.value > 0.5, set() {}, configurable: true });
   m.onBeforeCompile = (sh) => { giPatch(sh); lookPatch(sh, 'hair');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 nh = normalize(normal); float sb = smoothstep(0.50, 0.56, nh.y) * smoothstep(0.80, 0.74, nh.y) * smoothstep(-0.2, 0.25, nh.z);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aHair; varying vec3 vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = aHair;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vH;')
+      .replace('#include <clipping_planes_fragment>', `{ float zz = abs(fract(vH.y * 44.0) - 0.5) * 2.0; if (vH.x < 0.15 + 0.7 * zz) discard; }   // the hairline and fringe in small pointed locks
+      #include <clipping_planes_fragment>`)
+      .replace('#include <metalnessmap_fragment>', `{ float a = vH.y * 22.0 + 0.35 * sin(vH.z * 5.0 + vH.y * 31.0), st = abs(fract(a) - 0.5), w = max(fwidth(a), 1e-4) * 1.2;
+        float line = (1.0 - smoothstep(0.035, 0.035 + w, st)) * (1.0 - smoothstep(0.25, 0.5, w));   // painted strand strokes, gone where they would be finer than a pixel
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.5, line * 0.55 * uLook); }
+      #include <metalnessmap_fragment>`)
+      .replace('#include <opaque_fragment>', `{ vec3 nh = normalize(normal); float sb = smoothstep(0.50, 0.56, nh.y) * smoothstep(0.80, 0.74, nh.y) * smoothstep(-0.2, 0.25, nh.z);
       outgoingLight = mix(outgoingLight, outgoingLight + vec3(0.85, 0.85, 0.9) * (0.18 + diffuseColor.rgb * 0.6), sb * 0.4 * uLook); }   // painted shine band
     #include <opaque_fragment>`); };
-  m.customProgramCacheKey = () => 'hairshell1'; m.needsUpdate = true;
+  m.customProgramCacheKey = () => 'hairshell2'; m.needsUpdate = true;
 }
