@@ -59,7 +59,7 @@ function buildHairShell(kind, root) {
   const male = /crew_m|crew_heavy/.test(kind), R = new Float32Array(F), SM = new Float32Array(F), ff = faceFrameOf(root);
   const ss = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
   const lerpT = (T, x) => { for (let i = 1; i < T.length; i++) if (x <= T[i][0]) { const [x0, y0] = T[i - 1], [x1, y1] = T[i], q = (x - x0) / (x1 - x0); return y0 + (y1 - y0) * q; } return T[T.length - 1][1]; };
-  const HL = male ? [[0, 0.049], [0.45, 0.052], [0.8, 0.036], [1.05, 0.018], [1.35, 0.012], [1.75, -0.03], [2.3, -0.07], [Math.PI, -0.08]]
+  const HL = male ? [[0, 0.054], [0.45, 0.056], [0.8, 0.038], [1.05, 0.018], [1.35, 0.012], [1.75, -0.03], [2.3, -0.07], [Math.PI, -0.08]]
     : [[0, 0.038], [0.55, 0.039], [0.7, 0.028], [0.86, -0.32], [Math.PI, -0.32]];
   const dirW = (t, p) => { const th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX; return new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); };
   const fyOf = (t, p, r) => ff ? (c.y + dirW(t, p).y * r - ff.E.y) * ff.k : 0.12 - p / NP * 0.25;
@@ -67,8 +67,8 @@ function buildHairShell(kind, root) {
     const thf = Math.min(Math.abs(th), Math.abs(th - 2 * Math.PI)), fy = fyOf(t, p, RS[i]), hl = lerpT(HL, thf);
     const sm = ss(hl - 0.006, hl + 0.006, fy);
     let out = RS[i] + (male ? 0.007 : 0.011) * u;
-    if (male) { const fw = Math.exp(-((thf / 0.85) ** 2));   // the pompadour: a tall mass over the front (not the crown), rolling forward at the hairline
-      out += fw * (0.03 * u * ss(0.048, 0.072, fy) * (1 - 0.75 * ss(0.088, 0.118, fy)) + 0.01 * u * Math.exp(-(((fy - 0.058) / 0.009) ** 2))) + 0.008 * u * ss(0.05, 0.095, fy) * (1 - ss(1.3, 2.3, thf));
+    if (male) { const fw = Math.exp(-((thf / 0.9) ** 2));   // the pompadour: swept up and back from a clean hairline into a tall front, no fringe over the brow
+      out += fw * 0.036 * u * ss(0.05, 0.1, fy) * (1 - 0.35 * ss(0.105, 0.125, fy)) + 0.008 * u * ss(0.05, 0.095, fy) * (1 - ss(1.3, 2.3, thf));
     } else { const sd = ss(0.75, 1.1, thf); out += 0.013 * u * sd * ss(0.03, -0.07, fy) + 0.004 * u * (1 - sd) + 0.004 * u * ss(0.07, 0.11, fy); }   // fuller towards the ends; the fringe stands off the brow
     SM[i] = sm; R[i] = (RS[i] - 0.007 * u) + (out - (RS[i] - 0.007 * u)) * sm; }
   blur(R, 2);
@@ -130,7 +130,8 @@ function hairShellLook(m, rgb, male) {
         float line = (1.0 - smoothstep(0.035, 0.035 + w, st)) * (1.0 - smoothstep(0.25, 0.5, w));   // painted strand strokes, gone where they would be finer than a pixel
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.5, line * 0.55 * uLook); }
       #include <metalnessmap_fragment>`)
-      .replace('#include <opaque_fragment>', `{ vec3 nh = normalize(normal); float sb = smoothstep(0.50, 0.56, nh.y) * smoothstep(0.80, 0.74, nh.y) * smoothstep(-0.2, 0.25, nh.z);
+      .replace('#include <opaque_fragment>', `if (!gl_FrontFacing) outgoingLight = max(outgoingLight, diffuseColor.rgb * 0.55);   // the inside of the long hair beside the face: shaded, not black
+      { vec3 nh = normalize(normal); float sb = smoothstep(0.50, 0.56, nh.y) * smoothstep(0.80, 0.74, nh.y) * smoothstep(-0.2, 0.25, nh.z);
       outgoingLight = mix(outgoingLight, outgoingLight + vec3(0.85, 0.85, 0.9) * (0.18 + diffuseColor.rgb * 0.6), sb * 0.4 * uLook); }   // painted shine band
     #include <opaque_fragment>`); };
   m.customProgramCacheKey = () => male ? 'hairshell2m' : 'hairshell2f'; m.needsUpdate = true;

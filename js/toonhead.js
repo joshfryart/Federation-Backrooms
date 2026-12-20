@@ -96,7 +96,7 @@ function buildToonHead(kind, root) {
   const SI = new Uint16Array(nv * 4), SW = new Float32Array(nv * 4); for (let i = 0; i < nv; i++) { SI[i * 4] = iHead; SW[i * 4] = 1; }
   g.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4));
   bg.setAttribute('aHead', new THREE.BufferAttribute(AH, 1));   // the source body: every clone and LOD carries it
-  g.userData.face = new THREE.Vector4(mY, noseY, chinY, noseZ);
+  g.userData.face = new THREE.Vector4(mY, noseY, chinY, noseZ); g.userData.ear = new THREE.Vector4(ears[1].c.x, ears[1].c.y, ears[1].c.z, 0);
   return g;
 }
 const heads = {};
@@ -140,6 +140,10 @@ void toonFace(inout vec3 col, vec3 f, vec3 skin) {
     float bt = mix(0.0042, 0.0028, fem) * (1.0 - 0.55 * smoothstep(0.1, 1.0, bx)) * smoothstep(-1.15, -0.85, bx);
     float brow = tAA(abs(q.y - by) - bt, px) * tAA(abs(bx) - 1.0, px / 0.023);
     col = mix(col, uBrow, brow * fr); }
+  // ears: a darker bowl and a C line open to the front
+  { vec2 e = vec2((f.z - uEar.z) / 0.014, (f.y - uEar.y) / 0.024); float r = length(e), side = smoothstep(uEar.x - 0.012, uEar.x - 0.004, abs(f.x)), pe = max(fwidth(r), 1e-4);
+    col = mix(col, skin * 0.78, tAA(r - 0.55, pe) * side);
+    col = mix(col, skin * 0.45, tAA(abs(r - 0.62) - 0.07, pe) * smoothstep(0.35, -0.1, e.x / max(r, 1e-3)) * side); }
   // nose: a shadow stroke down the right side and a short curve under the tip
   { float nx = q.x - 0.006, side = tAA(abs(nx - 0.004 * (q.y - nY) / 0.02) - 0.0007, px) * smoothstep(nY - 0.002, nY + 0.006, q.y) * smoothstep(nY + 0.024, nY + 0.012, q.y);
     float tip = tAA(abs(length(vec2(q.x * 0.8, q.y - nY - 0.004)) - 0.0075) - 0.0006, px) * step(q.y, nY + 0.0) * step(abs(q.x), 0.0085);
@@ -164,12 +168,12 @@ export function attachToonHead(inner, geo, skin, { female = false, iris = null, 
   if (!geo) return null; let body = null; inner.traverse(o => { if (o.isSkinnedMesh && o.material?.name === 'body') body = o; }); if (!body) return null;
   return ownRandom(() => {
     const m = new THREE.MeshStandardMaterial({ name: 'toonhead', roughness: 0.6, metalness: 0 }); m.color.copy(skin);
-    const u = { uTF: { value: geo.userData.face }, uTP: { value: new THREE.Vector4(female ? 1 : 0, 0, 0, 0) },
+    const u = { uTF: { value: geo.userData.face }, uEar: { value: geo.userData.ear }, uTP: { value: new THREE.Vector4(female ? 1 : 0, 0, 0, 0) },
       uIris: { value: iris ? iris.clone() : new THREE.Color(0.24, 0.13, 0.06) }, uBrow: { value: brow ? brow.clone() : skin.clone().multiplyScalar(0.18) } };
     Object.defineProperty(m, 'visible', { get: () => LOOK.value > 0.5, set() {}, configurable: true });
     m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, u); giPatch(sh); lookPatch(sh, 'skin');
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFace; varying vec3 vTF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTF = aFace;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTF; uniform vec4 uTF, uTP; uniform vec3 uIris, uBrow;\n' + FACE_GLSL)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTF; uniform vec4 uTF, uTP, uEar; uniform vec3 uIris, uBrow;\n' + FACE_GLSL)
         .replace('#include <metalnessmap_fragment>', 'toonFace(diffuseColor.rgb, vTF, diffuse);\n#include <metalnessmap_fragment>'); };
     m.customProgramCacheKey = () => 'toonhead1';
     const sm = new THREE.SkinnedMesh(geo, m); sm.name = 'toonhead'; sm.position.copy(body.position); sm.quaternion.copy(body.quaternion); sm.scale.copy(body.scale);
