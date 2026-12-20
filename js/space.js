@@ -3,8 +3,8 @@
 // aboard. Plain data and logic, no three.js and no DOM, so it runs in node (tools/test.mjs, section 'space') as well
 // as in the game (js/main.js keeps one per run on G.shipCore.space; the pilot's outside view in js/pilotview.js draws it).
 //
-// Units: km and seconds. Directions use the helm's numbers: heading 0..360 turns from +Z toward +X, pitch -90..90
-// tips toward +Y. Speed comes from the ship core (core.flight.kms): full impulse is a quarter of light speed, so a hop
+// Units: km and seconds. Directions use the helm's numbers: heading 0..360 turns from +Z toward -X (starboard is to
+// the right seen from behind, with +Y up), pitch -90..90 tips toward +Y. Speed comes from the ship core (core.flight.kms): full impulse is a quarter of light speed, so a hop
 // between a planet and its moons takes impulse, and a hop between planets takes warp (warp 6 crosses an AU in ~2 s).
 //
 // A scan needs the sensors powered and the contact in range of the sensor mode:
@@ -48,7 +48,7 @@ function rng(seed) { let a = (seed >>> 0) || 1; return () => { a |= 0; a = a + 0
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const len = (v) => Math.hypot(v[0], v[1], v[2]);
-export const dirOf = (heading, pitch) => { const h = heading * Math.PI / 180, p = pitch * Math.PI / 180; return [Math.sin(h) * Math.cos(p), Math.sin(p), Math.cos(h) * Math.cos(p)]; };
+export const dirOf = (heading, pitch) => { const h = heading * Math.PI / 180, p = pitch * Math.PI / 180; return [-Math.sin(h) * Math.cos(p), Math.sin(p), Math.cos(h) * Math.cos(p)]; };
 export function fmtKm(km) {
   if (km >= 0.1 * AU) return `${(km / AU).toFixed(km >= 10 * AU ? 0 : 1)} AU`;
   if (km >= 1e6) return `${(km / 1e6).toFixed(km >= 1e7 ? 0 : 1)} million km`;
@@ -97,7 +97,7 @@ export class Space {
   poi(id) { return this.sector.pois.find(p => p.id === id) || null; }
   dist(p) { p = typeof p === 'string' ? this.poi(p) : p; return p ? len(sub(p.pos, this.pos)) : Infinity; }
   surface(p) { p = typeof p === 'string' ? this.poi(p) : p; return p ? Math.max(0, this.dist(p) - p.r) : Infinity; }
-  bearing(p) { p = typeof p === 'string' ? this.poi(p) : p; const d = sub(p.pos, this.pos), L = len(d) || 1; return { heading: ((Math.atan2(d[0], d[2]) * 180 / Math.PI) + 360) % 360, pitch: Math.asin(clamp(d[1] / L, -1, 1)) * 180 / Math.PI, dist: L }; }
+  bearing(p) { p = typeof p === 'string' ? this.poi(p) : p; const d = sub(p.pos, this.pos), L = len(d) || 1; return { heading: ((Math.atan2(-d[0], d[2]) * 180 / Math.PI) + 360) % 360, pitch: Math.asin(clamp(d[1] / L, -1, 1)) * 180 / Math.PI, dist: L }; }
   // the contacts nearest the ship, nearest first (the panels list these); keep always includes ids that must stay listed
   nearest(n = 8, keep = []) { const s = this.sector.pois.slice().sort((a, b) => this.dist(a) - this.dist(b)), out = s.slice(0, n); for (const id of keep) { const p = this.poi(id); if (p && !out.includes(p)) out.push(p); } return out; }
   known(p) { p = typeof p === 'string' ? this.poi(p) : p; return p && this.scans[p.id] != null; }

@@ -344,7 +344,7 @@ S('space', null, async () => {   // the sector outside (js/space.js): course to 
     PN.setControl(c, 'science', 'contact', d.id); c.setSensors('survey'); PN.setControl(c, 'science', 'scan_contact', true, ctx); run(c, 11); ck(/Hull|log|Alien|beacon/.test(PN.controlValue(c, 'science', 'ro_finds')), `science shows the finds (${PN.controlValue(c, 'science', 'ro_finds')})`);
     PN.setControl(c, 'transporter', 'beam_find', true, ctx); ck(S.hold.length === 1 && /aboard/.test(said.at(-1)), `transporter beams a find (${said.at(-1)})`); PN.setControl(c, 'transporter', 'take_pad', true, ctx); ck(held.length === 1 && !S.hold.length, 'a find off the pad goes into your hands'); }
   // flying out of the system: a new one comes up ahead
-  { const c = fresh(), S = c.space, s0 = S.sector.name, got = []; c.on(ev => ev.what === 'sector' && got.push(ev.name)); S.pos = [SP.EDGE * 0.999, 0, 0]; c.setCourse(90, 0); c.setWarp(7); run(c, 30); ck(got.length === 1 && S.sector.name !== s0 && Math.hypot(...S.pos) < SP.EDGE, `leaving the system enters the next (${got})`); }
+  { const c = fresh(), S = c.space, s0 = S.sector.name, got = []; c.on(ev => ev.what === 'sector' && got.push(ev.name)); S.pos = [SP.EDGE * 0.999, 0, 0]; c.setCourse(270, 0); c.setWarp(7); run(c, 30); ck(got.length === 1 && S.sector.name !== s0 && Math.hypot(...S.pos) < SP.EDGE, `leaving the system enters the next (${got})`); }
   console.log(`space: ${bad.length} problems`); if (bad.length) fail('space: ' + bad.slice(0, 6).join('; '));
 });
 S('panels', null, async () => {   // station panels (js/panels.js): every control does what it says, and the save keeps the ship slot clean
