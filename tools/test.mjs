@@ -373,7 +373,26 @@ S('cel-materials', 'nominal', async (page) => {   // the cel look is in the mate
     return { bad, out };
   });
   console.log(`cel materials: ${JSON.stringify(r.out)}, ${r.bad.length} problems`); if (r.bad.length) fail('cel materials: ' + r.bad.slice(0, 6).join('; '));
+});S('ink-outlines', 'nominal', async (page) => {   // the cel look's ink: crew carry inverted-hull outlines (js/ink.js) that draw on any graphics level and vanish in the classic look
+  const r = await page.evaluate(async () => {
+    await __game.ready; const T = await import('three'), m = await import('/js/humans.js'), I = await import('/js/ink.js'), { LOOK } = await import('/js/look.js'), bad = [], ck = (c, msg) => { if (!c) bad.push(msg); };
+    const h = m.makeHuman({ kind: 'crew_m', seed: 11 }); ck(!!h, 'human built');
+    let ink = 0, srcSk = 0; h?.traverse(o => { if (!o.userData.ink) return; ink++; const twin = o.parent.children.find(q => q !== o && q.isMesh && !q.userData.ink && q.geometry === o.geometry); ck(!!twin, 'ink shares its mesh geometry');
+      if (twin?.isSkinnedMesh) { srcSk++; ck(o.isSkinnedMesh && o.skeleton === twin.skeleton, 'ink rides the same skeleton'); }
+      if (twin?.morphTargetInfluences) ck(o.morphTargetInfluences === twin.morphTargetInfluences, 'ink follows the face morphs'); ck(!o.castShadow, 'ink casts no shadow'); ck(o.material.side === T.BackSide, 'ink is back faces'); });
+    ck(ink >= 2, `ink on body and uniform (${ink})`); ck(srcSk >= 2, 'ink on the skinned meshes');
+    // drawn: a sphere with a hull gets a dark ring at look 1 and none in the classic look
+    const cv = document.createElement('canvas'); cv.width = cv.height = 96; const R = new T.WebGLRenderer({ canvas: cv, preserveDrawingBuffer: true });
+    const sc = new T.Scene(); sc.background = new T.Color(0.8, 0.8, 0.8); const cam = new T.PerspectiveCamera(40, 1, 0.1, 20); cam.position.set(0, 0, 4);
+    const ball = new T.Mesh(new T.SphereGeometry(1, 48, 32), new T.MeshBasicMaterial({ color: 0xd0d0d0 })); ball.material.name = 'ball'; sc.add(ball); I.addInk(sc, (n) => n === 'ball'); I.setInkHeight(96);
+    const dark = () => { R.render(sc, cam); const gl = R.getContext(), px = new Uint8Array(96 * 96 * 4); gl.readPixels(0, 0, 96, 96, gl.RGBA, gl.UNSIGNED_BYTE, px); let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] < 120) n++; return n; };
+    const keep = LOOK.value; LOOK.value = 1; const on = dark(); LOOK.value = 0; const off = dark(); LOOK.value = keep; R.dispose(); I.setInkHeight(innerHeight * devicePixelRatio);
+    ck(on > 60, `ink ring drawn (${on} dark px)`); ck(off === 0, `no ink in the classic look (${off} dark px)`);
+    m.releaseHuman?.(h); return { bad, ink, on, off };
+  });
+  console.log(`ink outlines: ${r.ink} hulls, ring ${r.on} px on / ${r.off} off, ${r.bad.length} problems`); if (r.bad.length) fail('ink outlines: ' + r.bad.slice(0, 6).join('; '));
 });
+
 S('panels', null, async () => {   // station panels (js/panels.js): every control does what it says, and the save keeps the ship slot clean
   const SP = await imp('js/space.js'), PN = await imp('js/panels.js'), { ShipCore, MAX_WARP } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { createSave, cleanShip } = await imp('js/save.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
   const fresh = () => { const ss = new ShipState(SHIPSM.SAINT_JOHN, 5); for (const s of SYSTEMS) ss.repair(s.id); return new ShipCore({ shipState: ss, mission: 'quiet_watch' }); };
