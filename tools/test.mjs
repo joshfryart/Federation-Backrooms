@@ -396,7 +396,27 @@ S('cel-materials', 'nominal', async (page) => {   // the cel look is in the mate
     } finally { Math.random = R0; }
   });
   console.log(`ink outlines: ${r.ink} hulls, ring ${r.on} px on / ${r.off} off, ${r.bad.length} problems`); if (r.bad.length) fail('ink outlines: ' + r.bad.slice(0, 6).join('; '));
-});S('toon-body', 'nominal', async (page) => {   // round 3 crew build (js/toonbody.js): bigger head, broader shoulders, narrower waist, in the bind pose, joints blended
+});S('low-ink', 'nominal', async (page) => {   // the cel look on Low: props and walls get the colour-aware ink too (js/fx.js LowInk), drawn to the canvas with tone mapping
+  const r = await page.evaluate(async () => {
+    const T = await import('three'), F = await import('/js/fx.js'), bad = [], ck = (c, msg) => { if (!c) bad.push(msg); };
+    const R0 = Math.random; let rs = 9; Math.random = () => ((rs = (rs * 16807) % 2147483647) - 1) / 2147483646; try {   // private random stream (see cel-materials)
+    const cv = document.createElement('canvas'); cv.width = cv.height = 96; const R = new T.WebGLRenderer({ canvas: cv, preserveDrawingBuffer: true }); R.setSize(96, 96, false);
+    R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace;
+    const sc = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, 0.1, 20); cam.position.set(0, 0, 4);
+    const wall = new T.Mesh(new T.PlaneGeometry(20, 20), new T.MeshBasicMaterial({ color: 0x8c8c8c })); wall.position.z = -2; sc.add(wall);   // a lit-looking wall, not the clear colour (both draws tone map it)
+    const box = new T.Mesh(new T.BoxGeometry(1.4, 1.4, 1.4), new T.MeshBasicMaterial({ color: 0xc03030 })); box.rotation.set(0.5, 0.7, 0); sc.add(box);   // red box on grey: a colour edge
+    const read = () => { const gl = R.getContext(), px = new Uint8Array(96 * 96 * 4); gl.readPixels(0, 0, 96, 96, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+    const dark = (px) => { let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] < 30 && px[i + 1] < 30 && px[i + 2] < 30) n++; return n; };
+    R.render(sc, cam); const plain = read();
+    const L = new F.LowInk(R); L.render(sc, cam); const inked = read(); L.dispose(); R.dispose();
+    const pd = dark(plain), id = dark(inked); let same = 0; for (let i = 0; i < plain.length; i += 4) if (Math.abs(plain[i] - inked[i]) < 6 && Math.abs(plain[i + 1] - inked[i + 1]) < 6 && Math.abs(plain[i + 2] - inked[i + 2]) < 6) same++;
+    ck(pd === 0, `no ink without the pass (${pd})`); ck(id > 40, `ink round the box (${id} dark px)`); ck(same > 96 * 96 * 0.8, `away from the edges the picture matches the plain draw (${same} px same)`);
+    return { bad, pd, id, same };
+    } finally { Math.random = R0; }
+  });
+  console.log(`low ink: ${r.id} ink px (plain ${r.pd}), ${r.same} px unchanged, ${r.bad.length} problems`); if (r.bad.length) fail('low ink: ' + r.bad.slice(0, 6).join('; '));
+});
+S('toon-body', 'nominal', async (page) => {   // round 3 crew build (js/toonbody.js): bigger head, broader shoulders, narrower waist, in the bind pose, joints blended
   const r = await page.evaluate(async () => {
     await __game.ready; const T = await import('three'), TB = await import('/js/toonbody.js'), m = await import('/js/humans.js'), bad = [], ck = (c, msg) => { if (!c) bad.push(msg); };
     const R0 = Math.random; let rs = 9; Math.random = () => ((rs = (rs * 16807) % 2147483647) - 1) / 2147483646; try {   // private random stream: three's uuids must not shift the page's seeded stream (crowd sim checks later on this page)
