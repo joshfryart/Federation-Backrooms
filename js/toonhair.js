@@ -62,7 +62,7 @@ function buildHairShell(kind, root) {
     const low = male ? 0.98 + 0.42 * back : 1.08 + 0.72 * back;
     const sm = 1 - ss(low - 0.08, low + 0.06, ph); SM[i] = sm;
     let out = Math.max(RH[i], RS[i] + (male ? 0.006 : 0.011) * u);
-    if (male) { out = Math.min(out, RS[i] + 0.014 * u) + 0.06 * u * Math.exp(-((thf / 0.75) ** 2)) * Math.exp(-(((ph - 0.5) / 0.36) ** 2)) * (1 - 0.5 * back);   // tight sides, tall quiff over the front of the crown
+    if (male) { out = Math.min(out, RS[i] + 0.014 * u) + 0.032 * u * Math.exp(-((thf / 0.6) ** 2)) * Math.exp(-(((ph - 0.78) / 0.3) ** 2));   // tight sides, tall quiff over the front of the crown
     } else { out += 0.014 * u * back * ss(1.15, 1.7, ph) + 0.005 * u * (1 - back) * ss(0.6, 1.0, ph); }   // the bob flares out at the jaw; the fringe stands off the brow
     const m0 = Math.max(M[i], sm), m = Math.max(0, Math.min(1, (m0 - 0.3) / 0.4)), s = m * m * (3 - 2 * m);
     SM[i] = s; R[i] = (RS[i] - 0.007 * u) + (out - (RS[i] - 0.007 * u)) * s; }

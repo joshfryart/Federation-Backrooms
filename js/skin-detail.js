@@ -184,7 +184,9 @@ export function skinDetailPatch(sh, face, detail) {
 //   lips    a rosier shade of their own tone, a fuller toon shape (thin upper lip with a cupid's bow, fuller lower lip), outlined in a dark ink
 //           line a couple of pixels wide, and the line between the lips; the lines fade out where the lips are under ~10 px (far bodies, crowds)
 // Needs uLook (js/look.js lookPatch) and the face frame (skinDetailPatch above); call after both.
+export const TOON_DBG = { value: 0 };   // viewer-crew.html ?dbg=1: red = head weight, green = lips, blue = in front
 export function toonFacePatch(sh) {
+  sh.uniforms.uToonDbg = TOON_DBG;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vToonN; varying float vHeadW;')
     .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
     { vec3 hf = (uFaceM * vec4(position, 1.0)).xyz, hr = vec3(0.082, 0.118, 0.1), d = (hf - vec3(0.0, -0.012, -0.068)) / hr;
@@ -193,13 +195,13 @@ export function toonFacePatch(sh) {
       tn = (skinMatrix * vec4(tn, 0.0)).xyz;
       #endif
       vToonN = normalMatrix * tn; vHeadW = 1.0 - smoothstep(0.9, 1.25, length(d)); }`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vToonN; varying float vHeadW;')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vToonN; varying float vHeadW; uniform float uToonDbg;')
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
     if (uLook > 0.001 && vHeadW > 0.0) normal = normalize(mix(normal, normalize(vToonN), vHeadW * 0.6 * uLook));`)
     .replace('#include <metalnessmap_fragment>', `if (uLook > 0.001) {
       vec3 f = vFace; float mY = uFaceA.y, mZ = uFaceA.z, hw = vHeadW * uLook;
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuse, 0.85 * hw);   // flat painted tone
-      float up = step(mY, f.y), bow = up * 0.3 * exp(-pow(f.x / 0.0065, 2.0));
+      float up = step(mY, f.y), bow = up * 0.3 * exp(-(f.x * f.x) / 4.2e-5);
       vec2 lq = vec2(f.x / 0.024, (f.y - mY - 0.0005) / mix(0.0125, 0.0085, up) + bow);
       float ld = length(lq), front = smoothstep(mZ - 0.032, mZ - 0.014, f.z) * hw;
       float pw = max(fwidth(ld), 1e-5), lipIn = (1.0 - smoothstep(1.0 - pw, 1.0 + pw, ld)) * front;
@@ -208,6 +210,7 @@ export function toonFacePatch(sh) {
       float edge = (1.0 - smoothstep(1.2 * pw, 2.4 * pw, abs(ld - 1.0))) * front;
       float py = max(fwidth(f.y), 1e-6), seam = (1.0 - smoothstep(0.7 * py, 1.8 * py, abs(f.y - mY - 0.0005))) * (1.0 - smoothstep(0.8, 0.98, abs(lq.x))) * front;
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.22, 0.12, 0.12), max(edge * 0.8, seam) * far);
+      if (uToonDbg > 0.5) diffuseColor.rgb = vec3(vHeadW, lipIn, smoothstep(mZ - 0.032, mZ - 0.014, f.z));
     }
     #include <metalnessmap_fragment>`);
 }
