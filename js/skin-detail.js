@@ -199,10 +199,10 @@ export function toonFacePatch(sh) {
       vToonN = normalMatrix * tn; vHeadW = 1.0 - smoothstep(0.9, 1.25, length(d)); }`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vToonN; varying float vHeadW; uniform float uToonDbg; uniform float uToonEye;')
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-    if (uLook > 0.001 && vHeadW > 0.0) normal = normalize(mix(normal, normalize(vToonN), vHeadW * 0.6 * uLook));`)
+    if (uLook > 0.001 && vHeadW > 0.0) normal = normalize(mix(normal, normalize(vToonN), vHeadW * 0.9 * uLook));`)
     .replace('#include <metalnessmap_fragment>', `if (uLook > 0.001) {
       vec3 f = vFace; float mY = uFaceA.y, mZ = uFaceA.z, hw = vHeadW * uLook;
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuse, 0.85 * hw);   // flat painted tone
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuse, hw);   // flat painted tone (no skin texture, freckles or blotches in the cel look)
       float up = step(mY, f.y), bow = up * 0.3 * exp(-(f.x * f.x) / 4.2e-5);
       vec2 lq = vec2(f.x / 0.024, (f.y - mY - 0.0005) / mix(0.0105, 0.0078, up) + bow);
       float ld = length(lq), front = smoothstep(mZ - 0.032, mZ - 0.014, f.z) * hw;
@@ -218,10 +218,10 @@ export function toonFacePatch(sh) {
         float lashU = (1.0 - smoothstep(0.09, 0.09 + 2.0 * epw, abs(ed - 1.04))) * smoothstep(0.05, 0.35, e.y);
         float lashL = (1.0 - smoothstep(0.03, 0.03 + 2.0 * epw, abs(ed - 1.04))) * smoothstep(-0.2, -0.6, e.y) * 0.45;
         float bx = (abs(f.x) - 0.033) / (0.022 * ek), byc = 0.0175 * ek + 0.006 - 0.004 * bx * bx;
-        vec2 bq = vec2(bx, (f.y - byc) / (0.0026 * ek * (1.0 - 0.45 * smoothstep(0.2, 1.0, bx)))); float bd = length(bq), bpw = max(fwidth(bd), 1e-5);
+        vec2 bq = vec2(bx, (f.y - byc) / (0.0034 * ek * (1.0 - 0.45 * smoothstep(0.2, 1.0, bx)))); float bd = length(bq), bpw = max(fwidth(bd), 1e-5);
         float brow = 1.0 - smoothstep(1.0 - bpw, 1.0 + bpw, bd);
         float ink = max(max(lashU, lashL), brow) * fe;
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuse * vec3(0.22, 0.12, 0.12), diffuse * vec3(0.3, 0.2, 0.16), brow), ink * mix(far, 1.0, brow)); }
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuse * vec3(0.22, 0.12, 0.12), diffuse * vec3(0.16, 0.11, 0.09), brow), ink * mix(far, 1.0, brow)); }
       if (uToonDbg > 0.5) diffuseColor.rgb = vec3(vHeadW, lipIn, smoothstep(mZ - 0.032, mZ - 0.014, f.z));
     }
     #include <metalnessmap_fragment>`);

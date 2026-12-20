@@ -59,14 +59,18 @@ function buildHairShell(kind, root) {
   for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const i = at(t, p), th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX;
     const thf = Math.min(Math.abs(th), Math.abs(th - 2 * Math.PI)), back = ss(0.9, 1.6, thf);   // 0 at the face, 1 from the ears back
     // how far down the hair comes at this azimuth: the fringe / hairline at the front, the bob or the short sides round the back
-    const low = male ? 0.98 + 0.42 * back : 1.08 + 0.72 * back;
+    const side = ss(0.65, 1.15, thf), low = male ? 0.98 + 0.42 * back : 1.06 + 0.98 * side;   // women: long hair, framing the face from the cheeks back
     const sm = 1 - ss(low - 0.08, low + 0.06, ph); SM[i] = sm;
     let out = Math.max(RH[i], RS[i] + (male ? 0.006 : 0.011) * u);
-    if (male) { out = Math.min(out, RS[i] + 0.014 * u) + 0.032 * u * Math.exp(-((thf / 0.6) ** 2)) * Math.exp(-(((ph - 0.78) / 0.3) ** 2));   // tight sides, tall quiff over the front of the crown
+    if (male) { const front = Math.exp(-((thf / 0.95) ** 2));   // tight sides; a broad pompadour: a raised plateau from the crown to the hairline, rolling forward over the brow
+      out = Math.min(out, RS[i] + 0.012 * u) + front * (0.042 * u * ss(0.1, 0.55, ph) * (1 - ss(0.92, 1.08, ph)) + 0.016 * u * Math.exp(-(((ph - 0.86) / 0.12) ** 2)));
     } else { out += 0.014 * u * back * ss(1.15, 1.7, ph) + 0.005 * u * (1 - back) * ss(0.6, 1.0, ph); }   // the bob flares out at the jaw; the fringe stands off the brow
     const m0 = Math.max(M[i], sm), m = Math.max(0, Math.min(1, (m0 - 0.3) / 0.4)), s = m * m * (3 - 2 * m);
     SM[i] = s; R[i] = (RS[i] - 0.007 * u) + (out - (RS[i] - 0.007 * u)) * s; }
   blur(R, 2);
+  if (!male) for (let t = 0; t < NT; t++) for (let p = 2; p <= NP; p++) {   // long hair hangs straight down from the widest point (no hugging the neck)
+    const i = at(t, p), j = at(t, p - 1), ph = p / NP * PHI_MAX, pj = (p - 1) / NP * PHI_MAX; if (ph < 1.35 || SM[i] < 0.02) continue;
+    const hang = R[j] * Math.sin(pj) / Math.max(0.2, Math.sin(ph)); R[i] = Math.max(R[i], R[i] + (Math.min(hang, R[j] * 1.25) - R[i]) * SM[i]); }
   // mesh: pole + NP rings of NT, positions in the hair mesh's own (quantised, skinned) space through the head bone's bind skin
   const bi = hair.skeleton.bones.findIndex(b => b.name === 'Head'); if (bi < 0) return null;
   const Mw = new THREE.Matrix4().multiplyMatrices(hair.matrixWorld, hair.bindMatrixInverse).multiply(hair.skeleton.bones[bi].matrixWorld).multiply(hair.skeleton.boneInverses[bi]).multiply(hair.bindMatrix), Mi = Mw.clone().invert();
