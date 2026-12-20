@@ -6,7 +6,7 @@
 //   shoulders: vertices on the clavicles (and the top of the upper arms, half) move out sideways, TOON.shoulder of their distance from the spine
 //   waist:     vertices on spine_01 (and the pelvis, half) pull in toward the spine axis by TOON.waist in x and z
 import * as THREE from 'three';
-export const TOON = { head: 1.09, shoulder: 0.17, waist: 0.075, eye: 0.32, bulk: { upperarm: 1.24, lowerarm: 1.14, neck_01: 1.18, spine_03: 1.1, spine_02: 1.07, thigh: 1.08, calf: 1.05 } };
+export const TOON = { head: 1.09, shoulder: 0.22, waist: 0.12, eye: 0.32, muscle: 1, bulk: { upperarm: 1.28, lowerarm: 1.14, neck_01: 1.18, spine_03: 1.1, spine_02: 1.07, thigh: 1.08, calf: 1.05 } };
 //   bulk:      the muscular action-hero build (Joshua, Dec 20: "overly muscular", everyone): vertices on these bones push out from the bone's own
 //              line (bone -> its child) by the factor, blended by skin weight, before the shoulder / waist moves: thick arms, neck, chest and thighs
 //   eyes:      design target (Dec 20), big painted eyes: everything on the head within ~3 eye radii of each eyeball (lids, lashes, brows, the ball)
@@ -65,6 +65,7 @@ export function toonBody(root, t = TOON) {
     }
     pos.needsUpdate = true; for (const m of morphs) m.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere();
   });
+  if (t.muscle) moved += muscles(root, t.muscle);
   if (t.eye) moved += bigEyes(root, t.eye);
   return moved;
 }
@@ -99,6 +100,39 @@ function bigEyes(root, k) {
         for (const m of morphs) { if (rel) m.setXYZ(i, m.getX(i) * s, m.getY(i) * s, m.getZ(i) * s); else m.setXYZ(i, m.getX(i) + v.x - x0, m.getY(i) + v.y - y0, m.getZ(i) + v.z - z0); }
         moved++; any = true; break;
       }
+    }
+    if (any) { pos.needsUpdate = true; for (const m of morphs) m.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere(); }
+  }
+  return moved;
+}
+
+// muscle shapes (TOON.muscle): pecs pushed forward on the chest and deltoid caps round the shoulder joints, in world space on the bind pose,
+// every skinned mesh alike (skin and uniform move together), sized by the body's own torso length
+function muscles(root, k) {
+  let body = null; root.traverse(o => { if (o.isSkinnedMesh && o.material?.name === 'body') body = o; }); if (!body) return 0;
+  root.updateMatrixWorld(true); const all = []; root.traverse(o => { if (o.isSkinnedMesh) { o.skeleton.update(); all.push(o); } });
+  const bw = (n) => { const b = body.skeleton.bones.find(x => x.name === n); return b ? b.getWorldPosition(new THREE.Vector3()) : null; };
+  const neck = bw('neck_01'), pel = bw('pelvis'), sp3 = bw('spine_03'), ua = [bw('upperarm_l'), bw('upperarm_r')]; if (!neck || !pel || !sp3 || !ua[0] || !ua[1]) return 0;
+  const S = (neck.y - pel.y) / 0.55, cy = (ua[0].y + ua[1].y) / 2 - 0.085 * S, mx = (ua[0].x + ua[1].x) / 2, half = Math.abs(ua[0].x - ua[1].x) / 2;
+  const v = new THREE.Vector3(), done = new Set(); let moved = 0;
+  for (const o of all) {
+    if (done.has(o.geometry)) continue; done.add(o.geometry);
+    const bones = o.skeleton.bones, isT = bones.map(b => /^(spine_0[23]|clavicle_[lr])$/.test(b.name)), isS = bones.map(b => /^(upperarm_[lr]|clavicle_[lr])$/.test(b.name));
+    const iS = bones.findIndex(b => b.name === 'spine_03'); if (iS < 0) continue;
+    const M = new THREE.Matrix4().multiplyMatrices(o.matrixWorld, o.bindMatrixInverse).multiply(bones[iS].matrixWorld).multiply(o.skeleton.boneInverses[iS]).multiply(o.bindMatrix), Mi = M.clone().invert();
+    floatPositions(o.geometry);
+    const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, morphs = g.morphAttributes.position || [], rel = g.morphTargetsRelative; let any = false;
+    for (let i = 0; i < pos.count; i++) {
+      let wt = 0, ws = 0; for (let j = 0; j < 4; j++) { const b = si.getComponent(i, j), w = sw.getComponent(i, j); if (isT[b]) wt += w; if (isS[b]) ws += w; } if (wt < 0.15 && ws < 0.15) continue;
+      o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); const x0 = pos.getX(i), y0 = pos.getY(i), z0 = pos.getZ(i);
+      let dz = 0, dx = 0, dy = 0;
+      if (v.z > sp3.z) { const ax = Math.abs(v.x - mx), gp = Math.exp(-(((ax - 0.085 * S) / (0.07 * S)) ** 2) - (((v.y - cy) / (0.065 * S)) ** 2)); dz += 0.026 * S * gp * Math.min(1, wt * 1.4) * k; }   // pecs
+      for (const a of ua) { const ex = v.x - a.x, ey = v.y - a.y, ez = v.z - a.z, d = Math.hypot(ex, ey, ez) || 1, gd = Math.exp(-(((d - 0.045 * S) / (0.04 * S)) ** 2)) * (Math.sign(ex) === Math.sign(a.x - mx) || ey > 0 ? 1 : 0.3);   // deltoid cap
+        const e = 0.02 * S * gd * Math.min(1, ws * 1.4) * k; dx += ex / d * e; dy += ey / d * e * 0.6; dz += ez / d * e; }
+      if (!dx && !dy && !dz) continue;
+      v.x += dx; v.y += dy; v.z += dz; v.applyMatrix4(Mi); pos.setXYZ(i, v.x, v.y, v.z);
+      if (!rel) for (const m of morphs) m.setXYZ(i, m.getX(i) + v.x - x0, m.getY(i) + v.y - y0, m.getZ(i) + v.z - z0);
+      moved++; any = true;
     }
     if (any) { pos.needsUpdate = true; for (const m of morphs) m.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere(); }
   }

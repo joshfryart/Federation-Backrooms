@@ -206,10 +206,10 @@ export function toonFacePatch(sh) {
       float ld = length(lq), front = smoothstep(mZ - 0.032, mZ - 0.014, f.z) * hw;
       float pw = max(fwidth(ld), 1e-5), lipIn = (1.0 - smoothstep(1.0 - pw, 1.0 + pw, ld)) * front;
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.92, 0.6, 0.6), lipIn * 0.9);
-      float far = 1.0 - smoothstep(0.06, 0.16, pw);   // a lip under ~10 px across: no lines
-      float edge = (1.0 - smoothstep(1.2 * pw, 2.4 * pw, abs(ld - 1.0))) * front;
-      float py = max(fwidth(f.y), 1e-6), seam = (1.0 - smoothstep(0.7 * py, 1.8 * py, abs(f.y - mY - 0.0005))) * (1.0 - smoothstep(0.8, 0.98, abs(lq.x))) * front;
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.22, 0.12, 0.12), max(edge * 0.8, seam) * far);
+      float far = 1.0 - smoothstep(0.18, 0.4, pw);   // a lip under ~10 px across: no lines
+      float edge = (1.0 - smoothstep(1.6 * pw, 3.0 * pw, abs(ld - 1.0))) * front;
+      float py = max(fwidth(f.y), 1e-6), seam = (1.0 - smoothstep(1.2 * py, 2.4 * py, abs(f.y - mY - 0.0005))) * (1.0 - smoothstep(0.8, 0.98, abs(lq.x))) * front;
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.22, 0.12, 0.12), max(edge, seam) * far);
       if (uToonDbg > 0.5) diffuseColor.rgb = vec3(vHeadW, lipIn, smoothstep(mZ - 0.032, mZ - 0.014, f.z));
     }
     #include <metalnessmap_fragment>`);
