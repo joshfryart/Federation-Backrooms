@@ -9,7 +9,7 @@ export function lookPatch(sh, part) {
   const extra = part === 'skin'
     ? `{ float lo = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722)); outgoingLight *= mix(vec3(1.0), vec3(1.14, 0.9, 0.84), (1.0 - smoothstep(0.04, 0.32, lo)) * 0.65 * uLook); }   // warm skin shadows\n`
     : part === 'hair'
-      ? `{ float b = smoothstep(0.42, 0.52, nl.y) * smoothstep(0.74, 0.62, nl.y); outgoingLight += diffuseColor.rgb * b * 0.22 * uLook; }   // a soft shine band across the crown\n`
+      ? `{ float b = smoothstep(0.46, 0.5, nl.y) * smoothstep(0.7, 0.66, nl.y); outgoingLight += (diffuseColor.rgb * 0.6 + 0.12) * b * 0.5 * uLook; }   // a crisp painted shine band across the crown (design target)\n`
       : '';
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLook;')
     .replace('#include <opaque_fragment>', `if (uLook > 0.001) { vec3 nl = normalize(normal), vv = normalize(vViewPosition);
