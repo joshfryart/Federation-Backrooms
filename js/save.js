@@ -46,6 +46,18 @@ export function better(mode, a, b) {
 const sortBoard = (mode, list) => list.slice().sort((a, b) => better(mode, a, b)).slice(0, BOARD_SIZE);
 
 // the ship slot: only finite numbers 0..1 and booleans survive (reactor setting, coolant valve, breakers)
+// the sector slot (js/space.js toJSON): seed, position, scan levels, finds taken and the pad's finds; Space.load checks ids again
+const sstr = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+function cleanSpace(o) {
+  const out = { seed: num(o.seed, 1, 0, 2 ** 32 - 1) >>> 0, scans: {}, taken: {}, hold: [], log: [] };
+  if (Array.isArray(o.pos) && o.pos.length === 3 && o.pos.every(x => Number.isFinite(+x))) out.pos = o.pos.map(x => +x);
+  if (typeof o.focus === 'string' && /^[a-z]{1,12}\d{1,3}$/.test(o.focus)) out.focus = o.focus;
+  if (isObj(o.scans)) for (const [k, v] of Object.entries(o.scans).slice(0, 64)) if (/^[a-z]{1,12}\d{1,3}$/.test(k) && [0, 1, 2].includes(v)) out.scans[k] = v;
+  if (isObj(o.taken)) for (const k of Object.keys(o.taken).slice(0, 128)) if (k.length < 80) out.taken[k] = true;
+  if (Array.isArray(o.hold)) out.hold = o.hold.filter(isObj).slice(0, 24).map(h => ({ name: sstr(h.name, 60), from: sstr(h.from, 60) })).filter(h => h.name);
+  if (Array.isArray(o.log)) out.log = o.log.filter(x => typeof x === 'string').slice(-40).map(x => x.slice(0, 120));
+  return out;
+}
 export function cleanShip(sh) {
   if (!isObj(sh) || !isObj(sh.core)) return null;
   const c = sh.core, out = { core: { reactor: {}, breakers: {} } };
@@ -54,6 +66,7 @@ export function cleanShip(sh) {
   if (isObj(c.fields)) { const f = out.core.fields = {}; if (Number.isFinite(+c.fields.sif)) f.sif = num(c.fields.sif, 0.7, 0, 1); if (Number.isFinite(+c.fields.gravity)) f.gravity = num(c.fields.gravity, 1, 0.3, 1); if (c.fields.dampers != null) f.dampers = !!c.fields.dampers; }
   if (typeof c.scrubbers === 'string' && /^[a-z]{1,12}$/.test(c.scrubbers)) out.core.scrubbers = c.scrubbers;
   if (Array.isArray(c.priority)) out.core.priority = c.priority.filter(k => typeof k === 'string' && /^[a-z]{1,16}$/.test(k)).slice(0, 16);
+  if (isObj(sh.space)) out.space = cleanSpace(sh.space);
   return out;
 }
 function clean(d) {   // coerce whatever was parsed into a well-formed blob
