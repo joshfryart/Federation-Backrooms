@@ -1,0 +1,50 @@
+// Ink outlines for the cel + TV set look (CFG.look): an inverted hull drawn behind a mesh. A copy of the mesh with the same geometry, skeleton
+// and morph weights is drawn back faces only in ink, each vertex pushed out along its normal by INK_PX pixels (worked out from the projection and the
+// drawing buffer height, so the line keeps one width on screen at any distance and resolution). Done in the vertex shader, so it works on every graphics level (the post chain's ink only runs
+// on High). The line thins out from INK_FADE[0] m and is gone by INK_FADE[1] m; js/perfcull.js stops drawing it past FACE_FAR (material name
+// 'ink' is one of its face parts). The classic look (LOOK = 0) drops the hull in the vertex shader: no recompile, nothing else to toggle.
+import * as THREE from 'three';
+import { LOOK } from './look.js';
+export const INK_COLOR = 0x0a0610, INK_PX = 1.6, INK_FADE = [8, 13];
+const INK_W = { value: INK_PX }, INK_H = { value: 1080 };   // line width in px, and the drawing buffer's height in px (setInkHeight, js/main.js resize)
+// call when the canvas (or a render target the crew are drawn into) changes height, so the line stays INK_PX wide
+export function setInkHeight(h) { INK_H.value = Math.max(1, h || 1080); }
+const mats = new Map();
+export function inkMaterial(color = INK_COLOR) {
+  let m = mats.get(color); if (m) return m;
+  m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, name: 'ink' });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uInkW = INK_W; sh.uniforms.uInkH = INK_H; sh.uniforms.uLook = LOOK;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uInkW; uniform float uInkH; uniform float uLook;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+      #ifdef USE_SKINNING
+        vec3 inkN = normalize( transformedNormal );
+      #else
+        vec3 inkN = normalize( normalMatrix * normal );
+      #endif
+      float inkD = -mvPosition.z;
+      mvPosition.xyz += inkN * uInkW * 2.0 / ( projectionMatrix[ 1 ][ 1 ] * uInkH ) * inkD * smoothstep( ${INK_FADE[1].toFixed(1)}, ${INK_FADE[0].toFixed(1)}, inkD );
+      gl_Position = projectionMatrix * mvPosition;
+      if ( uLook < 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );   // classic look: no outline`);
+  };
+  m.customProgramCacheKey = () => 'ink-hull';
+  mats.set(color, m); return m;
+}
+// three draws Math.random for every object's and material's uuid; the hulls are made on a private stream so a seeded run's
+// page stream (crowd sim, test seeds) is exactly what it was without them
+function ownRandom(fn) { const R = Math.random; let s = 0x1c0ffee; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; try { return fn(); } finally { Math.random = R; } }
+// add an ink hull behind each mesh of root that pick(name) accepts (skinned or not); returns the hulls
+export function addInk(root, pick, color = INK_COLOR) { return ownRandom(() => addInk0(root, pick, color)); }
+function addInk0(root, pick, color) {
+  const list = []; root.traverse(o => { if (o.isMesh && !o.userData.ink && pick(o.material?.name || o.name || '', o)) list.push(o); });
+  const out = [];
+  for (const o of list) {
+    const ink = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, inkMaterial(color)) : new THREE.Mesh(o.geometry, inkMaterial(color));
+    if (o.isSkinnedMesh) { ink.bindMode = o.bindMode; ink.bind(o.skeleton, o.bindMatrix); }
+    if (o.morphTargetInfluences) { ink.morphTargetInfluences = o.morphTargetInfluences; ink.morphTargetDictionary = o.morphTargetDictionary; }
+    ink.name = 'ink'; ink.userData.ink = true; ink.userData.noAO = true; ink.castShadow = false; ink.receiveShadow = false; ink.frustumCulled = o.frustumCulled;
+    ink.position.copy(o.position); ink.quaternion.copy(o.quaternion); ink.scale.copy(o.scale); ink.renderOrder = o.renderOrder;
+    o.parent.add(ink); out.push(ink);
+  }
+  return out;
+}

@@ -130,12 +130,14 @@ const FINAL_FRAG = `precision highp float;
   float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
   ${COMP_GLSL}
   vec3 src(vec2 uv){ return comp(clamp(texture2D(tDiffuse, uv).rgb, 0.0, 1000.0)); }
-  // ---- the cel + retro TV set look (look = 1; 0 = the classic look). Ink: a thin Sobel edge on log luminance (one texel, no depth buffer needed).
-  float ll(vec2 uv){ return log2(dot(src(uv), vec3(0.299,0.587,0.114)) + 0.06); }
+  // ---- the cel + retro TV set look (look = 1; 0 = the classic look). Ink: a thin Sobel edge on log luminance and colour (one texel, no depth buffer
+  // needed). The crew also carry their own ink hulls (js/ink.js), which work on every graphics level.
+  // edge signal: log luminance plus two colour axes (red-green, blue-yellow), so two props of one brightness but different colours still get a line
+  vec3 ll(vec2 uv){ vec3 c = src(uv); float l = dot(c, vec3(0.299,0.587,0.114)); vec3 n = c / (l + 0.06); return vec3(log2(l + 0.06), (n.r - n.g) * 0.9, (n.b - 0.5 * (n.r + n.g)) * 0.9); }
   float ink(vec2 uv){
-    vec2 t = texel; float a = ll(uv + vec2(-t.x, t.y)), b = ll(uv + vec2(0.0, t.y)), c = ll(uv + t), d = ll(uv - vec2(t.x, 0.0)), e = ll(uv + vec2(t.x, 0.0)), f = ll(uv - t), g = ll(uv - vec2(0.0, t.y)), h = ll(uv + vec2(t.x, -t.y));
-    float gx = (c + 2.0 * e + h) - (a + 2.0 * d + f), gy = (a + 2.0 * b + c) - (f + 2.0 * g + h);
-    return smoothstep(2.0, 4.0, length(vec2(gx, gy)));
+    vec2 t = texel; vec3 a = ll(uv + vec2(-t.x, t.y)), b = ll(uv + vec2(0.0, t.y)), c = ll(uv + t), d = ll(uv - vec2(t.x, 0.0)), e = ll(uv + vec2(t.x, 0.0)), f = ll(uv - t), g = ll(uv - vec2(0.0, t.y)), h = ll(uv + vec2(t.x, -t.y));
+    vec3 gx = (c + 2.0 * e + h) - (a + 2.0 * d + f), gy = (a + 2.0 * b + c) - (f + 2.0 * g + h);
+    return max(smoothstep(2.0, 4.0, length(vec2(gx.x, gy.x))), smoothstep(1.4, 2.6, length(vec4(gx.yz, gy.yz))));
   }
   // six soft shading bands on display luminance, hue kept, at 30 %: the materials band the lighting themselves now (js/gi.js CEL_FRAG, every
   // graphics level), this only firms the steps up where the post chain runs
