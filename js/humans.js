@@ -10,7 +10,8 @@ import { requestLods } from './meshlod.js';
 import { rigEyes, idleFace } from './faceanim.js';   // facial animation (eye bones, blink variety, talk visemes): js/faceanim.js
 import { giPatch } from './gi.js';
 import { lookPatch } from './look.js';
-import { addInk } from './ink.js';   // cel + TV set ink outlines (inverted hull, every graphics level): js/ink.js   // cel + TV set crew finish (rim, warm skin shadows, hair shine): js/look.js   // baked deck GI on the custom crew programs too (same programs: code added, no new cache key)
+import { addInk } from './ink.js';
+import { toonBody } from './toonbody.js';   // round 3 crew proportions (larger head, broader shoulders, narrower waist): js/toonbody.js   // cel + TV set ink outlines (inverted hull, every graphics level): js/ink.js   // cel + TV set crew finish (rim, warm skin shadows, hair shine): js/look.js   // baked deck GI on the custom crew programs too (same programs: code added, no new cache key)
 import { addFaceShapes, faceShapeFor, applyFaceShape } from './faceshape.js';   // per-person face shape morphs (stream C1)
 import { skinFaceOf, skinDetailFor, skinDetailPatch } from './skin-detail.js';   // stream C2: face-space skin detail in the skin program (pores, blush, lips, stubble, freckles, ...)
 import { EYE_VERT_PARS, EYE_VERT_ROT, EYE_VERT_N, EYE_FRAG_PARS, EYE_ILLUM, EYE_SURFACE, EYE_DIRECT, EYE_END, eyeGlsl, eyeUniforms, eyeLook, eyeRig, EYE_LIDS } from './eyes.js';   // C3 eyes
@@ -27,7 +28,8 @@ export const humansReady = () => has('human_anims') && has('crew_m');
 const meta = {};   // per model: native height, hip height, scaled clips
 function info(kind) {
   if (meta[kind]) return meta[kind];
-  const src = get(kind); const box = new THREE.Box3().setFromObject(src.scene);
+  const src = get(kind); if (kind !== 'suit') toonBody(src.scene);   // first, on the bind pose: the box, colours, zones, face shapes, hair and LODs below all see the new build
+  const box = new THREE.Box3().setFromObject(src.scene);
   const pelvis = src.scene.getObjectByName('pelvis'); const k = pelvis.position.length() / UAL_HIP;
   const clips = {};
   for (const c of get('human_anims').animations) {
@@ -534,7 +536,7 @@ export function makeHuman(opts = {}) {
     if (name === 'body' && kind !== 'suit') { m.color.copy(skin); m.roughness = 0.58; m.emissive = skin.clone().multiply(new THREE.Color(0.9, 0.35, 0.25)); m.emissiveIntensity = opts.slime ? 0.07 : 0.035;   // a little warmth in the shade (the wrap-light SSS in skinShader does the rest)
       if (!opts.slime && !opts.material) mats.skinU = skinShader(m, { wound: Math.min(1, (opts.bloody || 0) * 0.9), seed: rnd() * 40, pale: opts.pale || 0, kind });
       if (opts.slime) { m.color.set(0x4f9a52); m.roughness = 0.18; m.emissive = new THREE.Color(0x0c5a1c); m.emissiveIntensity = 0.7; } }
-    else if (name === 'hair') { m.color.setRGB(hair[0], hair[1], hair[2]); m.alphaTest = 0.35; m.alphaToCoverage = true; m.transparent = false; m.side = THREE.DoubleSide; m.roughness = 0.7;   // alpha to coverage: soft card edges under MSAA (High's post buffer / the canvas), a plain alpha test without it
+    else if (name === 'hair') { m.color.setRGB(hair[0], hair[1], hair[2]); m.alphaTest = 0.27; m.alphaToCoverage = true; m.transparent = false; m.side = THREE.DoubleSide; m.roughness = 0.7;   // alpha to coverage: soft card edges under MSAA (High's post buffer / the canvas), a plain alpha test without it
       const hh = seed !== undefined ? Math.imul((seed >>> 0) ^ 0x5bd1e995, 0x27d4eb2d) : Math.imul(Math.round(hair[0] * 997 + hair[1] * 89 + height * 1e4) ^ 0x5bd1e995, 0x27d4eb2d);   // own hash: no draw from rnd (it would reshuffle every later pick)
       hairShader(m, crownOf(kind), hairUniforms(kind, hairStyleFor(kind, opts.hairStyle ?? pickHairStyle(hh >>> 8), ((hh >>> 4) & 1023) / 1024), skin)); }   // skin: the hairline blends into it (js/hairwear.js r3)
     else if (name === 'brows') { m.color.setRGB(hair[0] * 0.6, hair[1] * 0.6, hair[2] * 0.6); m.alphaTest = 0.02; m.transparent = true; m.depthWrite = false; m.roughness = 0.8; o.castShadow = false; }
