@@ -58,20 +58,20 @@ function buildToonHead(kind, root) {
   // the toon head: a smooth union of a cranium (fitted to the real one), a jaw, a neck plug down into the real neck (it bridges the cut) and
   // two ears, as a signed distance; each ray from C finds its surface. Over the crown and the back the real (smoothed) skull is kept, so the
   // hair shell (js/toonhair.js, built on the real scalp) still sits on top.
-  const female = !/crew_m|crew_heavy/.test(kind);
+  const female = !/crew_m|crew_heavy/.test(kind), ss = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
   let xMax = 0.07, yTop = 0.1, zBack = -0.17, zFront = 0.02;
   for (let t = 0; t < NT; t++) for (let p = 0; p <= NP; p++) { const f = C.clone().addScaledVector(dir(t, p), R[at(t, p)]);
     if (f.y > -0.03) { xMax = Math.max(xMax, Math.abs(f.x)); zBack = Math.min(zBack, f.z); } yTop = Math.max(yTop, f.y); if (Math.abs(f.x) < 0.01 && f.y > 0.015 && f.y < 0.04) zFront = Math.max(zFront, f.z); }
   const cy = -0.012, cz = (zBack + zFront) / 2, cran = { c: new THREE.Vector3(0, cy, cz), r: new THREE.Vector3(xMax * 0.97, yTop - cy, (zFront - zBack) / 2) };
-  const jaw = female ? { c: new THREE.Vector3(0, -0.047, -0.032), r: new THREE.Vector3(0.046, 0.05, 0.046) } : { c: new THREE.Vector3(0, -0.05, -0.034), r: new THREE.Vector3(0.053, 0.053, 0.048) };
+  const jaw = female ? { c: new THREE.Vector3(0, -0.047, -0.032), r: new THREE.Vector3(0.042, 0.05, 0.046) } : { c: new THREE.Vector3(0, -0.05, -0.034), r: new THREE.Vector3(0.05, 0.053, 0.048) };
   const chin = female ? { c: new THREE.Vector3(0, -0.094, -0.004), r: new THREE.Vector3(0.015, 0.011, 0.014) } : { c: new THREE.Vector3(0, -0.097, -0.006), r: new THREE.Vector3(0.022, 0.012, 0.016) };
   const neck = { c: new THREE.Vector3(0, -0.15, -0.078), r: new THREE.Vector3(0.036, 0.07, 0.038) };
   const ell = (q, e) => { const x = (q.x - e.c.x) / e.r.x, y = (q.y - e.c.y) / e.r.y, z = (q.z - e.c.z) / e.r.z; return (Math.hypot(x, y, z) - 1) * Math.min(e.r.x, e.r.y, e.r.z); };
   const smin = (a, b, kk) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / kk)); return b + (a - b) * h - kk * h * (1 - h); };
-  const ears = [-1, 1].map(sx => ({ c: new THREE.Vector3(sx * (cran.r.x - 0.006), -0.022, -0.072), r: new THREE.Vector3(0.011, 0.028, 0.017) }));
-  const sdf = (q) => { let d = smin(ell(q, cran), ell(q, jaw), 0.028); d = smin(d, ell(q, chin), 0.014); d = smin(d, ell(q, neck), 0.016); for (const e of ears) d = smin(d, ell(q, e), 0.006); return d; };
+  const ears = [-1, 1].map(sx => ({ c: new THREE.Vector3(sx * (cran.r.x * 0.9 - 0.004), -0.014, -0.088), r: new THREE.Vector3(0.008, 0.024, 0.014) }));
+  const taper = (q) => new THREE.Vector3(q.x / (1 - (female ? 0.24 : 0.18) * ss(0.005, -0.06, q.y)), q.y, q.z);   // the skull narrows below the eye line into the cheeks
+  const sdf = (q) => { let d = smin(ell(taper(q), cran), ell(q, jaw), 0.028); d = smin(d, ell(q, chin), 0.014); d = smin(d, ell(q, neck), 0.016); for (const e of ears) d = smin(d, ell(q, e), 0.006); return d; };
   const rayR = (d) => { let lo = 0.004, hi = 0.3; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (sdf(C.clone().addScaledVector(d, m)) < 0) lo = m; else hi = m; } return (lo + hi) / 2; };
-  const ss = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
   for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const d = dir(t, p), th = t / NT * 2 * Math.PI, thf = Math.min(th, 2 * Math.PI - th), back = ss(0.9, 1.7, thf);
     const keep = ss(0.42, 0.62, d.y) * (1 - back) + ss(-0.15, 0.15, d.y) * back;   // crown and back of the skull: the real one
     const j = at(t, p), rp = rayR(d); R[j] = rp + (Math.min(rp + 0.004, R[j]) - rp) * keep; }
