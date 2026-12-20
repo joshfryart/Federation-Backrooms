@@ -429,7 +429,7 @@ S('toon-body', 'nominal', async (page) => {   // round 3 crew build (js/toonbody
     g.setAttribute('skinIndex', new T.Uint16BufferAttribute(W.flatMap(w => [w[0], w[2] ?? 0, 0, 0]), 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(W.flatMap(w => [w[1], w[3] ?? 0, 0, 0]), 4));
     g.morphAttributes.position = [new T.Float32BufferAttribute(P.flatMap((p, i) => i === 3 ? [0, 0.01, 0] : [0, 0, 0]), 3)]; g.morphTargetsRelative = true;
     const mesh = new T.SkinnedMesh(g, new T.MeshBasicMaterial()); mesh.add(pel); mesh.updateMatrixWorld(true); mesh.bind(new T.Skeleton(bones));
-    const before = P.map(p => p.slice()); const n = TB.toonBody(mesh); const at = (i) => [g.attributes.position.getX(i), g.attributes.position.getY(i), g.attributes.position.getZ(i)];
+    const before = P.map(p => p.slice()); const n = TB.toonBody(mesh, { ...TB.TOON, bulk: null, muscle: 0 }); const at = (i) => [g.attributes.position.getX(i), g.attributes.position.getY(i), g.attributes.position.getZ(i)];
     const hy = (i) => at(i)[1] - 1.7, by = (i) => before[i][1] - 1.7;   // above the Head bone (bind y 1.7)
     ck(n === 6, `moved the shaped vertices (${n})`);
     ck(Math.abs(hy(2) / by(2) - TB.TOON.head) < 1e-4 && Math.abs(hy(3) / by(3) - TB.TOON.head) < 1e-4, 'head scales about the neck');
