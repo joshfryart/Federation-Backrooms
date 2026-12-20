@@ -9,6 +9,7 @@
 // Every input goes through the helm (core.setCourse / setImpulse / setWarp), so the bridge panels, the autopilot
 // (a hand on the helm cancels it) and the crew all see the same orders.
 import * as THREE from 'three';
+import { INK_COLOR } from './ink.js';
 import { dirOf, fmtKm, KIND_COLOR } from './space.js';
 import { MAX_WARP } from './shipcore.js';
 
@@ -22,7 +23,7 @@ function buildShip() {
   const g = new THREE.Group(), ramp = toonRamp();
   const hull = new THREE.MeshToonMaterial({ color: 0xc9ced6, gradientMap: ramp }), dark = new THREE.MeshToonMaterial({ color: 0x6d7480, gradientMap: ramp });
   const glowB = new THREE.MeshBasicMaterial({ color: 0x66c8ff }), glowR = new THREE.MeshBasicMaterial({ color: 0xff5a3c }), glowA = new THREE.MeshBasicMaterial({ color: 0xffb060 });
-  const ink = new THREE.MeshBasicMaterial({ color: 0x14121c, side: THREE.BackSide });
+  const ink = new THREE.MeshBasicMaterial({ color: INK_COLOR, side: THREE.BackSide });   // the same ink as the crew outlines (js/ink.js)
   const part = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, outline = true) => {
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m);
     if (outline) { const o = new THREE.Mesh(geo, ink); o.position.copy(m.position); o.rotation.copy(m.rotation); o.scale.setScalar(1.045); g.add(o); }
