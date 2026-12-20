@@ -4,6 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { LOOK } from './look.js';   // the art style uniform shared with the crew programs (js/humans.js lookPatch)
 import 'three/addons/postprocessing/ShaderPass.js';   // not used here: preloaded so js/talk.js's dynamic import of it (the talk depth-of-field pass) resolves from the module cache at boot, as before
 
 // ---------------------------------------------------------------
@@ -267,7 +268,7 @@ export class Post {
   allowAO(ok) { this.aoAllowed = !!ok; this.ao.enabled = this.aoWanted && this.aoAllowed; }
   setCalm(v) { this.final.uniforms.calm.value = v ? 1 : 0; }   // accessibility: no grain / scanline / wobble, weaker aberration, static dither
   // the art style (pause menu, CFG.look): 'celtv' = cel shading with thin ink + the retro TV set wash (default), 'classic' = the earlier PBR look
-  setLook(v) { const on = v !== 'classic'; this.final.uniforms.look.value = on ? 1 : 0; this.bloom.strength = on ? 0.42 : 0.3; }
+  setLook(v) { const on = v !== 'classic'; this.final.uniforms.look.value = on ? 1 : 0; LOOK.value = on ? 1 : 0; this.bloom.strength = on ? 0.42 : 0.3; }
   setSize(w, h) { this.composer.setSize(w, h); this.final.uniforms.res.value.set(w, h); }
   // ---- colour grade. setGrade(grade | partial layer, { instant, dur }): blend to it over dur s (0.8 default). setGradeFor(ship, roomType, { mode }) looks it up in GRADES.
   applyGrade(g) { const U = this.final.uniforms; U.gLift.value.set(...g.lift); U.gGain.value.set(...g.gain); U.gSat.value = g.sat; U.gContrast.value = g.contrast; U.gExpo.value = g.expo; }
