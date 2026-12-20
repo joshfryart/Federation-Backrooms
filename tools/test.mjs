@@ -398,6 +398,7 @@ S('cel-materials', 'nominal', async (page) => {   // the cel look is in the mate
 });S('toon-body', 'nominal', async (page) => {   // round 3 crew build (js/toonbody.js): bigger head, broader shoulders, narrower waist, in the bind pose, joints blended
   const r = await page.evaluate(async () => {
     await __game.ready; const T = await import('three'), TB = await import('/js/toonbody.js'), m = await import('/js/humans.js'), bad = [], ck = (c, msg) => { if (!c) bad.push(msg); };
+    const R0 = Math.random; let rs = 9; Math.random = () => ((rs = (rs * 16807) % 2147483647) - 1) / 2147483646; try {   // private random stream: three's uuids must not shift the page's seeded stream (crowd sim checks later on this page)
     // a tiny rig: pelvis > spine_01 > neck_01 > Head, spine_01 > clavicle_l; one vertex on each bone, one split half head / half neck, plus a head morph
     const mk = (n, p, y, x = 0) => { const b = new T.Bone(); b.name = n; b.position.set(x, y, 0); if (p) p.add(b); return b; };
     const pel = mk('pelvis', null, 1), sp = mk('spine_01', pel, 0.2), nk = mk('neck_01', sp, 0.4), hd = mk('Head', nk, 0.1), cl = mk('clavicle_l', sp, 0.35, 0.05);
@@ -420,6 +421,7 @@ S('cel-materials', 'nominal', async (page) => {   // the cel look is in the mate
       h.traverse(o => { if (o.isSkinnedMesh) { const a = o.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 97) if (!Number.isFinite(a[i])) nan++; } }); m.releaseHuman(h); }
     ck(nan === 0, 'no NaN positions');
     return { bad };
+    } finally { Math.random = R0; }
   });
   console.log(`toon body: ${r.bad.length} problems`); if (r.bad.length) fail('toon body: ' + r.bad.slice(0, 6).join('; '));
 });
