@@ -225,7 +225,7 @@ export class FinalPass extends Pass {
 // colour-aware Sobel ink, tone mapping and sRGB. It is one full-screen pass of 9 taps: no bloom, AO, bands or grade (the materials already band
 // the light and add the TV wash on Low, js/gi.js). The classic look skips it and draws straight to the canvas as before.
 const LOWINK_FRAG = `precision highp float;
-  uniform sampler2D tDiffuse; uniform vec2 texel; uniform float toneMappingExposure;
+  uniform sampler2D tDiffuse; uniform vec2 texel;   // toneMappingExposure is declared by tonemapping_pars_fragment
   #include <tonemapping_pars_fragment>
   #include <colorspace_pars_fragment>
   varying vec2 vUv;
