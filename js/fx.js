@@ -219,6 +219,67 @@ export class FinalPass extends Pass {
   dispose() { this.material.dispose(); this._fsQuad.dispose(); }
 }
 
+// ---------------------------------------------------------------- Low quality ink (cel + TV set look)
+// Low draws straight to the canvas, so the post chain's ink (FinalPass above) never ran there and props and walls had no outline. With the cel
+// look on, Low now draws the scene (and the held tool) into one plain colour target and this pass copies it to the canvas with the same
+// colour-aware Sobel ink, tone mapping and sRGB. It is one full-screen pass of 9 taps: no bloom, AO, bands or grade (the materials already band
+// the light and add the TV wash on Low, js/gi.js). The classic look skips it and draws straight to the canvas as before.
+const LOWINK_FRAG = `precision highp float;
+  uniform sampler2D tDiffuse; uniform vec2 texel;   // toneMappingExposure is declared by tonemapping_pars_fragment
+  #include <tonemapping_pars_fragment>
+  #include <colorspace_pars_fragment>
+  varying vec2 vUv;
+  ${COMP_GLSL}
+  vec3 src(vec2 uv){ return comp(clamp(texture2D(tDiffuse, uv).rgb, 0.0, 1000.0)); }
+  vec3 ll(vec2 uv){ vec3 c = src(uv); float l = dot(c, vec3(0.299,0.587,0.114)); vec3 n = c / (l + 0.06); return vec3(log2(l + 0.06), (n.r - n.g) * 0.9, (n.b - 0.5 * (n.r + n.g)) * 0.9); }
+  void main(){
+    vec2 t = texel, uv = vUv; vec3 a = ll(uv + vec2(-t.x, t.y)), b = ll(uv + vec2(0.0, t.y)), c = ll(uv + t), d = ll(uv - vec2(t.x, 0.0)), e = ll(uv + vec2(t.x, 0.0)), f = ll(uv - t), g = ll(uv - vec2(0.0, t.y)), h = ll(uv + vec2(t.x, -t.y));
+    vec3 gx = (c + 2.0 * e + h) - (a + 2.0 * d + f), gy = (a + 2.0 * b + c) - (f + 2.0 * g + h);
+    float inkK = max(smoothstep(2.0, 4.0, length(vec2(gx.x, gy.x))), smoothstep(1.4, 2.6, length(vec4(gx.yz, gy.yz)))) * 0.78;
+    gl_FragColor = vec4(src(uv), 1.0);
+    #ifdef LINEAR_TONE_MAPPING
+      gl_FragColor.rgb = LinearToneMapping(gl_FragColor.rgb);
+    #elif defined( REINHARD_TONE_MAPPING )
+      gl_FragColor.rgb = ReinhardToneMapping(gl_FragColor.rgb);
+    #elif defined( CINEON_TONE_MAPPING )
+      gl_FragColor.rgb = CineonToneMapping(gl_FragColor.rgb);
+    #elif defined( ACES_FILMIC_TONE_MAPPING )
+      gl_FragColor.rgb = ACESFilmicToneMapping(gl_FragColor.rgb);
+    #elif defined( AGX_TONE_MAPPING )
+      gl_FragColor.rgb = AgXToneMapping(gl_FragColor.rgb);
+    #elif defined( NEUTRAL_TONE_MAPPING )
+      gl_FragColor.rgb = NeutralToneMapping(gl_FragColor.rgb);
+    #endif
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.025, 0.02, 0.035), inkK);
+    #ifdef SRGB_TRANSFER
+      gl_FragColor = sRGBTransferOETF(gl_FragColor);
+    #endif
+  }`;
+// three draws Math.random for each uuid: made on a private stream so a seeded run's page stream stays what it was without this pass
+function ownRandom(fn) { const R = Math.random; let s = 0x10f1e; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; try { return fn(); } finally { Math.random = R; } }
+export class LowInk {
+  constructor(renderer) { ownRandom(() => this._init(renderer)); }
+  _init(renderer) {
+    this.renderer = renderer; const s = renderer.getDrawingBufferSize(new THREE.Vector2()), aa = !!renderer.getContext().getContextAttributes?.()?.antialias;
+    this.rt = new THREE.WebGLRenderTarget(Math.max(1, s.x), Math.max(1, s.y), { type: THREE.HalfFloatType, samples: aa ? 4 : 0 });   // keeps the canvas's own anti-aliasing
+    this.uniforms = { tDiffuse: { value: this.rt.texture }, texel: { value: new THREE.Vector2(1 / Math.max(1, s.x), 1 / Math.max(1, s.y)) }, toneMappingExposure: { value: 1 } };
+    this.material = new THREE.RawShaderMaterial({ name: 'LowInk', uniforms: this.uniforms, vertexShader: FINAL_VERT, fragmentShader: LOWINK_FRAG, depthTest: false, depthWrite: false });
+    this._quad = new FullScreenQuad(this.material); this._key = null;
+  }
+  setSize() { const s = this.renderer.getDrawingBufferSize(this._sz || (this._sz = new THREE.Vector2())), w = Math.max(1, s.x), h = Math.max(1, s.y); if (w !== this.rt.width || h !== this.rt.height) this.rt.setSize(w, h); this.uniforms.texel.value.set(1 / w, 1 / h); }
+  // draw the scene (and an optional overlay scene drawn on top with fresh depth, the held tool) through the ink to the canvas
+  render(scene, camera, overlay = null) {
+    const R = this.renderer, U = this.uniforms; this.setSize(); U.toneMappingExposure.value = R.toneMappingExposure;
+    const key = R.outputColorSpace + '|' + R.toneMapping;
+    if (key !== this._key) { this._key = key; const D = this.material.defines = {}; if (THREE.ColorManagement.getTransfer(R.outputColorSpace) === THREE.SRGBTransfer) D.SRGB_TRANSFER = ''; const tm = TM_DEFINE[R.toneMapping]; if (tm) D[tm] = ''; this.material.needsUpdate = true; }
+    const prev = R.getRenderTarget(), ac = R.autoClear;
+    R.setRenderTarget(this.rt); R.render(scene, camera);
+    if (overlay) { R.autoClear = false; R.clearDepth(); R.render(overlay.scene, overlay.camera); R.autoClear = ac; }
+    R.setRenderTarget(null); this._quad.render(R); R.setRenderTarget(prev);
+  }
+  dispose() { this.rt.dispose(); this.material.dispose(); this._quad.dispose(); }
+}
+
 // Optional ground-truth ambient occlusion (High quality only, opt-in in the pause menu, and only on rung 0 of the js/perfgov.js ladder).
 // The stock GTAOPass re-renders the scene with a MeshNormalMaterial override to get depth + normals; two changes for this game:
 //  * glow geometry must not occlude: additive light cones, the torch beam, decals, smoke / dust / sparks are all transparent with depthWrite off,

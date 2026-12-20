@@ -12,7 +12,7 @@ import { makeCrew, makeHologram, animateCrew, makeTribble, makeItem, makeViewmod
 import { wearStep, wearWalk } from './wearglue.js';   // headsets, breathers, suit donning, sleepers lying on bunks (js/wearart.js)
 import { makeSurvivor, makeCorpse, makeMedHolo, liveFace, markImpostor, makeHuman, releaseHuman, bakeKinds } from './humans.js';
 import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
-import { Post, Particles, Decals, Dust } from './fx.js';
+import { Post, Particles, Decals, Dust, LowInk } from './fx.js';
 import { GI, installGI, bindScene as giBindScene, giUse, giStep, giFrame, giDispose } from './gi.js';   // per-deck baked bounce light + contact occlusion, one shared shader hook (js/gi.js)
 import { shipDeckFor, deckOptions, drawSchematic, deckZone as zoneOfDeck, deckName, SAINT_JOHN } from './ships.js';
 import { ShipCore } from './shipcore.js';
@@ -105,6 +105,8 @@ const vmRim = new THREE.DirectionalLight(0xfff6e0, 0); vmRim.position.set(0.3, 0
 function resize() { renderer.setSize(innerWidth, innerHeight, false); setInkHeight(innerHeight * renderer.getPixelRatio()); CEL_WASH.value.y = innerWidth * renderer.getPixelRatio(); CEL_WASH.value.z = innerHeight * renderer.getPixelRatio(); camera.aspect = vmCam.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); vmCam.updateProjectionMatrix(); post?.setSize(innerWidth, innerHeight); }
 addEventListener('resize', resize); resize();
 post = new Post(renderer, scene, camera, { scene: vmScene, camera: vmCam });
+let lowInk = null;   // Low quality ink pass, made on the first Low frame with the cel look (js/fx.js LowInk)
+const lowTarget = () => CFG.quality !== 'high' && CFG.look !== 'classic' ? (lowInk || (lowInk = new LowInk(renderer))).rt : null;   // where Low draws the world (null: the canvas)
 // Reflections / IBL: the real HDRI (assets/env/lobby.exr, loadEnv in ready()) is set before anything is drawn. RoomEnvironment used to be baked here first, at
 // startup, as a placeholder the EXR then replaced (a PMREM bake on the main thread for nothing); now it is only the fallback when the EXR fails to load.
 scene.environmentIntensity = 0.3;
@@ -1043,7 +1045,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
 // three.js keys programs on the output colour space and tone mapping, so compiling against the canvas (as this used to) built a second, never-used set of ~30
 // programs while the real ones were still compiled on the first frame, and anything off screen then compiled mid-play when it first came into view.
 function prewarmPrograms() {
-  const prev = renderer.getRenderTarget(), tgt = CFG.quality === 'high' && post?.composer ? post.composer.readBuffer : null;
+  const prev = renderer.getRenderTarget(), tgt = CFG.quality === 'high' && post?.composer ? post.composer.readBuffer : lowTarget();
   renderer.setRenderTarget(tgt);
   try { renderer.compile(scene, camera); renderer.compile(vmScene, vmCam); } finally { renderer.setRenderTarget(prev); }
 }
@@ -1061,7 +1063,7 @@ function warmAO(C) {
   try { ao.render(renderer, C.renderTarget2, C.renderTarget1); } finally { tg.forEach((t, i) => { t.scissor.copy(keep[i][0]); t.scissorTest = keep[i][1]; }); }
 }
 function warmDraws(skip = null) {
-  const R = renderer, C = CFG.quality === 'high' ? post?.composer : null, tgts = C?.renderTarget1 ? [C.renderTarget1, C.renderTarget2] : [null];
+  const R = renderer, C = CFG.quality === 'high' ? post?.composer : null, tgts = C?.renderTarget1 ? [C.renderTarget1, C.renderTarget2] : [lowTarget()];
   const culled = [], hid = [], off = (o) => { if (skip && o.visible && !o.children.length && skip.has(o)) { o.visible = false; hid.push(o); } if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } };
   scene.traverse(off); vmScene.traverse(off);
   const prev = R.getRenderTarget(), sm = R.shadowMap, au = sm.autoUpdate, nu = sm.needsUpdate, ac = R.autoClear, sc = R.getScissor(new THREE.Vector4()), st = R.getScissorTest();
@@ -2479,7 +2481,8 @@ function render1(dt, t) {
     const danger = parseFloat($('danger').style.opacity) || 0;
     if (world && ship && G.phase !== 'talk') post.gradeAt(world, P.x, P.z, ship, { mode: G.mode });   // js/fx.js GRADES: hull class + room type (0.8 s blend, room looked up <= 4x/s)
     post.render(dt, t, Math.min(1, danger), Math.max(0, invuln - 0.5) * 1.2 + Math.max(0, (G.glitchT || 0)) * 0.5 + (G.phase === 'dying' ? Math.min(1, G.dyingT / 1.5) * 0.6 : 0));
-  } else { renderer.render(scene, camera); renderer.autoClear = false; renderer.clearDepth(); renderer.render(vmScene, vmCam); renderer.autoClear = true; }
+  } else if (CFG.look !== 'classic') (lowInk || (lowInk = new LowInk(renderer))).render(scene, camera, { scene: vmScene, camera: vmCam });   // Low + cel look: ink on props and walls too (js/fx.js LowInk)
+  else { renderer.render(scene, camera); renderer.autoClear = false; renderer.clearDepth(); renderer.render(vmScene, vmCam); renderer.autoClear = true; }
 }
 // test clock: advance(dt) = one frame of game time without drawing (step / liftStep / dyingStep / talk / idle world as frame() picks), plus the game timers now due
 function advance(dt = 1 / 30, t) {   // t: the caller's own clock (tests pass the t they give step()); default the frame clock
