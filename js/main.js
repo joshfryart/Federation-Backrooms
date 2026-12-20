@@ -16,7 +16,8 @@ import { Post, Particles, Decals, Dust } from './fx.js';
 import { GI, installGI, bindScene as giBindScene, giUse, giStep, giFrame, giDispose } from './gi.js';   // per-deck baked bounce light + contact occlusion, one shared shader hook (js/gi.js)
 import { shipDeckFor, deckOptions, drawSchematic, deckZone as zoneOfDeck, deckName, SAINT_JOHN } from './ships.js';
 import { ShipCore } from './shipcore.js';
-import { Space } from './space.js';   // the sector outside: course to a contact, scans, finds beamed aboard (G.shipCore.space)   // flight, power, alert and shields on top of ShipState (Systems Nominal)
+import { Space } from './space.js';
+import { PilotView } from './pilotview.js';   // the helm's outside view: fly the ship from outside (V at the helm)   // the sector outside: course to a contact, scans, finds beamed aboard (G.shipCore.space)   // flight, power, alert and shields on top of ShipState (Systems Nominal)
 import { PanelUI, stationFor, PANELS } from './panels.js';
 import { Stowage, StowUI, isStowProp, stowName } from './stowage.js';
 import { fixtureFor } from './fixtures.js';
@@ -2042,6 +2043,7 @@ function standUp() { G.seat = null; }
 // what the panels reach beyond the ship core (js/panels.js ctx)
 const panelCtx = {
   say: (m, c) => G.say(m, c),
+  pilotView() { if (G.seat?.pid !== 'helm') return G.say('The outside view is at the helm.', 'warn'); if (!G.pilot) G.pilot = new PilotView({ renderer, getCore: () => G.shipCore, say: (m, c) => G.say(m, c), onExit: () => G.say('Back at the helm console.', 'comp') }); if (G.pilot.open()) G.say('Outside view. W/S impulse, A/D turn, R/F pitch, V to come back.', 'comp'); },
   takeFind(it) {   // the transporter pad: a find beamed aboard goes into your hands (G put it down, like anything you carry)
     if (G.carry) { G.say(`Your hands are full (${G.carry.name}). [G] to put it down first.`, 'warn'); return false; }
     G.carry = { name: it.name, real: it.name, item: classifyItem(it.name, it.name), from: `transporter pad, from ${it.from}` }; sound.pickup?.(); G.say(`You take: ${it.name}. [G] put it down`, 'good'); return true;
@@ -2470,6 +2472,7 @@ function render(dt, t) {
   const t0 = performance.now(); cullCrowd(ents, camera, P.x, P.z, G.phase === 'talk' || !!G.talk?.active, G.phase === 'play' ? world : null); try { render1(dt, t); } finally { uncullCrowd(); renderStats.n++; renderStats.ms += performance.now() - t0; }
 }
 function render1(dt, t) {
+  if (G.pilot?.active) { if (G.phase === 'play' && G.seat?.pid === 'helm') return G.pilot.render(dt); G.pilot.close(); }   // the outside view draws instead of the deck
   if (CFG.quality === 'high') {
     const danger = parseFloat($('danger').style.opacity) || 0;
     if (world && ship && G.phase !== 'talk') post.gradeAt(world, P.x, P.z, ship, { mode: G.mode });   // js/fx.js GRADES: hull class + room type (0.8 s blend, room looked up <= 4x/s)

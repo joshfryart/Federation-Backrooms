@@ -69,7 +69,7 @@ export const PANELS = {
       { id: 'warp', type: 'lever', label: 'Warp factor', min: 0, max: MAX_WARP, step: 0.5, fmt: (v) => v < 1 ? 'off' : `warp ${(+v).toFixed(1)}`, get: (c) => c.helm.warp, set: (c, v) => c.setWarp(v), note: (c) => c.warpCap() < 1 ? 'no warp' : c.warpCap() < MAX_WARP ? `max warp ${c.warpCap().toFixed(1)}` : '', warn: (c) => c.helm.warp > 0 && c.warpCap() < 1 },
       { id: 'allstop', type: 'button', label: 'All stop', danger: true, run: (c) => c.allStop() },
     ] },
-    { title: 'Plotted course', controls: [SPACE.ro_dest, SPACE.engage, SPACE.clear] },
+    { title: 'Plotted course', controls: [SPACE.ro_dest, SPACE.engage, SPACE.clear, { id: 'pilot_view', type: 'button', label: 'Outside view [V]', run: (c, ctx) => ctx?.pilotView?.() }] },
   ] },
   ops: { title: 'Operations', sub: 'Power and condition', seat: true, groups: [
     { title: 'Condition', controls: [R.alert, CONDITION, SHIELDS] },
@@ -336,7 +336,7 @@ export class PanelUI {
     this.o.ui?.open('panel', { live: true, close: () => this.hide(true), key: (e) => this.key(e) }); return true;
   }
   hide(fromUI = false) { if (!this.pid) return; const was = this.pid; this.pid = null; this.el?.classList.remove('show'); if (!fromUI) this.o.ui?.closed('panel'); this.o.onClose?.(was); }
-  key(e) { if (e.code === 'KeyE' && !e.repeat) { this.hide(); return true; } return true; }   // E stands up again; every other key stays with the panel
+  key(e) { if (e.code === 'KeyE' && !e.repeat) { this.hide(); return true; } if (e.code === 'KeyV' && !e.repeat && this.pid === 'helm') { this.apply?.('pilot_view', true); return true; } return true; }   // V at the helm: the outside view (js/pilotview.js)   // E stands up again; every other key stays with the panel
   nudge(id, dir) { const c = find(this.pid, id); if (c) this.apply(id, controlValue(this.core, this.pid, id) + dir * c.step); }
   click(e) {
     const b = e.target.closest?.('button'); if (!b) return;
