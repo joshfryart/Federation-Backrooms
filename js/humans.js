@@ -8,7 +8,8 @@ import { RANKS, mulberry32 } from './data.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { requestLods } from './meshlod.js';
 import { rigEyes, idleFace } from './faceanim.js';   // facial animation (eye bones, blink variety, talk visemes): js/faceanim.js
-import { giPatch } from './gi.js';   // baked deck GI on the custom crew programs too (same programs: code added, no new cache key)
+import { giPatch } from './gi.js';
+import { lookPatch } from './look.js';   // cel + TV set crew finish (rim, warm skin shadows, hair shine): js/look.js   // baked deck GI on the custom crew programs too (same programs: code added, no new cache key)
 import { addFaceShapes, faceShapeFor, applyFaceShape } from './faceshape.js';   // per-person face shape morphs (stream C1)
 import { skinFaceOf, skinDetailFor, skinDetailPatch } from './skin-detail.js';   // stream C2: face-space skin detail in the skin program (pores, blush, lips, stubble, freckles, ...)
 import { EYE_VERT_PARS, EYE_VERT_ROT, EYE_VERT_N, EYE_FRAG_PARS, EYE_ILLUM, EYE_SURFACE, EYE_DIRECT, EYE_END, eyeGlsl, eyeUniforms, eyeLook, eyeRig, EYE_LIDS } from './eyes.js';   // C3 eyes
@@ -370,7 +371,7 @@ export function hairShader(m, { crown, centre }, hu = null) {   // hu: js/hairwe
           vHairT = normalize( mat3( modelViewMatrix ) * hd ); vHairN = normalize( mat3( modelViewMatrix ) * hn ); }`);
     sh.fragmentShader = directHook(sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHairT; varying vec3 vHairN;'), 'Hair', HAIR_KK, HAIR_PRE).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectSpecular *= 0.5;   // the IBL sheen too (scene.environment ignores a material envMapIntensity)');
     hairPatch(sh, hu);
-    giPatch(sh);
+    giPatch(sh); lookPatch(sh, 'hair');
   };
   m.customProgramCacheKey = () => hu ? 'hair3' : 'hair2'; m.needsUpdate = true; if (hu) Object.assign(u, hu); return u;
 }
@@ -414,7 +415,7 @@ export function skinShader(m, { wound = 0, seed = 0, pale = 0, kind = null } = {
       .replace('float gWound = 0.0', 'float pore_r(){ return sh_n(vObj * 120.0); }\nfloat gWound = 0.0')
       .replace('#include <lights_fragment_end>', SKIN_AMBIENT);
     skinDetailPatch(sh, sdFace, sdD.value);   // C2
-    giPatch(sh);
+    giPatch(sh); lookPatch(sh, 'skin');
   };
   m.customProgramCacheKey = () => 'skin2';
   m.needsUpdate = true;
@@ -445,7 +446,7 @@ function styleGarment(m, style, uniform, cu = null) {   // cu: js/hairwear.js cl
     sh.fragmentShader = directHook(sh.fragmentShader, 'Cloth', CLOTH_FUZZ).replace('#include <lights_fragment_end>', FUZZ_AMBIENT)
       .replace('#include <common>', '#include <common>\nvarying vec3 vZone; uniform vec3 uStyleMix, uTrim, uDark;')
       .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= mix(vec3(1.0), uDark, smoothstep(0.2, 0.5, vZone.x) * uStyleMix.x);\n  diffuseColor.rgb = mix(diffuseColor.rgb, uTrim, smoothstep(0.3, 0.6, vZone.y) * uStyleMix.y);\n  diffuseColor.rgb *= mix(vec3(1.0), uDark, smoothstep(0.35, 0.65, vZone.z) * uStyleMix.z);');
-    giPatch(sh);
+    giPatch(sh); lookPatch(sh, 'cloth');
   };
   m.customProgramCacheKey = () => cu ? 'garstyle3' : 'garstyle2'; m.needsUpdate = true;
 }
