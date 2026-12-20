@@ -74,13 +74,16 @@ function buildHairShell(kind, root) {
   // mesh: pole + NP rings of NT, positions in the hair mesh's own (quantised, skinned) space through the head bone's bind skin
   const bi = hair.skeleton.bones.findIndex(b => b.name === 'Head'); if (bi < 0) return null;
   const Mw = new THREE.Matrix4().multiplyMatrices(hair.matrixWorld, hair.bindMatrixInverse).multiply(hair.skeleton.bones[bi].matrixWorld).multiply(hair.skeleton.boneInverses[bi]).multiply(hair.bindMatrix), Mi = Mw.clone().invert();
-  const nv = 1 + NP * NT, P = new Float32Array(nv * 3), dir = (t, p) => { const th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX; return new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); };
+  const NX = male ? 0 : 5, NR = NP + NX, drop = 0.024 * u;   // women: extra rings below the shell, hanging straight down to the shoulders
+  const nv = 1 + NR * NT, P = new Float32Array(nv * 3), dir = (t, p) => { const th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX; return new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); };
   let r0 = 0; for (let t = 0; t < NT; t++) r0 += R[at(t, 0)]; r0 /= NT;
   c.clone().addScaledVector(new THREE.Vector3(0, 1, 0), r0).applyMatrix4(Mi).toArray(P, 0);
-  for (let p = 1; p <= NP; p++) for (let t = 0; t < NT; t++) c.clone().addScaledVector(dir(t, p), R[at(t, p)]).applyMatrix4(Mi).toArray(P, (1 + (p - 1) * NT + t) * 3);
+  for (let p = 1; p <= NR; p++) for (let t = 0; t < NT; t++) { const q = Math.min(p, NP), w = c.clone().addScaledVector(dir(t, q), R[at(t, q)]); w.y -= (p - q) * drop * (0.6 + 0.4 * SM[at(t, NP)]);
+    w.applyMatrix4(Mi).toArray(P, (1 + (p - 1) * NT + t) * 3); }
   const idx = [], ring = (p, t) => 1 + (p - 1) * NT + ((t + NT) % NT);
   for (let t = 0; t < NT; t++) idx.push(0, ring(1, t), ring(1, t + 1));
-  for (let p = 1; p < NP; p++) for (let t = 0; t < NT; t++) { if (Math.max(SM[at(t, p)], SM[at(t + 1, p)], SM[at(t, p + 1)], SM[at(t + 1, p + 1)]) < 0.02) continue;   // no shell over the face: it poked through the eye sockets and cheeks
+  const sm = (t, p) => SM[at(t, Math.min(p, NP))] * (p > NP ? (SM[at(t, NP)] > 0.5 ? 1 : 0) : 1);
+  for (let p = 1; p < NR; p++) for (let t = 0; t < NT; t++) { if (Math.max(sm(t, p), sm(t + 1, p), sm(t, p + 1), sm(t + 1, p + 1)) < 0.02) continue;   // no shell over the face: it poked through the eye sockets and cheeks
     const a = ring(p, t), b = ring(p, t + 1), cc = ring(p + 1, t), d = ring(p + 1, t + 1); idx.push(a, cc, b, b, cc, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(idx);
   // winding: make the triangles face out (the mesh space may be mirrored / z-up)

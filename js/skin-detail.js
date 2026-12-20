@@ -216,7 +216,7 @@ export function toonFacePatch(sh) {
       { float ek = 1.0 + uToonEye, fe = smoothstep(-0.034, -0.016, f.z) * hw;
         vec2 e = vec2(abs(f.x) - 0.031, f.y - 0.001) / (vec2(0.0150, 0.0080) * ek); float ed = length(e), epw = max(fwidth(ed), 1e-5);
         float lashU = (1.0 - smoothstep(0.09, 0.09 + 2.0 * epw, abs(ed - 1.04))) * smoothstep(0.05, 0.35, e.y);
-        float lashL = (1.0 - smoothstep(0.03, 0.03 + 2.0 * epw, abs(ed - 1.04))) * smoothstep(-0.2, -0.6, e.y) * 0.45;
+        float lashL = (1.0 - smoothstep(0.03, 0.03 + 2.0 * epw, abs(ed - 1.04))) * smoothstep(-0.2, -0.6, e.y) * smoothstep(-0.1, 0.5, e.x) * 0.3;   // a short light line under the outer half only
         float bx = (abs(f.x) - 0.033) / (0.022 * ek), byc = 0.0175 * ek + 0.006 - 0.004 * bx * bx;
         vec2 bq = vec2(bx, (f.y - byc) / (0.0034 * ek * (1.0 - 0.45 * smoothstep(0.2, 1.0, bx)))); float bd = length(bq), bpw = max(fwidth(bd), 1e-5);
         float brow = 1.0 - smoothstep(1.0 - bpw, 1.0 + bpw, bd);
