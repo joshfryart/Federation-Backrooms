@@ -56,7 +56,7 @@ function buildHairShell(kind, root) {
   // the target's cuts (Dec 20, second pass): men a tall dark pompadour over short back and sides; women long hair with a fringe to the brows,
   // falling past the shoulders from beside the cheeks. The hairline is set in face space (js/toonhead.js faceFrameOf: metres, 0 = eye line,
   // the brows at ~0.022), so it lands on the drawn toon face the same way on every body kind. thf: angle from the front (0) round to the back (pi).
-  const male = /crew_m|crew_heavy/.test(kind), R = new Float32Array(F), SM = new Float32Array(F), ff = faceFrameOf(root);
+  const male = /crew_m|crew_heavy/.test(kind), R = new Float32Array(F), SM = new Float32Array(F), QF = new Float32Array(F), ff = faceFrameOf(root);
   const ss = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
   const lerpT = (T, x) => { for (let i = 1; i < T.length; i++) if (x <= T[i][0]) { const [x0, y0] = T[i - 1], [x1, y1] = T[i], q = (x - x0) / (x1 - x0); return y0 + (y1 - y0) * q; } return T[T.length - 1][1]; };
   const HL = male ? [[0, 0.054], [0.45, 0.056], [0.8, 0.038], [1.05, 0.018], [1.35, 0.012], [1.75, -0.03], [2.3, -0.07], [Math.PI, -0.08]]
@@ -70,6 +70,7 @@ function buildHairShell(kind, root) {
     let out = RS[i] + (male ? 0.007 : 0.011) * u;
     if (male) { const sp = c.clone().addScaledVector(dirW(t, p), RS[i]).sub(ff ? ff.E : c).multiplyScalar(ff ? ff.k : 1);   // the scalp point in face space
       const q = Math.exp(-((sp.x / 0.052) ** 2) - (((sp.y - 0.094) / 0.04) ** 2) - (((sp.z - 0.002) / 0.05) ** 2));   // the pompadour: one rounded mass over the front-top
+      QF[i] = q * ss(hl, hl + 0.03, fy) * sm;
       out += -0.005 * u * (1 - ss(hl, hl + 0.016, fy)) + 0.056 * u * q * ss(hl, hl + 0.02, fy) + 0.006 * u * ss(0.05, 0.095, fy) * (1 - ss(1.3, 2.3, thf));   // thin at the hairline, then a tall quiff   // rising steeply from a clean hairline
     } else { const sd = ss(0.75, 1.1, thf); out += 0.013 * u * sd * ss(0.03, -0.07, fy) + 0.004 * u * (1 - sd) + 0.004 * u * ss(0.07, 0.11, fy); }   // fuller towards the ends; the fringe stands off the brow
     SM[i] = sm; R[i] = (RS[i] - 0.007 * u) + (out - (RS[i] - 0.007 * u)) * sm; }
@@ -84,7 +85,8 @@ function buildHairShell(kind, root) {
   const nv = 1 + NR * NT, P = new Float32Array(nv * 3), dir = (t, p) => { const th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX; return new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); };
   let r0 = 0; for (let t = 0; t < NT; t++) r0 += R[at(t, 0)]; r0 /= NT;
   c.clone().addScaledVector(new THREE.Vector3(0, 1, 0), r0).applyMatrix4(Mi).toArray(P, 0);
-  for (let p = 1; p <= NR; p++) for (let t = 0; t < NT; t++) { const q = Math.min(p, NP), w = c.clone().addScaledVector(dir(t, q), R[at(t, q)]); w.y -= (p - q) * drop * (0.6 + 0.4 * SM[at(t, NP)]) * (1 + 0.12 * (t % 2 ? 1 : -1));   // the ends in pointed locks
+  for (let p = 1; p <= NR; p++) for (let t = 0; t < NT; t++) { const q = Math.min(p, NP), w = c.clone().addScaledVector(dir(t, q), R[at(t, q)]); if (male) { const qf = QF[at(t, q)]; w.z += 0.03 * u * qf; w.y += 0.012 * u * qf; }   // the quiff rolls forward over the brow
+    w.y -= (p - q) * drop * (0.6 + 0.4 * SM[at(t, NP)]) * (1 + 0.12 * (t % 2 ? 1 : -1));   // the ends in pointed locks
     w.applyMatrix4(Mi).toArray(P, (1 + (p - 1) * NT + t) * 3); }
   const idx = [], ring = (p, t) => 1 + (p - 1) * NT + ((t + NT) % NT);
   for (let t = 0; t < NT; t++) idx.push(0, ring(1, t), ring(1, t + 1));
