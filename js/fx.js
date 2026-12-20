@@ -265,9 +265,9 @@ export class Post {
   // AO runs only when the player asked for it (pause menu, CFG.ao) AND the perf ladder allows it (js/perfgov.js applyLevel: rung 0 only)
   setAO(wanted) { this.aoWanted = !!wanted; this.ao.enabled = this.aoWanted && this.aoAllowed; }
   allowAO(ok) { this.aoAllowed = !!ok; this.ao.enabled = this.aoWanted && this.aoAllowed; }
-  setCalm(v) { this.final.uniforms.calm.value = v ? 1 : 0; }
+  setCalm(v) { this.final.uniforms.calm.value = v ? 1 : 0; }   // accessibility: no grain / scanline / wobble, weaker aberration, static dither
   // the art style (pause menu, CFG.look): 'celtv' = cel shading with thin ink + the retro TV set wash (default), 'classic' = the earlier PBR look
-  setLook(v) { const on = v !== 'classic'; this.final.uniforms.look.value = on ? 1 : 0; this.bloom.strength = on ? 0.42 : 0.3; }   // accessibility: no grain / scanline / wobble, weaker aberration, static dither
+  setLook(v) { const on = v !== 'classic'; this.final.uniforms.look.value = on ? 1 : 0; this.bloom.strength = on ? 0.42 : 0.3; }
   setSize(w, h) { this.composer.setSize(w, h); this.final.uniforms.res.value.set(w, h); }
   // ---- colour grade. setGrade(grade | partial layer, { instant, dur }): blend to it over dur s (0.8 default). setGradeFor(ship, roomType, { mode }) looks it up in GRADES.
   applyGrade(g) { const U = this.final.uniforms; U.gLift.value.set(...g.lift); U.gGain.value.set(...g.gain); U.gSat.value = g.sat; U.gContrast.value = g.contrast; U.gExpo.value = g.expo; }
