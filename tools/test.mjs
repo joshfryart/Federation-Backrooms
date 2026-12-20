@@ -409,7 +409,7 @@ S('cel-materials', 'nominal', async (page) => {   // the cel look is in the mate
     const dark = (px) => { let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] < 30 && px[i + 1] < 30 && px[i + 2] < 30) n++; return n; };
     R.render(sc, cam); const plain = read();
     const L = new F.LowInk(R); L.render(sc, cam); const inked = read(); L.dispose(); R.dispose();
-    const lum = (px, i) => px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11, pd = dark(plain); let id = 0; for (let i = 0; i < plain.length; i += 4) if (lum(inked, i) < lum(plain, i) - 30) id++;   // ink: pixels the pass darkened let same = 0; for (let i = 0; i < plain.length; i += 4) if (Math.abs(plain[i] - inked[i]) < 6 && Math.abs(plain[i + 1] - inked[i + 1]) < 6 && Math.abs(plain[i + 2] - inked[i + 2]) < 6) same++;
+    const lum = (px, i) => px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11, pd = dark(plain); let id = 0; for (let i = 0; i < plain.length; i += 4) if (lum(inked, i) < lum(plain, i) - 30) id++;   /* ink: pixels the pass darkened */ let same = 0; for (let i = 0; i < plain.length; i += 4) if (Math.abs(plain[i] - inked[i]) < 6 && Math.abs(plain[i + 1] - inked[i + 1]) < 6 && Math.abs(plain[i + 2] - inked[i + 2]) < 6) same++;
     ck(pd === 0, `no ink without the pass (${pd})`); ck(id > 40, `ink round the box (${id} px darkened)`); ck(same > 96 * 96 * 0.8, `away from the edges the picture matches the plain draw (${same} px same)`);
     return { bad, pd, id, same };
     } finally { Math.random = R0; }
