@@ -189,6 +189,7 @@ export const TOON_EYE = { value: 0.5 };   // js/humans.js sets it from js/toonbo
 export function toonFacePatch(sh) {
   sh.uniforms.uToonDbg = TOON_DBG;
   sh.uniforms.uToonEye = TOON_EYE;
+  sh.fragmentShader = sh.fragmentShader.replace('float hx = dFdx(sdH), hy = dFdy(sdH);', 'float hx = dFdx(sdH) * (1.0 - uLook), hy = dFdy(sdH) * (1.0 - uLook);');   // no pore bump in the cel look: painted skin is smooth
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vToonN; varying float vHeadW;')
     .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
     { vec3 hf = (uFaceM * vec4(position, 1.0)).xyz, hr = vec3(0.082, 0.118, 0.1), d = (hf - vec3(0.0, -0.012, -0.068)) / hr;
@@ -198,8 +199,8 @@ export function toonFacePatch(sh) {
       #endif
       vToonN = normalMatrix * tn; vHeadW = 1.0 - smoothstep(0.9, 1.25, length(d)); }`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vToonN; varying float vHeadW; uniform float uToonDbg; uniform float uToonEye;')
-    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-    if (uLook > 0.001 && vHeadW > 0.0) normal = normalize(mix(normal, normalize(vToonN), vHeadW * 0.9 * uLook));`)
+    .replace('#include <emissivemap_fragment>', `if (uLook > 0.001 && vHeadW > 0.0) normal = normalize(mix(normal, normalize(vToonN), vHeadW * 0.9 * uLook));   // after the pore bump, so the painted face shades smooth
+    #include <emissivemap_fragment>`)
     .replace('#include <metalnessmap_fragment>', `if (uLook > 0.001) {
       vec3 f = vFace; float mY = uFaceA.y, mZ = uFaceA.z, hw = vHeadW * uLook;
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuse, hw);   // flat painted tone (no skin texture, freckles or blotches in the cel look)
