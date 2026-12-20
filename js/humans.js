@@ -11,10 +11,11 @@ import { rigEyes, idleFace } from './faceanim.js';   // facial animation (eye bo
 import { giPatch } from './gi.js';
 import { lookPatch } from './look.js';
 import { addInk } from './ink.js';
-import { toonBody } from './toonbody.js';   // round 3 crew proportions (larger head, broader shoulders, narrower waist): js/toonbody.js   // cel + TV set ink outlines (inverted hull, every graphics level): js/ink.js   // cel + TV set crew finish (rim, warm skin shadows, hair shine): js/look.js   // baked deck GI on the custom crew programs too (same programs: code added, no new cache key)
+import { toonBody, TOON } from './toonbody.js';   // round 3 crew proportions (larger head, broader shoulders, narrower waist): js/toonbody.js   // cel + TV set ink outlines (inverted hull, every graphics level): js/ink.js   // cel + TV set crew finish (rim, warm skin shadows, hair shine): js/look.js   // baked deck GI on the custom crew programs too (same programs: code added, no new cache key)
 import { hairShellOf, attachHairShell } from './toonhair.js';   // solid sculpted toon hair in cel + TV set (design target Dec 20): js/toonhair.js
 import { addFaceShapes, faceShapeFor, applyFaceShape } from './faceshape.js';   // per-person face shape morphs (stream C1)
-import { skinFaceOf, skinDetailFor, skinDetailPatch, toonFacePatch } from './skin-detail.js';   // stream C2: face-space skin detail in the skin program (pores, blush, lips, stubble, freckles, ...)
+import { skinFaceOf, skinDetailFor, skinDetailPatch, toonFacePatch, TOON_EYE } from './skin-detail.js';   // stream C2: face-space skin detail in the skin program (pores, blush, lips, stubble, freckles, ...)
+TOON_EYE.value = TOON.eye;   // the painted lash lines and brows fit the grown eyes
 import { EYE_VERT_PARS, EYE_VERT_ROT, EYE_VERT_N, EYE_FRAG_PARS, EYE_ILLUM, EYE_SURFACE, EYE_DIRECT, EYE_END, eyeGlsl, eyeUniforms, eyeLook, eyeRig, EYE_LIDS } from './eyes.js';   // C3 eyes
 import { bakeHairWear, hairUniforms, hairPatch, hairStyleFor, pickHairStyle, clothUniforms, clothPatch } from './hairwear.js';   // hair strands / styles / flyaways and uniform seams / folds / wear (stream C5)
 

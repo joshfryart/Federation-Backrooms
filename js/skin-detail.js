@@ -185,8 +185,10 @@ export function skinDetailPatch(sh, face, detail) {
 //           line a couple of pixels wide, and the line between the lips; the lines fade out where the lips are under ~10 px (far bodies, crowds)
 // Needs uLook (js/look.js lookPatch) and the face frame (skinDetailPatch above); call after both.
 export const TOON_DBG = { value: 0 };   // viewer-crew.html ?dbg=1: red = head weight, green = lips, blue = in front
+export const TOON_EYE = { value: 0.5 };   // js/humans.js sets it from js/toonbody.js TOON.eye: how much the eyes grew, so the painted lash lines and brows fit them
 export function toonFacePatch(sh) {
   sh.uniforms.uToonDbg = TOON_DBG;
+  sh.uniforms.uToonEye = TOON_EYE;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vToonN; varying float vHeadW;')
     .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
     { vec3 hf = (uFaceM * vec4(position, 1.0)).xyz, hr = vec3(0.082, 0.118, 0.1), d = (hf - vec3(0.0, -0.012, -0.068)) / hr;
@@ -195,7 +197,7 @@ export function toonFacePatch(sh) {
       tn = (skinMatrix * vec4(tn, 0.0)).xyz;
       #endif
       vToonN = normalMatrix * tn; vHeadW = 1.0 - smoothstep(0.9, 1.25, length(d)); }`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vToonN; varying float vHeadW; uniform float uToonDbg;')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vToonN; varying float vHeadW; uniform float uToonDbg; uniform float uToonEye;')
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
     if (uLook > 0.001 && vHeadW > 0.0) normal = normalize(mix(normal, normalize(vToonN), vHeadW * 0.6 * uLook));`)
     .replace('#include <metalnessmap_fragment>', `if (uLook > 0.001) {
@@ -210,6 +212,16 @@ export function toonFacePatch(sh) {
       float edge = (1.0 - smoothstep(1.6 * pw, 3.0 * pw, abs(ld - 1.0))) * front;
       float py = max(fwidth(f.y), 1e-6), seam = (1.0 - smoothstep(1.2 * py, 2.4 * py, abs(f.y - mY - 0.0005))) * (1.0 - smoothstep(0.8, 0.98, abs(lq.x))) * front;
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.22, 0.12, 0.12), max(edge, seam) * far);
+      // painted eyes (design target): a thick dark upper lash line, a thin lower line and a solid brow over each eye, sized with the grown eyes (TOON.eye)
+      { float ek = 1.0 + uToonEye, fe = smoothstep(-0.034, -0.016, f.z) * hw;
+        vec2 e = vec2(abs(f.x) - 0.031, f.y - 0.001) / (vec2(0.0150, 0.0080) * ek); float ed = length(e), epw = max(fwidth(ed), 1e-5);
+        float lashU = (1.0 - smoothstep(0.12, 0.12 + 2.0 * epw, abs(ed - 1.08))) * smoothstep(-0.35, 0.15, e.y);
+        float lashL = (1.0 - smoothstep(0.045, 0.045 + 2.0 * epw, abs(ed - 1.06))) * smoothstep(0.1, -0.45, e.y) * 0.7;
+        float bx = (abs(f.x) - 0.033) / (0.022 * ek), byc = 0.0165 * ek + 0.003 - 0.004 * bx * bx;
+        vec2 bq = vec2(bx, (f.y - byc) / (0.0032 * ek * (1.0 - 0.45 * smoothstep(0.2, 1.0, bx)))); float bd = length(bq), bpw = max(fwidth(bd), 1e-5);
+        float brow = 1.0 - smoothstep(1.0 - bpw, 1.0 + bpw, bd);
+        float ink = max(max(lashU, lashL), brow) * fe;
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuse * vec3(0.22, 0.12, 0.12), diffuse * vec3(0.3, 0.2, 0.16), brow), ink * mix(far, 1.0, brow)); }
       if (uToonDbg > 0.5) diffuseColor.rgb = vec3(vHeadW, lipIn, smoothstep(mZ - 0.032, mZ - 0.014, f.z));
     }
     #include <metalnessmap_fragment>`);

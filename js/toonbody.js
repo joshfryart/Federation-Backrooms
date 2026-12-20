@@ -6,7 +6,7 @@
 //   shoulders: vertices on the clavicles (and the top of the upper arms, half) move out sideways, TOON.shoulder of their distance from the spine
 //   waist:     vertices on spine_01 (and the pelvis, half) pull in toward the spine axis by TOON.waist in x and z
 import * as THREE from 'three';
-export const TOON = { head: 1.09, shoulder: 0.22, waist: 0.12, eye: 0.32, muscle: 1, bulk: { upperarm: 1.28, lowerarm: 1.14, neck_01: 1.18, spine_03: 1.1, spine_02: 1.07, thigh: 1.08, calf: 1.05 } };
+export const TOON = { head: 1.16, shoulder: 0.22, waist: 0.12, eye: 0.5, muscle: 1, bulk: { upperarm: 1.28, lowerarm: 1.14, neck_01: 1.18, spine_03: 1.1, spine_02: 1.07, thigh: 1.08, calf: 1.05 } };
 //   bulk:      the muscular action-hero build (Joshua, Dec 20: "overly muscular", everyone): vertices on these bones push out from the bone's own
 //              line (bone -> its child) by the factor, blended by skin weight, before the shoulder / waist moves: thick arms, neck, chest and thighs
 //   eyes:      design target (Dec 20), big painted eyes: everything on the head within ~3 eye radii of each eyeball (lids, lashes, brows, the ball)

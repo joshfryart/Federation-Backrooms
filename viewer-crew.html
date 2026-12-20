@@ -2,7 +2,7 @@
 <style>html,body{margin:0;background:#11131a;overflow:hidden;font-family:Arial;color:#fff}canvas{display:block;width:100vw;height:100vh}</style>
 <canvas id="c"></canvas>
 <!-- Crew lineup in the game's look (cel bands, ink outline, TV set rim light): to compare the crew models with a design target.
-     ?n=4 people (one per body kind first: crew_m, crew_f, crew_f2, crew_heavy) · ?seed=1 · ?frame=waist|full|face · ?yaw=0.25 · ?pose=idle · ?ink=0 · ?morph=0 · ?look=0 (classic) · ?dbg=1 (toon face masks) -->
+     ?n=4 people (one per body kind first: crew_m, crew_f, crew_f2, crew_heavy) · ?seed=1 · ?frame=waist|full|face · ?yaw=0.25 · ?pose=idle · ?ink=0 · ?morph=0 · ?look=0 (classic) · ?dbg=1 (toon face masks) · ?post=0 (no post chain) -->
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -12,6 +12,7 @@ import { makeHuman } from './js/humans.js';
 import { makeComplement } from './js/crew.js';
 import { SHIPS } from './js/data.js';
 import { LOOK } from './js/look.js';
+import { Post } from './js/fx.js';
 if (q0().get('look') === '0') LOOK.value = 0;
 import { TOON_DBG } from './js/skin-detail.js';
 if (q0().get('dbg') === '1') TOON_DBG.value = 1;
@@ -40,6 +41,8 @@ people.forEach(({ p, kind }, i) => {
 const cam = new THREE.PerspectiveCamera(frame === 'full' ? 30 : 24, innerWidth / innerHeight, 0.05, 30);
 const cy = frame === 'full' ? 0.95 : frame === 'face' ? top + 0.02 : top - 0.22, dist = frame === 'full' ? 4.4 : frame === 'face' ? 1.5 : 2.6;
 cam.position.set(Math.sin(yaw) * dist, cy + (frame === 'full' ? 0.1 : 0.03), Math.cos(yaw) * dist); cam.lookAt(0, cy, 0);
-const draw = () => r.render(s, cam);
+let post = null;   // the game's own post chain (thin ink edges, TV set wash, bloom, grade, scanline), as in play; ?post=0 draws the bare scene
+if (q.get('post') !== '0') { post = new Post(r, s, cam); post.setLook(LOOK.value ? 'celtv' : 'classic'); post.setSize(innerWidth, innerHeight); }
+const draw = () => post ? post.render(1 / 60, 1.0, 0, 0) : r.render(s, cam);
 draw(); requestAnimationFrame(() => { draw(); window.__ready = true; });
 </script>
