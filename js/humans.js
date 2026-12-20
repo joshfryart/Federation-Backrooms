@@ -10,10 +10,13 @@ import { requestLods } from './meshlod.js';
 import { rigEyes, idleFace } from './faceanim.js';   // facial animation (eye bones, blink variety, talk visemes): js/faceanim.js
 import { giPatch } from './gi.js';
 import { lookPatch } from './look.js';
-import { addInk } from './ink.js';
-import { toonBody } from './toonbody.js';   // round 3 crew proportions (larger head, broader shoulders, narrower waist): js/toonbody.js   // cel + TV set ink outlines (inverted hull, every graphics level): js/ink.js   // cel + TV set crew finish (rim, warm skin shadows, hair shine): js/look.js   // baked deck GI on the custom crew programs too (same programs: code added, no new cache key)
+import { addInk, inkMaterial, INK_COLOR } from './ink.js';
+import { toonBody, TOON } from './toonbody.js';   // round 3 crew proportions (larger head, broader shoulders, narrower waist): js/toonbody.js   // cel + TV set ink outlines (inverted hull, every graphics level): js/ink.js   // cel + TV set crew finish (rim, warm skin shadows, hair shine): js/look.js   // baked deck GI on the custom crew programs too (same programs: code added, no new cache key)
+import { hairShellOf, attachHairShell } from './toonhair.js';   // solid sculpted toon hair in cel + TV set (design target Dec 20): js/toonhair.js
+import { toonHeadOf, attachToonHead } from './toonhead.js';   // drawn toon heads in cel + TV set (design target Dec 20): js/toonhead.js
 import { addFaceShapes, faceShapeFor, applyFaceShape } from './faceshape.js';   // per-person face shape morphs (stream C1)
-import { skinFaceOf, skinDetailFor, skinDetailPatch } from './skin-detail.js';   // stream C2: face-space skin detail in the skin program (pores, blush, lips, stubble, freckles, ...)
+import { skinFaceOf, skinDetailFor, skinDetailPatch, toonFacePatch, TOON_EYE } from './skin-detail.js';   // stream C2: face-space skin detail in the skin program (pores, blush, lips, stubble, freckles, ...)
+TOON_EYE.value = TOON.eye;   // the painted lash lines and brows fit the grown eyes
 import { EYE_VERT_PARS, EYE_VERT_ROT, EYE_VERT_N, EYE_FRAG_PARS, EYE_ILLUM, EYE_SURFACE, EYE_DIRECT, EYE_END, eyeGlsl, eyeUniforms, eyeLook, eyeRig, EYE_LIDS } from './eyes.js';   // C3 eyes
 import { bakeHairWear, hairUniforms, hairPatch, hairStyleFor, pickHairStyle, clothUniforms, clothPatch } from './hairwear.js';   // hair strands / styles / flyaways and uniform seams / folds / wear (stream C5)
 
@@ -51,17 +54,30 @@ function info(kind) {
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); o.material.vertexColors = true;
   });
-  // uniform style zones on the garment geometry (shared by every body of this kind): x = legs, y = forearms / hands, z = shoulders / upper chest; makeHuman styles per person from them
+  // uniform style zones on the garment geometry (shared by every body of this kind): x = legs, y = forearms / hands, z = the coloured yoke (design target, Dec 20):
+  // the division colour over the shoulders and upper chest down to a level line under the arms, and over a cap on each upper arm; the collar band and the rest
+  // of the jumpsuit and a trapezoid insert at the front of the collar are dark. z is a signed distance to the yoke's edge in metres, mapped 0..1 around 0.5 (it interpolates linearly, so the shader can cut a crisp line).
   if (kind !== 'suit') src.scene.traverse(o => {
     if (!o.isSkinnedMesh || !(o.material.name || '').startsWith('garment') || (o.material.name || '').includes('shoes')) return;
-    const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = si.count, z = new Float32Array(n * 3), bn = o.skeleton.bones.map(b => b.name);
-    const isLeg = bn.map(s => /^(thigh|calf|foot|ball)_[lr]$/.test(s)), isCuff = bn.map(s => /^(lowerarm|hand|index|thumb|middle|ring|pinky)/.test(s)), isYoke = bn.map(s => /^(clavicle|upperarm)_[lr]$|^neck_01$/.test(s));
-    for (let i = 0; i < n; i++) { let l = 0, c = 0, y = 0, tot = 0; for (let k = 0; k < 4; k++) { const wk = sw.getComponent(i, k), b = si.getComponent(i, k); tot += wk; if (isLeg[b]) l += wk; if (isCuff[b]) c += wk; if (isYoke[b]) y += wk; } tot = tot || 1; z[i * 3] = l / tot; z[i * 3 + 1] = c / tot; z[i * 3 + 2] = y / tot; }
+    const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position, n = si.count, z = new Float32Array(n * 3), bn = o.skeleton.bones.map(b => b.name);
+    const isLeg = bn.map(s => /^(thigh|calf|foot|ball)_[lr]$/.test(s)), isCuff = bn.map(s => /^(lowerarm|hand|index|thumb|middle|ring|pinky)/.test(s)), isArm = bn.map(s => /^(upperarm|lowerarm|hand|index|thumb|middle|ring|pinky)/.test(s));
+    src.scene.updateMatrixWorld(true); o.skeleton.update();   // world space of the bind pose: the GLB positions are quantised per axis, so distances are only true after skinning
+    const at = (nm) => { const b = o.skeleton.bones[bn.indexOf(nm)]; return b ? b.getWorldPosition(new THREE.Vector3()) : null; };
+    const nk = at('neck_01'), ua = at('upperarm_l'), ub = at('upperarm_r'), sp = at('spine_01') || at('pelvis'), v = new THREE.Vector3();
+    const u = nk && sp ? (nk.y - sp.y) / 0.42 : 1, yLine = ua ? ua.y - 0.115 * u : 0, collar = nk ? nk.y - 0.012 * u : 1e9, capX = ua && ub ? (Math.abs(ua.x - ub.x) / 2) + 0.075 * u : 1e9, mx = ua && ub ? (ua.x + ub.x) / 2 : 0;
+    for (let i = 0; i < n; i++) {
+      let l = 0, c = 0, a = 0, tot = 0; for (let k = 0; k < 4; k++) { const wk = sw.getComponent(i, k), b = si.getComponent(i, k); tot += wk; if (isLeg[b]) l += wk; if (isCuff[b]) c += wk; if (isArm[b]) a += wk; } tot = tot || 1; a /= tot;
+      o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld);
+      const dT = v.y - yLine, dA = capX - Math.abs(v.x - mx); let d = dT * (1 - a) + Math.min(dT + 0.2 * u, dA) * a;
+      if (nk && v.z > nk.z) { const yb = collar - 0.06 * u; d = Math.min(d, Math.max(Math.abs(v.x - mx) - (0.02 * u + Math.max(0, v.y - yb) * 0.35), yb - v.y)); }   // dark trapezoid collar insert at the front of the neck
+      z[i * 3] = l / tot; z[i * 3 + 1] = c / tot; z[i * 3 + 2] = ua ? Math.max(0, Math.min(1, 0.5 + d / (0.4 * u))) : 0;   // linear over +-20 cm: the edge is cut per pixel, not per vertex
+    }
     g.setAttribute('zone', new THREE.BufferAttribute(z, 3));
   });
   if (kind !== 'suit') addFaceShapes(kind, src.scene);   // face shape targets (js/faceshape.js): before the LODs, so every LOD carries the same morph count
   const height = box.max.y - box.min.y;
   if (kind !== 'suit') { crownOf(kind); bakeHairWear(kind, src.scene, height); }   // js/hairwear.js: hair parts + scalp offsets, garment seams / folds (before the LODs: they copy every attribute)
+  if (kind !== 'suit') { hairShellOf(kind, src.scene); toonHeadOf(kind, src.scene); }   // js/toonhair.js: the solid toon hair shell's geometry (bind pose, before any clone)
   rigEyes(src.scene, THREE);   // two eye bones in the eye mesh's own skeleton (js/faceanim.js), before any clone
   queueLods(kind, src.scene, height);
   return meta[kind] = { height, clips };
@@ -119,7 +135,7 @@ export function pinToBone(inner, boneName, obj) {
 
 // ---- uniform kit: fleet emblem (a four-point compass star in a ring — right breast), name plate (left breast), department shoulder
 // boards and a utility belt with buckle, pouch and canister. Geometry is fitted once per body type, in that body's native units. ----
-const kitGeo = {}, kitMat = { board: {}, plate: {} };
+const kitGeo = {}, kitMat = { board: {}, plate: {} }, KIT_SHOW = false;   // KIT_SHOW: name plate, shoulder boards and belt drawn (the target uniform has none; still built, hidden, so seeded runs draw the same random numbers)
 // kit / pip / name-plate materials are cached and used by every body that wears them: flagged so a caller that throws one body away (js/portraits.js) does not dispose them
 const shared = (m) => { m.userData.shared = true; return m; };
 const paint = (g, r, gg, b) => { const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c[i * 3] = r; c[i * 3 + 1] = gg; c[i * 3 + 2] = b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
@@ -134,11 +150,10 @@ function fitKit(kind, inner, height) {
   const first = (ox, oy, oz, dx, dy, dz) => cast(ox, oy, oz, dx, dy, dz).find(h => h.front);
   const out = {}, unscale = new THREE.Matrix4().makeScale(1 / sc, 1 / sc, 1 / sc), fin = (list) => { const g = mergeGeometries(list.map(flat)); g.applyMatrix4(unscale); return g; };
   const yc = np.y - 0.165 * u;
-  // emblem
-  { const h = first(np.x - sgnL * half * 0.5, yc, np.z + 1, 0, 0, -1);
-    if (h) { const m = basisAt(h.p, h.n.lerp(new THREE.Vector3(0, 0, 1), 0.5), undefined, 0.003 * u), k = new THREE.Matrix4().makeScale(u, u, u);
-      const ring = new THREE.TorusGeometry(0.0155, 0.0022, 6, 20), star = new THREE.ExtrudeGeometry(starShape(), { depth: 0.003, bevelEnabled: false }); star.translate(0, 0, -0.0005);
-      out.gold = fin([ring, star].map(g => g.applyMatrix4(k).applyMatrix4(m))); } }
+  // comm badge (design target, Dec 20): a gold oval on the wearer's left breast, on the line where the coloured yoke ends
+  { const yb = shL.y - 0.115 * u, h = first(np.x + sgnL * half * 0.55, yb, np.z + 1, 0, 0, -1);
+    if (h) { const m = basisAt(h.p, h.n.lerp(new THREE.Vector3(0, 0, 1), 0.5), undefined, 0.004 * u), k = new THREE.Matrix4().makeScale(0.019 * u, 0.024 * u, 0.008 * u);
+      out.gold = fin([new THREE.SphereGeometry(1, 16, 10).applyMatrix4(k).applyMatrix4(m)]); } }
   // name plate
   { const h = first(np.x + sgnL * half * 0.5, yc, np.z + 1, 0, 0, -1);
     if (h) { const g = new THREE.BoxGeometry(0.07 * u, 0.019 * u, 0.003 * u); g.applyMatrix4(basisAt(h.p, h.n.lerp(new THREE.Vector3(0, 0, 1), 0.6), undefined, 0.003 * u)); out.plate = fin([g]); } }
@@ -183,8 +198,8 @@ function addKit(kind, inner, height, uniform, name) {
   const geo = fitKit(kind, inner, height); if (!pipMats) pipSetup();
   kitMat.belt = kitMat.belt || shared(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide }));
   const ck = uniform.getHex(), board = kitMat.board[ck] || (kitMat.board[ck] = shared(new THREE.MeshStandardMaterial({ vertexColors: true, color: uniform.clone().lerp(new THREE.Color(0x101014), 0.55), roughness: 0.7, metalness: 0.2 })));
-  const put = (g, mat, bone) => { if (!g) return; const m = new THREE.Mesh(g, mat); m.castShadow = false; m.frustumCulled = false; inner.add(m); inner.updateMatrixWorld(true); inner.getObjectByName(bone)?.attach(m); };
-  put(geo.gold, pipMats.gold, 'spine_03'); put(geo.plate, plateMat(name), 'spine_03'); put(geo.boards, board, 'spine_03'); put(geo.belt, kitMat.belt, 'pelvis');
+  const put = (g, mat, bone, show = true) => { if (!g) return; const m = new THREE.Mesh(g, mat); m.castShadow = false; m.frustumCulled = false; m.visible = show; inner.add(m); inner.updateMatrixWorld(true); inner.getObjectByName(bone)?.attach(m); };
+  put(geo.gold, pipMats.gold, 'spine_03'); put(geo.plate, plateMat(name), 'spine_03', KIT_SHOW); put(geo.boards, board, 'spine_03', KIT_SHOW); put(geo.belt, kitMat.belt, 'pelvis', KIT_SHOW);
 }
 
 // ---- rank pips: solid = gold disc, hollow = dark disc with a gold rim; pinned to the collar (wearer's right) ----
@@ -386,7 +401,7 @@ function clothMapsFor() {
   return (clothMaps = ownRandom(() => ({ n: rep(p.n), r: rep(p.r) })));   // private random stream: see blobMat
 }
 export function skinShader(m, { wound = 0, seed = 0, pale = 0, kind = null } = {}) {
-  const u = { uWound: { value: wound }, uSeed: { value: seed }, uPale: { value: pale }, uAmb: { value: new THREE.Vector2(SKIN_AMB, 1) } };
+  const u = { uHeadCut: { value: 0 }, uWound: { value: wound }, uSeed: { value: seed }, uPale: { value: pale }, uAmb: { value: new THREE.Vector2(SKIN_AMB, 1) } };
   const sdFace = kind ? skinFaceOf(kind, restMesh) : skinFaceOf('', () => null), sdD = u.uSkinD = { value: skinDetailFor(kind, seed, m.color) };   // C2 skin detail (js/skin-detail.js)
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -418,9 +433,10 @@ export function skinShader(m, { wound = 0, seed = 0, pale = 0, kind = null } = {
       .replace('float gWound = 0.0', 'float pore_r(){ return sh_n(vObj * 120.0); }\nfloat gWound = 0.0')
       .replace('#include <lights_fragment_end>', SKIN_AMBIENT);
     skinDetailPatch(sh, sdFace, sdD.value);   // C2
-    giPatch(sh); lookPatch(sh, 'skin');
+    giPatch(sh); lookPatch(sh, 'skin'); toonFacePatch(sh);   // painted toon face + outlined lips in cel + TV set (js/skin-detail.js)
   };
-  m.customProgramCacheKey = () => 'skin2';
+  m.userData.uHeadCut = u.uHeadCut;
+  m.customProgramCacheKey = () => 'skin3';
   m.needsUpdate = true;
   return u;
 }
@@ -434,6 +450,7 @@ export function skinShader(m, { wound = 0, seed = 0, pale = 0, kind = null } = {
 // uploads a bone DataTexture that nothing else frees: ~10-20 GPU textures leaked per body / portrait). Safe on a mesh that is shown again: three.js rebuilds the texture.
 export function releaseHuman(obj) { if (!obj?.traverse) return; const seen = new Set(); obj.traverse(o => { const sk = o.isSkinnedMesh && o.skeleton; if (sk && !seen.has(sk)) { seen.add(sk); sk.dispose(); } }); }
 // Uniform styles on top of the division colour, driven by the per-vertex `zone` mask baked in info(): duty = darker trousers, trim = contrast cuffs, yoke = darker shoulders / collar.
+const BODY_COL = new THREE.Color(0x35333a);   // the jumpsuit under the yoke: near black with a cool cast
 const STYLE_MIX = { plain: [0, 0, 0], duty: [1, 0, 0], trim: [0, 1, 0], yoke: [0, 0, 1], 'trim-duty': [1, 1, 0] };
 // Every uniform garment (any style, plain included) shares ONE program: the style mix is a uniform (0,0,0 = plain), plus the cloth weave maps and the fuzz term.
 // (Before, plain garments and styled ones were two programs.) Garments without the zone attribute (none today) read zone = 0 and stay plain.
@@ -443,15 +460,15 @@ function styleGarment(m, style, uniform, cu = null) {   // cu: js/hairwear.js cl
   if (cm) { m.normalMap = cm.n; m.normalScale = new THREE.Vector2(0.45, 0.45); m.roughnessMap = cm.r; m.roughness = 1.05; m.aoMap = cm.r; m.aoMapIntensity = 0.5; }   // ORM: R = AO, G = roughness
   m.onBeforeCompile = (sh) => {
     m.userData.styleCompiled = true;
-    sh.uniforms.uStyleMix = { value: new THREE.Vector3(...mix) }; sh.uniforms.uTrim = { value: trim }; sh.uniforms.uDark = { value: dark };
+    sh.uniforms.uStyleMix = { value: new THREE.Vector3(...mix) }; sh.uniforms.uTrim = { value: trim }; sh.uniforms.uDark = { value: dark }; sh.uniforms.uBody = { value: BODY_COL };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 zone; varying vec3 vZone;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = zone;');
     if (cu) clothPatch(sh, cu);
     sh.fragmentShader = directHook(sh.fragmentShader, 'Cloth', CLOTH_FUZZ).replace('#include <lights_fragment_end>', FUZZ_AMBIENT)
-      .replace('#include <common>', '#include <common>\nvarying vec3 vZone; uniform vec3 uStyleMix, uTrim, uDark;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= mix(vec3(1.0), uDark, smoothstep(0.2, 0.5, vZone.x) * uStyleMix.x);\n  diffuseColor.rgb = mix(diffuseColor.rgb, uTrim, smoothstep(0.3, 0.6, vZone.y) * uStyleMix.y);\n  diffuseColor.rgb *= mix(vec3(1.0), uDark, smoothstep(0.35, 0.65, vZone.z) * uStyleMix.z);');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vZone; uniform vec3 uStyleMix, uTrim, uDark, uBody;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = mix(uBody, diffuseColor.rgb, smoothstep(0.494, 0.506, vZone.z));   // the division colour on the yoke, the dark jumpsuit everywhere else');
     giPatch(sh); lookPatch(sh, 'cloth');
   };
-  m.customProgramCacheKey = () => cu ? 'garstyle3' : 'garstyle2'; m.needsUpdate = true;
+  m.customProgramCacheKey = () => cu ? 'garstyle4' : 'garstyle5'; m.needsUpdate = true;
 }
 // eyeball centres for eyeShader, per body kind: split the eye mesh at its middle in x, each eyeball (a closed low-poly sphere) centred in its box. The GLBs are
 // quantised (positions normalised per axis, the scale lives in the bone inverses), so only box centres are meaningful here: an affine map keeps them; the
@@ -526,7 +543,7 @@ export function makeHuman(opts = {}) {
   const skin = skinAlbedo(new THREE.Color(opts.skin ?? pickOf(SKINS, rnd))); if (opts.pale) skin.lerp(new THREE.Color(0xb9b3a4), opts.pale);
   const hair = opts.hair || pickOf(HAIRS, rnd); const uniform = new THREE.Color(opts.uniform ?? pickOf(DIVISIONS, rnd));
   const style = opts.style ?? pickOf(['plain', 'plain', 'duty', 'duty', 'trim', 'yoke', 'trim-duty'], rnd);   // uniform variants (see styleGarment)
-  const faces = []; const mats = {}; let H_shape = null, H_eyes = null;
+  const faces = []; const mats = {}; let H_shape = null, H_eyes = null, H_iris = null;
   inner.traverse(o => {
     if (!o.isMesh) return; o.frustumCulled = false; o.castShadow = !opts.material;
     if (o.morphTargetDictionary) faces.push(o);
@@ -544,7 +561,7 @@ export function makeHuman(opts = {}) {
     else if (name.includes('shoes')) { m.color.set(0x2a2a2e); m.roughness = 0.5; eyeShader(m, NO_EYES, 0); }   // shares the eyes' program, glint off
     else if (name === 'tongue') eyeShader(m, eyesOf(kind), 0);   // shares the eyes' program, glint off
     else if (name === 'eyes') { m.roughness = 0.08; m.color.setScalar(0.82); const ek = eyesOf(kind), el = eyeLook(seed ?? Math.round(skin.r * 1e5 + skin.g * 1e3 + hair[0] * 7e4 + uniform.r * 3e3), skin, opts.bloody || 0), eu = eyeShader(m, ek, 1, el);   // sclera ~0.7 albedo, not paper white (it read as glowing against the face)
-      eu.uLidCol.value.copy(skin).multiply(new THREE.Color(0.9, 0.5, 0.45)); H_eyes = eyeRig(eu, ek, el.seed);   // C3 eyes: per-person iris (eyeLook), lid-rim colour, saccade rig
+      eu.uLidCol.value.copy(skin).multiply(new THREE.Color(0.9, 0.5, 0.45)); H_eyes = eyeRig(eu, ek, el.seed); H_iris = el.iris;   // C3 eyes: per-person iris (eyeLook), lid-rim colour, saccade rig
       if (opts.bloody) { m.emissive = new THREE.Color(0x601008); m.emissiveIntensity = 0.6; } if (opts.slime) { m.emissive = new THREE.Color(0x30ff60); m.emissiveIntensity = 1.6; } }
     else if (name === 'teeth') { m.alphaTest = 0.5; m.color.setScalar(0.62); }   // teeth sit in the mouth's shade (nothing occludes them here): full white they glowed in the close-up, most of all on dark skin
     else if (name === 'eyelashes') { m.color.copy(skin).multiplyScalar(0.36); m.roughness = 0.75; }   // (r3: 0.18: the lower strip still read as a dark band under the eye and the upper as liner)   // the lash meshes are solid strips (no alpha card): near-black (the GLB's 0.012) they read as heavy eyeliner rings in the close-up; a deep shade of the skin keeps the lid line without the ink
@@ -553,12 +570,16 @@ export function makeHuman(opts = {}) {
   if (kind !== 'suit') {   // face shape (js/faceshape.js): from the seed, or for a seedless body from what was already drawn (no extra draw on rnd)
     const fk = seed !== undefined ? seed >>> 0 : (Math.imul(Math.round(height * 1e4), 2654435761) ^ skin.getHex() ^ Math.round(hair[0] * 977 + hair[1] * 131)) >>> 0;
     H_shape = applyFaceShape(inner, kind, opts.faceShape || faceShapeFor(fk, { kind, skin, rank: opts.rank ?? per?.rank })); }
+  if (!opts.material && kind !== 'suit' && !opts.slime) attachHairShell(inner, hairShellOf(kind, src.scene), hair);
+  const TH = (!opts.material && kind !== 'suit' && !opts.slime) ? attachToonHead(inner, toonHeadOf(kind, src.scene), skin, { female: !/crew_m|crew_heavy/.test(kind),   // drawn toon head (cel + TV set); the realistic one shows in classic
+    iris: H_iris ? new THREE.Color(Math.min(1, H_iris.x * 3.2), Math.min(1, H_iris.y * 3.2), Math.min(1, H_iris.z * 3.2)) : null,
+    brow: new THREE.Color(Math.min(1, hair[0] * 0.3), Math.min(1, hair[1] * 0.2), Math.min(1, hair[2] * 0.13)).multiplyScalar(0.55) }) : null;   // solid toon hair (cel + TV set); the cards show in classic
   if (!opts.material && kind !== 'suit' && opts.kit !== false) addKit(kind, inner, height, uniform, opts.name ?? per?.family ?? '');
   if (opts.rank !== undefined && !opts.material && kind !== 'suit') { addPips(inner, opts.rank); g.userData.rank = RANKS[opts.rank][0]; }
   if (kind !== 'suit' && !opts.height) {   // build: lean / average / stocky, a little taller or shorter, so a crowd of four meshes does not read as four people
     const BUILD = [[0.92, 0.95, 1.02], [1, 1, 1], [1, 1, 1], [1.1, 1.08, 0.98], [1.04, 1.02, 1.0], [0.96, 0.97, 1.05]], [wx, wz, hy] = pickOf(BUILD, rnd), b = 0.97 + rnd() * 0.07;
     inner.scale.x *= wx * b; inner.scale.z *= wz * b * (0.98 + rnd() * 0.04); inner.scale.y *= hy; }
-  if (!opts.material && opts.ink !== false) addInk(inner, (n) => n === 'body' || n.startsWith('garment') || n === 'wear');   // ink outline round skin, uniform, shoes and kit (not hair cards, eyes or lashes)
+  if (!opts.material && opts.ink !== false) { const hulls = addInk(inner, (n, o) => n === 'body' || n.startsWith('garment') || n === 'wear' || (n === 'hairshell' && o.geometry.userData.male) || n === 'toonhead'); for (const h of hulls) if (TH && h.geometry.attributes.aHead && h.isSkinnedMesh) h.material = inkMaterial(INK_COLOR, true); }   // ink outline round skin, uniform, shoes and kit (not hair cards, eyes or lashes)
   if (opts.shadow !== false) { const bs = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), blobMat()); bs.rotation.x = -Math.PI / 2; bs.position.y = 0.02; bs.renderOrder = -1; g.add(bs); g.userData.blob = bs; }
   const mixer = new THREE.AnimationMixer(inner); const acts = {}; let cur = null, curKey = '';
   const bones = {}; for (const n of ['Head', 'neck_01', 'spine_02', 'spine_03', 'hand_r', 'hand_l', 'lowerarm_r', 'lowerarm_l', 'upperarm_r', 'upperarm_l', 'clavicle_l', 'clavicle_r', 'thigh_l', 'thigh_r', 'foot_l', 'foot_r', 'pelvis']) bones[n] = inner.getObjectByName(n);

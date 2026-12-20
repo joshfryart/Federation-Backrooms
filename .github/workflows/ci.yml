@@ -65,3 +65,43 @@ jobs:
       # re-seeded, so a FAIL line prints a replay command (`node tools/test.mjs --only <section> --seed N`) that reproduces it.
       - name: Full test suite (node + browser)
         run: node tools/test.mjs
+
+  crew-shots:
+    name: Crew lineup screenshots (design review)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install playwright module
+        run: npm install --no-save --no-package-lock playwright@1.63.0
+      - name: Install Chromium and its system dependencies
+        run: npx playwright install --with-deps --no-shell chromium
+      # viewer-crew.html in the game look; the PNGs go up as the crew-shots artifact to compare with the design target
+      - name: Crew lineup screenshots
+        run: node tools/shot-crew.mjs shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crew-shots
+          path: shots/
+      # Also keep the PNGs on the review-shots branch (folder = commit) so they can be read through the GitHub API
+      - name: Keep shots on review-shots branch
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        run: |
+          set -e
+          dir="${GITHUB_SHA::7}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          tmp=$(mktemp -d)
+          cp -r shots "$tmp/$dir"
+          git fetch origin review-shots || true
+          if git rev-parse --verify -q origin/review-shots; then git checkout -B review-shots origin/review-shots; else git checkout --orphan review-shots; git rm -rf -q . || true; fi
+          rm -rf "$dir"; cp -r "$tmp/$dir" "$dir"
+          git add "$dir"
+          git commit -q -m "crew shots for $GITHUB_SHA" || exit 0
+          for i in 1 2 3; do git push origin review-shots && break; git fetch origin review-shots; git rebase origin/review-shots; done

@@ -17,6 +17,8 @@
 //              cracks) laid down onto the shell. (The other hair meshes are closed shells already: no scalp gaps to cover.)
 //   5. teeth : 7120 -> ~1900-2300 triangles (js/meshlod.js half-edge collapse: original vertices kept, so uvs / weights / the morph are exact)
 //   6. lashes: strips pulled 35% toward the lid margin (a thinner lid line)
+//   8. uniform: replaced outright by tools/toon-crew.mjs (TOON): a built one-piece toon jumpsuit with collar and cuffs, and boots; skin weights
+//              carried over from the old garment / shoes; the baked cloth texture dropped (flat uniform colour, extras.toon). Head, face rig, hands, hair kept.
 //   7. garments: the uniform's GARMENT_TRIS worst facets refined the same way (sleeves, collar, shoulders, trouser legs; uvs interpolated per seam
 //              side). OFF (0): at 1200 it added ~2300 vertices a body and, with REFINE_TRIS 900, boarding (91 software-GL portraits) got ~0.9 s slower.
 // Budget knobs: REFINE_TRIS / GARMENT_TRIS / the teeth ratio. Boarding cost follows body vertices most (every body vertex fetches its active morphs).
@@ -28,9 +30,11 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as THREE from '../vendor/three.module.js';
 import { simplifyIndex } from '../js/meshlod.js';
+import { toonUniform } from './toon-crew.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : argv[i + 1]; };
 const BASE = opt('base', '221e12f'), KINDS = (opt('only', 'crew_m,crew_f,crew_f2,crew_heavy')).split(','), OUT = resolve(ROOT, opt('out', 'assets/models')), DRY = argv.includes('--dry');
+const TOON = !argv.includes('--no-toon');   // step 8 (the new toon uniform); --no-toon rebuilds the old garment
 const TOOLS = process.env.MODEL_TOOLS || '/tmp/model-tools';
 const mo = (f) => pathToFileURL(join(TOOLS, 'node_modules/meshoptimizer', f)).href;
 if (!existsSync(join(TOOLS, 'node_modules/meshoptimizer'))) { console.error(`meshoptimizer not found in ${TOOLS}: npm i --prefix ${TOOLS} meshoptimizer@0.22.0`); process.exit(2); }
@@ -358,13 +362,19 @@ async function build(kind) {
     for (let i = 0; i < n; i++) if (moved[i * 3] !== undefined) { for (let c = 0; c < 3; c++) L0.pos[i * 3 + c] = moved[i * 3 + c]; }
     L0.keep = 0; L0.rawP = null; storeMesh(G, lashes, { ...L0, weights: packWeights(L0.w) }); stats.lashPullMm = +(maxPull * 1000).toFixed(2); }
 
+  // ---- 8. new toon uniform: the garment and shoes replaced by a built jumpsuit + collar + cuffs and boots (tools/toon-crew.mjs)
+  if (TOON) { const ts = {}; toonUniform(G, kind, { meshOf, nodeWorld, storeMesh, packWeights }, ts); stats.toon = ts; }
+
   const out = writeGlb(G); stats.bytes.push(out.length); stats.tris.push(tris());
   return { out, stats };
 }
 
+export { readGlb, acc, addAcc, writeGlb, nodeWorld, meshOf, storeMesh, unpack, packWeights, weld, adjacency, triGrid, raycast, build };
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 mkdirSync(OUT, { recursive: true });
 for (const kind of KINDS) {
   const t0 = Date.now(), { out, stats } = await build(kind);
   if (!DRY) writeFileSync(join(OUT, kind + '.glb'), out);
   console.log(JSON.stringify({ ...stats, ms: Date.now() - t0 }));
+}
 }

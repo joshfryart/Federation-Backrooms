@@ -10,8 +10,8 @@ const INK_W = { value: INK_PX }, INK_H = { value: 1080 };   // line width in px,
 // call when the canvas (or a render target the crew are drawn into) changes height, so the line stays INK_PX wide
 export function setInkHeight(h) { INK_H.value = Math.max(1, h || 1080); }
 const mats = new Map();
-export function inkMaterial(color = INK_COLOR) {
-  let m = mats.get(color); if (m) return m;
+export function inkMaterial(color = INK_COLOR, cut = false) {
+  const key = cut ? 'cut' + color : color; let m = mats.get(key); if (m) return m;
   m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, name: 'ink' });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uInkW = INK_W; sh.uniforms.uInkH = INK_H; sh.uniforms.uLook = LOOK;
@@ -26,9 +26,12 @@ export function inkMaterial(color = INK_COLOR) {
       mvPosition.xyz += inkN * uInkW * 2.0 / ( projectionMatrix[ 1 ][ 1 ] * uInkH ) * inkD * smoothstep( ${INK_FADE[1].toFixed(1)}, ${INK_FADE[0].toFixed(1)}, inkD );
       gl_Position = projectionMatrix * mvPosition;
       if ( uLook < 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );   // classic look: no outline`);
+    if (cut) {   // a body with a drawn toon head (js/toonhead.js): no hull round the realistic head (its nose and lips poke through the toon head)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aHead; varying float vHC;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHC = aHead;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHC;').replace('#include <clipping_planes_fragment>', 'if (vHC > 0.5) discard;\n#include <clipping_planes_fragment>'); }
   };
-  m.customProgramCacheKey = () => 'ink-hull';
-  mats.set(color, m); return m;
+  m.customProgramCacheKey = () => cut ? 'ink-hull-cut' : 'ink-hull';
+  mats.set(key, m); return m;
 }
 // three draws Math.random for every object's and material's uuid; the hulls are made on a private stream so a seeded run's
 // page stream (crowd sim, test seeds) is exactly what it was without them
@@ -42,7 +45,7 @@ function addInk0(root, pick, color) {
     const ink = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, inkMaterial(color)) : new THREE.Mesh(o.geometry, inkMaterial(color));
     if (o.isSkinnedMesh) { ink.bindMode = o.bindMode; ink.bind(o.skeleton, o.bindMatrix); }
     if (o.morphTargetInfluences) { ink.morphTargetInfluences = o.morphTargetInfluences; ink.morphTargetDictionary = o.morphTargetDictionary; }
-    ink.name = 'ink'; ink.userData.ink = true; ink.userData.noAO = true; ink.castShadow = false; ink.receiveShadow = false; ink.frustumCulled = o.frustumCulled;
+    ink.name = 'ink'; ink.visible = o.visible; ink.userData.ink = true; ink.userData.noAO = true; ink.castShadow = false; ink.receiveShadow = false; ink.frustumCulled = o.frustumCulled;
     ink.position.copy(o.position); ink.quaternion.copy(o.quaternion); ink.scale.copy(o.scale); ink.renderOrder = o.renderOrder;
     o.parent.add(ink); out.push(ink);
   }
