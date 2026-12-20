@@ -20,6 +20,11 @@ function boneFactors(bones) {
     waist: b.name === 'spine_01' ? 1 : b.name === 'pelvis' ? 0.5 : 0,
   }));
 }
+// positions (and morph positions) as plain floats, same values: getX already returns the dequantised value
+export function floatPositions(g) {
+  const f = (a) => { if (!a || a.array instanceof Float32Array && !a.normalized) return a; const n = a.count, out = new Float32Array(n * 3); for (let i = 0; i < n; i++) { out[i * 3] = a.getX(i); out[i * 3 + 1] = a.getY(i); out[i * 3 + 2] = a.getZ(i); } return new THREE.BufferAttribute(out, 3); };
+  g.setAttribute('position', f(g.attributes.position)); if (g.morphAttributes.position) g.morphAttributes.position = g.morphAttributes.position.map(f);
+}
 // bone origin in the mesh's own (bind) space
 function boneAt(mesh, i, out) { _m.copy(mesh.skeleton.boneInverses[i]).invert(); out.set(0, 0, 0).applyMatrix4(_m).applyMatrix4(mesh.bindMatrixInverse); return out; }
 
@@ -31,6 +36,7 @@ export function toonBody(root, t = TOON) {
     const bones = o.skeleton.bones, F = boneFactors(bones), idx = (n) => bones.findIndex(b => b.name === n);
     const iNeck = idx('Head') >= 0 ? idx('Head') : idx('neck_01'), iSp = idx('spine_01'), iPel = idx('pelvis'); if (iNeck < 0 || iPel < 0) return;
     const neck = boneAt(o, iNeck, new THREE.Vector3()), pel = boneAt(o, iPel, new THREE.Vector3()), axis = boneAt(o, iSp >= 0 ? iSp : iPel, new THREE.Vector3());
+    floatPositions(o.geometry);   // the GLB positions are quantised to each mesh's own bounds: a grown head pushed brows / lashes / hair past them and they clamped into long streaks
     const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = pos.count;
     const morphs = g.morphAttributes.position || [], rel = g.morphTargetsRelative;
     for (let i = 0; i < n; i++) {
@@ -66,6 +72,7 @@ function bigEyes(root, k) {
     const bones = o.skeleton.bones, iH = bones.findIndex(b => b.name === 'Head'); if (iH < 0) continue;
     const under = bones.map(b => { for (let q = b; q; q = q.parent) if (q === bones[iH]) return true; return false; });
     const M = new THREE.Matrix4().multiplyMatrices(o.matrixWorld, o.bindMatrixInverse).multiply(bones[iH].matrixWorld).multiply(o.skeleton.boneInverses[iH]).multiply(o.bindMatrix), Mi = M.clone().invert();
+    floatPositions(o.geometry);   // the GLB positions are quantised to each mesh's own bounds: a grown head pushed brows / lashes / hair past them and they clamped into long streaks
     const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, morphs = g.morphAttributes.position || [], rel = g.morphTargetsRelative;
     let any = false;
     for (let i = 0; i < pos.count; i++) {

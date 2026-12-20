@@ -25,7 +25,8 @@ function buildHairShell(kind, root) {
     const phi = Math.acos(Math.max(-1, Math.min(1, d.y))); if (phi > PHI_MAX + PHI_MAX / NP * 0.5) return null;
     const th = Math.atan2(d.x, d.z); return { t: ((Math.round(th / (2 * Math.PI) * NT) % NT) + NT) % NT, p: Math.round(phi / PHI_MAX * NP), r }; };
   const F = (NP + 1) * NT, RH = new Float32Array(F), RS = new Float32Array(F), at = (t, p) => p * NT + (((t % NT) + NT) % NT);
-  for (let i = 0; i < hn; i++) { const b = bin(v.fromArray(HW, i * 3)); if (b) RH[at(b.t, b.p)] = Math.max(RH[at(b.t, b.p)], b.r); }
+  const rr = []; for (let i = 0; i < hn; i++) rr.push(v.fromArray(HW, i * 3).distanceTo(c)); const med = rr.slice().sort((a, b) => a - b)[rr.length >> 1] || 0.1;
+  for (let i = 0; i < hn; i++) { if (rr[i] > med * 1.45) continue; const b = bin(v.fromArray(HW, i * 3)); if (b) RH[at(b.t, b.p)] = Math.max(RH[at(b.t, b.p)], b.r); }   // stray card vertices out
   // scalp: body vertices carried mostly by the head
   const bg = body.geometry, si = bg.attributes.skinIndex, sw = bg.attributes.skinWeight;
   const under = body.skeleton.bones.map(b => { for (let q = b; q; q = q.parent) if (q === head) return true; return false; });
@@ -48,7 +49,8 @@ function buildHairShell(kind, root) {
   for (let t = 0; t < NT; t++) M[at(t, 0)] = M[at(t, 1)] = Math.max(M[at(t, 0)], M[at(t, 1)]);
   fill(RS); for (let i = 0; i < F; i++) if (!RS[i]) RS[i] = 0.09 * u;
   fill(RH); for (let i = 0; i < F; i++) if (!RH[i]) RH[i] = RS[i];
-  blur(RH, 3); blur(RS, 1); blur(M, 1);
+  blur(RH, 6); blur(RS, 2); blur(M, 1);
+  for (const A of [RH, RS, M]) { let a = 0; for (let t = 0; t < NT; t++) a += A[at(t, 0)]; for (let t = 0; t < NT; t++) A[at(t, 0)] = a / NT; }   // one value at the pole
   const male = /crew_m|crew_heavy/.test(kind), R = new Float32Array(F);
   for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const i = at(t, p), th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX;
     const thf = Math.min(Math.abs(th), Math.abs(th - 2 * Math.PI));
@@ -93,11 +95,11 @@ function ownRandom(fn) { const R = Math.random; let s = 0x7a11ce; Math.random = 
 
 // per person: the shell in the hair colour, cel banded with a crisp shine band like a painted highlight; the cards hide while it shows
 function hairShellLook(m, rgb) {
-  m.color.setRGB(Math.min(1, rgb[0] * 0.32), Math.min(1, rgb[1] * 0.32), Math.min(1, rgb[2] * 0.32)); m.roughness = 0.45;   // the card multipliers sit on a ~0.32 albedo texture
+  m.color.setRGB(Math.min(1, rgb[0] * 0.2), Math.min(1, rgb[1] * 0.2), Math.min(1, rgb[2] * 0.2)); m.roughness = 0.5;   // the card multipliers sit on a dark hair texture
   Object.defineProperty(m, 'visible', { get: () => LOOK.value > 0.5, set() {}, configurable: true });
   m.onBeforeCompile = (sh) => { giPatch(sh); lookPatch(sh, 'hair');
     sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 nh = normalize(normal); float sb = smoothstep(0.50, 0.56, nh.y) * smoothstep(0.80, 0.74, nh.y) * smoothstep(-0.2, 0.25, nh.z);
-      outgoingLight = mix(outgoingLight, outgoingLight + vec3(0.85, 0.85, 0.9) * (0.18 + diffuseColor.rgb * 0.6), sb * 0.55 * uLook); }   // painted shine band
+      outgoingLight = mix(outgoingLight, outgoingLight + vec3(0.85, 0.85, 0.9) * (0.18 + diffuseColor.rgb * 0.6), sb * 0.4 * uLook); }   // painted shine band
     #include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'hairshell1'; m.needsUpdate = true;
 }
