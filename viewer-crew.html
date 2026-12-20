@@ -2,7 +2,7 @@
 <style>html,body{margin:0;background:#11131a;overflow:hidden;font-family:Arial;color:#fff}canvas{display:block;width:100vw;height:100vh}</style>
 <canvas id="c"></canvas>
 <!-- Crew lineup in the game's look (cel bands, ink outline, TV set rim light): to compare the crew models with a design target.
-     ?n=4 people (one per body kind first: crew_m, crew_f, crew_f2, crew_heavy) · ?seed=1 · ?frame=waist|full|face · ?yaw=0.25 · ?pose=idle -->
+     ?n=4 people (one per body kind first: crew_m, crew_f, crew_f2, crew_heavy) · ?seed=1 · ?frame=waist|full|face · ?yaw=0.25 · ?pose=idle · ?ink=0 · ?morph=0 · ?look=0 (classic) -->
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -11,6 +11,9 @@ import { loadModels, loadTextures } from './js/assets.js';
 import { makeHuman } from './js/humans.js';
 import { makeComplement } from './js/crew.js';
 import { SHIPS } from './js/data.js';
+import { LOOK } from './js/look.js';
+if (q0().get('look') === '0') LOOK.value = 0;
+function q0() { return new URLSearchParams(location.search); }
 const q = new URLSearchParams(location.search), N = +(q.get('n') || 4), frame = q.get('frame') || 'waist', yaw = +(q.get('yaw') || 0.2), pose = q.get('pose') || 'idle';
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 r.setPixelRatio(1); r.setSize(innerWidth, innerHeight, false); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.2;
@@ -26,7 +29,8 @@ const KINDS = ['crew_m', 'crew_f', 'crew_f2', 'crew_heavy'], DEPTS = ['command',
 for (let i = 0; i < N; i++) { const want = KINDS[i % KINDS.length], d = DEPTS[i % DEPTS.length]; const p = roster.people.find(x => x.dept === d && !people.includes(x)) || roster.people[i]; people.push({ p, kind: want }); }
 const W = 0.62, x0 = -(N - 1) * W / 2; let top = 0;
 people.forEach(({ p, kind }, i) => {
-  const g = makeHuman({ person: p, kind, rank: p.rank, uniform: roster.uniformOf(p), shadow: false }); if (!g) return;
+  const g = makeHuman({ person: p, kind, rank: p.rank, uniform: roster.uniformOf(p), shadow: false, ink: q.get('ink') !== '0' }); if (!g) return;
+  if (q.get('morph') === '0') g.traverse(o => { if (o.morphTargetInfluences) { o.morphTargetInfluences.fill(0); o.geometry.morphAttributes = {}; o.morphTargetInfluences = undefined; o.morphTargetDictionary = undefined; } });   // diagnostics: no face-shape morphs
   const H = g.userData.human; H.play(pose, { fade: 0 }); H.mixer.setTime(0.5);
   g.position.set(x0 + i * W, 0, Math.abs(i - (N - 1) / 2) * -0.08); g.rotation.y = (i - (N - 1) / 2) * -0.08; s.add(g); g.updateMatrixWorld(true);
   top = Math.max(top, H.bones.Head.getWorldPosition(new THREE.Vector3()).y);

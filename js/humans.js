@@ -12,6 +12,7 @@ import { giPatch } from './gi.js';
 import { lookPatch } from './look.js';
 import { addInk } from './ink.js';
 import { toonBody } from './toonbody.js';   // round 3 crew proportions (larger head, broader shoulders, narrower waist): js/toonbody.js   // cel + TV set ink outlines (inverted hull, every graphics level): js/ink.js   // cel + TV set crew finish (rim, warm skin shadows, hair shine): js/look.js   // baked deck GI on the custom crew programs too (same programs: code added, no new cache key)
+import { hairShellOf, attachHairShell } from './toonhair.js';   // solid sculpted toon hair in cel + TV set (design target Dec 20): js/toonhair.js
 import { addFaceShapes, faceShapeFor, applyFaceShape } from './faceshape.js';   // per-person face shape morphs (stream C1)
 import { skinFaceOf, skinDetailFor, skinDetailPatch } from './skin-detail.js';   // stream C2: face-space skin detail in the skin program (pores, blush, lips, stubble, freckles, ...)
 import { EYE_VERT_PARS, EYE_VERT_ROT, EYE_VERT_N, EYE_FRAG_PARS, EYE_ILLUM, EYE_SURFACE, EYE_DIRECT, EYE_END, eyeGlsl, eyeUniforms, eyeLook, eyeRig, EYE_LIDS } from './eyes.js';   // C3 eyes
@@ -53,7 +54,7 @@ function info(kind) {
   });
   // uniform style zones on the garment geometry (shared by every body of this kind): x = legs, y = forearms / hands, z = the coloured yoke (design target, Dec 20):
   // the division colour over the shoulders and upper chest down to a level line under the arms, and over a cap on each upper arm; the collar band and the rest
-  // of the jumpsuit are dark. z is a signed distance to the yoke's edge in metres, mapped 0..1 around 0.5 (it interpolates linearly, so the shader can cut a crisp line).
+  // of the jumpsuit and a trapezoid insert at the front of the collar are dark. z is a signed distance to the yoke's edge in metres, mapped 0..1 around 0.5 (it interpolates linearly, so the shader can cut a crisp line).
   if (kind !== 'suit') src.scene.traverse(o => {
     if (!o.isSkinnedMesh || !(o.material.name || '').startsWith('garment') || (o.material.name || '').includes('shoes')) return;
     const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position, n = si.count, z = new Float32Array(n * 3), bn = o.skeleton.bones.map(b => b.name);
@@ -65,14 +66,16 @@ function info(kind) {
     for (let i = 0; i < n; i++) {
       let l = 0, c = 0, a = 0, tot = 0; for (let k = 0; k < 4; k++) { const wk = sw.getComponent(i, k), b = si.getComponent(i, k); tot += wk; if (isLeg[b]) l += wk; if (isCuff[b]) c += wk; if (isArm[b]) a += wk; } tot = tot || 1; a /= tot;
       o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld);
-      const dT = v.y - yLine, dA = capX - Math.abs(v.x - mx), d = Math.min(dT * (1 - a) + Math.min(dT + 0.2 * u, dA) * a, collar - v.y);
-      z[i * 3] = l / tot; z[i * 3 + 1] = c / tot; z[i * 3 + 2] = ua ? Math.max(0, Math.min(1, 0.5 + d / (0.04 * u))) : 0;
+      const dT = v.y - yLine, dA = capX - Math.abs(v.x - mx); let d = dT * (1 - a) + Math.min(dT + 0.2 * u, dA) * a;
+      if (nk && v.z > nk.z) { const yb = collar - 0.06 * u; d = Math.min(d, Math.max(Math.abs(v.x - mx) - (0.02 * u + Math.max(0, v.y - yb) * 0.35), yb - v.y)); }   // dark trapezoid collar insert at the front of the neck
+      z[i * 3] = l / tot; z[i * 3 + 1] = c / tot; z[i * 3 + 2] = ua ? Math.max(0, Math.min(1, 0.5 + d / (0.4 * u))) : 0;   // linear over +-20 cm: the edge is cut per pixel, not per vertex
     }
     g.setAttribute('zone', new THREE.BufferAttribute(z, 3));
   });
   if (kind !== 'suit') addFaceShapes(kind, src.scene);   // face shape targets (js/faceshape.js): before the LODs, so every LOD carries the same morph count
   const height = box.max.y - box.min.y;
   if (kind !== 'suit') { crownOf(kind); bakeHairWear(kind, src.scene, height); }   // js/hairwear.js: hair parts + scalp offsets, garment seams / folds (before the LODs: they copy every attribute)
+  if (kind !== 'suit') hairShellOf(kind, src.scene);   // js/toonhair.js: the solid toon hair shell's geometry (bind pose, before any clone)
   rigEyes(src.scene, THREE);   // two eye bones in the eye mesh's own skeleton (js/faceanim.js), before any clone
   queueLods(kind, src.scene, height);
   return meta[kind] = { height, clips };
@@ -460,7 +463,7 @@ function styleGarment(m, style, uniform, cu = null) {   // cu: js/hairwear.js cl
     if (cu) clothPatch(sh, cu);
     sh.fragmentShader = directHook(sh.fragmentShader, 'Cloth', CLOTH_FUZZ).replace('#include <lights_fragment_end>', FUZZ_AMBIENT)
       .replace('#include <common>', '#include <common>\nvarying vec3 vZone; uniform vec3 uStyleMix, uTrim, uDark, uBody;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = mix(uBody, diffuseColor.rgb, smoothstep(0.45, 0.55, vZone.z));   // the division colour on the yoke, the dark jumpsuit everywhere else');
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = mix(uBody, diffuseColor.rgb, smoothstep(0.494, 0.506, vZone.z));   // the division colour on the yoke, the dark jumpsuit everywhere else');
     giPatch(sh); lookPatch(sh, 'cloth');
   };
   m.customProgramCacheKey = () => cu ? 'garstyle4' : 'garstyle5'; m.needsUpdate = true;
@@ -565,12 +568,13 @@ export function makeHuman(opts = {}) {
   if (kind !== 'suit') {   // face shape (js/faceshape.js): from the seed, or for a seedless body from what was already drawn (no extra draw on rnd)
     const fk = seed !== undefined ? seed >>> 0 : (Math.imul(Math.round(height * 1e4), 2654435761) ^ skin.getHex() ^ Math.round(hair[0] * 977 + hair[1] * 131)) >>> 0;
     H_shape = applyFaceShape(inner, kind, opts.faceShape || faceShapeFor(fk, { kind, skin, rank: opts.rank ?? per?.rank })); }
+  if (!opts.material && kind !== 'suit' && !opts.slime) attachHairShell(inner, hairShellOf(kind, src.scene), hair);   // solid toon hair (cel + TV set); the cards show in classic
   if (!opts.material && kind !== 'suit' && opts.kit !== false) addKit(kind, inner, height, uniform, opts.name ?? per?.family ?? '');
   if (opts.rank !== undefined && !opts.material && kind !== 'suit') { addPips(inner, opts.rank); g.userData.rank = RANKS[opts.rank][0]; }
   if (kind !== 'suit' && !opts.height) {   // build: lean / average / stocky, a little taller or shorter, so a crowd of four meshes does not read as four people
     const BUILD = [[0.92, 0.95, 1.02], [1, 1, 1], [1, 1, 1], [1.1, 1.08, 0.98], [1.04, 1.02, 1.0], [0.96, 0.97, 1.05]], [wx, wz, hy] = pickOf(BUILD, rnd), b = 0.97 + rnd() * 0.07;
     inner.scale.x *= wx * b; inner.scale.z *= wz * b * (0.98 + rnd() * 0.04); inner.scale.y *= hy; }
-  if (!opts.material && opts.ink !== false) addInk(inner, (n) => n === 'body' || n.startsWith('garment') || n === 'wear');   // ink outline round skin, uniform, shoes and kit (not hair cards, eyes or lashes)
+  if (!opts.material && opts.ink !== false) addInk(inner, (n) => n === 'body' || n.startsWith('garment') || n === 'wear' || n === 'hairshell');   // ink outline round skin, uniform, shoes and kit (not hair cards, eyes or lashes)
   if (opts.shadow !== false) { const bs = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), blobMat()); bs.rotation.x = -Math.PI / 2; bs.position.y = 0.02; bs.renderOrder = -1; g.add(bs); g.userData.blob = bs; }
   const mixer = new THREE.AnimationMixer(inner); const acts = {}; let cur = null, curKey = '';
   const bones = {}; for (const n of ['Head', 'neck_01', 'spine_02', 'spine_03', 'hand_r', 'hand_l', 'lowerarm_r', 'lowerarm_l', 'upperarm_r', 'upperarm_l', 'clavicle_l', 'clavicle_r', 'thigh_l', 'thigh_r', 'foot_l', 'foot_r', 'pelvis']) bones[n] = inner.getObjectByName(n);

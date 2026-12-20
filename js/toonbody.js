@@ -6,7 +6,9 @@
 //   shoulders: vertices on the clavicles (and the top of the upper arms, half) move out sideways, TOON.shoulder of their distance from the spine
 //   waist:     vertices on spine_01 (and the pelvis, half) pull in toward the spine axis by TOON.waist in x and z
 import * as THREE from 'three';
-export const TOON = { head: 1.09, shoulder: 0.1, waist: 0.075 };
+export const TOON = { head: 1.09, shoulder: 0.1, waist: 0.075, eye: 0.32 };
+//   eyes:      design target (Dec 20), big painted eyes: everything on the head within ~3 eye radii of each eyeball (lids, lashes, brows, the ball)
+//              grows about the ball's centre, TOON.eye at the centre, fading to 0 at the edge (in x / y; a third of it in depth). Done in world space.
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3();
 
 // per bone weights for one skeleton: head (Head and everything under it), shoulder, waist
@@ -44,5 +46,41 @@ export function toonBody(root, t = TOON) {
     }
     pos.needsUpdate = true; for (const m of morphs) m.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere();
   });
+  if (t.eye) moved += bigEyes(root, t.eye);
+  return moved;
+}
+
+// big eyes: see TOON.eye
+function bigEyes(root, k) {
+  let eyes = null; root.traverse(o => { if (o.isSkinnedMesh && o.material?.name === 'eyes') eyes = o; }); if (!eyes) return 0;
+  root.updateMatrixWorld(true); const v = new THREE.Vector3(), all = [];
+  root.traverse(o => { if (o.isSkinnedMesh) { o.skeleton.update(); all.push(o); } });
+  const ep = eyes.geometry.attributes.position, W = []; let mid = 0;
+  for (let i = 0; i < ep.count; i++) { eyes.getVertexPosition(i, v).applyMatrix4(eyes.matrixWorld); W.push(v.clone()); mid += v.x; } mid /= ep.count || 1;
+  const bx = [new THREE.Box3(), new THREE.Box3()]; for (const w of W) bx[w.x < mid ? 0 : 1].expandByPoint(w);
+  const C = bx.map(b => { const r = (b.max.x - b.min.x) / 2; return { c: new THREE.Vector3((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, b.max.z - r), R: r * 3 }; });
+  if (!(C[0].R > 0 && C[1].R > 0)) return 0;
+  const done = new Set(); let moved = 0;
+  for (const o of all) {
+    if (done.has(o.geometry)) continue; done.add(o.geometry);
+    const bones = o.skeleton.bones, iH = bones.findIndex(b => b.name === 'Head'); if (iH < 0) continue;
+    const under = bones.map(b => { for (let q = b; q; q = q.parent) if (q === bones[iH]) return true; return false; });
+    const M = new THREE.Matrix4().multiplyMatrices(o.matrixWorld, o.bindMatrixInverse).multiply(bones[iH].matrixWorld).multiply(o.skeleton.boneInverses[iH]).multiply(o.bindMatrix), Mi = M.clone().invert();
+    const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, morphs = g.morphAttributes.position || [], rel = g.morphTargetsRelative;
+    let any = false;
+    for (let i = 0; i < pos.count; i++) {
+      let h = 0; for (let j = 0; j < 4; j++) if (under[si.getComponent(i, j)]) h += sw.getComponent(i, j); if (h < 0.5) continue;
+      o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld);
+      for (const { c, R } of C) {
+        const dx = v.x - c.x, dy = v.y - c.y, dz = v.z - c.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d >= R) continue;
+        const x = d / R, f = (1 - x * x) ** 2, s = 1 + k * f, sz = 1 + k * f * 0.33;
+        const x0 = pos.getX(i), y0 = pos.getY(i), z0 = pos.getZ(i);
+        v.set(c.x + dx * s, c.y + dy * s, c.z + dz * sz).applyMatrix4(Mi); pos.setXYZ(i, v.x, v.y, v.z);
+        for (const m of morphs) { if (rel) m.setXYZ(i, m.getX(i) * s, m.getY(i) * s, m.getZ(i) * s); else m.setXYZ(i, m.getX(i) + v.x - x0, m.getY(i) + v.y - y0, m.getZ(i) + v.z - z0); }
+        moved++; any = true; break;
+      }
+    }
+    if (any) { pos.needsUpdate = true; for (const m of morphs) m.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere(); }
+  }
   return moved;
 }

@@ -5,8 +5,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), OUT = process.
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.ktx2': 'image/ktx2', '.wasm': 'application/wasm', '.bin': 'application/octet-stream', '.css': 'text/css' };
 const srv = http.createServer(async (req, res) => { try { const p = join(ROOT, decodeURIComponent(req.url.split('?')[0])); if (!p.startsWith(ROOT)) throw 0; const b = await readFile(p); res.writeHead(200, { 'content-type': MIME[extname(p)] || 'application/octet-stream' }); res.end(b); } catch (e) { res.writeHead(404); res.end(); } });
 await new Promise(ok => srv.listen(0, ok)); const port = srv.address().port; await mkdir(OUT, { recursive: true });
-const browser = await chromium.launch({ channel: 'chromium', args: ['--use-gl=swiftshader', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const SHOTS = [['lineup-waist', 'frame=waist&n=4', 1600, 900], ['lineup-face', 'frame=face&n=2', 1400, 900], ['lineup-full', 'frame=full&n=4', 1600, 900], ['lineup-waist-seed3', 'frame=waist&n=4&seed=3', 1600, 900]];
+const browser = await chromium.launch({ ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chromium' }), args: ['--use-gl=swiftshader', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const SHOTS = [['lineup-waist', 'frame=waist&n=4', 1600, 900], ['lineup-face', 'frame=face&n=2', 1400, 900], ['lineup-full', 'frame=full&n=4', 1600, 900], ['lineup-waist-seed3', 'frame=waist&n=4&seed=3', 1600, 900], ['face-nomorph', 'frame=face&n=2&morph=0', 1400, 900], ['face-noink', 'frame=face&n=2&ink=0', 1400, 900], ['face-classic', 'frame=face&n=2&look=0', 1400, 900]];
 let bad = 0;
 for (const [name, qs, w, h] of SHOTS) {
   const p = await browser.newPage({ viewport: { width: w, height: h } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
