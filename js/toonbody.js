@@ -6,7 +6,7 @@
 //   shoulders: vertices on the clavicles (and the top of the upper arms, half) move out sideways, TOON.shoulder of their distance from the spine
 //   waist:     vertices on spine_01 (and the pelvis, half) pull in toward the spine axis by TOON.waist in x and z
 import * as THREE from 'three';
-export const TOON = { head: 1.09, shoulder: 0.1, waist: 0.075, eye: 0.32 };
+export const TOON = { head: 1.09, shoulder: 0.1, waist: 0.075, eye: 0 };
 //   eyes:      design target (Dec 20), big painted eyes: everything on the head within ~3 eye radii of each eyeball (lids, lashes, brows, the ball)
 //              grows about the ball's centre, TOON.eye at the centre, fading to 0 at the edge (in x / y; a third of it in depth). Done in world space.
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3();
