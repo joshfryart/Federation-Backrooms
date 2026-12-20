@@ -53,17 +53,37 @@ function buildToonHead(kind, root) {
   // the radial max keeps every bump; an opening (erode) takes the lips, brow ridge and nose down to the cheeks before the blur
   const open = (A, grow) => { const B = A.slice(); for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { let m = A[at(t, p)];
     for (const [dt, dp] of N4) { const pp = p + dp; if (pp < 0 || pp > NP) continue; m = grow ? Math.max(m, A[at(t + dt, pp)]) : Math.min(m, A[at(t + dt, pp)]); } B[at(t, p)] = m; } return B; };
-  pole(R); let S = open(open(R, false), false); S = open(open(S, true), true); R.set(S); blur(R, 6); pole(R);
+  pole(R); let S = open(open(R, false), false); S = open(open(S, true), true); R.set(S); blur(R, 8); pole(R);
   const dir = (t, p) => { const th = t / NT * 2 * Math.PI, ph = p / NP * Math.PI; return new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); };
-  // a small toon nose: a soft wedge at the nose tip, standing a little off the smoothed face
-  const nose = new THREE.Vector3(0, noseY + 0.004, 0); const ry = (f) => Math.exp(-(((f.y - nose.y) / 0.016) ** 2)) * (f.y < nose.y ? Math.exp(-(((f.y - nose.y) / 0.008) ** 2)) : 1);
+  // the toon head: a smooth union of a cranium (fitted to the real one), a jaw, a neck plug down into the real neck (it bridges the cut) and
+  // two ears, as a signed distance; each ray from C finds its surface. Over the crown and the back the real (smoothed) skull is kept, so the
+  // hair shell (js/toonhair.js, built on the real scalp) still sits on top.
+  const female = !/crew_m|crew_heavy/.test(kind);
+  let xMax = 0.07, yTop = 0.1, zBack = -0.17, zFront = 0.02;
+  for (let t = 0; t < NT; t++) for (let p = 0; p <= NP; p++) { const f = C.clone().addScaledVector(dir(t, p), R[at(t, p)]);
+    if (f.y > -0.03) { xMax = Math.max(xMax, Math.abs(f.x)); zBack = Math.min(zBack, f.z); } yTop = Math.max(yTop, f.y); if (Math.abs(f.x) < 0.01 && f.y > 0.015 && f.y < 0.04) zFront = Math.max(zFront, f.z); }
+  const cy = -0.012, cz = (zBack + zFront) / 2, cran = { c: new THREE.Vector3(0, cy, cz), r: new THREE.Vector3(xMax * 0.97, yTop - cy, (zFront - zBack) / 2) };
+  const jaw = female ? { c: new THREE.Vector3(0, -0.052, -0.03), r: new THREE.Vector3(0.05, 0.054, 0.046) } : { c: new THREE.Vector3(0, -0.055, -0.032), r: new THREE.Vector3(0.058, 0.056, 0.048) };
+  const neck = { c: new THREE.Vector3(0, -0.13, -0.075), r: new THREE.Vector3(0.046, 0.075, 0.048) };
+  const ell = (q, e) => { const x = (q.x - e.c.x) / e.r.x, y = (q.y - e.c.y) / e.r.y, z = (q.z - e.c.z) / e.r.z; return (Math.hypot(x, y, z) - 1) * Math.min(e.r.x, e.r.y, e.r.z); };
+  const smin = (a, b, kk) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / kk)); return b + (a - b) * h - kk * h * (1 - h); };
+  const ears = [-1, 1].map(sx => ({ c: new THREE.Vector3(sx * (cran.r.x - 0.006), -0.022, -0.072), r: new THREE.Vector3(0.011, 0.028, 0.017) }));
+  const sdf = (q) => { let d = smin(ell(q, cran), ell(q, jaw), 0.03); d = smin(d, ell(q, neck), 0.03); for (const e of ears) d = smin(d, ell(q, e), 0.006); return d; };
+  const rayR = (d) => { let lo = 0.004, hi = 0.3; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (sdf(C.clone().addScaledVector(d, m)) < 0) lo = m; else hi = m; } return (lo + hi) / 2; };
+  const ss = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+  for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const d = dir(t, p), th = t / NT * 2 * Math.PI, thf = Math.min(th, 2 * Math.PI - th), back = ss(0.9, 1.7, thf);
+    const keep = ss(0.42, 0.62, d.y) * (1 - back) + ss(-0.15, 0.15, d.y) * back;   // crown and back of the skull: the real one
+    const j = at(t, p), rp = rayR(d); R[j] = rp + (Math.min(rp + 0.004, R[j]) - rp) * keep; }
+  blur(R, 2); pole(R);
+  noseY = -0.033; mY = -0.061; chinY = -0.104; noseZ = zFront - 0.002;
   // mesh: two poles + rings, in the body mesh's own (skinned) space through the head bone's bind skin
   const Mw = new THREE.Matrix4().multiplyMatrices(body.matrixWorld, body.bindMatrixInverse).multiply(head.matrixWorld).multiply(body.skeleton.boneInverses[iHead]).multiply(body.bindMatrix), Mi = Mw.clone().invert();
   const nv = 2 + (NP - 1) * NT, P = new Float32Array(nv * 3), FA = new Float32Array(nv * 3), put = (i, f) => { f.toArray(FA, i * 3); toW(f).applyMatrix4(Mi).toArray(P, i * 3); };
   put(0, C.clone().addScaledVector(new THREE.Vector3(0, 1, 0), R[at(0, 0)])); put(1, C.clone().addScaledVector(new THREE.Vector3(0, -1, 0), R[at(0, NP)]));
   const ring = (p, t) => 2 + (p - 1) * NT + ((t + NT) % NT);
   for (let p = 1; p < NP; p++) for (let t = 0; t < NT; t++) { const f = C.clone().addScaledVector(dir(t, p), R[at(t, p)]);
-    if (f.z > 0) { const w = Math.exp(-((f.x / 0.011) ** 2)) * ry(f); f.z = Math.max(f.z, f.z + (noseZ - 0.006 - f.z) * w); }   // nose
+    if (f.z > -0.01) { const ny = f.y - noseY, w = Math.exp(-((f.x / 0.0085) ** 2)) * (ny < 0 ? Math.exp(-((ny / 0.0055) ** 2)) : Math.exp(-((ny / 0.024) ** 2)));
+      f.z += 0.0105 * w * (ny < 0 ? 1 : 0.45 + 0.55 * Math.exp(-((ny / 0.01) ** 2))); }   // a small straight toon nose
     put(ring(p, t), f); }
   const idx = [];
   for (let t = 0; t < NT; t++) { idx.push(0, ring(1, t), ring(1, t + 1)); idx.push(1, ring(NP - 1, t + 1), ring(NP - 1, t)); }
@@ -89,11 +109,11 @@ void toonFace(inout vec3 col, vec3 f, vec3 skin) {
   float fem = uTP.x, mY = uTF.x, nY = uTF.y, fr = smoothstep(-0.03, -0.005, f.z);
   vec2 q = f.xy; float px = max(fwidth(q.x), 1e-5);
   // eyes: an almond (upper lid arched high, lower flatter), white, a big iris clipped by the lids, pupil and glint
-  { float s = sign(q.x); vec2 e = vec2(abs(q.x) - 0.031, q.y - 0.001); float hw = 0.0175, u = clamp(e.x / hw, -1.0, 1.0);
-    float top = 0.0105 * pow(max(0.0, 1.0 - u * u), 0.7) * (1.0 - 0.18 * u), bot = -0.0062 * (1.0 - u * u) * (1.0 + 0.15 * u);
+  { float s = sign(q.x); vec2 e = vec2(abs(q.x) - 0.031, q.y - 0.001); float hw = 0.0195, u = clamp(e.x / hw, -1.0, 1.0);
+    float top = 0.0118 * pow(max(0.0, 1.0 - u * u), 0.7) * (1.0 - 0.18 * u), bot = -0.0068 * (1.0 - u * u) * (1.0 + 0.15 * u);
     float inX = tAA(abs(e.x) - hw, px), inE = inX * tAA(e.y - top, px) * tAA(bot - e.y, px);
     vec3 eye = vec3(0.93, 0.91, 0.87);
-    vec2 ic = e - vec2(-0.0012, 0.0012); float ir = length(ic), irR = 0.0078;
+    vec2 ic = e - vec2(-0.0012, 0.0012); float ir = length(ic), irR = 0.0086;
     eye = mix(eye, uIris, tAA(ir - irR, px)); eye = mix(eye, uIris * 0.45, tAA(ir - irR, px) * smoothstep(irR * 0.4, irR, ir) * 0.6);
     eye = mix(eye, vec3(0.03, 0.02, 0.02), tAA(ir - irR * 0.42, px));
     eye = mix(eye, vec3(1.0), tAA(length(ic - vec2(0.0028, 0.003)) - 0.0019, px));   // glint
