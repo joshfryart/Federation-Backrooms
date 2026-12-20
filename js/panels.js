@@ -47,6 +47,23 @@ const SPACE = {
   ro_pad: { id: 'ro_pad', type: 'readout', label: 'On the pad', get: (c) => { const h = SP(c)?.hold || []; return h.length ? h.map(x => x.name).join(', ') : 'empty'; } },
   take: { id: 'take_pad', type: 'button', label: 'Take one off the pad', run: (c, ctx) => { const S = SP(c), it = S?.hold[0]; if (!it) return ctx?.say?.('The pad is empty.', 'warn'); if (ctx?.takeFind && !ctx.takeFind(it)) return; S.takeFromPad(); if (!ctx?.takeFind) ctx?.say?.(`You take: ${it.name}.`, 'good'); } },
 };
+// ---- research missions (js/research.js, on core.research in the game): the mission board at the command chair
+const RS = (c) => c.research || null;
+const now = (ctx) => ctx?.now?.() ?? 0;
+const MSN = {
+  ro_msn: { id: 'ro_msn', type: 'readout', label: 'Mission', get: (c) => { const m = RS(c)?.current(); return m ? `${m.title} (step ${m.n} of ${m.of})` : 'none under way'; } },
+  ro_step: { id: 'ro_msn_step', type: 'readout', label: 'Next step', get: (c) => RS(c)?.current()?.step || 'pick an offer and accept it', bar: (c) => RS(c)?.current()?.progress || 0 },
+  offer: { id: 'msn_offer', type: 'select', label: 'Offers', opts: (c) => RS(c) && c.space ? RS(c).offers(c.space).map(o => [o.id, o.title]) : [],
+    get: (c) => RS(c)?.pick ?? null, set: (c, v) => { const R = RS(c); if (!R) return { ok: false, why: 'no mission board' }; R.pick = v; } },
+  ro_brief: { id: 'ro_msn_brief', type: 'readout', label: 'Orders from Starfleet', get: (c) => { const R = RS(c), o = R && c.space ? R.offers(c.space).find(x => x.id === R.pick) : null; return o ? o.brief : 'no offers'; } },
+  accept: { id: 'msn_accept', type: 'button', label: 'Accept mission', run: (c, ctx) => { const R = RS(c); if (!R || !c.space) return ctx?.say?.('No mission board.', 'warn'); const r = R.accept(R.pick, c.space, now(ctx)); ctx?.say?.(r.ok ? `Mission accepted: ${r.mission.title}. First: ${r.mission.steps[0].text}.` : r.why, r.ok ? 'good' : 'warn'); if (r.ok) ctx?.missionChanged?.(); } },
+  course: { id: 'msn_course', type: 'button', label: 'Plot course to mission target', run: (c, ctx) => { const m = RS(c)?.current(); if (!m?.poi) return ctx?.say?.(m ? 'This step needs no course.' : 'No mission under way.', 'warn'); const r = SP(c)?.courseTo(m.poi, c); ctx?.say?.(r?.ok ? `Helm: course plotted to ${SP(c).label(m.poi)}. Engage at the helm.` : 'Helm: cannot plot that.', r?.ok ? 'comp' : 'warn'); } },
+  orders: { id: 'msn_orders', type: 'button', label: 'Give the crew their orders', run: (c, ctx) => { const R = RS(c); if (!R) return; const r = R.order(now(ctx)); if (!r.ok) return ctx?.say?.(r.why, 'warn'); if (ctx?.orderCrew) ctx.orderCrew(r); else ctx?.say?.(`Ordered: ${r.text}.`, 'comp'); ctx?.missionChanged?.(); } },
+  energize: { id: 'msn_energize', type: 'button', label: 'Energize (rescue)', run: (c, ctx) => { const R = RS(c); if (!R) return; const r = R.transport(c, now(ctx)); ctx?.say?.(r.ok ? `Transporter: ${r.survivors} survivors aboard.` : `Transporter: ${r.why}`, r.ok ? 'good' : 'warn'); if (r.ok) { ctx?.survivors?.(r.survivors); ctx?.missionChanged?.(); } } },
+  abandon: { id: 'msn_abandon', type: 'button', label: 'Abandon mission', danger: true, confirm: true, run: (c, ctx) => { const r = RS(c)?.abandon(now(ctx)); ctx?.say?.(r?.ok ? 'Mission abandoned. Logged.' : (r?.why || 'No mission board.'), 'warn'); if (r?.ok) ctx?.missionChanged?.(); } },
+  ro_log: { id: 'ro_msn_log', type: 'readout', label: 'Mission log', get: (c) => RS(c)?.log.slice(-1)[0]?.text || 'empty' },
+  ro_record: { id: 'ro_msn_record', type: 'readout', label: 'Service record', get: (c) => { const s = RS(c)?.stats(); return s ? `${s.done} completed, ${s.commended} commended` : 'none'; } },
+};
 // condition: in the game it goes through the ship's alert system (ctx.condition: crew go to stations, klaxon, lockdown);
 // with no game around (tests) it sets the core's manual level
 const CONDITION = { id: 'alert', type: 'select', label: 'Set condition', opts: ALERT_LEVELS.map(l => [l, cap(l)]),
@@ -98,6 +115,7 @@ export const PANELS = {
       { id: 'ship_call', type: 'button', label: 'All hands: to stations', run: (c, ctx) => ctx?.announce?.('All hands, report to your stations.') },
       { id: 'ship_ease', type: 'button', label: 'All hands: stand easy', run: (c, ctx) => ctx?.announce?.('All hands, stand easy. Resume normal duties.') },
     ] },
+    { title: 'Missions', controls: [MSN.ro_msn, MSN.ro_step, MSN.offer, MSN.ro_brief, MSN.accept, MSN.course, MSN.orders, MSN.energize, MSN.abandon, MSN.ro_log, MSN.ro_record] },
   ] },
   comms: { title: 'Communications', sub: 'Internal comm and hails', seat: true, groups: [
     { title: 'Internal', controls: [
