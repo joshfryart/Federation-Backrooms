@@ -1,0 +1,89 @@
+// Ship events (js/events.js) and their board controls (js/panels.js groups 'Ship events' and 'Hails'): node unit tests.
+//   node tools/test.mjs --only events
+import { join, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), imp = (p) => import(pathToFileURL(join(ROOT, p)).href);
+
+export async function eventsTests(fail) {
+  const { ShipEvents, EVENT_TYPES, EVENT_ORDER } = await imp('js/events.js'), PN = await imp('js/panels.js'), { AlertState } = await imp('js/alerts.js');
+  const { ShipCore } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { SAINT_JOHN } = await imp('js/ships.js'), { cleanShip } = await imp('js/save.js');
+  const bad = [], ck = (c, m) => { if (!c) bad.push(m); return !!c; };
+  const fresh = () => { const ss = new ShipState(SAINT_JOHN, 5); for (const s of SYSTEMS) ss.repair(s.id); const core = new ShipCore({ shipState: ss, mission: 'cargo_run' }); const alerts = new AlertState(); core.events = new ShipEvents({ seed: 3, enabled: false }); return { core, alerts, ship: ss, plan: SAINT_JOHN.plan }; };
+  const run = (ctx, secs, fn) => { const ev = []; for (let t = 0; t < secs && ctx.core.events.active; t++) { fn?.(t); ctx.core.tick(1, ctx.alerts.condition()); ev.push(...ctx.core.events.tick(1, ctx, t)); } return ev; };
+  // do what the current step asks, the way a player would
+  const doStep = (ctx, t) => {
+    const E = ctx.core.events, s = E.step(), c = ctx.core; if (!s) return;
+    if (s.k === 'shields') c.setShields(s.up);
+    else if (s.k === 'slow') { c.setWarp(0); c.setImpulse(0.2); }
+    else if (s.k === 'sif') c.setSif(1);
+    else if (s.k === 'scrub') c.setScrubbers(s.mode);
+    else if (s.k === 'order') { const r = E.order(t); ck(r.ok && r.dept === s.dept && r.room === s.room, `order ${s.dept} to ${s.room}`); }
+    else if (s.k === 'reactor') c.setReactor(s.max != null ? s.max : 1);
+    else if (s.k === 'alert') c.setAlert(s.level);
+    else if (s.k === 'answer') { c.setShields(false); const r = E.answer('greet', ctx, t); ck(r.ok, `answer the hail: ${r.why}`); }
+  };
+
+  { // every kind runs from start to done, quick handling is commended, its alert goes up and comes down again
+    for (const type of EVENT_ORDER) {
+      const ctx = fresh(), E = ctx.core.events, r = E.start(type, ctx, 0); if (!ck(r.ok, `start ${type}: ${r.why}`)) continue;
+      ck(E.start('drill', ctx).ok === false, 'one event at a time');
+      const al = EVENT_TYPES[type].alert; if (al) ck(ctx.alerts.has(al), `${type} raises ${al}`);
+      const cur = E.current(); ck(cur && cur.n === 1 && cur.of === E.active.steps.length && cur.step, `${type}: current() shows step 1`);
+      const ev = run(ctx, 600, (t) => doStep(ctx, t)), end = E.record.at(-1);
+      ck(!E.active && end?.type === type, `${type} finishes (stuck at: ${E.step()?.text})`);
+      ck(end?.grade === 'Commendation', `${type} handled at once is commended (got ${end?.grade}, harm ${end?.harm})`);
+      ck(ev.some(e => e.what === 'done'), `${type} says it is done`);
+      if (al) ck(!ctx.alerts.has(al), `${type} clears its ${al} alert`);
+    }
+  }
+  { // ion storm with shields down: systems get hit, the grade drops
+    const ctx = fresh(), E = ctx.core.events; E.start('ion_storm', ctx); ctx.core.setShields(false);
+    const before = ctx.ship.faulted().length; const ev = run(ctx, 60);
+    ck(ev.some(e => e.what === 'worse') && E.active.harm >= 3, `unshielded storm hits systems (harm ${E.active?.harm})`);
+    ck(ctx.ship.faulted().length >= before, 'storm damage shows as faults');
+    run(ctx, 900, (t) => doStep(ctx, t)); ck(E.record.at(-1)?.grade !== 'Commendation', 'a battered ship is not commended'); }
+  { // hull breach left alone: crew hurt, then it fails, life support takes the decompression, the alert comes down
+    const ctx = fresh(), E = ctx.core.events; ctx.core.setSif(0.5); E.start('hull_breach', ctx); const room = E.active.x.room;
+    ck(SAINT_JOHN.plan[E.active.x.deck].includes(room), `breach room ${room} is on deck ${E.active.x.deck + 1}`);
+    const hp0 = ctx.ship.hp('life'), ev = run(ctx, EVENT_TYPES.hull_breach.par * 3 + 5);
+    ck(ev.some(e => e.what === 'worse'), 'breach widens'); ck(E.record.at(-1)?.grade === 'Failed', 'neglected breach fails');
+    ck(ctx.ship.hp('life') < hp0, 'decompression hurts life support'); ck(!ctx.alerts.has('hull_breach'), 'breach alert cleared at the end'); }
+  { // power cascade: the grid only comes back with the reactor low and Engineering on it
+    const ctx = fresh(), E = ctx.core.events; E.start('power_cascade', ctx); ck(ctx.ship.status('eps') !== 'nominal', 'cascade knocks the EPS grid down');
+    ctx.core.setReactor(0.6); run(ctx, 3); E.order(0); run(ctx, 10); ctx.core.setReactor(1); const hp = ctx.ship.hp('eps'); run(ctx, 20); ck(ctx.ship.hp('eps') === hp, 'no recovery with the reactor high');
+    ctx.core.setReactor(0.6); run(ctx, 60); ck(ctx.ship.hp('eps') >= 0.75, 'grid recovers with the reactor low'); }
+  { // first contact: the answers and how they grade; a wary ship fires a warning shot at raised shields
+    const grades = {};
+    for (const [choice, shields] of [['greet', false], ['warn', false], ['ignore', false]]) {
+      const ctx = fresh(), E = ctx.core.events; E.start('first_contact', ctx); ck(E.answer(choice, ctx).ok === false, 'answer waits for yellow alert');
+      ctx.core.setAlert('yellow'); run(ctx, 2); ctx.core.setShields(shields); const r = E.answer(choice, ctx); ck(r.ok && r.text, `answer ${choice}`); grades[choice] = E.record.at(-1)?.grade;
+    }
+    ck(grades.greet === 'Commendation' && grades.warn === 'Handled' && grades.ignore === 'Missed', `hail grades ${JSON.stringify(grades)}`);
+    let wary = null; for (let sd = 1; sd < 40 && !wary; sd++) { const ctx = fresh(); ctx.core.events = new ShipEvents({ seed: sd, enabled: false }); ctx.core.events.start('first_contact', ctx); if (ctx.core.events.active.x.wary) wary = ctx; }
+    if (ck(wary, 'some hails are wary')) { const E = wary.core.events; wary.core.setAlert('yellow'); run(wary, 2); wary.core.setShields(true); const h = wary.ship.hp('helm'), r = E.answer('greet', wary); ck(r.result === 'tense' && wary.ship.hp('helm') < h, 'wary ship fires on raised shields'); }
+    const ctx = fresh(), E = ctx.core.events; E.start('first_contact', ctx); run(ctx, EVENT_TYPES.first_contact.par * 3 + 5); ck(E.record.at(-1)?.grade === 'Missed', 'unanswered hail is missed'); }
+  { // the scheduler: off means nothing starts; on starts one after the gap and then waits again
+    const off = fresh(); for (let i = 0; i < 2000; i++) off.core.events.tick(1, off); ck(!off.core.events.active, 'disabled: no events');
+    const on = fresh(); on.core.events = new ShipEvents({ seed: 9, enabled: true }); let first = null;
+    for (let i = 0; i < 600 && !first; i++) { const ev = on.core.events.tick(1, on, i); if (ev.some(e => e.what === 'start')) first = i; }
+    ck(first != null && first >= 290, `first event after the opening gap (at ${first})`);
+    const seen = new Set(); const E = on.core.events; for (let i = 0; i < 40; i++) { if (E.active) E.finish(0, on, 'Failed'); seen.add(E.pickType()); E.lastType = [...seen].at(-1); }
+    ck(seen.size >= 5, `the kinds vary (${[...seen].join(',')})`); }
+  { // save: the log and record survive, an event in progress does not
+    const ctx = fresh(), E = ctx.core.events; E.start('drill', ctx); run(ctx, 300, (t) => doStep(ctx, t)); E.start('outbreak', ctx);
+    const j = JSON.parse(JSON.stringify(E.toJSON())), F = new ShipEvents({ seed: 1, enabled: false }).load(j);
+    ck(F.record.length === 1 && F.log.length >= 2 && !F.active, 'record and log load, no active event');
+    F.load({ record: [{ title: '<b>x</b>', type: 'nope', grade: 'Commendation' }], gap: 1e9 }); ck(F.record[0].type === 'drill' && F.gap <= 900, 'load clamps bad data');
+    const sv = cleanShip({ core: ctx.core.persist(), events: j }); ck(sv?.events?.record?.length === 1, 'save keeps the events slot'); }
+  { // board controls: the command chair's Ship events group and the comms station's Hails
+    const cmd = PN.PANELS.command?.groups.find(g => g.title === 'Ship events'), hails = PN.PANELS.comms?.groups.find(g => g.title === 'Hails');
+    if (ck(cmd && hails, 'Ship events and Hails groups exist')) {
+      const ctx = fresh(), c = ctx.core, said = [], pctx = { say: (m) => said.push(m), now: () => 0, alerts: () => ctx.alerts, plan: () => SAINT_JOHN.plan, orderCrew: () => said.push('crew') };
+      const btn = (g, id) => g.controls.find(x => x.id === id);
+      ck(/none/.test(btn(cmd, 'ro_evt').get(c)), 'readout says none'); btn(cmd, 'evt_drill').run(c, pctx); ck(c.events.active?.type === 'drill', 'drill button starts a drill');
+      ck(/General quarters/.test(btn(cmd, 'ro_evt').get(c)), 'readout shows the drill'); btn(cmd, 'evt_orders').run(c, pctx); ck(said.some(m => /Nothing to order/.test(m)), 'orders button explains');
+      c.events.active = null; c.events.start('first_contact', ctx); c.setAlert('yellow'); c.events.tick(1, ctx); ck(/Teshari|Ovonn|Qellan|Marrish|Ithrae|Velk|Sundari|Haskaan/.test(btn(hails, 'ro_hail').get(c)), 'hail readout names the ship');
+      btn(hails, 'hail_greet').run(c, pctx); ck(!c.events.active && c.events.record.at(-1)?.type === 'first_contact', 'greet answers the hail'); }
+  }
+  if (bad.length) fail('events', bad.join('; '));
+}

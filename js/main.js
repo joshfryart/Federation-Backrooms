@@ -19,7 +19,8 @@ import { ShipCore } from './shipcore.js';
 import { setInkHeight } from './ink.js';   // cel look ink outlines: line width in px follows the canvas height
 import { CEL_WASH } from './gi.js';   // the TV set wash in the materials when the post chain is off (Low)
 import { Space } from './space.js';
-import { Research } from './research.js';   // research missions: the mission board at the command chair, log and service record (G.shipCore.research)
+import { Research } from './research.js';
+import { ShipEvents, EVENT_TYPES } from './events.js';   // ship events: ion storms, hull breaches, outbreaks, power cascades, hails, drills (G.shipCore.events)   // research missions: the mission board at the command chair, log and service record (G.shipCore.research)
 import { PilotView } from './pilotview.js';   // the helm's outside view: fly the ship from outside (V at the helm)   // the sector outside: course to a contact, scans, finds beamed aboard (G.shipCore.space)   // flight, power, alert and shields on top of ShipState (Systems Nominal)
 import { PanelUI, stationFor, PANELS } from './panels.js';
 import { Stowage, StowUI, isStowProp, stowName } from './stowage.js';
@@ -887,12 +888,27 @@ function missionCrew(dept, room, secs, activity) {
   if (S) for (const p of pick) S.redirect(p, room, 'door', secs, activity, { prio: 2 });
   return pick;
 }
+// ship events (js/events.js): something happens to the ship every few minutes; the bridge works through the steps
+function eventsTick(dt) {
+  const E = G.shipCore?.events; if (!E || G.phase !== 'play') return;
+  const ctx = { core: G.shipCore, alerts: G.comms?.alerts, ship: G.shipState, plan: G.ship?.plan };
+  if (G.eventUrl && EVENT_TYPES[G.eventUrl] && !E.active) { const r = E.start(G.eventUrl, ctx, G.time || 0); G.eventUrl = null; if (r.ok) G.say(`${r.text}`, 'warn'); }   // ?event=ion_storm etc.: start one at once (testing)
+  const evs = E.tick(dt, ctx, G.time || 0);
+  for (const e of evs) {
+    if (e.what === 'start') { G.say(e.text, 'warn'); if (e.type === 'first_contact') { sound.chirp?.(); G.say('Comms: incoming hail. Answer at the comms station (Hails).', 'comp'); } }
+    else if (e.what === 'worse') { G.say(e.text, 'warn'); P.shake = Math.max(P.shake, 0.2); sound.thud?.(0.3); }
+    else if (e.what === 'done') { G.say(e.text, 'good'); sound.powerUp?.(); }
+    else if (e.what === 'fail') G.say(e.text, 'warn');
+    else G.say(`Event: ${e.text}`, 'comp');
+  }
+  if (evs.some(e => e.what === 'done' || e.what === 'fail')) saveShip();
+}
 function nomTick(dt) {
   if (!NOM() || !G.sim || worldPaused()) return;   // a menu / wheel / map / terminal / conversation is open: the ship holds still
   G.sim.tick(dt); alertStations(dt); evacuationStep(dt); simBodies(dt); G.haul?.tick(dt); G.repair?.tick(dt); repairBodies(dt);
   const D = G.duty; if (!D) return;
   const d = world?.d; if (d) { const tx = Math.floor(P.x / TS), ty = Math.floor(P.z / TS); D.setPlace(G.shipDeck + 1, d.room?.[ty]?.[tx] || 'corridor'); }
-  D.tick(dt); G.hud2?.update(dt); G.coach?.tick(dt); ambientBarks(dt); G.sites?.tick(dt); jobGoTick(); researchTick(dt);
+  D.tick(dt); G.hud2?.update(dt); G.coach?.tick(dt); ambientBarks(dt); G.sites?.tick(dt); jobGoTick(); researchTick(dt); eventsTick(dt);
   if (G.phases) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * dt; $('danger').style.opacity = 0.5; if (!G.hazT || G.hazT < G.time - 8) { G.hazT = G.time; G.say(`Warning: ${hz.cause}. Get out!`, 'warn'); } if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
   if (G.hud2 && G.phase === 'play') { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? G.sites.hint() : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo ? `✦ ${G.jobGo.label}: go to the ${G.jobGo.where} — it starts when you get there · [G] guide` : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : (dutyHere() ? `[E] ${(dutyHere().label || dutyHere().task)}   ·   [J] rush / skip…` : '')); }
 }
@@ -912,7 +928,7 @@ function dutyMenu() {
     { label: 'Report to the bridge', run: () => { const done = D.loops.filter(l => l.last); H.openMenu('Report which?', done.flatMap(l => [{ label: `${l.label} — honest`, run: () => D.report(l.id, true) }, ...(l.last !== 'proper' ? [{ label: `${l.label} — "all fine"`, run: () => D.report(l.id, false) }] : [])]).concat(done.length ? [] : [{ label: 'Nothing to report yet', off: true }])); }, keepOpen: true },
     { label: 'Show the whole board (B)', run: () => { H.big = !H.big; H.renderBoard(); } },
     { label: 'Mission log', run: () => { const R = G.shipCore?.research, a = R?.current(), L = (R?.log || []).slice(-8).reverse();
-      H.openMenu('Mission log', [{ label: a ? `Now: ${a.title}` : 'No mission under way', note: a ? `step ${a.n}/${a.of}: ${a.step}` : 'mission board: command chair', off: true }, ...L.map(e => ({ label: e.text, off: true }))], 'research missions'); }, keepOpen: true },
+      const ev = G.shipCore?.events?.current(); H.openMenu('Mission log', [{ label: a ? `Now: ${a.title}` : 'No mission under way', note: a ? `step ${a.n}/${a.of}: ${a.step}` : 'mission board: command chair', off: true }, ...(ev ? [{ label: `Ship event: ${ev.title}`, note: `step ${ev.n}/${ev.of}: ${ev.step}`, off: true }] : []), ...L.map(e => ({ label: e.text, off: true }))], 'research missions'); }, keepOpen: true },
   ];
   H.openMenu('Duty menu', top);
 }
@@ -921,7 +937,11 @@ function dutyMenu() {
 // ---- death in Systems Nominal: you are not out of the run, you pick someone else to be. End of watch: summary.
 function researchHTML() {   // the service record (js/research.js) on the end-of-watch card
   const R = G.shipCore?.research; if (!R) return ''; const st = R.stats(), last = R.record.slice(-5).reverse(), a = R.current(), esc = (x) => String(x).replace(/[&<>]/g, '');
-  return `<h4>Service record</h4><div>${st.done} research mission${st.done === 1 ? '' : 's'} completed, ${st.commended} commended${a ? ` · under way: ${esc(a.title)}, step ${a.n} of ${a.of}` : ''}</div>${last.map(r => `<div class="c">${esc(r.title)}: ${esc(r.grade)}${r.mins ? `, ${r.mins} min` : ''}</div>`).join('')}`;
+  return `<h4>Service record</h4><div>${st.done} research mission${st.done === 1 ? '' : 's'} completed, ${st.commended} commended${a ? ` · under way: ${esc(a.title)}, step ${a.n} of ${a.of}` : ''}</div>${last.map(r => `<div class="c">${esc(r.title)}: ${esc(r.grade)}${r.mins ? `, ${r.mins} min` : ''}</div>`).join('')}` + eventsHTML();
+}
+function eventsHTML() {   // ship events handled this watch and before (js/events.js)
+  const E = G.shipCore?.events; if (!E?.record.length) return ''; const st = E.stats(), esc = (x) => String(x).replace(/[&<>]/g, '');
+  return `<div>${st.handled} ship event${st.handled === 1 ? '' : 's'} handled, ${st.commended} commended</div>${E.record.slice(-4).reverse().map(r => `<div class="c">${esc(r.title)}: ${esc(r.grade)}</div>`).join('')}`;
 }
 function summaryHTML(title, lead) {
   const D = G.duty, sm = D.summary(), ph = G.phases?.status(), mp = D.missionProgress(ph?.index || 0), md = MISSIONS[G.mission] || G.mission;
@@ -1045,7 +1065,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
     G.player = NOM() ? pickBillet(G.roster, G.runSeed, inRoster ? want : null) : (G.roster.byBillet.comp?.[0] || G.roster.people[G.roster.people.length - 1]);
     if (NOM()) { G.player.isPlayer = true; G.mission = readMission(location.search) ?? pickMission(G.runSeed); G.role = { choice: G.roleChoice, billet: G.player.billet, mission: G.mission, miss: G.roleChoice !== 'random' && !inRoster }; } }   // Systems Nominal: you are dealt (or pick) a billet; the old mode keeps a stable crew member whose voice speaks for you
   G.liftRnd = mulberry32((G.runSeed ^ 0x11f7a3) >>> 0);
-  G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; if (NOM()) for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = NOM() ? new ShipCore({ shipState: G.shipState, mission: G.mission }) : null; if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
+  G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; if (NOM()) for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = NOM() ? new ShipCore({ shipState: G.shipState, mission: G.mission }) : null; if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
   G.director = NOM() ? null : new Director();   // no pacing pressure in Systems Nominal
   G.comms?.destroy(); G.comms = NOM() ? createShipComms({ roster: G.roster, shipState: G.shipState, seed: G.runSeed, mission: G.mission, player: G.player, sound: { alertTone: (p) => { caption('alarm klaxon'); if (G.fx?.alert !== false) sound.alertTone(p); } }, G, onLighting: (on) => { if (world && (!on || G.fx?.alert !== false)) world.setAlert(on); }, urlAlert: new URLSearchParams(location.search).get('alert') }) : null;   // bridge comms + alerts: Systems Nominal only
   document.body.classList.toggle('nominal', NOM()); P.torch = !NOM(); torch.visible = P.torch; if (beamCone) beamCone.visible = P.torch && CFG.quality === 'high';
@@ -2072,6 +2092,9 @@ const panelCtx = {
   say: (m, c) => G.say(m, c),
   now: () => G.time || 0,
   missionChanged: () => saveShip(),
+  eventsChanged: () => saveShip(),
+  alerts: () => G.comms?.alerts || null,
+  plan: () => G.ship?.plan || null,
   orderCrew(r) {   // js/research.js order: { dept, room, text }
     const pick = missionCrew(r.dept, r.room, 300, 'mission'), who = pick[0];
     G.say(`You: ${DEPT_SAY[r.dept] || r.dept}, ${r.text.replace(/^[A-Z][a-z]+ to /, '')}.`, 'comp');
@@ -2156,9 +2179,9 @@ function panelChanged(pid, id, r) {   // engineering settings are kept between s
   if (!r?.ok || !G.shipCore) return; G.fx = shipFx();
   if (G.testMode) return; clearTimeout(shipSaveT); shipSaveT = setTimeout(saveShip, 400);
 }
-function saveShip() { if (!G.shipCore || G.testMode) return; SAVE.setShip({ core: G.shipCore.persist(), space: G.shipCore.space?.toJSON(), research: G.shipCore.research?.toJSON() }); }   // the sector, the scans and the pad's finds are kept between shifts too
+function saveShip() { if (!G.shipCore || G.testMode) return; SAVE.setShip({ core: G.shipCore.persist(), space: G.shipCore.space?.toJSON(), research: G.shipCore.research?.toJSON(), events: G.shipCore.events?.toJSON() }); }   // the sector, the scans and the pad's finds are kept between shifts too
 function shipCarryOver() {   // a new shift: the reactor, coolant valve and breakers are as the last watch left them
-  const C = G.shipCore; if (!C || G.testMode) return; const sv = SAVE.ship(); if (!sv?.core) return; C.loadPersist(sv.core); if (sv.space) C.space?.load(sv.space); if (sv.research) C.research?.load(sv.research, C.space);
+  const C = G.shipCore; if (!C || G.testMode) return; const sv = SAVE.ship(); if (!sv?.core) return; C.loadPersist(sv.core); if (sv.space) C.space?.load(sv.space); if (sv.research) C.research?.load(sv.research, C.space); if (sv.events) C.events?.load(sv.events);
   const open = Object.entries(C.breakers).filter(([, v]) => !v).length, r = C.reactor;
   if (open || r.setting < 1 || Math.abs(r.coolant - 0.7) > 0.01) later(() => G.say(`Engineering log: reactor ${Math.round(r.setting * 100)} %, coolant valve ${Math.round(r.coolant * 100)} %${open ? `, ${open} breaker${open > 1 ? 's' : ''} open` : ''}.`, 'comp'), 4000);
 }

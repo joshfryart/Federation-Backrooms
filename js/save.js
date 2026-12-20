@@ -11,6 +11,7 @@
 // other modules (js/lcars-buttons.js) read them directly; fb_pace / fb_voicemode / fb_navtour stay owned by their modules and are only
 // snapshotted into the export and restored on import. First load with no fb_save migrates the old keys. Local only: no network, no personal data.
 import { Research } from './research.js';
+import { ShipEvents } from './events.js';
 export const SAVE_KEY = 'fb_save', SAVE_VERSION = 1, BOARD_SIZE = 10, RUN_HISTORY = 40, MODES = ['nominal', 'madness'];
 const EXTRA_KEYS = ['fb_pace', 'fb_voicemode', 'fb_navtour'];
 const DEF_CFG = { sens: 1, vol: 0.8, quality: 'high', calm: false, caps: false, cb: false, ao: false, look: 'celtv' };
@@ -61,6 +62,7 @@ function cleanSpace(o) {
 }
 // the research slot (js/research.js toJSON): Research.load whitelists the shape; strings lose markup here too
 const scrub = (v) => typeof v === 'string' ? str(v, 200) : Array.isArray(v) ? v.map(scrub) : isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrub(x)])) : v;
+function cleanEvents(o) { try { if (JSON.stringify(o).length > 40000) return null; return scrub(new ShipEvents({ enabled: false }).load(o).toJSON()); } catch (e) { return null; } }
 function cleanResearch(o) { try { if (JSON.stringify(o).length > 60000) return null; return scrub(new Research().load(o).toJSON()); } catch (e) { return null; } }
 export function cleanShip(sh) {
   if (!isObj(sh) || !isObj(sh.core)) return null;
@@ -72,6 +74,7 @@ export function cleanShip(sh) {
   if (Array.isArray(c.priority)) out.core.priority = c.priority.filter(k => typeof k === 'string' && /^[a-z]{1,16}$/.test(k)).slice(0, 16);
   if (isObj(sh.space)) out.space = cleanSpace(sh.space);
   if (isObj(sh.research)) { const r = cleanResearch(sh.research); if (r) out.research = r; }
+  if (isObj(sh.events)) { const r = cleanEvents(sh.events); if (r) out.events = r; }
   return out;
 }
 function clean(d) {   // coerce whatever was parsed into a well-formed blob

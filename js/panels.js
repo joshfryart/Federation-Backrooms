@@ -64,6 +64,23 @@ const MSN = {
   ro_log: { id: 'ro_msn_log', type: 'readout', label: 'Mission log', get: (c) => RS(c)?.log.slice(-1)[0]?.text || 'empty' },
   ro_record: { id: 'ro_msn_record', type: 'readout', label: 'Service record', get: (c) => { const s = RS(c)?.stats(); return s ? `${s.done} completed, ${s.commended} commended` : 'none'; } },
 };
+// ---- ship events (js/events.js, on core.events in the game): storms, breaches, outbreaks, cascades, hails, drills
+const EV = (c) => c.events || null;
+const evCtx = (c, ctx) => ({ core: c, ship: c.state, alerts: ctx?.alerts?.() || null, plan: ctx?.plan?.() || null });
+const EVT = {
+  ro_evt: { id: 'ro_evt', type: 'readout', label: 'Ship event', get: (c) => { const e = EV(c)?.current(); return e ? `${e.title} (step ${e.n} of ${e.of})` : 'none under way'; }, warn: (c) => !!EV(c)?.active },
+  ro_step: { id: 'ro_evt_step', type: 'readout', label: 'What to do', get: (c) => EV(c)?.current()?.step || 'nothing', bar: (c) => EV(c)?.current()?.progress || 0 },
+  orders: { id: 'evt_orders', type: 'button', label: 'Give the crew their orders', run: (c, ctx) => { const E = EV(c); if (!E) return; const r = E.order(now(ctx)); if (!r.ok) return ctx?.say?.(r.why, 'warn'); if (ctx?.orderCrew) ctx.orderCrew(r); else ctx?.say?.(`Ordered: ${r.text}.`, 'comp'); ctx?.eventsChanged?.(); } },
+  drill: { id: 'evt_drill', type: 'button', label: 'Call a general quarters drill', run: (c, ctx) => { const E = EV(c); if (!E) return ctx?.say?.('No drills here.', 'warn'); const r = E.start('drill', evCtx(c, ctx), now(ctx)); ctx?.say?.(r.ok ? r.text : r.why, r.ok ? 'comp' : 'warn'); if (r.ok) ctx?.eventsChanged?.(); } },
+  ro_record: { id: 'ro_evt_record', type: 'readout', label: 'Events handled', get: (c) => { const s = EV(c)?.stats(); return s ? `${s.handled} of ${s.total}, ${s.commended} commended` : 'none'; } },
+};
+const hailAnswer = (choice) => (c, ctx) => { const E = EV(c); if (!E) return; const r = E.answer(choice, evCtx(c, ctx), now(ctx)); ctx?.say?.(r.ok ? `Comms: ${r.text}` : r.why, r.ok ? (r.result === 'friendly' ? 'good' : 'comp') : 'warn'); if (r.ok) ctx?.eventsChanged?.(r); };
+const HAIL = {
+  ro_hail: { id: 'ro_hail', type: 'readout', label: 'Incoming hail', get: (c) => { const e = EV(c)?.current(); return e?.hail ? `The ${e.hail} is hailing us` : 'no hails'; }, warn: (c) => !!EV(c)?.current()?.hail },
+  greet: { id: 'hail_greet', type: 'button', label: 'Answer: greet them', run: hailAnswer('greet') },
+  warn: { id: 'hail_warn', type: 'button', label: 'Answer: warn them off', run: hailAnswer('warn') },
+  ignore: { id: 'hail_ignore', type: 'button', label: 'Do not answer', run: hailAnswer('ignore') },
+};
 // condition: in the game it goes through the ship's alert system (ctx.condition: crew go to stations, klaxon, lockdown);
 // with no game around (tests) it sets the core's manual level
 const CONDITION = { id: 'alert', type: 'select', label: 'Set condition', opts: ALERT_LEVELS.map(l => [l, cap(l)]),
@@ -116,6 +133,7 @@ export const PANELS = {
       { id: 'ship_ease', type: 'button', label: 'All hands: stand easy', run: (c, ctx) => ctx?.announce?.('All hands, stand easy. Resume normal duties.') },
     ] },
     { title: 'Missions', controls: [MSN.ro_msn, MSN.ro_step, MSN.offer, MSN.ro_brief, MSN.accept, MSN.course, MSN.orders, MSN.energize, MSN.abandon, MSN.ro_log, MSN.ro_record] },
+    { title: 'Ship events', controls: [EVT.ro_evt, EVT.ro_step, EVT.orders, EVT.drill, EVT.ro_record] },
   ] },
   comms: { title: 'Communications', sub: 'Internal comm and hails', seat: true, groups: [
     { title: 'Internal', controls: [
@@ -125,6 +143,7 @@ export const PANELS = {
       { id: 'pa_status', type: 'button', label: 'Broadcast ship status', run: (c, ctx) => { const m = c.summary(); ctx?.announce?.(`Ship status: condition ${m.alert}, ${m.speed}, heading ${String(m.heading).padStart(3, '0')}.`); } },
       { id: 'ro_last', type: 'readout', label: 'Last message', get: (c, ctx) => ctx?.lastMessage?.() || 'none' },
     ] },
+    { title: 'Hails', controls: [HAIL.ro_hail, HAIL.greet, HAIL.warn, HAIL.ignore] },
     { title: 'External', controls: [
       { id: 'hail', type: 'button', label: 'Open hailing frequencies', run: (c, ctx) => ctx?.say?.('Comms: hailing frequencies open. No reply: nothing in range.', 'comp') },
       { id: 'ro_sat', type: 'readout', label: 'Comm array power', get: (c) => pct(c.sat('computer')), warn: (c) => c.sat('computer') < 0.6 },
