@@ -137,8 +137,9 @@ const FINAL_FRAG = `precision highp float;
     float gx = (c + 2.0 * e + h) - (a + 2.0 * d + f), gy = (a + 2.0 * b + c) - (f + 2.0 * g + h);
     return smoothstep(2.0, 4.0, length(vec2(gx, gy)));
   }
-  // six soft shading bands on display luminance, hue kept; 25 % of the smooth gradient stays so faces and props keep their detail
-  vec3 bands(vec3 c){ float l = dot(c, vec3(0.2126,0.7152,0.0722)), x = l * 6.0, q = (floor(x) + smoothstep(0.38, 0.62, fract(x))) / 6.0; return mix(c, c * (q / max(l, 1e-4)), 0.75); }
+  // six soft shading bands on display luminance, hue kept, at 30 %: the materials band the lighting themselves now (js/gi.js CEL_FRAG, every
+  // graphics level), this only firms the steps up where the post chain runs
+  vec3 bands(vec3 c){ float l = dot(c, vec3(0.2126,0.7152,0.0722)), x = l * 6.0, q = (floor(x) + smoothstep(0.38, 0.62, fract(x))) / 6.0; return mix(c, c * (q / max(l, 1e-4)), 0.3); }
   void main(){
     vec2 d = vUv - 0.5; float r2 = dot(d,d);
     vec2 ca = d * (0.0006 + r2 * 0.007 + danger * 0.006 + hurt * 0.02) * (1.0 - calm * 0.8);

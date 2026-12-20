@@ -1,5 +1,5 @@
 // The art style shared by the post chain and the crew programs (pause menu Look, CFG.look). LOOK.value: 1 = cel + retro TV set (default), 0 = classic.
-// js/fx.js Post.setLook sets it; the crew skin / hair / uniform programs (js/humans.js) read it through lookPatch, so switching costs no recompile.
+// js/fx.js Post.setLook sets it; every lit material bands its lighting with it (js/gi.js CEL_FRAG, all graphics levels); the crew skin / hair / uniform programs (js/humans.js) read it through lookPatch, so switching costs no recompile.
 export const LOOK = { value: 1 };
 // Crew finish for the cel + TV set look (crew design round 3): a coloured rim light, warm skin in shadow, a soft shine band on hair.
 // part: 'skin' | 'hair' | 'cloth'. Added just before opaque_fragment, on outgoingLight (HDR, before tone mapping); no light or texture added.

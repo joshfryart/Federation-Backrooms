@@ -19,6 +19,7 @@
 // deck only swaps two textures. GI.on (set by the main scene's onBeforeRender, cleared after it) keeps it off in every other scene (viewmodel,
 // portraits, talk close-up props...).
 import * as THREE from 'three';
+import { LOOK } from './look.js';   // the art style uniform (1 = cel + TV set, 0 = classic): CEL_FRAG below bands the lighting with it
 
 export const GI_OCC_RES = 6, GI_IRR_RES = 2;   // texels per tile
 const CEIL_MAX = 8, IRR_SCALE = 4, GAIN_MAX = 4, RAD_K = 1.0;   // giOcc.b = ceiling / CEIL_MAX, giOcc.a = room gain / GAIN_MAX; giIrr.rgb = sqrt(bounce / IRR_SCALE)
@@ -101,11 +102,31 @@ if ( giAmt.x > 0.5 ) {
 }
 #endif
 `;
+// Cel shading in the material itself (the cel + TV set look, CFG.look), so it holds on every graphics level, not only where the post chain runs.
+// After the lights (and the GI above) and the AO map, the diffuse light a surface gets is cut into soft bands: its irradiance (total diffuse over
+// the albedo) is quantised in log2 steps, CEL_STEPS per stop, with a soft edge between bands, and CEL_KEEP of the smooth gradient stays so
+// textures and faces keep their detail. Specular is left alone (the highlights stay crisp). uCel is the shared LOOK uniform: toggling the look
+// in the pause menu costs no recompile. Every lit program gets it through giPatch (the shared prototype hook and the hand-written hooks alike).
+export const CEL_STEPS = 1.5, CEL_KEEP = 0.28;
+export const CEL_FRAG = /* glsl */`
+if ( uCel > 0.001 ) {
+  vec3 celT = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+  float celA = max( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.02 );
+  float celE = dot( celT, vec3( 0.2126, 0.7152, 0.0722 ) ) / celA;
+  if ( celE > 1e-4 ) {
+    float celL = log2( celE ) * ${CEL_STEPS.toFixed(2)};
+    float celQ = exp2( ( floor( celL ) + smoothstep( 0.4, 0.6, fract( celL ) ) ) / ${CEL_STEPS.toFixed(2)} );
+    float celS = mix( 1.0, celQ / celE, ${(1 - CEL_KEEP).toFixed(2)} * uCel );
+    reflectedLight.directDiffuse *= celS; reflectedLight.indirectDiffuse *= celS;
+  }
+}
+`;
 // the hook: patch a built-in lit material's shader (call it from your own onBeforeCompile; anything without <lights_fragment_maps> is left alone)
 export function giPatch(shader) {
   if (!shader.fragmentShader.includes('#include <lights_fragment_maps>') || shader.fragmentShader.includes('uniform vec4 giAmt;')) return shader;
-  Object.assign(shader.uniforms, GI.u);
-  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + GI_PARS).replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + GI_FRAG);
+  Object.assign(shader.uniforms, GI.u); shader.uniforms.uCel = LOOK;
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + GI_PARS + 'uniform float uCel;\n').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + GI_FRAG)
+    .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + CEL_FRAG);
   return shader;
 }
 let installed = false;
