@@ -56,11 +56,12 @@ import { saveTests, saveBrowser } from './test-save.mjs';   // versioned save, b
 import { touchTests, touchBrowser } from './test-touch.mjs';   // touch / mobile controls: stick, look drag, buttons, mini-game + room job by touch (tools/test-touch.mjs)
 import { lodTests } from './test-lod.mjs';
 import { eventsTests } from './test-events.mjs';   // ship events: storms, breaches, outbreaks, cascades, hails, drills (js/events.js)
-import { awayTests } from './test-away.mjs';   // away teams, sites, tractor beam (js/away.js)
+import { awayTests } from './test-away.mjs';
+import { voyageTests } from './test-voyage.mjs';   // voyage and career (js/voyage.js)   // away teams, sites, tractor beam (js/away.js)
 import { researchTests } from './test-research.mjs';   // research missions + the mission board (js/research.js, tools/test-research.mjs)   // crowd LOD simplifier + distance hysteresis (js/meshlod.js, tools/test-lod.mjs)
 import { installHelpers } from './test-helpers.mjs';   // in-page __T helpers: standNear / openSideOf / nearestProp / farFrom / clearSite / hideEnemies / quiet / arena (tools/test-helpers.mjs)
 for (const [n, f] of [['comms', commsUnit], ['sim', simTests], ['walk-unit', walkTests], ['duty', dutyTests], ['social', socialTests], ['gait', gaitTests], ['movement', movementTests],
-  ['equipment-unit', equipmentTests], ['repair-unit', repairTests], ['role', roleTests], ['handhelds-unit', handheldTests], ['nav-unit', navTests], ['ui-unit', uiTests], ['talk-unit', talkTests], ['combat-unit', combatTests], ['wiring-unit', wiringTests], ['jobgames-unit', jobgameTests], ['save-unit', saveTests], ['touch-unit', touchTests], ['crowd-lod', lodTests], ['research', researchTests], ['events', eventsTests], ['away', awayTests]]) S(n, null, () => f(fail));
+  ['equipment-unit', equipmentTests], ['repair-unit', repairTests], ['role', roleTests], ['handhelds-unit', handheldTests], ['nav-unit', navTests], ['ui-unit', uiTests], ['talk-unit', talkTests], ['combat-unit', combatTests], ['wiring-unit', wiringTests], ['jobgames-unit', jobgameTests], ['save-unit', saveTests], ['touch-unit', touchTests], ['crowd-lod', lodTests], ['research', researchTests], ['events', eventsTests], ['away', awayTests], ['voyage', voyageTests]]) S(n, null, () => f(fail));
 
 // room layouts with the art-batch props (js/gen.js, docs/propart-integration.md): each room type gets its new furniture often enough, props stay reachable
 S('room-props', null, async () => {
@@ -949,6 +950,29 @@ for (const o of aw) {
   const bad = o.err || o.why || (!o.away ? 'did not go' : !o.exit ? 'no landing marker' : o.mates !== o.team ? 'team not all down' : o.onSolid ? 'landed in a wall' : !o.followed ? 'team did not follow' : o.got !== o.finds ? `picked up ${o.got}/${o.finds}` : o.picked !== o.finds ? 'pickup lines' : !o.home ? 'not home' : o.hold !== o.finds ? `pad has ${o.hold}/${o.finds}` : o.homeSolid ? 'home in a wall' : o.awayEnts ? 'site left behind' : (o.kind === 'derelict' && !(o.power0 === 0 && o.power1 === 1)) ? `derelict power ${o.power0}->${o.power1}` : (o.by === 'transporter' ? o.room !== 'transporter' : o.room !== 'shuttlebay') ? `came home to ${o.room}` : '');
   if (bad) fail(`away ${o.kind} (${o.by}): ${bad}`);
 }
+});
+S('voyage', 'nominal', async (page) => {   // voyage and career (js/voyage.js): same crew next watch, trust carried, promotion, captain's log
+await installHelpers(page);
+const v = await page.evaluate(async () => {
+  const g = __game, G = g.G, o = {}; G.forceShip = null; G.forceSeed = 4242; g.setQuality('low'); document.querySelectorAll('.screen').forEach(s => s.classList.remove('show'));
+  const man0 = G.manual; G.voyageTest = true; G.voyage = null;
+  const crew = () => G.roster.people.map(p => p.given + ' ' + p.family).join();
+  const win = (n) => { for (let i = 0; i < n; i++) G.shipCore.research.record.push({ title: 'Test survey', type: 'survey', grade: 'Commendation', mins: 3 }); };
+  g.newRun(); await new Promise(r => setTimeout(r, 300));
+  o.seed = g.voyage?.seed; o.crew0 = crew(); o.me = G.player.id; o.rank0 = G.player.rank; const other = G.roster.people.find(p => p !== G.player && p.status !== 'dead');
+  G.duty.trustMap.set(other.id, 0.93); win(2); G.forceSeed = 5151;
+  const e1 = g.voyageEnd({ phase: 'nominal' }); o.w1 = g.voyage.watches; o.p1 = !!e1.r?.promoted; o.html1 = /Captain's log, stardate/.test(e1.html);
+  g.newRun(); await new Promise(r => setTimeout(r, 300));
+  o.sameCrew = crew() === o.crew0; o.sameMe = G.player.id === o.me; o.trust = G.duty.trust(G.roster.people[other.id]); o.runSeedMoved = G.runSeed !== 4242;
+  win(1); const e2 = g.voyageEnd({ phase: 'nominal' }); o.p2 = e2.r?.promoted; o.rank2 = G.player.rank;
+  g.newRun(); await new Promise(r => setTimeout(r, 300));
+  o.rank3 = G.player.rank; o.short3 = G.player.short; o.log = g.voyage.log.map(e => e.title);
+  g.newVoyage(); await new Promise(r => setTimeout(r, 300)); o.newCrew = crew() !== o.crew0 && g.voyage.watches === 0;
+  G.voyageTest = false; G.voyage = null; G.forceSeed = 4242; G.manual = man0; return o;
+});
+console.log('voyage:', JSON.stringify({ ...v, crew0: undefined }));
+const vbad = !v.seed ? 'no voyage' : v.w1 !== 1 || v.p1 || !v.html1 ? 'first watch end wrong' : !v.sameCrew ? 'crew changed between watches' : !v.sameMe ? 'player changed between watches' : Math.abs(v.trust - 0.93) > 0.001 ? `trust not carried (${v.trust})` : !v.runSeedMoved ? 'run seed stuck' : !v.p2 && v.rank0 < 5 ? 'no promotion on watch 2' : v.rank0 < 5 && (v.rank2 !== v.rank0 + 1 || v.rank3 !== v.rank0 + 1) ? `rank not kept (${v.rank0} -> ${v.rank2} -> ${v.rank3})` : !v.log.includes('Watch 1') || !v.log.includes('Watch 2') ? 'log missing watches' : !v.newCrew ? 'new voyage did not reset' : '';
+if (vbad) fail('voyage: ' + vbad);
 });
 S('smoke-unit', null, async () => {   // alert smoke maths (js/smoke.js): per-deck pinning, per-room density falloff, effects incl. breather / calm
   const M = await import('../js/smoke.js');
