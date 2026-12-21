@@ -13,6 +13,7 @@
 import { Research } from './research.js';
 import { ShipEvents } from './events.js';
 import { AwayTeam } from './away.js';   // the away team slot (trips, finds, what the tractor beam towed in)
+import { Traffic } from './traffic.js';
 import { Voyage } from './voyage.js';   // the voyage slot (watches, career, captain's log)
 export const SAVE_KEY = 'fb_save', SAVE_VERSION = 1, BOARD_SIZE = 10, RUN_HISTORY = 40, MODES = ['nominal', 'madness'];
 const EXTRA_KEYS = ['fb_pace', 'fb_voicemode', 'fb_navtour'];
@@ -65,6 +66,7 @@ function cleanSpace(o) {
 // the research slot (js/research.js toJSON): Research.load whitelists the shape; strings lose markup here too
 const scrub = (v) => typeof v === 'string' ? str(v, 200) : Array.isArray(v) ? v.map(scrub) : isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrub(x)])) : v;
 function cleanEvents(o) { try { if (JSON.stringify(o).length > 40000) return null; return scrub(new ShipEvents({ enabled: false }).load(o).toJSON()); } catch (e) { return null; } }
+function cleanTraffic(o) { try { if (JSON.stringify(o).length > 40000) return null; return scrub(new Traffic().load(o).toJSON()); } catch (e) { return null; } }
 function cleanAway(o) { try { if (JSON.stringify(o).length > 40000) return null; return scrub(new AwayTeam().load(o).toJSON()); } catch (e) { return null; } }
 function cleanVoyage(o) { try { if (JSON.stringify(o).length > 40000) return null; return scrub(new Voyage().load(o).toJSON()); } catch (e) { return null; } }
 function cleanResearch(o) { try { if (JSON.stringify(o).length > 60000) return null; return scrub(new Research().load(o).toJSON()); } catch (e) { return null; } }
@@ -80,6 +82,7 @@ export function cleanShip(sh) {
   if (isObj(sh.research)) { const r = cleanResearch(sh.research); if (r) out.research = r; }
   if (isObj(sh.events)) { const r = cleanEvents(sh.events); if (r) out.events = r; }
   if (isObj(sh.away)) { const r = cleanAway(sh.away); if (r) out.away = r; }
+  if (isObj(sh.traffic)) { const r = cleanTraffic(sh.traffic); if (r) out.traffic = r; }
   if (isObj(sh.voyage)) { const r = cleanVoyage(sh.voyage); if (r) out.voyage = r; }
   return out;
 }

@@ -92,6 +92,26 @@ const HAIL = {
   warn: { id: 'hail_warn', type: 'button', label: 'Answer: warn them off', run: hailAnswer('warn') },
   ignore: { id: 'hail_ignore', type: 'button', label: 'Do not answer', run: hailAnswer('ignore') },
 };
+// ---- other ships (js/traffic.js, on core.traffic in the game): hails and talk (comms), phasers (ops), docking (helm)
+const TR = (c) => c.traffic || null;
+const SHIPS = {
+  hail: { id: 'hail', type: 'button', label: 'Open hailing frequencies', run: (c, ctx) => { const T = TR(c); if (!T) return ctx?.say?.('Comms: hailing frequencies open. No reply: nothing in range.', 'comp'); const r = T.hail(c); if (!r.ok) ctx?.say?.(`Comms: ${r.why}`, 'warn'); else ctx?.say?.(r.text, 'comp'); } },
+  ro_talk: { id: 'trf_talk', type: 'readout', label: 'Channel', get: (c) => { const T = TR(c), S = SP(c); if (!T || !S) return 'closed'; if (T.talk) return T.talk.text; const p = T.ship(S, T.incoming); return p ? `The ${S.label(p)} is calling` : 'closed'; }, warn: (c) => { const T = TR(c); return !!(T && !T.talk && T.incoming); } },
+  reply: { id: 'trf_reply', type: 'select', label: 'Reply', opts: (c) => TR(c)?.talk?.opts || [], get: (c) => TR(c)?.reply ?? null, set: (c, v) => TR(c)?.answer(c, v) || { ok: false, why: 'no channel open' } },
+  trade: { id: 'trf_trade', type: 'button', label: 'Trade a find from the pad', run: (c, ctx) => { const T = TR(c); if (!T) return ctx?.say?.('Comms: nobody to trade with.', 'warn'); const r = T.trade(c); if (!r.ok) ctx?.say?.(`Comms: ${r.why}`, 'warn'); } },
+  help: { id: 'trf_help', type: 'button', label: 'Beam engineers to a ship in distress', confirm: true, run: (c, ctx) => { const T = TR(c); if (!T) return ctx?.say?.('Transporter: no ship needs help.', 'warn'); const r = T.help(c); if (!r.ok) ctx?.say?.(`Transporter: ${r.why}`, 'warn'); } },
+};
+const TAC = {
+  ro_target: { id: 'tac_target', type: 'readout', label: 'Target', get: (c) => { const T = TR(c), S = SP(c); return T && S ? T.status(c) : 'no sensor data'; }, warn: (c) => { const T = TR(c), S = SP(c); return !!(T && S && T.hostile(S)); } },
+  ro_charge: { id: 'tac_charge', type: 'readout', label: 'Phasers', get: (c) => { const T = TR(c); if (!T) return 'offline'; return T.charge >= 1 ? 'charged' : `charging ${pct(T.charge)}`; }, bar: (c) => TR(c)?.charge ?? 0 },
+  fire: { id: 'tac_fire', type: 'button', label: 'Fire phasers at the contact', danger: true, run: (c, ctx) => { const T = TR(c); if (!T) return ctx?.say?.('Tactical: phasers offline.', 'warn'); const r = T.fire(c); if (!r.ok) ctx?.say?.(`Tactical: ${r.why}`, 'warn'); } },
+  evade: { id: 'tac_evade', type: 'button', label: 'Evasive pattern', run: (c, ctx) => { const T = TR(c); if (!T) return; const r = T.evasive(c); ctx?.say?.(r.ok ? `Helm: evasive pattern, ${r.secs} seconds.` : `Helm: ${r.why}`, r.ok ? 'comp' : 'warn'); } },
+};
+const DOCK = {
+  ro_dock: { id: 'dock_status', type: 'readout', label: 'Docking clamps', get: (c) => { const T = TR(c), S = SP(c); if (!T || !S) return 'clear'; const d = T.dock, p = d && T.ship(S, d.id); if (!p) return 'clear'; return d.done ? `docked: ${p.name}` : `docking with ${p.name}, ${Math.round(100 * d.t / 10)} %`; }, bar: (c) => { const d = TR(c)?.dock; return d ? (d.done ? 1 : d.t / 10) : 0; } },
+  go: { id: 'dock_go', type: 'button', label: 'Dock with the contact', run: (c, ctx) => { const T = TR(c); if (!T) return ctx?.say?.('Helm: nothing to dock with.', 'warn'); const r = T.startDock(c); ctx?.say?.(r.ok ? `Helm: docking with the ${r.name}. Clamps in ${r.secs} seconds.` : `Helm: ${r.why}`, r.ok ? 'comp' : 'warn'); } },
+  undock: { id: 'dock_undock', type: 'button', label: 'Undock', run: (c, ctx) => { const T = TR(c); const r = T?.undock(c); if (r && !r.ok) ctx?.say?.(`Helm: ${r.why}`, 'warn'); } },
+};
 // condition: in the game it goes through the ship's alert system (ctx.condition: crew go to stations, klaxon, lockdown);
 // with no game around (tests) it sets the core's manual level
 const CONDITION = { id: 'alert', type: 'select', label: 'Set condition', opts: ALERT_LEVELS.map(l => [l, cap(l)]),
@@ -115,10 +135,12 @@ export const PANELS = {
       { id: 'allstop', type: 'button', label: 'All stop', danger: true, run: (c) => c.allStop() },
     ] },
     { title: 'Plotted course', controls: [SPACE.ro_dest, SPACE.engage, SPACE.clear, { id: 'pilot_view', type: 'button', label: 'Outside view [V]', run: (c, ctx) => ctx?.pilotView?.() }] },
+    { title: 'Docking', controls: [SPACE.contact, DOCK.ro_dock, DOCK.go, DOCK.undock] },
   ] },
   ops: { title: 'Operations', sub: 'Power and condition', seat: true, groups: [
     { title: 'Condition', controls: [R.alert, CONDITION, SHIELDS] },
     { title: 'Power', controls: [R.output, R.spare, ...POWER_GROUPS.map(breakerRow)] },
+    { title: 'Tactical', controls: [SPACE.contact, TAC.ro_target, TAC.ro_charge, TAC.fire, TAC.evade] },
   ] },
   nav: { title: 'Navigation', sub: 'Course plotting', seat: true, groups: [
     { title: 'Course', controls: [
@@ -156,8 +178,9 @@ export const PANELS = {
       { id: 'ro_last', type: 'readout', label: 'Last message', get: (c, ctx) => ctx?.lastMessage?.() || 'none' },
     ] },
     { title: 'Hails', controls: [HAIL.ro_hail, HAIL.greet, HAIL.warn, HAIL.ignore] },
+    { title: 'Ships', controls: [SHIPS.ro_talk, SHIPS.reply, SHIPS.trade, SHIPS.help] },
     { title: 'External', controls: [
-      { id: 'hail', type: 'button', label: 'Open hailing frequencies', run: (c, ctx) => ctx?.say?.('Comms: hailing frequencies open. No reply: nothing in range.', 'comp') },
+      SHIPS.hail,
       { id: 'ro_sat', type: 'readout', label: 'Comm array power', get: (c) => pct(c.sat('computer')), warn: (c) => c.sat('computer') < 0.6 },
     ] },
   ] },

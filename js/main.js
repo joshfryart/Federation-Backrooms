@@ -23,6 +23,7 @@ import { Space } from './space.js';
 import { Research } from './research.js';
 import { ShipEvents, EVENT_TYPES } from './events.js';   // ship events: ion storms, hull breaches, outbreaks, power cascades, hails, drills (G.shipCore.events)   // research missions: the mission board at the command chair, log and service record (G.shipCore.research)
 import { Voyage } from './voyage.js';   // voyage and career: same crew watch after watch, promotions, captain's log (G.voyage, kept in the ship save)
+import { Traffic } from './traffic.js';   // other ships in the sector: traders, science ships, distress calls, raiders (G.shipCore.traffic)
 import { AwayTeam, siteData, findTiles, SITES } from './away.js';   // away teams: walk a contact's site with up to three crew, bring finds back; the tractor beam (G.shipCore.away)
 import { PilotView } from './pilotview.js';   // the helm's outside view: fly the ship from outside (V at the helm)   // the sector outside: course to a contact, scans, finds beamed aboard (G.shipCore.space)   // flight, power, alert and shields on top of ShipState (Systems Nominal)
 import { PanelUI, stationFor, PANELS } from './panels.js';
@@ -1117,7 +1118,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
     if (G.voyage) { G.voyage.begin(G.player); G.voyage.dress(G.player); }
     if (NOM()) { G.player.isPlayer = true; G.mission = readMission(location.search) ?? pickMission(G.runSeed); G.role = { choice: G.roleChoice, billet: G.player.billet, mission: G.mission, miss: G.roleChoice !== 'random' && !inRoster }; } }   // Systems Nominal: you are dealt (or pick) a billet; the old mode keeps a stable crew member whose voice speaks for you
   G.liftRnd = mulberry32((G.runSeed ^ 0x11f7a3) >>> 0);
-  G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; if (NOM()) for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = NOM() ? new ShipCore({ shipState: G.shipState, mission: G.mission }) : null; if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
+  G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; if (NOM()) for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = NOM() ? new ShipCore({ shipState: G.shipState, mission: G.mission }) : null; if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.traffic = new Traffic({ seed: G.runSeed, raids: !navigator.webdriver || new URLSearchParams(location.search).get('raids') === '1' }); G.shipCore.traffic.sync(G.shipCore.space); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
   G.director = NOM() ? null : new Director();   // no pacing pressure in Systems Nominal
   G.comms?.destroy(); G.comms = NOM() ? createShipComms({ roster: G.roster, shipState: G.shipState, seed: VS, mission: G.mission, player: G.player, sound: { alertTone: (p) => { caption('alarm klaxon'); if (G.fx?.alert !== false) sound.alertTone(p); } }, G, onLighting: (on) => { if (world && (!on || G.fx?.alert !== false)) world.setAlert(on); }, urlAlert: new URLSearchParams(location.search).get('alert') }) : null;   // bridge comms + alerts: Systems Nominal only
   if (G.voyage && G.comms) G.comms.clock.start = { alpha: 0, beta: 8, gamma: 16 }[G.comms.clock.watchOf(G.player)] + 0.5;   // a voyage: you stand your own watch each ship day
@@ -2116,6 +2117,13 @@ function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power br
       scanlost: [`Science: lost the scan of ${ev.name}.`, 'warn'], sector: [`Helm: we have left the system. Long-range sensors show the ${ev.name} ahead.`, 'comp'] }[ev.what];
     if (SAY) G.say(SAY[0], SAY[1]); if (ev.what !== 'manual' && ev.what !== 'dropout') saveShip();
   }
+  else if (ev.type === 'traffic') {   // js/traffic.js: hails, docking, trades, distress calls, raiders and phaser fire
+    G.say(ev.text, ev.tone || 'comp');
+    if (['fire_hit', 'fire_miss', 'friendly_fire', 'miss'].includes(ev.what)) sound.phaser?.();
+    if (ev.what === 'hit' || ev.what === 'hull') { sound.phaser?.(); sound.hit?.(); P.shake = Math.max(P.shake, ev.what === 'hull' ? 0.6 : 0.3); if (ev.what === 'hull') flash('#c00', 0.25); }
+    if (ev.what === 'attack' || ev.what === 'contact') { if (G.shipCore?.alert.level !== 'red' && ev.what === 'attack') { try { panelCtx.condition('red'); } catch (er) { G.shipCore?.setAlert('red'); } } else sound.klaxon?.(); }
+    if (['saved', 'trade', 'disabled', 'escaped', 'comply', 'bluff_ok'].includes(ev.what)) saveShip();
+  }
   else if (ev.type === 'heat') G.say('Computer: reactor core heat high. Open the coolant valve or lower the setting.', 'warn');
   else if (ev.type === 'jolt') {   // inertial dampers down: a change of speed throws the deck (the same kick as a helm lurch)
     const a = Math.random() * 6.28, k = 3.2 * ev.k * (G.fx.knockMul || 2.1); if (!G.seat) { P.kbx += Math.cos(a) * k; P.kbz += Math.sin(a) * k; } P.shake = Math.max(P.shake, 0.3 * ev.k * 2); sound.thud(0.3 * ev.k + 0.1);
@@ -2361,9 +2369,9 @@ function panelChanged(pid, id, r) {   // engineering settings are kept between s
   if (!r?.ok || !G.shipCore) return; G.fx = shipFx();
   if (G.testMode) return; clearTimeout(shipSaveT); shipSaveT = setTimeout(saveShip, 400);
 }
-function saveShip() { if (!G.shipCore || G.testMode) return; SAVE.setShip({ core: G.shipCore.persist(), space: G.shipCore.space?.toJSON(), research: G.shipCore.research?.toJSON(), events: G.shipCore.events?.toJSON(), away: G.shipCore.away?.toJSON(), voyage: voyageJSON() }); }   // the sector, the scans and the pad's finds are kept between shifts too
+function saveShip() { if (!G.shipCore || G.testMode) return; SAVE.setShip({ core: G.shipCore.persist(), space: G.shipCore.space?.toJSON(), research: G.shipCore.research?.toJSON(), events: G.shipCore.events?.toJSON(), away: G.shipCore.away?.toJSON(), traffic: G.shipCore.traffic?.toJSON(), voyage: voyageJSON() }); }   // the sector, the scans and the pad's finds are kept between shifts too
 function shipCarryOver() {   // a new shift: the reactor, coolant valve and breakers are as the last watch left them
-  const C = G.shipCore; if (!C || G.testMode) return; const sv = SAVE.ship(); if (!sv?.core) return; C.loadPersist(sv.core); if (sv.space) C.space?.load(sv.space); if (sv.research) C.research?.load(sv.research, C.space); if (sv.events) C.events?.load(sv.events); if (sv.away) C.away?.load(sv.away);
+  const C = G.shipCore; if (!C || G.testMode) return; const sv = SAVE.ship(); if (!sv?.core) return; C.loadPersist(sv.core); if (sv.space) C.space?.load(sv.space); if (sv.research) C.research?.load(sv.research, C.space); if (sv.events) C.events?.load(sv.events); if (sv.away) C.away?.load(sv.away); if (sv.traffic) C.traffic?.load(sv.traffic); C.traffic?.sync(C.space);
   const open = Object.entries(C.breakers).filter(([, v]) => !v).length, r = C.reactor;
   if (open || r.setting < 1 || Math.abs(r.coolant - 0.7) > 0.01) later(() => G.say(`Engineering log: reactor ${Math.round(r.setting * 100)} %, coolant valve ${Math.round(r.coolant * 100)} %${open ? `, ${open} breaker${open > 1 ? 's' : ''} open` : ''}.`, 'comp'), 4000);
 }

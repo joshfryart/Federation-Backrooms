@@ -165,20 +165,28 @@ export class PilotView {
   }
   // contacts on the sky sphere, sized by how big they look; the near ones get a name on the HUD
   contacts(core) {
-    const S = core.space, cam = this.camera.position, list = [];
+    const S = core.space, cam = this.camera.position, list = [], seen = new Set();
     for (const p of S.sector.pois) {
-      let m = this.bodies.get(p.id);
+      const key = `${S.sector.seed}|${p.id}`; seen.add(key);
+      let m = this.bodies.get(key);
       if (!m) {
-        const glow = p.kind === 'star' || p.kind === 'anomaly', trans = p.kind === 'nebula' || p.kind === 'asteroids';
-        const mat = glow ? new THREE.MeshBasicMaterial({ color: KIND_COLOR[p.kind] }) : trans ? new THREE.MeshBasicMaterial({ color: KIND_COLOR[p.kind], transparent: true, opacity: 0.18, depthWrite: false }) : new THREE.MeshToonMaterial({ color: KIND_COLOR[p.kind], gradientMap: toonRamp() });
-        m = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16), mat); m.renderOrder = -1; this.contactGroup.add(m); this.bodies.set(p.id, m);
+        const glow = p.kind === 'star' || p.kind === 'anomaly', trans = p.kind === 'nebula' || p.kind === 'asteroids', ship = p.kind === 'ship';
+        const mat = glow ? new THREE.MeshBasicMaterial({ color: KIND_COLOR[p.kind] }) : trans ? new THREE.MeshBasicMaterial({ color: KIND_COLOR[p.kind], transparent: true, opacity: 0.18, depthWrite: false }) : new THREE.MeshToonMaterial({ color: p.ship?.type === 'raider' ? 0x9a5a4a : KIND_COLOR[p.kind], gradientMap: toonRamp() });
+        m = new THREE.Mesh(ship ? new THREE.ConeGeometry(0.5, 1.6, 6) : new THREE.SphereGeometry(1, 28, 16), mat); m.renderOrder = -1; if (ship) m.rotation.set(Math.PI / 2, 0, 0); this.contactGroup.add(m); this.bodies.set(key, m);
       }
       const rel = p.pos.map((x, i) => x - S.pos[i]), dist = Math.hypot(...rel) || 1, ang = Math.atan(p.r / dist);
-      const at = SKY * 0.8, rad = Math.max(ang * at, p.kind === 'star' ? 3 : 0.9);
+      const at = SKY * 0.8, rad = Math.max(ang * at, p.kind === 'star' ? 3 : p.kind === 'ship' ? (dist < 3e5 ? 4 : 1.6) : 0.9);
       m.position.set(cam.x + rel[0] / dist * at, cam.y + rel[1] / dist * at, cam.z + rel[2] / dist * at); m.scale.setScalar(Math.min(rad, at * 0.9));
+      if (p.kind === 'ship') m.rotation.y += 0.004;
       list.push({ p, dist, pos: m.position });
     }
+    for (const [k, m] of this.bodies) if (!seen.has(k)) { this.contactGroup.remove(m); m.geometry.dispose(); m.material.dispose(); this.bodies.delete(k); }
     this.near = list.sort((a, b) => a.dist - b.dist).slice(0, 7);
+    // phaser fire between the Saint John and another ship (js/traffic.js shot): a short bright line
+    const shot = core.traffic?.shot, other = shot && this.bodies.get(`${S.sector.seed}|${shot.from === 'us' ? shot.to : shot.from}`);
+    if (!this.beam) { this.beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xff7a3a })); this.beam.frustumCulled = false; this.scene.add(this.beam); }
+    this.beam.visible = !!other;
+    if (other) { const a = this.beam.geometry.attributes.position; a.setXYZ(0, 0, 0, 0); a.setXYZ(1, other.position.x, other.position.y, other.position.z); a.needsUpdate = true; this.beam.material.color.setHex(shot.from === 'us' ? 0xff7a3a : 0x6aff6a); }
   }
   drawHud(core) {
     if (!this.hud) return;

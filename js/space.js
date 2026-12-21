@@ -35,9 +35,9 @@ export const FINDS = {
   comet: [['Comet ice sample', 1, true], ['Organic compound sample', 2, true]],
   asteroids: [['Ore sample', 1, true], ['Dilithium-bearing rock', 2, true], ['Belt density map', 1, false]],
 };
-export const KIND_NAME = { star: 'star', planet: 'planet', giant: 'gas giant', moon: 'moon', derelict: 'derelict ship', station: 'relay station', nebula: 'nebula', anomaly: 'anomaly', comet: 'comet', asteroids: 'asteroid belt' };
+export const KIND_NAME = { star: 'star', planet: 'planet', giant: 'gas giant', moon: 'moon', derelict: 'derelict ship', station: 'relay station', nebula: 'nebula', anomaly: 'anomaly', comet: 'comet', asteroids: 'asteroid belt', ship: 'starship' };
 // colour per kind for the outside view and the panels
-export const KIND_COLOR = { star: 0xffe2a8, planet: 0x9fb4c8, giant: 0xd9a46b, moon: 0xb9b2a8, derelict: 0x8f8c86, station: 0xc9d4e6, nebula: 0xb06ad6, anomaly: 0x55e0ff, comet: 0xcfefff, asteroids: 0x8a7a6a };
+export const KIND_COLOR = { star: 0xffe2a8, planet: 0x9fb4c8, giant: 0xd9a46b, moon: 0xb9b2a8, derelict: 0x8f8c86, station: 0xc9d4e6, nebula: 0xb06ad6, anomaly: 0x55e0ff, comet: 0xcfefff, asteroids: 0x8a7a6a, ship: 0xe8eef6 };
 
 const STARS = ['Kessak', 'Tarvos', 'Morrow', 'Ilen', 'Varda', 'Sakhet', 'Orrin', 'Teleth', 'Brava', 'Cassen'];
 const WRECKS = ['SS Kalinda', 'Valiant Hope', 'NX-Vereen', 'Tellarite freighter Gusk', 'Rovan Trader', 'USS Hadley'];
@@ -86,7 +86,7 @@ export function makeSector(seed = 1) {
 }
 
 // how close the ship stops when it arrives at a contact (distance from its centre)
-export function arriveAt(p) { return p.kind === 'star' ? p.r + 1e7 : p.kind === 'nebula' ? p.r * 0.9 : p.kind === 'asteroids' ? p.r * 0.5 : p.r + Math.max(2e4, p.r * 0.3); }
+export function arriveAt(p) { return p.kind === 'ship' ? p.r + 3000 : p.kind === 'star' ? p.r + 1e7 : p.kind === 'nebula' ? p.r * 0.9 : p.kind === 'asteroids' ? p.r * 0.5 : p.r + Math.max(2e4, p.r * 0.3); }
 
 export class Space {
   constructor({ seed = 1 } = {}) {
@@ -101,7 +101,7 @@ export class Space {
   // the contacts nearest the ship, nearest first (the panels list these); keep always includes ids that must stay listed
   nearest(n = 8, keep = []) { const s = this.sector.pois.slice().sort((a, b) => this.dist(a) - this.dist(b)), out = s.slice(0, n); for (const id of keep) { const p = this.poi(id); if (p && !out.includes(p)) out.push(p); } return out; }
   known(p) { p = typeof p === 'string' ? this.poi(p) : p; return p && this.scans[p.id] != null; }
-  label(p) { p = typeof p === 'string' ? this.poi(p) : p; if (!p) return 'none'; return this.known(p) || p.kind === 'star' || p.kind === 'planet' || p.kind === 'giant' || p.kind === 'moon' ? p.name : `Unknown contact (${p.id})`; }
+  label(p) { p = typeof p === 'string' ? this.poi(p) : p; if (!p) return 'none'; return this.known(p) || (p.kind === 'ship' && !p.dark) || p.kind === 'star' || p.kind === 'planet' || p.kind === 'giant' || p.kind === 'moon' ? p.name : `Unknown contact (${p.id})`; }
 
   // ---- course
   setFocus(id) { if (!this.poi(id)) return false; this.focus = id; return true; }

@@ -173,6 +173,7 @@ export class ShipCore {
     this.tickHeat(dt);
     const sh = this.shields; sh.strength = clamp(sh.strength + (sh.up ? (this.sat('shields') - 0.5) * 0.05 : 0.02) * dt, 0, 1);
     this.space?.tick(dt, this);   // where the ship is in the sector, the plotted course, scans (js/space.js), when the game gave her one
+    this.traffic?.tick(dt, this); // other ships in the sector (js/traffic.js)
   }
 
   // reactor heat: what the ship draws from the core against what the coolant valve carries away. Above 1.0 the core trips back to 40 %.
