@@ -57,11 +57,12 @@ import { touchTests, touchBrowser } from './test-touch.mjs';   // touch / mobile
 import { lodTests } from './test-lod.mjs';
 import { eventsTests } from './test-events.mjs';   // ship events: storms, breaches, outbreaks, cascades, hails, drills (js/events.js)
 import { awayTests } from './test-away.mjs';
-import { voyageTests } from './test-voyage.mjs';   // voyage and career (js/voyage.js)   // away teams, sites, tractor beam (js/away.js)
+import { voyageTests } from './test-voyage.mjs';
+import { soundTests } from './test-sound.mjs';   // music bars, mixer settings (js/music.js, js/save.js)   // voyage and career (js/voyage.js)   // away teams, sites, tractor beam (js/away.js)
 import { researchTests } from './test-research.mjs';   // research missions + the mission board (js/research.js, tools/test-research.mjs)   // crowd LOD simplifier + distance hysteresis (js/meshlod.js, tools/test-lod.mjs)
 import { installHelpers } from './test-helpers.mjs';   // in-page __T helpers: standNear / openSideOf / nearestProp / farFrom / clearSite / hideEnemies / quiet / arena (tools/test-helpers.mjs)
 for (const [n, f] of [['comms', commsUnit], ['sim', simTests], ['walk-unit', walkTests], ['duty', dutyTests], ['social', socialTests], ['gait', gaitTests], ['movement', movementTests],
-  ['equipment-unit', equipmentTests], ['repair-unit', repairTests], ['role', roleTests], ['handhelds-unit', handheldTests], ['nav-unit', navTests], ['ui-unit', uiTests], ['talk-unit', talkTests], ['combat-unit', combatTests], ['wiring-unit', wiringTests], ['jobgames-unit', jobgameTests], ['save-unit', saveTests], ['touch-unit', touchTests], ['crowd-lod', lodTests], ['research', researchTests], ['events', eventsTests], ['away', awayTests], ['voyage', voyageTests]]) S(n, null, () => f(fail));
+  ['equipment-unit', equipmentTests], ['repair-unit', repairTests], ['role', roleTests], ['handhelds-unit', handheldTests], ['nav-unit', navTests], ['ui-unit', uiTests], ['talk-unit', talkTests], ['combat-unit', combatTests], ['wiring-unit', wiringTests], ['jobgames-unit', jobgameTests], ['save-unit', saveTests], ['touch-unit', touchTests], ['crowd-lod', lodTests], ['research', researchTests], ['events', eventsTests], ['away', awayTests], ['voyage', voyageTests], ['sound', soundTests]]) S(n, null, () => f(fail));
 
 // room layouts with the art-batch props (js/gen.js, docs/propart-integration.md): each room type gets its new furniture often enough, props stay reachable
 S('room-props', null, async () => {
@@ -973,6 +974,28 @@ const v = await page.evaluate(async () => {
 console.log('voyage:', JSON.stringify({ ...v, crew0: undefined }));
 const vbad = !v.seed ? 'no voyage' : v.w1 !== 1 || v.p1 || !v.html1 ? 'first watch end wrong' : !v.sameCrew ? 'crew changed between watches' : !v.sameMe ? 'player changed between watches' : Math.abs(v.trust - 0.93) > 0.001 ? `trust not carried (${v.trust})` : !v.runSeedMoved ? 'run seed stuck' : !v.p2 && v.rank0 < 5 ? 'no promotion on watch 2' : v.rank0 < 5 && (v.rank2 !== v.rank0 + 1 || v.rank3 !== v.rank0 + 1) ? `rank not kept (${v.rank0} -> ${v.rank2} -> ${v.rank3})` : !v.log.includes('Watch 1') || !v.log.includes('Watch 2') ? 'log missing watches' : !v.newCrew ? 'new voyage did not reset' : '';
 if (vbad) fail('voyage: ' + vbad);
+});
+S('sound', 'nominal', async (page) => {   // sound (js/audio.js mixer + console, js/music.js): music mood follows the ship, notes play into the music bus, the mixer sets the buses
+await installHelpers(page);
+const so = await page.evaluate(async () => {
+  const g = __game, G = g.G, o = {}; G.forceShip = null; G.forceSeed = 4242; g.setQuality('low'); document.querySelectorAll('.screen').forEach(s => s.classList.remove('show'));
+  g.newRun(); await new Promise(r => setTimeout(r, 300)); G.phase = 'play'; const C = G.shipCore, s = g.sound;
+  s.init(); try { await s.ctx?.resume?.(); } catch (e) { /* headless may keep it suspended */ }
+  o.ctx = !!s.ctx; o.buses = ['sfxBus', 'ambBus', 'musicBus', 'voiceBus'].every(k => !!s[k]);
+  C.helm.impulse = 0; C.helm.warp = 0; C.flight.impulse = 0; C.flight.warp = 0; o.quiet = g.musicMood();   // a new run may start under way: stop first
+  C.flight.impulse = 0.5; o.travel = g.musicMood(); C.flight.impulse = 0; C.flight.warp = 0;
+  G.comms.alerts.raise('red', { source: 'debug', reason: 'test' }); o.crisis = g.musicMood();   // stays up while the music plays: the frame loop sets the mood too
+  const m = g.music; m.set('crisis'); const t0 = performance.now(); while (performance.now() - t0 < 2500 && m.mood !== 'crisis') { m.tick(); await new Promise(r => setTimeout(r, 50)); }
+  for (let i = 0; i < 20; i++) { m.tick(); await new Promise(r => setTimeout(r, 30)); }
+  o.mood = m.mood; o.played = m.played; G.comms.alerts.clear('red'); o.after = g.musicMood(); m.set(null); for (let i = 0; i < 50 && m.mood; i++) { m.tick(); await new Promise(r => setTimeout(r, 50)); } o.stopped = m.mood === null;
+  s.setMix({ music: 0.2, sfx: 0.5 }); await new Promise(r => setTimeout(r, 400)); o.mixMusic = s.musicBus?.gain.value; o.mixSfx = s.sfxBus?.gain.value;
+  try { s.console(true); s.console(false); s.panel(true); s.panel(false); o.console = true; } catch (e) { o.console = String(e); }
+  o.sliders = ['mxsfx', 'mxamb', 'mxmus', 'mxvoc'].every(id => document.getElementById(id));
+  s.setMix({ music: 0.6, sfx: 1 }); return o;
+});
+console.log('sound:', JSON.stringify(so));
+const sbad = !so.ctx ? 'no audio context' : !so.buses ? 'mixer buses missing' : so.quiet !== null ? 'music at rest: ' + so.quiet : so.travel !== 'travel' ? 'no travel music under way' : so.crisis !== 'crisis' ? 'no crisis music on red alert' : so.after !== null ? 'crisis music after the alert cleared' : so.mood !== 'crisis' || !(so.played > 10) ? `music did not play (${so.mood}, ${so.played} notes)` : !so.stopped ? 'music did not stop' : Math.abs(so.mixMusic - 0.2) > 0.05 || Math.abs(so.mixSfx - 0.5) > 0.05 ? `mixer gains ${so.mixMusic} ${so.mixSfx}` : so.console !== true ? 'console sound threw ' + so.console : !so.sliders ? 'mixer sliders missing' : '';
+if (sbad) fail('sound: ' + sbad);
 });
 S('smoke-unit', null, async () => {   // alert smoke maths (js/smoke.js): per-deck pinning, per-room density falloff, effects incl. breather / calm
   const M = await import('../js/smoke.js');

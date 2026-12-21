@@ -29,7 +29,7 @@ export class Sound {
     this._bus(ctx);
 
     // ship hum
-    this.hum = ctx.createGain(); this.hum.gain.value = 0.035; this.hum.connect(this.master);
+    this.hum = ctx.createGain(); this.hum.gain.value = 0.035; this.hum.connect(this.ambBus);
     for (const f of [48, 72.3, 96.5]) {
       const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 220;
@@ -39,17 +39,17 @@ export class Sound {
     const nz = ctx.createBufferSource(); nz.buffer = this.noiseBuf; nz.loop = true;
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = 0.6;
     this.nzGain = ctx.createGain(); this.nzGain.gain.value = 0.008;
-    nz.connect(bp); bp.connect(this.nzGain); this.nzGain.connect(this.master); nz.start();
+    nz.connect(bp); bp.connect(this.nzGain); this.nzGain.connect(this.ambBus); nz.start();
 
     // fluorescent buzz (louder under lit panels)
-    this.buzz = ctx.createGain(); this.buzz.gain.value = 0; this.buzz.connect(this.master);
+    this.buzz = ctx.createGain(); this.buzz.gain.value = 0; this.buzz.connect(this.ambBus);
     for (const f of [120, 240.7, 360.4]) {
       const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f * 1.5; bp.Q.value = 4;
       const g = ctx.createGain(); g.gain.value = f === 120 ? 0.6 : 0.25; o.connect(bp); bp.connect(g); g.connect(this.buzz); o.start();
     }
     // tension drone (gain driven by gorn proximity)
-    this.tension = ctx.createGain(); this.tension.gain.value = 0; this.tension.connect(this.master);
+    this.tension = ctx.createGain(); this.tension.gain.value = 0; this.tension.connect(this.ambBus);
     for (const f of [55, 58.3, 110.7]) {
       const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f;
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300;
@@ -58,8 +58,8 @@ export class Sound {
     // room bed: one filtered-noise layer + one tone, re-tuned per room type (setRoom); events from roomTick
     const rn = ctx.createBufferSource(); rn.buffer = this.noiseBuf; rn.loop = true;
     this.roomBP = ctx.createBiquadFilter(); this.roomBP.type = 'bandpass'; this.roomBP.frequency.value = 400; this.roomBP.Q.value = 0.7;
-    this.roomG = ctx.createGain(); this.roomG.gain.value = 0; rn.connect(this.roomBP); this.roomBP.connect(this.roomG); this.roomG.connect(this.master); rn.start();
-    this.roomOsc = ctx.createOscillator(); this.roomOsc.type = 'sine'; this.roomOsc.frequency.value = 100; this.roomTG = ctx.createGain(); this.roomTG.gain.value = 0; this.roomOsc.connect(this.roomTG); this.roomTG.connect(this.master); this.roomOsc.start();
+    this.roomG = ctx.createGain(); this.roomG.gain.value = 0; rn.connect(this.roomBP); this.roomBP.connect(this.roomG); this.roomG.connect(this.ambBus); rn.start();
+    this.roomOsc = ctx.createOscillator(); this.roomOsc.type = 'sine'; this.roomOsc.frequency.value = 100; this.roomTG = ctx.createGain(); this.roomTG.gain.value = 0; this.roomOsc.connect(this.roomTG); this.roomTG.connect(this.ambBus); this.roomOsc.start();
     this.roomT = 0;
   }
 
@@ -95,6 +95,8 @@ export class Sound {
   // master -> dry + cavernous reverb -> muffle -> destination, and the shared noise buffer (init, and offline renders)
   _bus(ctx, wetGain = 0.34, irSecs = 2.6) {
     this.master = ctx.createGain(); this.master.gain.value = this.vol ?? 0.8;
+    // mixer: four buses into the master (setMix). Effects (tone / noise / at), ambience (hum, buzz, room beds), music (js/music.js), voices (js/speech.js: sound.vbus)
+    const mx = this.mix || {}; for (const [k, d] of [['sfx', 1], ['amb', 1], ['music', 0.6], ['voice', 1]]) { const g = this[k + 'Bus'] = ctx.createGain(); g.gain.value = mx[k] ?? d; g.connect(this.master); }
     // cavernous reverb: everything sounds like an empty hallway
     const irLen = Math.floor(ctx.sampleRate * irSecs), ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < irLen; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 2.6); }
@@ -123,7 +125,7 @@ export class Sound {
     if (!this.ctx) return sp; if (!sp) { fn(); return sp; }
     const ctx = this.ctx, pan = ctx.createStereoPanner(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
     pan.pan.value = sp.pan; lp.type = 'lowpass'; lp.frequency.value = sp.cutoff; lp.Q.value = 0.5; g.gain.value = sp.gain;
-    pan.connect(lp); lp.connect(g); g.connect(this.master);
+    pan.connect(lp); lp.connect(g); g.connect(this.sfxBus || this.master);
     const prev = this._dest; this._dest = pan; try { fn(); } finally { this._dest = prev; }
     setTimeout(() => { try { pan.disconnect(); } catch (e) { /* gone */ } }, 4000);   // longest enemy sound is ~1.2 s; free the chain after
     return sp;
@@ -152,9 +154,10 @@ export class Sound {
   }
   roomTick(dt) {
     const a = this.roomAmb; if (!this.ctx || !a?.ev || this.muted) return; this.roomT -= dt; if (this.roomT > 0) return;
-    this.roomT = a.ev[1] * (0.6 + Math.random() * 0.9); const k = a.ev[0];
+    this.roomT = a.ev[1] * (0.6 + Math.random() * 0.9); const k = a.ev[0], prev = this._dest; this._dest = this.ambBus; try {
     if (k === 'blip') { this.tone(1900, 0.05, 'sine', 0.012); this.tone(1900, 0.05, 'sine', 0.012, 0, 0.55); } else if (k === 'chirp') this.tone(1760, 0.07, 'sine', 0.025); else if (k === 'drip') this.tone(1400 + Math.random() * 600, 0.08, 'sine', 0.03, -500);
     else if (k === 'clang') this.clang(0.04); else if (k === 'thud') this.thud(0.08); else if (k === 'zap') this.noise(0.12, 0.05, 2500, 1.5, 'bandpass');
+    } finally { this._dest = prev; }
   }
 
   setBuzz(v) { if (this.ctx) this.buzz.gain.setTargetAtTime(v * 0.012, this.ctx.currentTime, 0.15); }
@@ -194,7 +197,7 @@ export class Sound {
     const o = this.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), t + dur);
     const g = this.ctx.createGain(); this._env(g, t, 0.01, dur, vol);
-    o.connect(g); g.connect(this._dest || this.master); o.start(t); o.stop(t + dur + 0.05);
+    o.connect(g); g.connect(this._dest || this.sfxBus || this.master); o.start(t); o.stop(t + dur + 0.05);
   }
 
   noise(dur, vol = 0.2, freq = 800, q = 1, type = 'bandpass', delay = 0) {
@@ -203,7 +206,7 @@ export class Sound {
     const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf;
     const f = this.ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
     const g = this.ctx.createGain(); this._env(g, t, 0.005, dur, vol);
-    s.connect(f); f.connect(g); g.connect(this._dest || this.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+    s.connect(f); f.connect(g); g.connect(this._dest || this.sfxBus || this.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
   }
 
   setMuffle(on) { if (!this.muffle || this.muffleOn === !!on) return; this.muffleOn = !!on; this.muffle.frequency.setTargetAtTime(on ? 700 : 20000, this.ctx.currentTime, 0.12); }
@@ -257,6 +260,12 @@ export class Sound {
   squelch() { this.noise(0.35, 0.4, 400, 2, 'lowpass'); this.noise(0.2, 0.25, 1500, 3, 'bandpass', 0.05); }
   breath(vol = 0.12) { this.noise(0.45, vol, 900, 0.5, 'bandpass'); }
   setVolume(v) { if (this.master) this.master.gain.value = v; this.vol = v; }
+  // the mixer: { sfx, amb, music, voice } each 0..1 (settings sliders, CFG.mix*)
+  setMix(m = {}) { this.mix = { ...(this.mix || {}), ...m }; if (!this.ctx) return; for (const k of ['sfx', 'amb', 'music', 'voice']) if (this[k + 'Bus'] && Number.isFinite(+this.mix[k])) this[k + 'Bus'].gain.setTargetAtTime(Math.max(0, Math.min(1, +this.mix[k])), this.ctx.currentTime, 0.05); }
+  get vbus() { return this.voiceBus || this.master; }   // where crew voices go (js/speech.js)
+  // consoles (station panels): a soft two-note acknowledge, a lower buzz when the control refuses; panel open / close
+  console(ok = true) { if (ok) { this.tone(1568, 0.05, 'sine', 0.07); this.tone(2093, 0.07, 'sine', 0.06, 0, 0.055); } else { this.tone(311, 0.12, 'square', 0.06); this.tone(233, 0.16, 'square', 0.05, 0, 0.11); } }
+  panel(open = true) { const a = open ? [1175, 1568, 2349] : [2349, 1568]; a.forEach((f, i) => this.tone(f, 0.06, 'sine', 0.05, 0, i * 0.05)); }
   flick() { this.noise(0.05, 0.1, 3000, 2, 'highpass'); }
   // sliding doors by material (js/world.js doorMaterial): 'std' pneumatic hiss, 'heavy' low rumbling blast door, 'light' quick high swish.
   // kind: 'open' / 'close' (leaves move), 'seal' (a lock slams an open door shut and latches), 'key' (crew code chirp at a lockdown door),
