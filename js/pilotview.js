@@ -20,8 +20,8 @@ const SKY = 900;   // contacts and stars are drawn on a sphere this far from the
 // ---------------------------------------------------------------- the Saint John, built from shapes (cel shaded, outlined)
 function toonRamp() { const d = new Uint8Array([70, 150, 255]), t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; }
 // hull: which ship (js/ships.js hull id). 'fredericton' is the scout (an arrowhead with two low drive pods); anything else is the Saint John.
-function buildShip(hull = 'saintjohn') {
-  if (hull === 'fredericton') return buildScout();
+function buildShip(cls = 'saintjohn') {
+  if (cls === 'fredericton') return buildScout();
   const g = new THREE.Group(), ramp = toonRamp();
   const hull = new THREE.MeshToonMaterial({ color: 0xc9ced6, gradientMap: ramp }), dark = new THREE.MeshToonMaterial({ color: 0x6d7480, gradientMap: ramp });
   const glowB = new THREE.MeshBasicMaterial({ color: 0x66c8ff }), glowR = new THREE.MeshBasicMaterial({ color: 0xff5a3c }), glowA = new THREE.MeshBasicMaterial({ color: 0xffb060 });
