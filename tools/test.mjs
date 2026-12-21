@@ -982,7 +982,7 @@ const so = await page.evaluate(async () => {
   g.newRun(); await new Promise(r => setTimeout(r, 300)); G.phase = 'play'; const C = G.shipCore, s = g.sound;
   s.init(); try { await s.ctx?.resume?.(); } catch (e) { /* headless may keep it suspended */ }
   o.ctx = !!s.ctx; o.buses = ['sfxBus', 'ambBus', 'musicBus', 'voiceBus'].every(k => !!s[k]);
-  o.quiet = g.musicMood();
+  C.helm.impulse = 0; C.helm.warp = 0; C.flight.impulse = 0; C.flight.warp = 0; o.quiet = g.musicMood();   // a new run may start under way: stop first
   C.flight.impulse = 0.5; o.travel = g.musicMood(); C.flight.impulse = 0; C.flight.warp = 0;
   G.comms.alerts.raise('red', { source: 'debug', reason: 'test' }); o.crisis = g.musicMood();   // stays up while the music plays: the frame loop sets the mood too
   const m = g.music; m.set('crisis'); const t0 = performance.now(); while (performance.now() - t0 < 2500 && m.mood !== 'crisis') { m.tick(); await new Promise(r => setTimeout(r, 50)); }
