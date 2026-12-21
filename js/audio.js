@@ -224,26 +224,20 @@ export class Sound {
   }
 
   setRoom(key) {
-<<<<<<< HEAD
     if (!this.ctx || this.roomKey === key) return; this.roomKey = key; this.setVerb(key); const a = Sound.SITE_AMB[this.siteKey] || (key == null ? Sound.CORRIDOR_AMB : Sound.ROOM_AMB[key]), t = this.ctx.currentTime;
     this.roomAmb = a || null; this.roomT = 2 + rnd() * 3; this.roomEvT = {};
     const bb = a?.b; this.roomG2.gain.setTargetAtTime(bb ? bb[2] : 0, t, 0.6); if (bb) { this.roomBP2.frequency.setTargetAtTime(bb[0], t, 0.5); this.roomBP2.Q.value = bb[1]; }
     const pp = a?.p, tg = a?.t?.[1] || 0; this.roomLfoG.gain.setTargetAtTime(pp ? tg * pp[1] : 0, t, 0.6); if (pp) this.roomLfo.frequency.setTargetAtTime(pp[0], t, 0.3);
-=======
-    if (!this.ctx || this.roomKey === key) return; this.roomKey = key; this.setVerb(key); const a = Sound.ROOM_AMB[key], t = this.ctx.currentTime;
-    this.roomAmb = a || null; this.roomT = 2 + rnd() * 3;
->>>>>>> claude/sound-fx
     this.roomG.gain.setTargetAtTime(a ? a.g : 0.003, t, 0.6); if (a) { this.roomBP.frequency.setTargetAtTime(a.f, t, 0.5); this.roomBP.Q.value = a.q; }
     const tn = a?.t; this.roomTG.gain.setTargetAtTime(tn ? tn[1] : 0, t, 0.6); if (tn) { this.roomOsc.type = tn[2]; this.roomOsc.frequency.setTargetAtTime(tn[0], t, 0.3); }
   }
   roomTick(dt) {
-<<<<<<< HEAD
     const a = this.roomAmb; if (!this.ctx || !a?.ev || this.muted) return; const T = this.roomEvT || (this.roomEvT = {});
     for (const [k, every] of a.ev) { if (T[k] == null) T[k] = every * (0.3 + rnd() * 0.9); T[k] -= dt; if (T[k] > 0) continue; T[k] = every * (0.6 + rnd() * 0.9); this.ambEvent(k); }
   }
   // one ambient event into the ambience bus, panned somewhere in the room
   ambEvent(k) {
-    if (!this.ctx) return; const ctx = this.ctx, pan = ctx.createStereoPanner(); pan.pan.value = rnd() * 1.6 - 0.8; pan.connect(this.ambBus); const prev = this._dest; this._dest = pan; const R = Math.random;
+    if (!this.ctx) return; const ctx = this.ctx, pan = ctx.createStereoPanner(); pan.pan.value = rnd() * 1.6 - 0.8; pan.connect(this.ambBus); const prev = this._dest; this._dest = pan; const R = rnd;
     try {
       if (k === 'blip') { this.tone(1900, 0.05, 'sine', 0.012); this.tone(1900, 0.05, 'sine', 0.012, 0, 0.55); }
       else if (k === 'chirp') this.tone(1760, 0.07, 'sine', 0.025);
@@ -261,12 +255,6 @@ export class Sound {
       else if (k === 'bird') { const f = 2600 + R() * 1400; for (let i = 0; i < 2 + (R() * 3 | 0); i++) this.tone(f * (1 + R() * 0.2), 0.08, 'sine', 0.01, 600, i * 0.12); }   // a little arboretum bird
       else if (k === 'rock') { this.noise(0.2, 0.03, 600, 1, 'lowpass'); for (let i = 0; i < 3 + (R() * 4 | 0); i++) this.noise(0.03, 0.02, 1500 + R() * 2000, 3, 'bandpass', 0.1 + i * (0.06 + R() * 0.09)); }   // pebbles skittering down
       else if (k === 'pa') { this.tone(784, 0.25, 'sine', 0.014); this.tone(1046, 0.4, 'sine', 0.014, 0, 0.22); }   // the station's own chime, nobody on it
-=======
-    const a = this.roomAmb; if (!this.ctx || !a?.ev || this.muted) return; this.roomT -= dt; if (this.roomT > 0) return;
-    this.roomT = a.ev[1] * (0.6 + rnd() * 0.9); const k = a.ev[0], prev = this._dest; this._dest = this.ambBus; try {
-    if (k === 'blip') { this.tone(1900, 0.05, 'sine', 0.012); this.tone(1900, 0.05, 'sine', 0.012, 0, 0.55); } else if (k === 'chirp') this.tone(1760, 0.07, 'sine', 0.025); else if (k === 'drip') this.tone(1400 + rnd() * 600, 0.08, 'sine', 0.03, -500);
-    else if (k === 'clang') this.clang(0.04); else if (k === 'thud') this.thud(0.08); else if (k === 'zap') this.noise(0.12, 0.05, 2500, 1.5, 'bandpass');
->>>>>>> claude/sound-fx
     } finally { this._dest = prev; }
     setTimeout(() => { try { pan.disconnect(); } catch (e) { /* gone */ } }, 4000);
   }
