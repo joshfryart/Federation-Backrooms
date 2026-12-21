@@ -56,10 +56,11 @@ import { saveTests, saveBrowser } from './test-save.mjs';   // versioned save, b
 import { touchTests, touchBrowser } from './test-touch.mjs';   // touch / mobile controls: stick, look drag, buttons, mini-game + room job by touch (tools/test-touch.mjs)
 import { lodTests } from './test-lod.mjs';
 import { eventsTests } from './test-events.mjs';   // ship events: storms, breaches, outbreaks, cascades, hails, drills (js/events.js)
+import { awayTests } from './test-away.mjs';   // away teams, sites, tractor beam (js/away.js)
 import { researchTests } from './test-research.mjs';   // research missions + the mission board (js/research.js, tools/test-research.mjs)   // crowd LOD simplifier + distance hysteresis (js/meshlod.js, tools/test-lod.mjs)
 import { installHelpers } from './test-helpers.mjs';   // in-page __T helpers: standNear / openSideOf / nearestProp / farFrom / clearSite / hideEnemies / quiet / arena (tools/test-helpers.mjs)
 for (const [n, f] of [['comms', commsUnit], ['sim', simTests], ['walk-unit', walkTests], ['duty', dutyTests], ['social', socialTests], ['gait', gaitTests], ['movement', movementTests],
-  ['equipment-unit', equipmentTests], ['repair-unit', repairTests], ['role', roleTests], ['handhelds-unit', handheldTests], ['nav-unit', navTests], ['ui-unit', uiTests], ['talk-unit', talkTests], ['combat-unit', combatTests], ['wiring-unit', wiringTests], ['jobgames-unit', jobgameTests], ['save-unit', saveTests], ['touch-unit', touchTests], ['crowd-lod', lodTests], ['research', researchTests], ['events', eventsTests]]) S(n, null, () => f(fail));
+  ['equipment-unit', equipmentTests], ['repair-unit', repairTests], ['role', roleTests], ['handhelds-unit', handheldTests], ['nav-unit', navTests], ['ui-unit', uiTests], ['talk-unit', talkTests], ['combat-unit', combatTests], ['wiring-unit', wiringTests], ['jobgames-unit', jobgameTests], ['save-unit', saveTests], ['touch-unit', touchTests], ['crowd-lod', lodTests], ['research', researchTests], ['events', eventsTests], ['away', awayTests]]) S(n, null, () => f(fail));
 
 // room layouts with the art-batch props (js/gen.js, docs/propart-integration.md): each room type gets its new furniture often enough, props stay reachable
 S('room-props', null, async () => {
@@ -906,6 +907,48 @@ const br = await page.evaluate(async () => {
 });
 console.log('breach:', JSON.stringify(br));
 if (!(br.breach && br.spot && br.pulled > 0.5 && br.hpLost > 1 && br.sealed)) fail('breach ' + JSON.stringify(br));
+});
+S('away', 'nominal', async (page) => {   // away teams (js/away.js): beam / shuttle to a site of each kind, the team follows and helps, finds picked up come back to the pad
+await installHelpers(page);
+const aw = await page.evaluate(async () => {
+  const g = __game, G = g.G, P = g.P; G.forceShip = null; G.forceSeed = 4242; g.setQuality('low'); document.querySelectorAll('.screen').forEach(s => s.classList.remove('show'));
+  g.newRun(); await new Promise(r => setTimeout(r, 300)); G.manual = true; G.phase = 'play';
+  const C = G.shipCore, S = C.space, W = C.away, out = [], run = (n, t0 = 0) => { for (let i = 0; i < n; i++) { if (G.phase !== 'nomdead') G.hp = Math.max(G.hp, 50); g.step(0.05, t0 + i * 0.05); } };
+  const kinds = { caves: ['planet', 'moon'], derelict: ['derelict'], station: ['station'] };
+  for (const [kind, ks] of Object.entries(kinds)) {
+    const by = kind === 'derelict' ? 'shuttle' : 'transporter', o = { kind, by };
+    let p = S.sector.pois.find(q => ks.includes(q.kind)); if (!p) { for (let k = 1; k < 40 && !p; k++) { S.newSector(1000 + k); p = S.sector.pois.find(q => ks.includes(q.kind)); } }
+    if (!p) { o.err = 'no contact'; out.push(o); continue; }
+    S.pos = [p.pos[0], p.pos[1], p.pos[2] + p.r + 1000]; S.setFocus(p.id); S.scans[p.id] = 2; C.setShields(false); C.flight.warp = 0; C.flight.kms = 0; if (C.fix) C.fix.bayDoors = true; C.tick(0.1);
+    const hold0 = S.hold.length; o.can = W.canGo(p.id, S, C, by).ok; g.panelCtx.goAway(by);
+    for (let i = 0; i < 400 && !G.away; i++) run(1, i * 0.05);
+    o.away = !!G.away; if (!G.away) { o.why = W.canGo(p.id, S, C, by).why; out.push(o); continue; }
+    const w = g.world, ents = g.ents || [];
+    const E = () => (g.ents || []).filter(e => e.kind?.startsWith('away'));
+    o.finds = W.trip.finds.length; o.team = W.trip.team.length; o.mates = E().filter(e => e.kind === 'awaymate').length; o.exit = E().some(e => e.kind === 'awayexit');
+    o.onSolid = w.solidAt(P.x, P.z); o.power0 = w.powerTarget; o.label = document.getElementById('roomname').textContent;
+    run(30, 100); const m0 = E().find(e => e.kind === 'awaymate'); const mz0 = m0 && [m0.x, m0.z];
+    const runOf = ([a, b]) => { let k = 0; while (k < 40 && !w.solidAt(P.x + a * 0.1 * (k + 1), P.z + b * 0.1 * (k + 1))) k++; return k; }, dir = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort((u, v) => runOf(v) - runOf(u))[0];
+    for (let k = 0, n = runOf(dir); k < n; k++) { P.x += dir[0] * 0.1; P.z += dir[1] * 0.1; run(1, 102 + k * 0.05); }
+    run(40, 105); o.followed = !!m0 && Math.hypot(m0.x - mz0[0], m0.z - mz0[1]) > 0.2;
+    if (kind === 'derelict') { run(400, 110); o.power1 = w.powerTarget; }
+    const said0 = []; const sayWas = G.say; G.say = (m, c) => { said0.push(m); sayWas(m, c); };
+    for (const f of E().filter(e => e.kind === 'awayfind')) { P.x = f.x; P.z = f.z; run(2, 200); }
+    G.say = sayWas; o.got = W.trip.finds.filter(f => f.got).length; o.picked = said0.filter(m => /^Picked up/.test(m)).length; o.lines = said0.length;
+    const ex = E().find(e => e.kind === 'awayexit'); if (by === 'shuttle') { P.x = ex.x; P.z = ex.z; g.interact(); } else dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyU' }));
+    dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyU' }));
+    for (let i = 0; i < 400 && (G.away || G.phase !== 'play'); i++) run(1, 300 + i * 0.05);
+    o.home = !G.away && G.phase === 'play'; o.hold = S.hold.length - hold0; const [tx, ty] = g.world.tile(P.x, P.z); o.room = g.world.d.room[ty]?.[tx] || null;
+    o.homeSolid = g.world.solidAt(P.x, P.z); o.log = W.log.length; o.awayEnts = E().length;
+    out.push(o);
+  }
+  G.manual = false; return out;
+});
+console.log('away:', JSON.stringify(aw));
+for (const o of aw) {
+  const bad = o.err || o.why || (!o.away ? 'did not go' : !o.exit ? 'no landing marker' : o.mates !== o.team ? 'team not all down' : o.onSolid ? 'landed in a wall' : !o.followed ? 'team did not follow' : o.got !== o.finds ? `picked up ${o.got}/${o.finds}` : o.picked !== o.finds ? 'pickup lines' : !o.home ? 'not home' : o.hold !== o.finds ? `pad has ${o.hold}/${o.finds}` : o.homeSolid ? 'home in a wall' : o.awayEnts ? 'site left behind' : (o.kind === 'derelict' && !(o.power0 === 0 && o.power1 === 1)) ? `derelict power ${o.power0}->${o.power1}` : (o.by === 'transporter' ? o.room !== 'transporter' : o.room !== 'shuttlebay') ? `came home to ${o.room}` : '');
+  if (bad) fail(`away ${o.kind} (${o.by}): ${bad}`);
+}
 });
 S('smoke-unit', null, async () => {   // alert smoke maths (js/smoke.js): per-deck pinning, per-room density falloff, effects incl. breather / calm
   const M = await import('../js/smoke.js');

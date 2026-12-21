@@ -21,6 +21,7 @@ import { CEL_WASH } from './gi.js';   // the TV set wash in the materials when t
 import { Space } from './space.js';
 import { Research } from './research.js';
 import { ShipEvents, EVENT_TYPES } from './events.js';   // ship events: ion storms, hull breaches, outbreaks, power cascades, hails, drills (G.shipCore.events)   // research missions: the mission board at the command chair, log and service record (G.shipCore.research)
+import { AwayTeam, siteData, findTiles, SITES } from './away.js';   // away teams: walk a contact's site with up to three crew, bring finds back; the tractor beam (G.shipCore.away)
 import { PilotView } from './pilotview.js';   // the helm's outside view: fly the ship from outside (V at the helm)   // the sector outside: course to a contact, scans, finds beamed aboard (G.shipCore.space)   // flight, power, alert and shields on top of ShipState (Systems Nominal)
 import { PanelUI, stationFor, PANELS } from './panels.js';
 import { Stowage, StowUI, isStowProp, stowName } from './stowage.js';
@@ -259,6 +260,7 @@ function loopStep() {
   if (L.count === 1) G.say('This corridor was shorter a moment ago.', 'warn'); caption('the lights flicker'); flash('#000', 0.5);
 }
 function loadDeck(n) {
+  if (G.away) { G.shipCore?.away?.abandon(); G.away = null; P.torch = false; torch.visible = false; if (beamCone) beamCone.visible = false; }   // died or left the run on a site: the trip and its finds are lost
   saveDeckState(); releaseCling();
   clearLevel(); decals.clear(); blood.clear(); sparks.clear(); steam.clear(); smoke.clear(); clearSplats();
   resetMover(P); rope.visible = hook.visible = false;
@@ -905,12 +907,12 @@ function eventsTick(dt) {
 }
 function nomTick(dt) {
   if (!NOM() || !G.sim || worldPaused()) return;   // a menu / wheel / map / terminal / conversation is open: the ship holds still
-  G.sim.tick(dt); alertStations(dt); evacuationStep(dt); simBodies(dt); G.haul?.tick(dt); G.repair?.tick(dt); repairBodies(dt);
+  G.sim.tick(dt); if (!G.away) { alertStations(dt); evacuationStep(dt); simBodies(dt); G.haul?.tick(dt); } G.repair?.tick(dt); if (!G.away) repairBodies(dt);   // on an away site the ship runs on without you: no crew bodies, no alerts here
   const D = G.duty; if (!D) return;
-  const d = world?.d; if (d) { const tx = Math.floor(P.x / TS), ty = Math.floor(P.z / TS); D.setPlace(G.shipDeck + 1, d.room?.[ty]?.[tx] || 'corridor'); }
-  D.tick(dt); G.hud2?.update(dt); G.coach?.tick(dt); ambientBarks(dt); G.sites?.tick(dt); jobGoTick(); researchTick(dt); eventsTick(dt);
-  if (G.phases) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * dt; $('danger').style.opacity = 0.5; if (!G.hazT || G.hazT < G.time - 8) { G.hazT = G.time; G.say(`Warning: ${hz.cause}. Get out!`, 'warn'); } if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
-  if (G.hud2 && G.phase === 'play') { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? G.sites.hint() : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo ? `✦ ${G.jobGo.label}: go to the ${G.jobGo.where} — it starts when you get there · [G] guide` : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : (dutyHere() ? `[E] ${(dutyHere().label || dutyHere().task)}   ·   [J] rush / skip…` : '')); }
+  const d = !G.away && world?.d; if (d) { const tx = Math.floor(P.x / TS), ty = Math.floor(P.z / TS); D.setPlace(G.shipDeck + 1, d.room?.[ty]?.[tx] || 'corridor'); }
+  D.tick(dt); G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
+  if (G.phases && !G.away) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * dt; $('danger').style.opacity = 0.5; if (!G.hazT || G.hazT < G.time - 8) { G.hazT = G.time; G.say(`Warning: ${hz.cause}. Get out!`, 'warn'); } if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
+  if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? G.sites.hint() : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo ? `✦ ${G.jobGo.label}: go to the ${G.jobGo.where} — it starts when you get there · [G] guide` : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : (dutyHere() ? `[E] ${(dutyHere().label || dutyHere().task)}   ·   [J] rush / skip…` : '')); }
 }
 // the whole world pauses while any menu / wheel / panel / map / terminal / conversation is open (G.menuPause is set by the menus agent)
 function worldPaused() { return !!(G.menuPause || G.paused); }
@@ -1065,7 +1067,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
     G.player = NOM() ? pickBillet(G.roster, G.runSeed, inRoster ? want : null) : (G.roster.byBillet.comp?.[0] || G.roster.people[G.roster.people.length - 1]);
     if (NOM()) { G.player.isPlayer = true; G.mission = readMission(location.search) ?? pickMission(G.runSeed); G.role = { choice: G.roleChoice, billet: G.player.billet, mission: G.mission, miss: G.roleChoice !== 'random' && !inRoster }; } }   // Systems Nominal: you are dealt (or pick) a billet; the old mode keeps a stable crew member whose voice speaks for you
   G.liftRnd = mulberry32((G.runSeed ^ 0x11f7a3) >>> 0);
-  G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; if (NOM()) for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = NOM() ? new ShipCore({ shipState: G.shipState, mission: G.mission }) : null; if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
+  G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; if (NOM()) for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = NOM() ? new ShipCore({ shipState: G.shipState, mission: G.mission }) : null; if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
   G.director = NOM() ? null : new Director();   // no pacing pressure in Systems Nominal
   G.comms?.destroy(); G.comms = NOM() ? createShipComms({ roster: G.roster, shipState: G.shipState, seed: G.runSeed, mission: G.mission, player: G.player, sound: { alertTone: (p) => { caption('alarm klaxon'); if (G.fx?.alert !== false) sound.alertTone(p); } }, G, onLighting: (on) => { if (world && (!on || G.fx?.alert !== false)) world.setAlert(on); }, urlAlert: new URLSearchParams(location.search).get('alert') }) : null;   // bridge comms + alerts: Systems Nominal only
   document.body.classList.toggle('nominal', NOM()); P.torch = !NOM(); torch.visible = P.torch; if (beamCone) beamCone.visible = P.torch && CFG.quality === 'high';
@@ -1378,6 +1380,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyV' && G.kit) { if (e.shiftKey && G.kit.inst) { const st = G.kit.cycleSetting(); if (st) G.say(`Setting: ${st}`); } else G.kit.cycle(); }   // handhelds: V switch (Shift+V phaser setting), X use, T throw
     if (e.code === 'KeyX' && G.kit) G.kit.useJob();
     if (e.code === 'KeyT' && G.kit) G.kit.throwIt();
+    if (e.code === 'KeyU' && G.away && !e.repeat) { if (G.away.trip.by === 'shuttle') G.say('Walk back to the shuttle to leave (E there).', 'warn'); else endAway(); }   // away site: beam up from anywhere
     if (e.code === 'KeyM') { mapOn = !mapOn; $('minimap').style.display = mapOn ? '' : 'none'; }
     if (e.code === 'KeyE') { if (P.clung > 0) { P.clung -= 0.8 + 0.5 * perk('tough'); sound.squelch(); bloodBurst(P.x, 1.5, P.z, 6, 1.5); const m = $('clungmash'); if (m) { m.style.transform = 'scale(1.35)'; setTimeout(() => { m.style.transform = 'scale(1)'; }, 70); } } else interact(); }
     if (e.code === 'KeyQ' && !e.repeat && !NOM()) fireGrapple();   // Systems Nominal: Q is the quick wheel (js/menus.js)
@@ -1477,6 +1480,7 @@ function climbCatwalkLadder(lp) {
 }
 G.climbCatwalkLadder = climbCatwalkLadder;
 function interact() {
+  if (G.away) { awayInteract(); return; }   // on an away site E only boards the shuttle / beams up at the landing spot
   if (P.hidden) { exitHide(); return; }
   if (NOM() && G.sites?.press()) return;   // E at a work site wins (js/worksite-ui.js); holding E there does the work
   if (NOM() && G.phase === 'play' && G.sites?.near()) { G.say('Face the marked item, then hold [E].', 'warn'); return; }   // never talk to a crew member standing at the job
@@ -1819,9 +1823,11 @@ function step(dt, t) {
     }
   }
   function remove(e) { scene.remove(e.mesh); releaseHuman(e.mesh); ents.splice(ents.indexOf(e), 1); }
+  if (G.away) awayTick(dt);
 
   // prompt
   let prompt = '';
+  if (G.away) prompt = awayPrompt(); else {
   const npc = nearest(2.2, e => ['crew', 'body', 'emh'].includes(e.kind) && !e.used);
   const rp = nearestRepair(true);
   if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[Hold E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
@@ -1838,16 +1844,17 @@ function step(dt, t) {
   if (!prompt) { const c = nearestClutter(); if (c) prompt = (NOM() && G.hud2 && !G.carry ? '[E] Take ' : '') + (same(c.name, c.real) || c.real.length > 40 ? c.name : `${c.name} (${c.real})`); else { const lp = lookedProp(); if (lp) prompt = same(lp.name, lp.real) || String(lp.real).length > 40 ? lp.name : `${lp.name} — ${lp.real}`; } }
   if (!prompt && rp) prompt = `${SYS[rp.sys].name} — nominal`;   // status label last: a junction beside a fixture, clutter or terminal must not hide what [E] does there
   if (NOM() && G.phase === 'play' && !G.carry && !G.sites?.wants() && dutyHere()) prompt = '';   // the duty bar below names what E starts; no competing talk / take line
+  }
   $('prompt').textContent = prompt;
 
   // room label + exploration
   const [tx, ty] = world.tile(P.x, P.z);
   const rt = world.d.room[ty]?.[tx];
-  $('roomname').textContent = rt ? ROOMS[rt].label : 'Corridor';
+  $('roomname').textContent = G.away ? G.away.label : rt ? ROOMS[rt].label : 'Corridor';
   sound.setRoom(rt || null); sound.roomTick(dt);   // per-room ambience bed + events (js/audio.js ROOM_AMB)
   if (rt === 'jefferies' && !G.hints.tube) { G.hints.tube = 1; G.say('You squeeze into a Jiffy tube. The big ones cannot follow — the small ones can.', 'npc'); }
   mapT += dt; if (mapT > 0.12) { mapT = 0; world.reveal(P.x, P.z, 3); drawMap(); updateHUD(); }
-  if (NOM()) G.nav?.frame(dt);   // route tick 0.12 s inside; minimap / compass 30 Hz; floor chevrons + beacon
+  if (NOM() && !G.away) G.nav?.frame(dt);   // route tick 0.12 s inside; minimap / compass 30 Hz; floor chevrons + beacon
 
   // environment flicker / lights
   // door locks: a blackout seals the doors (crew force them), a red alert locks them down (crew key through with their codes, js/world.js
@@ -2102,6 +2109,7 @@ const panelCtx = {
     else G.say(`Computer: no one from ${DEPT_SAY[r.dept] || r.dept} free. Logged as ordered.`, 'warn');
   },
   survivors(n) { const pick = missionCrew('medical', 'sickbay', 400, 'mission'); later(() => G.say(`${pick[0]?.short || 'Medical'}: ${n} survivors aboard. Taking them to sickbay.`, 'npc'), 1200); },
+  goAway(by) { return startAway(by); },   // js/panels.js away team buttons (transporter room, shuttle bay)
   pilotView() { if (G.seat?.pid !== 'helm') return G.say('The outside view is at the helm.', 'warn'); if (!G.pilot) G.pilot = new PilotView({ renderer, getCore: () => G.shipCore, say: (m, c) => G.say(m, c), onExit: () => G.say('Back at the helm console.', 'comp') }); if (G.pilot.open()) G.say('Outside view. W/S impulse, A/D turn, R/F pitch, V to come back.', 'comp'); },
   takeFind(it) {   // the transporter pad: a find beamed aboard goes into your hands (G put it down, like anything you carry)
     if (G.carry) { G.say(`Your hands are full (${G.carry.name}). [G] to put it down first.`, 'warn'); return false; }
@@ -2127,9 +2135,7 @@ const panelCtx = {
     const D = G.ship?.decks || 5; if (!(i >= 0 && i < D) || G.phase !== 'play') return false; if (i === G.shipDeck) { G.say('Transporter: you are on that deck already.', 'comp'); return false; }
     if (G.carry) { G.say('Transporter: put down what you carry first. Cargo goes by the cargo pad.', 'warn'); return false; }
     G.panels?.hide?.(); standUp(); G.phase = 'lift'; sound.tone?.(880, 0.9, 'sine', 0.06, 600); flash('#9cf', 0.5); fade(1, 400);
-    later(() => { loadDeck(i + 1); deckPrograms(); const pad = world.d.props.find(p => p.kind === 'pad'), w = world.d.ladderWell;
-      const free = pad && [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => [pad.tx + a, pad.ty + b]).find(([x, y]) => !world.solid(x, y));   // the pad is a solid prop: step off it beside it
-      if (free) { const [cx, cz] = world.center(free[0], free[1]); P.x = cx; P.z = cz; P.yaw = Math.atan2(-(pad.tx - free[0]), -(pad.ty - free[1])) + Math.PI; } else if (w) { const [cx, cz] = world.center(w[0] + w[2], w[1] + w[3]); P.x = cx; P.z = cz; } else { P.x = world.liftPos.x; P.z = world.liftPos.z; }
+    later(() => { loadDeck(i + 1); deckPrograms(); standBeside('pad', 'transporter');
       P.vx = P.vz = 0; P.pitch = 0; G.phase = 'play'; fade(0, 500); G.say(`You materialise on Deck ${i + 1}.`, 'good'); }, 600);
     return true;
   },
@@ -2151,6 +2157,126 @@ const panelCtx = {
     G.say(text, 'comp'); return text;
   },
 };
+// ---- away teams (js/away.js): the site's own 3D world while the team is out. The ship runs on without you (crew sim, duties), but no ship
+// events start and no crew bodies are built; what you pick up goes to the transporter pad when you come back (space.hold)
+const AWT = () => G.shipCore?.away || null;
+function awayDeck(type) { const ds = G.shipDecks || [], i = ds.findIndex(s => s.data.rooms?.some(r => r.type === type)); return i >= 0 ? i : G.shipDeck; }   // the deck with the transporter room / shuttle bay
+function standBeside(kind, type) {   // after loadDeck: step off a prop (the pad is solid) to a free tile beside it, else into its room, else the ladder well / lift
+  const d = world.d, pr = d.props.find(p => p.kind === kind), w = d.ladderWell;
+  const free = pr && [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [0, 2], [2, 0], [0, -2], [-2, 0]].map(([a, b]) => [pr.tx + a, pr.ty + b]).find(([x, y]) => !world.solid(x, y));
+  const inRoom = !free && type && d.openTiles.find(([x, y]) => d.room[y]?.[x] === type && !world.solid(x, y));
+  if (free) { const [cx, cz] = world.center(free[0], free[1]); P.x = cx; P.z = cz; P.yaw = Math.atan2(-(pr.tx - free[0]), -(pr.ty - free[1])) + Math.PI; }
+  else if (inRoom) { const [cx, cz] = world.center(inRoom[0], inRoom[1]); P.x = cx; P.z = cz; }
+  else if (w) { const [cx, cz] = world.center(w[0] + w[2], w[1] + w[3]); P.x = cx; P.z = cz; } else { P.x = world.liftPos.x; P.z = world.liftPos.z; }
+}
+function startAway(by) {
+  const W = AWT(), C = G.shipCore, sp = C?.space; if (!W || !sp || G.phase !== 'play') return { ok: false, why: 'Not now.' };
+  if (G.carry) { G.say(`Your hands are full (${G.carry.name}). [G] to put it down first.`, 'warn'); return { ok: false, why: 'Hands full.' }; }
+  const team = W.pickTeam(G.roster, G.player), r = W.go(sp.focus, sp, C, team, by, G.time || 0); if (!r.ok) { G.say(r.why, 'warn'); return r; }
+  G.panels?.hide?.(); standUp(); if (G.sites?.active) G.sites.cancel('left the ship'); clearJobGo(); G.phase = 'lift';
+  const names = team.map(m => m.person.short).join(', '), who = `you${names ? `, ${names}` : ''}`;
+  if (by === 'shuttle') { G.say(`Shuttle away to ${r.trip.name}: ${who}. Down in ${r.secs} seconds.`, 'comp'); sound.thud?.(0.4); fade(1, 900); later(() => loadSite(r.trip), r.secs * 1000); }
+  else { G.say(`Energize. Away team to ${r.trip.name}: ${who}.`, 'comp'); sound.tone?.(880, 0.9, 'sine', 0.06, 600); flash('#9cf', 0.5); fade(1, 400); later(() => loadSite(r.trip), 600); }
+  saveShip(); return r;
+}
+function awayMarker(by) {   // where you came down: a ring on the ground (and a light) to come back to
+  const g = new THREE.Group(), col = by === 'shuttle' ? 0xf7a541 : 0x9cd0ff;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.05, 8, 40), new THREE.MeshBasicMaterial({ color: col })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.04; g.add(ring);
+  const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.4, 24, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide })); glow.position.y = 1.2; g.add(glow);
+  const L = new THREE.PointLight(col, 3, 7, 1.6); L.position.y = 1.6; g.add(L); return g;
+}
+function loadSite(trip) {
+  const W = AWT(); if (!W || W.trip !== trip) { G.phase = 'play'; fade(0, 400); return; }
+  const C = G.shipCore, p = C.space.poi(trip.poi), d = p && siteData(p, trip.kind); if (!d) { W.abandon(); G.phase = 'play'; fade(0, 400); G.say('Nowhere to set down.', 'warn'); return; }
+  saveDeckState(); releaseCling(); clearRider();
+  clearLevel(); decals.clear(); blood.clear(); sparks.clear(); steam.clear(); smoke.clear(); clearSplats();
+  resetMover(P); rope.visible = hook.visible = false; G.haul?.dispose(); G.haul = null;
+  d.visit = 1; d.flooded = false; d.loopRun = null; d.emptyRuns = null; G.fieldCache = null; G.liminal = null;
+  W.placeFinds(findTiles(d, trip.finds.length));
+  const S = SITES[trip.kind], site = { ...G.ship, ...S.pal, name: d.siteName };
+  world = new World(d, site); giUse(world, TS, renderer); scene.add(world.group); world.setFancy(CFG.quality === 'high');
+  world.nearFn = (x, z, r) => Math.hypot(P.x - x, P.z - z) < r || ents.some(e => e.mesh && Math.hypot(e.x - x, e.z - z) < r);
+  if (world.lift) world.lift.visible = false; if (world.liftLight) world.liftLight.visible = false;   // no tubelift on a planet
+  scene.fog = new THREE.FogExp2(site.fog, site.fogD); G.fogBase = site.fogD; scene.background = new THREE.Color(site.fog);
+  post?.setGradeFor(site, null, { instant: true, mode: G.mode }); hemi.color.set(site.light); hemi.groundColor.set(site.floor); lamp.color.set(site.light);
+  const [sx, sy] = d.start; [P.x, P.z] = world.center(sx, sy);
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => d.grid[sy + dy]?.[sx + dx] === 0), [dx, dy] = dirs[0] || [1, 0];
+  P.yaw = Math.atan2(-dx, -dy); P.pitch = 0; P.vx = P.vz = 0; world.reveal(P.x, P.z, 3);
+  const rnd = d.rnd || Math.random, add = (kind, x, z, mesh, extra = {}) => { mesh.position.x = x; mesh.position.z = z; scene.add(mesh); const e = { kind, mesh, x, z, t: rnd() * 6, ...extra }; ents.push(e); return e; };
+  trip.finds.forEach((f, i) => { if (f.got) return; const [cx, cz] = world.center(f.tile[0], f.tile[1]); add('awayfind', cx, cz, makeItem('chip'), { idx: i }); });
+  add('awayexit', P.x, P.z, awayMarker(trip.by));
+  trip.team.forEach((m, i) => { const mesh = makeSurvivor(rnd, m.person) || makeCrew(0x2a5fb0); mesh.userData.rank = m.person.short; const e = add('awaymate', P.x + (i - 1) * 0.5, P.z + 0.3, mesh, { person: m.person, k: i }); e.mesh.rotation.y = P.yaw + Math.PI; });
+  world.setLiftOpen(false); world.setAlert(false); world.setPower(!!trip.power); sound.setPower(!!trip.power);
+  P.torch = !trip.power; torch.visible = P.torch; if (beamCone) beamCone.visible = P.torch && CFG.quality === 'high';
+  G.blackout = 0; G.blackT = 1e9; G.distT = 1e9; G.lurchT = 1e9; G.repairT = 0; G.threats = []; G.mad = null; G.hints = { tube: 1 };
+  G.away = { trip, data: d, trail: [[P.x, P.z]], label: S.name };
+  $('decklbl').textContent = S.name.toUpperCase(); $('shipname').textContent = d.siteName;
+  G.phase = 'play'; fade(0, 600); deckPrograms(); updateHUD();
+  const n = trip.finds.length;
+  G.say(`${trip.by === 'shuttle' ? 'Shuttle down' : 'You materialise'} on ${trip.name}. ${n ? `${n} find${n > 1 ? 's' : ''} to pick up.` : 'Nothing to find here.'} ${trip.by === 'shuttle' ? 'E at the shuttle to fly home.' : 'U beams you up.'}`, 'good');
+}
+function mateStep(e, dt, d, tr) {   // the team follows your trail, a few steps apart, and stops short of you
+  const H = e.mesh.userData.human, tgt = tr[Math.max(0, tr.length - 1 - (e.k + 1) * 4)], dx = tgt[0] - e.x, dz = tgt[1] - e.z, dist = Math.hypot(dx, dz);
+  let v = 0, a;
+  if (dist > 0.15 && d > 1.4 + e.k * 0.6) { v = Math.min(dist * 2, d > 6 ? 3.4 : 1.4); const s = Math.min(dist, v * dt); e.x += dx / dist * s; e.z += dz / dist * s; a = Math.atan2(dx, dz); }
+  else a = Math.atan2(P.x - e.x, P.z - e.z);
+  let da = a - e.mesh.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); e.mesh.rotation.y += da * Math.min(1, dt * (v ? 6 : 2));
+  e.mesh.position.x = e.x; e.mesh.position.z = e.z;
+  if (H) { const clip = v > 2.2 ? 'jog_fwd' : v > 0.1 ? 'walk' : 'idle'; if (e.clip !== clip) { try { H.play(clip, { fade: 0.25 }); } catch (er) { H.play('idle'); } e.clip = clip; } if (d < 22) { liveFace(H, e.t, e.mesh.id); H.update(dt); } }
+  else animateCrew(e.mesh, e.t);
+}
+function awayTick(dt) {
+  const A = G.away, W = AWT(); if (!A || !W?.trip || G.phase !== 'play') return;
+  const tr = A.trail, last = tr[tr.length - 1]; if (Math.hypot(P.x - last[0], P.z - last[1]) > 0.4) { tr.push([P.x, P.z]); if (tr.length > 200) tr.shift(); }
+  let near = null, nd = 1e9;
+  for (const e of ents.slice()) {
+    const d = Math.hypot(e.x - P.x, e.z - P.z);
+    if (e.kind === 'awayfind') {
+      e.mark = Math.max(0, (e.mark || 0) - dt); e.mesh.rotation.y += dt * 2; e.mesh.position.y = 0.9 + Math.sin(e.t * 2) * 0.08 + (e.mark ? Math.abs(Math.sin(e.t * 5)) * 0.35 : 0);
+      if (d < 1.2) { const f = W.collect(e.idx, G.shipCore.space); scene.remove(e.mesh); ents.splice(ents.indexOf(e), 1); if (f) { sound.pickup?.(); const left = W.left(); G.say(`Picked up: ${f.name}. ${left ? `${left} more here.` : 'That is everything here.'}`, 'good'); } }
+      else if (d < nd) { nd = d; near = e; }
+    } else if (e.kind === 'awaymate') mateStep(e, dt, d, tr);
+    else if (e.kind === 'awayexit') e.mesh.children[0].rotation.z += dt * 0.8;
+  }
+  for (const l of W.help(dt, { near: near ? { dist: nd, dx: near.x - P.x, dz: near.z - P.z } : null, hp: G.hp, maxHp: G.maxHp })) {
+    G.say(`${l.who.short}: ${l.text}`, 'npc'); try { speak(l.who, l.text, { gain: 0.7 }); } catch (er) { }
+    if (l.mark && near) near.mark = 6;
+    if (l.power) { world.setPower(true); sound.setPower(true); P.torch = false; torch.visible = false; if (beamCone) beamCone.visible = false; }
+    if (l.heal && G.hp < G.maxHp) { G.hp = Math.min(G.maxHp, G.hp + l.heal); sound.heal?.(); updateHUD(); }
+  }
+}
+function awayExitNear() { const x = ents.find(e => e.kind === 'awayexit'); return x && Math.hypot(x.x - P.x, x.z - P.z) < 2.4; }
+function awayPrompt() {
+  const T = AWT()?.trip; if (!T) return ''; const got = T.finds.filter(f => f.got).length;
+  if (awayExitNear()) return T.by === 'shuttle' ? `[E] Fly home (${got} of ${T.finds.length} finds)` : `[E] Beam up (${got} of ${T.finds.length} finds)`;
+  return `${got} of ${T.finds.length} finds${T.by === 'shuttle' ? ' · back to the shuttle to leave' : ' · [U] beam up'}`;
+}
+function awayInteract() {
+  const T = AWT()?.trip; if (!T || G.phase !== 'play') return;
+  if (awayExitNear()) { endAway(); return; }
+  const left = AWT().left(); G.say(`${left ? `${left} find${left > 1 ? 's' : ''} left here.` : 'Nothing left here.'} ${T.by === 'shuttle' ? 'Walk back to the shuttle to leave.' : 'U beams you up.'}`, 'comp');
+}
+function endAway() {
+  const W = AWT(), C = G.shipCore; if (!W?.trip || !G.away || G.phase !== 'play') return false;
+  const r = W.back(C.space, C, G.time || 0); if (!r.ok) { G.say(r.why, 'warn'); return false; }
+  G.phase = 'lift'; const shuttle = r.by === 'shuttle';
+  if (shuttle) { G.say(`Shuttle lifting off from ${r.name}.`, 'comp'); sound.thud?.(0.4); fade(1, 900); } else { G.say('Energize.', 'comp'); sound.tone?.(880, 0.9, 'sine', 0.06, 600); flash('#9cf', 0.5); fade(1, 400); }
+  later(() => homeFrom(r), shuttle ? r.secs * 1000 : 600); saveShip(); return true;
+}
+function homeFrom(r) {
+  G.away = null; const shuttle = r.by === 'shuttle';
+  P.torch = false; torch.visible = false; if (beamCone) beamCone.visible = false;
+  loadDeck(awayDeck(shuttle ? 'shuttlebay' : 'transporter') + 1); deckPrograms(); standBeside(shuttle ? 'shuttle' : 'pad', shuttle ? 'shuttlebay' : 'transporter');
+  P.vx = P.vz = 0; P.pitch = 0; G.phase = 'play'; fade(0, 500);
+  const n = r.items.length; G.say(`Back aboard${shuttle ? ' in the shuttle bay' : ''}. ${n ? `${n} find${n > 1 ? 's' : ''} on the transporter pad: ${r.items.join(', ')}.` : 'Nothing brought back.'}`, 'good');
+}
+function towTick(dt) {   // the tractor beam holds on whatever the ship is doing, aboard or away
+  const W = AWT(), C = G.shipCore; if (!W || !C?.space) return;
+  for (const e of W.tick(dt, C.space, C)) {
+    if (e.what === 'towed') { G.say(`Tractor beam: ${e.item.toLowerCase()} from ${e.name} reeled into the shuttle bay.`, 'good'); sound.powerUp?.(); saveShip(); }
+    else if (e.what === 'lost') G.say(`Tractor beam lost the ${e.item.toLowerCase()}: ${e.why}`, 'warn');
+  }
+}
 // the bridge's view of the flight: windows and viewscreen turn and streak with it; the viewscreen's mode; its status page
 let vsT = 0;
 function bridgeTick(dt) {
@@ -2179,9 +2305,9 @@ function panelChanged(pid, id, r) {   // engineering settings are kept between s
   if (!r?.ok || !G.shipCore) return; G.fx = shipFx();
   if (G.testMode) return; clearTimeout(shipSaveT); shipSaveT = setTimeout(saveShip, 400);
 }
-function saveShip() { if (!G.shipCore || G.testMode) return; SAVE.setShip({ core: G.shipCore.persist(), space: G.shipCore.space?.toJSON(), research: G.shipCore.research?.toJSON(), events: G.shipCore.events?.toJSON() }); }   // the sector, the scans and the pad's finds are kept between shifts too
+function saveShip() { if (!G.shipCore || G.testMode) return; SAVE.setShip({ core: G.shipCore.persist(), space: G.shipCore.space?.toJSON(), research: G.shipCore.research?.toJSON(), events: G.shipCore.events?.toJSON(), away: G.shipCore.away?.toJSON() }); }   // the sector, the scans and the pad's finds are kept between shifts too
 function shipCarryOver() {   // a new shift: the reactor, coolant valve and breakers are as the last watch left them
-  const C = G.shipCore; if (!C || G.testMode) return; const sv = SAVE.ship(); if (!sv?.core) return; C.loadPersist(sv.core); if (sv.space) C.space?.load(sv.space); if (sv.research) C.research?.load(sv.research, C.space); if (sv.events) C.events?.load(sv.events);
+  const C = G.shipCore; if (!C || G.testMode) return; const sv = SAVE.ship(); if (!sv?.core) return; C.loadPersist(sv.core); if (sv.space) C.space?.load(sv.space); if (sv.research) C.research?.load(sv.research, C.space); if (sv.events) C.events?.load(sv.events); if (sv.away) C.away?.load(sv.away);
   const open = Object.entries(C.breakers).filter(([, v]) => !v).length, r = C.reactor;
   if (open || r.setting < 1 || Math.abs(r.coolant - 0.7) > 0.01) later(() => G.say(`Engineering log: reactor ${Math.round(r.setting * 100)} %, coolant valve ${Math.round(r.coolant * 100)} %${open ? `, ${open} breaker${open > 1 ? 's' : ''} open` : ''}.`, 'comp'), 4000);
 }
@@ -2577,6 +2703,7 @@ Object.defineProperty(window.__game, 'menus', { get: () => G.menus }); Object.de
 Object.defineProperty(window.__game, 'haul', { get: () => G.haul }); Object.defineProperty(window.__game, 'kit', { get: () => G.kit }); window.__game.repairTime = (r) => repairTime(r); Object.assign(window.__game, { opStart, opEnd });   // equipment / carts (js/haul.js)
 Object.defineProperty(window.__game, 'repair', { get: () => G.repair }); Object.defineProperty(window.__game, 'role', { get: () => G.role });   // { choice, billet, mission, miss } (js/role.js)
 Object.defineProperty(window.__game, 'pace', { get: () => G.pace, set: (p) => { G.pace = paceFor(p?.id ?? p); } }); Object.assign(window.__game, { repairStand, repairBodies, ambientBarks });   // crew repair / pace (js/repair.js, js/pace.js)
+Object.defineProperty(window.__game, 'away', { get: () => G.away }); Object.assign(window.__game, { startAway, endAway, awayTick });   // away teams (js/away.js)
 Object.defineProperty(window.__game, 'talk', { get: () => G.talk }); window.__game.interact = interact; window.__game.deckPrograms = deckPrograms; window.__game.warmDraws = warmDraws;   // conversation close-up (js/talk.js)
 window.__game.preDeckInfo = () => preDeck && { to: G.shipDecks?.findIndex(s => s.data === preDeck.data), built: preDeck.world.built, gi: !!preDeck.world.gi, warmed: preDeck.warmed, extras: preDeck.extras && { left: preDeck.extras.todo.length, built: preDeck.extras.group.children.length } };   // tools/decktime.mjs: how far the next deck got during the ride   // conversation close-up (js/talk.js)
 titleBoard();

@@ -47,6 +47,17 @@ const SPACE = {
   ro_pad: { id: 'ro_pad', type: 'readout', label: 'On the pad', get: (c) => { const h = SP(c)?.hold || []; return h.length ? h.map(x => x.name).join(', ') : 'empty'; } },
   take: { id: 'take_pad', type: 'button', label: 'Take one off the pad', run: (c, ctx) => { const S = SP(c), it = S?.hold[0]; if (!it) return ctx?.say?.('The pad is empty.', 'warn'); if (ctx?.takeFind && !ctx.takeFind(it)) return; S.takeFromPad(); if (!ctx?.takeFind) ctx?.say?.(`You take: ${it.name}.`, 'good'); } },
 };
+// ---- away teams and the tractor beam (js/away.js, on core.away in the game)
+const AW = (c) => c.away || null;
+const goAway = (by) => (c, ctx) => { const W = AW(c), S = SP(c); if (!W || !S) return ctx?.say?.('No away team aboard.', 'warn'); const r = W.canGo(S.focus, S, c, by); if (!r.ok) return ctx?.say?.(`${by === 'shuttle' ? 'Flight control' : 'Transporter'}: ${r.why}`, 'warn'); ctx?.goAway?.(by); };
+const AWAY = {
+  ro_away: { id: 'ro_away', type: 'readout', label: 'Away team', get: (c) => { const W = AW(c); if (!W) return 'none'; if (W.trip) return `out: ${W.trip.name}, ${W.trip.finds.filter(f => f.got).length} of ${W.trip.finds.length} finds`; const s = W.stats(); return `aboard${s.trips ? ` · ${s.trips} trips, ${s.finds} finds` : ''}`; } },
+  beam: { id: 'away_beam', type: 'button', label: 'Energize: away team to the contact', confirm: true, run: goAway('transporter') },
+  shuttle: { id: 'away_shuttle', type: 'button', label: 'Launch shuttle to the contact', confirm: true, run: goAway('shuttle') },
+  ro_tow: { id: 'ro_tow', type: 'readout', label: 'Tractor beam', get: (c) => { const W = AW(c), S = SP(c); if (!W || !S) return 'offline'; if (W.tow) return `locked: ${W.tow.item}, ${Math.round(100 * W.tow.t / 25)} %`; const it = W.towAt(S.focus, S); return it ? `ready: ${it} at ${S.label(S.focus)}` : 'idle'; }, bar: (c) => AW(c)?.tow ? AW(c).tow.t / 25 : 0 },
+  lock: { id: 'tow_lock', type: 'button', label: 'Lock tractor beam', run: (c, ctx) => { const W = AW(c), S = SP(c); if (!W || !S) return; const r = W.lock(S.focus, S, c); ctx?.say?.(r.ok ? `Tractor beam locked on the ${r.item.toLowerCase()}. Hold her steady, ${r.secs} seconds.` : `Tractor beam: ${r.why}`, r.ok ? 'comp' : 'warn'); } },
+  release: { id: 'tow_release', type: 'button', label: 'Release tractor beam', run: (c, ctx) => { const w = AW(c)?.release(); if (w) ctx?.say?.(`Tractor beam released: ${w.item.toLowerCase()} let go.`, 'comp'); } },
+};
 // ---- research missions (js/research.js, on core.research in the game): the mission board at the command chair
 const RS = (c) => c.research || null;
 const now = (ctx) => ctx?.now?.() ?? 0;
@@ -123,6 +134,7 @@ export const PANELS = {
       R.speed,
     ] },
     { title: 'Sector', controls: [SPACE.dest, SPACE.ro_dest, SPACE.engage, SPACE.clear] },
+    { title: 'Tractor beam', controls: [SPACE.contact, AWAY.ro_tow, AWAY.lock, AWAY.release] },
   ] },
   command: { title: 'Command chair', sub: 'Captain\'s arm panel', seat: true, groups: [
     { title: 'Ship', controls: [R.alert, CONDITION, SHIELDS, R.heading, R.speed,
@@ -230,6 +242,7 @@ export const PANELS = {
       ...[1, 2, 3, 4, 5].map(n => ({ id: 'beam' + n, type: 'button', label: `Energize: you to Deck ${n}`, confirm: true, run: (c, ctx) => c.lvl('transport') === 2 ? ctx?.say?.('Transporter: offline. No pattern lock.', 'warn') : ctx?.beamTo?.(n - 1) })),
     ] },
     { title: 'Away finds', controls: [SPACE.contact, SPACE.ro_contact, SPACE.ro_finds, SPACE.beam, SPACE.ro_pad, SPACE.take] },
+    { title: 'Away team', controls: [AWAY.ro_away, AWAY.beam] },
   ] },
   security: { title: 'Security', sub: 'Brig and internal sensors', seat: true, groups: [
     { title: 'Brig', controls: [
@@ -246,8 +259,10 @@ export const PANELS = {
       { id: 'bayfield', type: 'toggle', label: 'Atmospheric force field', on: 'Up', off: 'Down', get: (c) => c.fix.bayField, set: (c, v) => c.setFix('bayField', v), warn: (c) => !c.fix.bayField && c.fix.bayDoors },
       { id: 'baydoors', type: 'toggle', label: 'Bay doors', on: 'Open', off: 'Shut', get: (c) => c.fix.bayDoors, set: (c, v) => c.setFix('bayDoors', v), note: (c) => c.fix.bayDoors && !c.fix.bayField ? 'bay open to space' : '' },
       { id: 'ro_bay', type: 'readout', label: 'Bay', get: (c) => !c.fix.bayDoors ? 'sealed' : c.fix.bayField ? 'doors open, field holding air' : 'OPEN TO SPACE', warn: (c) => c.fix.bayDoors && !c.fix.bayField },
-      { id: 'launch', type: 'button', label: 'Clear shuttle for launch', run: (c, ctx) => ctx?.say?.(c.fix.bayDoors ? 'Flight control: no flight plan filed. The shuttle stays on the deck.' : 'Flight control: open the bay doors first.', 'comp') },
+      { id: 'launch', type: 'button', label: 'Clear shuttle for launch', run: (c, ctx) => ctx?.say?.(c.fix.bayDoors ? 'Flight control: pick a contact below and launch the away team.' : 'Flight control: open the bay doors first.', 'comp') },
     ] },
+    { title: 'Shuttle trip', controls: [SPACE.contact, SPACE.ro_contact, AWAY.ro_away, AWAY.shuttle] },
+    { title: 'Tractor beam', controls: [AWAY.ro_tow, AWAY.lock, AWAY.release] },
   ] },
   holo: { title: 'Holo-playroom', sub: 'Program and safeties', seat: false, groups: [
     { title: 'Program', controls: [
