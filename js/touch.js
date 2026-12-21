@@ -37,6 +37,11 @@ const BTN_MAD = [
 ];
 const TOP_NOM = [['pause', 'Pause', 'pause', 'act'], ['wheel', 'Wheel', 'KeyQ', 'tap'], ['duty', 'Duty', 'KeyJ', 'tap'], ['radio', 'Radio', 'KeyH', 'tap'], ['map', 'Map', 'KeyM', 'tap'], ['status', 'Ship', 'Tab', 'hold'], ['more', '•••', 'more', 'act']];
 const TOP_MAD = [['pause', 'Pause', 'pause', 'act'], ['map', 'Map', 'KeyM', 'tap'], ['status', 'Ship', 'Tab', 'hold'], ['torch', 'Torch', 'KeyF', 'tap']];
+// context buttons in the top strip, shown only while they apply (T.sync): beam home from an away site (U, not on shuttle trips: walk back
+// to the shuttle), skip first-shift training (Y)
+export const CTX = [['home', 'Beam home', 'KeyU', 'tap'], ['skip', 'Skip training', 'KeyY', 'tap']];
+/** which context buttons apply now: g = __game.G */
+export function ctxShown(g) { return { home: !!(g?.away && g.away.trip?.by !== 'shuttle'), skip: !!(g?.coach && g.coach.step >= 0 && g.coach.step < 5) }; }
 const MORE = [['torch', 'Torch', 'KeyF', 'tap'], ['tool', 'Tool', 'KeyV', 'tap'], ['usetool', 'Use tool', 'KeyX', 'tap'], ['throw', 'Throw', 'KeyT', 'tap'], ['drop', 'Drop', 'KeyG', 'tap'], ['cart', 'Cart', 'KeyR', 'tap'], ['alert', 'Alert', 'KeyK', 'tap'], ['log', 'Log', 'KeyL', 'tap'], ['hud', 'HUD', 'KeyB', 'tap']];
 
 const CSS = `
@@ -56,7 +61,7 @@ body.tc-calm #tc button{transition:none}body.tc-calm #tc button.dn{transform:non
 body.cb #tc-act [data-tc=strike]{background:rgba(255,176,0,.75);color:#120a05}#tc-act [data-tc=sprint].lit{background:rgba(127,212,245,.9);color:#120a05}
 #tc-top{position:absolute;left:50%;transform:translateX(-50%);top:calc(6px + env(safe-area-inset-top));display:flex;gap:5px}
 #tc-top button,#tc-more button,#tc-back{height:34px;min-width:44px;padding:0 10px;border-radius:17px;background:rgba(185,155,230,.78);font-size:10px}
-#tc-top [data-tc=pause]{background:rgba(242,160,61,.85)}#tc-top [data-tc=more].lit{background:#fff}
+#tc-top [data-tc=pause]{background:rgba(242,160,61,.85)}#tc-top .ctx{display:none;background:rgba(88,201,185,.85)}#tc-top .ctx.on{display:block}#tc-top [data-tc=more].lit{background:#fff}
 #tc-more{position:absolute;left:50%;transform:translateX(-50%);top:calc(46px + env(safe-area-inset-top));display:none;flex-wrap:wrap;justify-content:center;gap:5px;max-width:min(520px,94vw);padding:6px;background:rgba(5,8,14,.72);border-radius:20px}
 #tc-more.on{display:flex}#tc-more button{background:rgba(125,151,232,.8)}
 #tc-back{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));display:none;height:44px;min-width:84px;border-radius:22px;background:rgba(242,160,61,.92);font-size:12px;z-index:2}
@@ -105,9 +110,9 @@ export function initTouch() {
   const btn = ([id, label, , , glyph]) => `<button type="button" data-tc="${id}" aria-label="${label}">${glyph ? `<i>${glyph}</i>` : ''}${label}</button>`;
   const build = () => {
     const N = nom(); T.built = N;
-    root.innerHTML = `<div id="tc-hint"></div><div id="tc-stick"><i></i></div><div id="tc-top">${(N ? TOP_NOM : TOP_MAD).map(btn).join('')}</div>
+    root.innerHTML = `<div id="tc-hint"></div><div id="tc-stick"><i></i></div><div id="tc-top">${(N ? TOP_NOM : TOP_MAD).map(btn).join('')}${N ? CTX.map(d => btn(d).replace('<button ', '<button class="ctx" ')).join('') : ''}</div>
       <div id="tc-more">${MORE.map(btn).join('')}</div><div id="tc-act">${(N ? BTN_NOM : BTN_MAD).map(btn).join('')}</div><button type="button" id="tc-back" data-tc="back" aria-label="Back">◀ Back</button>`;
-    T.defs = Object.fromEntries([...(N ? BTN_NOM : BTN_MAD), ...(N ? TOP_NOM : TOP_MAD), ...MORE, ['back', 'Back', 'Escape', 'tap']].map(d => [d[0], d]));
+    T.defs = Object.fromEntries([...(N ? BTN_NOM : BTN_MAD), ...(N ? TOP_NOM : TOP_MAD), ...(N ? CTX : []), ...MORE, ['back', 'Back', 'Escape', 'tap']].map(d => [d[0], d]));
     T.el = { stick: root.querySelector('#tc-stick'), knob: root.querySelector('#tc-stick i'), more: root.querySelector('#tc-more'), hint: root.querySelector('#tc-hint') };
   };
   build(); document.body.appendChild(root);
@@ -196,6 +201,7 @@ export function initTouch() {
   T.sync = () => {
     if (window.__game && T.built !== nom()) { releaseAll(); build(); }
     const m = modeOf(); if (m !== T.mode) { if (T.mode === 'play' || m === 'off') releaseAll(); T.mode = m; root.dataset.mode = m; note('mode ' + m); }
+    if (T.built) { const sh = ctxShown(G()); for (const id in sh) root.querySelector(`[data-tc=${id}]`)?.classList.toggle('on', sh[id]); }
     document.body.classList.toggle('tc-calm', !!CFG().calm);
     stubLock();
   };

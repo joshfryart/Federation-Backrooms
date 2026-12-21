@@ -182,9 +182,11 @@ export class Sound {
   // the room reverb: build (and cache) the IR for this room's kind in the idle slot, then crossfade to it
   setVerb(key, now = false) {
     const ctx = this.ctx; if (!ctx || !this.verbs) return; const kind = key == null ? 'corridor' : (ROOM_VERB[key] || 'room'), [secs, wet, damp, pre] = VERBS[kind];
-    const cur = this.verbs[this.verbSlot]; if (cur.kind === kind) return; const nx = this.verbs[1 - this.verbSlot], t = ctx.currentTime;
-    let b = this.verbIR[kind]; if (!b) { const [L, R] = makeIR(ctx.sampleRate, secs, { damp, pre, seed: secs * 100 | 0 }); b = this.verbIR[kind] = ctx.createBuffer(2, L.length, ctx.sampleRate); b.copyToChannel(L, 0); b.copyToChannel(R, 1); }
-    if (nx.kind !== kind) { nx.conv.buffer = b; nx.kind = kind; }
+    // lite (Performance quality, phones): tails capped at 1.1 s, so each convolver does under half the work in the big rooms
+    const vk = this.lite ? kind + '~' : kind, len = this.lite ? Math.min(secs, 1.1) : secs;
+    const cur = this.verbs[this.verbSlot]; if (cur.kind === vk) return; const nx = this.verbs[1 - this.verbSlot], t = ctx.currentTime;
+    let b = this.verbIR[vk]; if (!b) { const [L, R] = makeIR(ctx.sampleRate, len, { damp, pre, seed: secs * 100 | 0 }); b = this.verbIR[vk] = ctx.createBuffer(2, L.length, ctx.sampleRate); b.copyToChannel(L, 0); b.copyToChannel(R, 1); }
+    if (nx.kind !== vk) { nx.conv.buffer = b; nx.kind = vk; }
     const tc = now ? 0.001 : 0.35; cur.wet.gain.setTargetAtTime(0, t, tc); nx.wet.gain.setTargetAtTime(wet, t, tc); this.verbSlot = 1 - this.verbSlot; this.verbKind = kind;
   }
 

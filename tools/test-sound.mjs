@@ -51,6 +51,12 @@ export async function soundTests(fail) {
     ck(['caves', 'derelict', 'station'].every(k => Sound.SITE_AMB[k]) && Object.values(Sound.SITE_AMB).every(a => a.ev?.length >= 3), 'each away site has its own bed and events');
     for (const [k, list] of Object.entries(FX)) for (const a of list) { made.n = 0; let err = null; try { const [m] = k.split(':'); snd[m](...a); } catch (e) { err = e.message; }
       ck(!err && made.n > 0 && made.n < 90, `effect ${k}(${a.join(',')}): ${err || made.n + ' nodes'}`); } }
+  { const { Sound } = await imp('js/audio.js'), hadW = 'window' in globalThis, w0 = globalThis.window;   // lite reverb (Performance / phones): shorter tails, cached apart
+    globalThis.window = { AudioContext: function () { return mockAudio({ n: 0 }); } };
+    try { const s = new Sound(); s.init(); s.setVerb('cargo', true); const full = s.verbs[s.verbSlot].conv.buffer.length; s.lite = true; s.setVerb('cargo', true); const lite = s.verbs[s.verbSlot].conv.buffer.length;
+      ck(s.verbKind === 'hall' && lite > 0 && lite < full * 0.6 && lite <= Math.ceil(s.ctx.sampleRate * 1.1) + 1, `lite reverb tail shorter (${lite} vs ${full} samples)`); }
+    catch (e) { ck(false, 'lite reverb: ' + e.message); }
+    finally { if (hadW) globalThis.window = w0; else delete globalThis.window; } }
   if (bad.length) fail('sound: ' + bad.join('; '));
 }
 

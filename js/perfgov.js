@@ -23,6 +23,9 @@ export class Governor {
   get cfg() { return LEVELS[this.level]; }
   // user picked High / Performance in the menu: High = level 0 and auto again, Performance = level 4 pinned
   setManual(q) { this.level = q === 'low' ? LEVELS.length - 1 : 0; this.auto = q !== 'low'; this.reset(); this.upMul = 1; this.lowRecoveries = 0; }
+  // phones / tablets (touch): begin a step down the ladder (70 % render scale, half shadow map) instead of at full High; the governor still
+  // climbs back to full High after UP_S seconds of fast frames, so a strong device loses only the first few seconds
+  startAt(n) { if (!this.auto) return; this.level = Math.max(0, Math.min(LEVELS.length - 2, n | 0)); this.reset(); }
   reset() { this.over = this.under = 0; this.cool = this.o.COOL_S; this.ema = this.ema < 8 ? 16 : this.ema; }
   // ms: raw frame interval.  playing: only judge frames while the player is in the world.  Returns the new level when it changed, else -1.
   tick(ms, playing = true) {
