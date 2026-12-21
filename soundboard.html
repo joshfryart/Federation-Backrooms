@@ -1,0 +1,53 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Sound board — Federation Backrooms</title>
+<style>body{margin:0;background:#05070c;color:#e8eef6;font-family:"Helvetica Neue",Arial,sans-serif;padding:18px;font-size:13px;--f-d:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",Arial,sans-serif;--f-m:ui-monospace,Menlo,Consolas,monospace;--am:#f2a03d;--tl:#58c9b9;--line:rgba(150,180,210,.26)}
+h1{font-family:var(--f-d);font-weight:300;letter-spacing:.24em;font-size:22px;text-transform:uppercase;margin:0 0 4px}h1 b{color:var(--am);font-weight:800}
+h2{font-family:var(--f-d);font-weight:400;letter-spacing:.22em;text-transform:uppercase;font-size:14px;color:#ffd9a0;margin:20px 0 8px;border-left:3px solid var(--tl);padding-left:8px}
+p{opacity:.72;max-width:900px;line-height:1.5}a{color:var(--tl)}
+.grid{display:flex;flex-wrap:wrap;gap:6px;max-width:1200px}
+button{font:inherit;font-size:12px;background:#0c1220;color:var(--am);border:1px solid var(--am);padding:6px 10px;cursor:pointer;border-radius:12px 3px 3px 12px}button:hover{background:#1a1408}button.on{background:var(--am);color:#05070c}
+label{font-family:var(--f-m);font-size:11px;color:#9fb0c6;text-transform:uppercase;letter-spacing:.08em;display:inline-flex;gap:6px;align-items:center;margin:0 14px 6px 0}
+#now{position:sticky;top:0;background:#05070cdd;padding:6px 0;font-family:var(--f-m);font-size:11px;color:var(--tl);z-index:2}</style>
+<h1>Sound <b>board</b></h1>
+<p>Every sound in the game, one tap each. Room and site beds loop until you pick another or press Silence. The first tap starts the audio. <a href="index.html">Back to the game</a></p>
+<div id="now">Tap anything to start.</div>
+<h2>Mixer</h2><div id="mix"></div>
+<h2>Effects</h2><div class="grid" id="fx"></div>
+<h2>Doors</h2><div class="grid" id="doors"></div>
+<h2>Footsteps</h2><div class="grid" id="steps"></div>
+<h2>Alerts</h2><div class="grid" id="alerts"></div>
+<h2>Creatures</h2><div class="grid" id="crit"></div>
+<h2>Ambient events</h2><div class="grid" id="amb"></div>
+<h2>Room beds</h2><div class="grid" id="rooms"></div>
+<h2>Away sites</h2><div class="grid" id="sites"></div>
+<h2>Engines</h2><div><label>Impulse <input id="imp" type="range" min="0" max="1" step="0.05" value="0"></label><label>Warp <input id="wrp" type="range" min="0" max="1" step="0.05" value="0"></label><label><input id="pwr" type="checkbox" checked> Ship power</label></div>
+<h2>Music</h2><div class="grid" id="music"></div>
+<script type="module">
+import { Sound } from './js/audio.js';
+import { Music, MOODS } from './js/music.js';
+const sound = new Sound(), music = new Music(sound), $ = (id) => document.getElementById(id), now = $('now');
+let started = false, last = performance.now();
+const start = () => { if (started) return; started = true; sound.init(); sound.ctx.resume?.(); sound.setPower(true); sound.setRoom(null); requestAnimationFrame(loop); };
+function loop(t) { const dt = Math.min(0.1, (t - last) / 1000); last = t; sound.roomTick(dt); music.tick(); requestAnimationFrame(loop); }
+const btn = (box, label, fn, group) => { const b = document.createElement('button'); b.textContent = label; if (group) b.dataset.group = group; b.onclick = () => { start(); if (group) { document.querySelectorAll(`[data-group="${group}"]`).forEach(x => x.classList.toggle('on', x === b)); } now.textContent = 'Playing: ' + label; fn(); }; $(box).appendChild(b); return b; };
+const FX = [['Phaser', s => s.phaser()], ['Phaser empty', s => s.empty()], ['Pick up', s => s.pickup()], ['Chip', s => s.chip()], ['Heal', s => s.heal()], ['Ding', s => s.ding()], ['Denied', s => s.denied()], ['Console ok', s => s.console(true)], ['Console bad', s => s.console(false)], ['Panel open', s => s.panel(true)], ['Panel close', s => s.panel(false)], ['Switch flick', s => s.flick()], ['Comm chirp', s => s.chirp()], ['Turbolift', s => s.lift()], ['Beam out', s => s.beam('out')], ['Beam in', s => s.beam('in')], ['Warp in', s => s.warp(true)], ['Warp out', s => s.warp(false)], ['Shuttle launch', s => s.shuttle(true)], ['Shuttle land', s => s.shuttle(false)], ['Tractor beam', s => s.tractor(1.6)], ['Power down', s => s.powerDown()], ['Power up', s => s.powerUp()], ['Hit', s => s.hit()], ['Stunned', s => s.stunned()], ['Death', s => s.death()], ['Heartbeat', s => s.heartbeat()], ['Breath', s => s.breath()], ['Crawl', s => s.crawl()], ['Splash', s => s.splash()], ['Drip', s => s.drip()], ['Clang', s => s.clang()], ['Zap', s => s.zap()], ['Thud', s => s.thud()], ['Distant steps', s => s.distant('steps')], ['Distant scrape', s => s.distant('scrape')], ['Distant door', s => s.distant('door')], ['Whisper', s => s.distant('whisper')]];
+for (const [l, f] of FX) btn('fx', l, () => f(sound));
+for (const kind of ['open', 'close', 'key', 'force', 'seal']) for (const mat of ['light', 'std', 'heavy']) btn('doors', `${kind} ${mat}`, () => sound.door(kind, mat, 0));
+btn('doors', 'pry std', () => sound.pry('std')); btn('doors', 'pry heavy', () => sound.pry('heavy'));
+for (const fl of ['plate', 'carpet', 'grate', 'ground']) btn('steps', fl, () => { for (let i = 0; i < 4; i++) setTimeout(() => sound.step(0.15, fl), i * 420); });
+for (const id of ['chime', 'red', 'fire', 'breach', 'contam', 'power', 'gravity', 'intruder', 'medical', 'abandon', 'clear']) btn('alerts', id, () => sound.alertTone(id));
+btn('alerts', 'klaxon', () => sound.klaxon());
+for (const k of ['purr', 'roar', 'growl', 'shriek', 'mutter', 'whir', 'giggle', 'skitter', 'tell', 'squelch']) btn('crit', k, () => sound[k]());
+for (const k of ['blip', 'chirp', 'drip', 'clang', 'thud', 'zap', 'console', 'monitor', 'murmur', 'clatter', 'creak', 'groan', 'steam', 'servo', 'field', 'bird', 'rock', 'pa']) btn('amb', k, () => sound.ambEvent(k));
+const silence = () => { sound.setSite(null); sound.setRoom('__silence'); };
+btn('rooms', 'Silence', silence, 'bed'); btn('rooms', 'corridor', () => { sound.setSite(null); sound.setRoom(null); }, 'bed');
+for (const k of Object.keys(Sound.ROOM_AMB)) btn('rooms', k, () => { sound.setSite(null); sound.setRoom(k); }, 'bed');
+for (const k of Object.keys(Sound.SITE_AMB)) btn('sites', k, () => { sound.setSite(k); sound.setRoom(null); }, 'bed');
+const drive = () => { start(); sound.setDrive(+$('imp').value, +$('wrp').value); }; $('imp').oninput = drive; $('wrp').oninput = drive;
+$('pwr').onchange = () => { start(); sound.setPower($('pwr').checked); };
+btn('music', 'Music off', () => music.set(null), 'mood');
+for (const m of Object.keys(MOODS)) btn('music', m, () => music.set(m), 'mood');
+btn('music', 'Win sting', () => music.sting('win'));
+for (const [k, l] of [['sfx', 'Effects'], ['amb', 'Ambience'], ['music', 'Music'], ['voice', 'Voices']]) { const lab = document.createElement('label'), r = document.createElement('input'); Object.assign(r, { type: 'range', min: 0, max: 1, step: 0.05, value: 1, id: 'mx' + k }); r.oninput = () => { start(); sound.setMix({ [k]: +r.value }); }; lab.append(l, r); $('mix').appendChild(lab); }
+window.__board = { sound, music, buttons: () => document.querySelectorAll('button').length };
+window.__ready = true;
+</script>

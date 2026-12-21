@@ -617,6 +617,7 @@ const openPage = async (path, tag = '', viewport = { width: 320, height: 180 }, 
 const PAGES = {   // page kinds: how to open one
   madness: () => openPage('index.html?mode=madness&test=1'),
   nominal: () => openPage('index.html?test=1', 'nominal: '),
+  soundboard: () => openPage('soundboard.html', 'soundboard.html: ', { width: 900, height: 600 }, (p) => p.waitForFunction(() => window.__ready, null, { timeout: 60000 })),
   voices: () => openPage('voices.html?ship=3&seed=2', 'voices.html: ', { width: 900, height: 600 }, (p) => p.waitForFunction(() => window.__ready, null, { timeout: 60000 })),
   nominal3: async () => { const p = await openPage('index.html?test=1', 'nominal: '); await p.evaluate(() => { __game.G.forceShip = 1; }); return p; },   // forceShip 1 as the lift-rider section on the previous page leaves it
   smoke: () => openPage('index.html', 'smoke: '),
@@ -1473,6 +1474,10 @@ S('voices-html', 'voices', async (vpage) => {   // voices.html: the roster table
 const vp = await vpage.evaluate(async () => { const rows = document.querySelectorAll('#rows tr').length, chips = document.querySelectorAll('.chip').length; document.querySelector('[data-say]').click(); await new Promise(r => setTimeout(r, 200)); const said = document.querySelector('.said').textContent; document.querySelector('#dept').value = 'engineering'; document.querySelector('#dept').dispatchEvent(new Event('input')); const eng = document.querySelectorAll('#rows tr').length; return { rows, chips, said, eng, total: window.__voices.roster.people.length }; });
 console.log('voices.html:', JSON.stringify(vp)); if (!(vp.rows === vp.total && vp.chips > vp.rows * 8 && /\[/.test(vp.said) && vp.eng > 0 && vp.eng < vp.total)) fail('voices.html');
 });
+S('soundboard', 'soundboard', async (bp) => {   // soundboard.html: every button plays without a page error, beds and music switch
+const o = await bp.evaluate(async () => { const bs = [...document.querySelectorAll('button')]; for (const b of bs) b.click(); document.querySelector('[data-group="bed"]:nth-child(5)')?.click(); for (const id of ['imp', 'wrp', 'mxsfx']) { const r = document.getElementById(id); r.value = '0.5'; r.dispatchEvent(new Event('input')); } await new Promise(r => setTimeout(r, 400)); const s = __board.sound; return { n: bs.length, ctx: !!s.ctx, room: typeof s.roomKey === 'string' ? s.roomKey : String(s.roomKey), mood: __board.music.want }; });
+console.log('soundboard:', JSON.stringify(o)); if (!(o.n > 120 && o.ctx)) fail('soundboard: ' + JSON.stringify(o));
+});
 // ---- the browser sub-suites on a fresh nominal page ----
 S('nav', 'nominal3', (p) => navBrowser(p, fail));
 S('walk', 'nominal3', (p) => walkBrowser(p, fail));
@@ -1549,7 +1554,7 @@ const snap = (p) => p.evaluate(() => (window.gc?.(), { ship: __game.G.ship?.name
 for (const sec of pick) {
   if (sec.page !== pageKind && sec.page) { if (page) await page.close().catch(() => { }); page = null; pageKind = sec.page; page = await PAGES[sec.page](); }
   cur = sec.name; curPage = sec.page; ctx = {}; secFails = 0; const t0 = Date.now(), e0 = errors.length; let threw = null;
-  const game = page && sec.page !== 'voices';
+  const game = page && sec.page !== 'voices' && sec.page !== 'soundboard';
   try { if (game) { const sd = strSeed(sec.name); await page.evaluate(([s, n, pinShip]) => { window.__seedRandom(s); const G = __game.G; G.forceSeed = s % 1000000; if (pinShip) G.forceShip = s % n; }, [sd, SHIPSM.SHIPS.length, SHIP == null && sec.page !== 'nominal3' && sec.page !== 'smoke']); ctx = await snap(page); } await sec.fn(page); } catch (e) { threw = e; }
   if (game) ctx = await snap(page).catch(() => ctx);
   if (threw) { fail(`${sec.name} threw: ${String(threw.message || threw).split('\n')[0]}`); if (page) await page.close().catch(() => { }); page = null; pageKind = null; }   // a crashed / wedged page: the next section opens a fresh one
