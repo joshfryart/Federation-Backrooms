@@ -20,6 +20,10 @@ export async function soundTests(fail) {
   }
   ck(MOODS.crisis.bpm > MOODS.travel.bpm * 1.5, 'crisis is faster than travel');
   ck(musicBar('travel', 0).notes.some(n => n.inst === 'pad') && !musicBar('crisis', 0).notes.some(n => n.inst === 'pad'), 'travel has the pad, crisis the drive');
+  ck(['travel', 'crisis', 'duty', 'explore', 'dread'].every(k => MOODS[k]) && MOODS.dread.bpm < MOODS.explore.bpm && MOODS.explore.bpm <= MOODS.travel.bpm, 'five moods, dread slowest');
+  ck([0, 1, 2, 3].every(b => musicBar('duty', b).notes.every(n => n.vol <= 0.025)), 'duty music stays soft');
+  ck([0, 1, 2, 3].every(b => musicBar('travel', b).notes.every(n => Math.abs(n.pan) <= 1)) && musicBar('travel', 0).notes.some(n => n.pan !== 0), 'travel spreads left and right');
+  { const { stingNotes } = await imp('js/music.js'), w = stingNotes('win', 62); ck(w.length >= 5 && w.every(n => n.t >= 0 && n.t < 1 && n.dur > 0 && n.vol <= 0.08) && w.some(n => n.inst === 'bell') && stingNotes('nope').length === 0, 'win sting'); }
   ck(musicBar('none', 0).notes.length === 0 && musicBar(null, 0).secs === 0, 'no mood, no music');
   { const S = await imp('js/save.js'), mk = S.createSave || S.makeSave || S.openSave;   // the mixer settings are clamped
     if (mk) { const mem = new Map(), ls = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };

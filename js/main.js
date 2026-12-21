@@ -882,7 +882,7 @@ function orderEnd(j) { const p = j.person, S = G.sim; if (!S || S.overrideAt(p, 
 function researchTick(dt) {
   const R = G.shipCore?.research; if (!R || G.phase !== 'play') return;
   const evs = R.tick(dt, G.shipCore, G.time || 0);
-  for (const e of evs) { G.say(e.what === 'done' ? e.text : e.what === 'off' ? e.text : `Mission: ${e.text}`, e.what === 'done' ? 'good' : e.what === 'off' ? 'warn' : 'comp'); if (e.what === 'done') sound.powerUp?.(); }
+  for (const e of evs) { G.say(e.what === 'done' ? e.text : e.what === 'off' ? e.text : `Mission: ${e.text}`, e.what === 'done' ? 'good' : e.what === 'off' ? 'warn' : 'comp'); if (e.what === 'done') music.sting('win'); }
   if (evs.length) saveShip();
 }
 // the board's crew orders: the department's free people (head first) walk to the room the step needs
@@ -902,7 +902,7 @@ function eventsTick(dt) {
   for (const e of evs) {
     if (e.what === 'start') { G.say(e.text, 'warn'); if (e.type === 'first_contact') { sound.chirp?.(); G.say('Comms: incoming hail. Answer at the comms station (Hails).', 'comp'); } }
     else if (e.what === 'worse') { G.say(e.text, 'warn'); P.shake = Math.max(P.shake, 0.2); sound.thud?.(0.3); }
-    else if (e.what === 'done') { G.say(e.text, 'good'); sound.powerUp?.(); }
+    else if (e.what === 'done') { G.say(e.text, 'good'); music.sting('win'); }
     else if (e.what === 'fail') G.say(e.text, 'warn');
     else G.say(`Event: ${e.text}`, 'comp');
   }
@@ -948,13 +948,16 @@ const CRISIS_ALERTS = ['red', 'fire', 'hull_breach', 'intruder', 'abandon_ship',
 // what the player walks on (footsteps, js/audio.js step): carpet in quarters and lounges, grating in engineering, the tubes and cargo, ground on away sites, deck plate elsewhere
 const FLOOR_CARPET = new Set(['quarters', 'readyroom', 'lounge', 'holodeck']), FLOOR_GRATE = new Set(['engineering', 'jefferies', 'cargo', 'shuttlebay', 'workshop', 'stores', 'datacore']);
 function stepFloor() { if (G.away) return 'ground'; const [tx, ty] = world.tile(P.x, P.z), rt = world.d.room[ty]?.[tx]; return FLOOR_CARPET.has(rt) ? 'carpet' : FLOOR_GRATE.has(rt) ? 'grate' : 'plate'; }
-function musicMood() {   // crisis: red alert or a ship emergency; travel: the ship under way; otherwise quiet
+function musicMood() {   // crisis: red alert or a ship emergency; explore / dread: an away site; travel: the ship under way; duty: a social room at rest; otherwise quiet
   if (!NOM() || !G.shipCore || !['play', 'briefing'].includes(G.phase)) return null;
   const A = G.comms?.sim?.alerts || G.comms?.alerts, ev = G.shipCore.events?.active;
   if (CRISIS_ALERTS.some(id => A?.has?.(id)) || (ev && ev.type !== 'drill')) return 'crisis';
-  const F = G.shipCore.flight; if (!G.away && F && (F.warp > 0 || F.impulse > 0.15)) return 'travel';
+  if (G.away) return G.away.trip?.kind === 'derelict' ? 'dread' : 'explore';
+  const F = G.shipCore.flight; if (F && (F.warp > 0 || F.impulse > 0.15)) return 'travel';
+  if (world && DUTY_ROOMS.has(world.d.room[world.tile(P.x, P.z)[1]]?.[world.tile(P.x, P.z)[0]])) return 'duty';
   return null;
 }
+const DUTY_ROOMS = new Set(['lounge', 'mess', 'arboretum', 'quarters', 'readyroom']);   // quiet music where crew unwind, when the ship is at rest
 function loadVoyage() { if (G.testMode) return new Voyage({ seed: G.runSeed + 1 }); const sv = SAVE.ship(); return sv?.voyage ? new Voyage().load(sv.voyage) : new Voyage({ seed: 1 + Math.floor(Math.random() * 1e6) }); }
 function voyageJSON() { const V = G.voyage; if (!V) return undefined; if (G.duty?.trustMap && G.player?.id === V.player?.id) V.keepTrust(G.duty.trustMap); return V.toJSON(); }
 function voyageStart() {   // carry your crew's trust over; one line from the captain's log
@@ -966,7 +969,7 @@ function voyageEnd(ph) {   // the watch ended: merit, maybe a promotion, a log e
   const V = G.voyage, C = G.shipCore; if (!V || !G.duty) return { html: '' };
   const sm = G.duty.summary(), r = V.endWatch({ research: C?.research?.stats(), events: C?.events?.stats(), away: C?.away?.stats(), score: sm.score, avgTrust: G.duty.avgTrust, phase: ph.phase, person: G.player, trust: G.duty.trustMap });
   saveShip(); const esc = (x) => String(x).replace(/[&<>]/g, '');
-  if (r.promoted) { sound.ding?.(); G.say(`Promoted to ${G.player.rankTitle}.`, 'good'); }
+  if (r.promoted) { music.sting('win'); G.say(`Promoted to ${G.player.rankTitle}.`, 'good'); }
   return { r, html: `<h4>Captain's log, stardate ${r.stardate.toFixed(1)}</h4>${r.promoted ? `<div><b>Promoted: ${esc(G.player.full)}</b></div>` : ''}<div class="c">${esc(r.entry.text)}</div><div class="c">Voyage: ${V.watches} watch${V.watches === 1 ? '' : 'es'} · merit ${V.merit} of ${r.need} for the next promotion${G.player.rank >= 5 ? ' (top rank reached)' : ''}</div>` };
 }
 function voyageRows() {
