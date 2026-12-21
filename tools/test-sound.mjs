@@ -26,5 +26,16 @@ export async function soundTests(fail) {
       const sv = mk(ls); const c = sv.setCfg({ ...sv.cfg(), mixMusic: 7, mixSfx: 'x', mixAmb: 0.3 });
       ck(c.mixMusic === 1 && c.mixSfx === 1 && c.mixAmb === 0.3 && c.mixVoice === 1, 'mixer settings clamped ' + JSON.stringify(c)); }
     else ck(false, 'save factory not found: ' + Object.keys(S)); }
+  { const A = await imp('js/audio.js'), { makeIR, VERBS, ROOM_VERB, verbFor } = A;   // room reverb: the made impulse and the room table
+    const [L, R] = makeIR(8000, 1, { damp: 0.4, seed: 2 }), [L2] = makeIR(8000, 1, { damp: 0.4, seed: 2 });
+    const rms = (a, i0, i1) => Math.sqrt(a.slice(i0, i1).reduce((s, v) => s + v * v, 0) / (i1 - i0));
+    ck(L.length === 8000 && R.length === 8000, 'IR length');
+    ck(Math.max(...L.map(Math.abs)) <= 1 + 1e-6 && Math.max(...L.map(Math.abs)) > 0.99, 'IR peak normalised');
+    ck(rms(L, 400, 1200) > rms(L, 6400, 7900) * 20, 'IR tail decays');
+    ck(L.some((v, i) => Math.abs(v - R[i]) > 0.01), 'IR left and right differ (wide)');
+    ck(L.every((v, i) => v === L2[i]), 'IR the same for the same seed');
+    const ROOM_AMB = A.Sound.ROOM_AMB; ck(Object.keys(ROOM_AMB).every(k => ROOM_VERB[k] && VERBS[ROOM_VERB[k]]), 'every room with ambience has a reverb ' + Object.keys(ROOM_AMB).filter(k => !ROOM_VERB[k]));
+    ck(verbFor(null) === VERBS.corridor && verbFor('nope') === VERBS.room && verbFor('shuttlebay')[0] > verbFor('washroom')[0] * 4, 'reverb sizes follow the room');
+    ck(Object.values(VERBS).every(([secs, wet, damp, pre]) => secs > 0.2 && secs < 4 && wet > 0 && wet < 0.4 && damp >= 0 && damp <= 1 && pre >= 0 && pre < 0.05), 'reverb kinds in range'); }
   if (bad.length) fail('sound: ' + bad.join('; '));
 }
