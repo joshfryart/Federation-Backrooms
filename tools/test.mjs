@@ -912,14 +912,14 @@ S('away', 'nominal', async (page) => {   // away teams (js/away.js): beam / shut
 await installHelpers(page);
 const aw = await page.evaluate(async () => {
   const g = __game, G = g.G, P = g.P; G.forceShip = null; G.forceSeed = 4242; g.setQuality('low'); document.querySelectorAll('.screen').forEach(s => s.classList.remove('show'));
-  g.newRun(); await new Promise(r => setTimeout(r, 300)); G.manual = true; G.phase = 'play';
+  g.newRun(); await new Promise(r => setTimeout(r, 300)); const man0 = G.manual; G.manual = true; G.phase = 'play';
   const C = G.shipCore, S = C.space, W = C.away, out = [], run = (n, t0 = 0) => { for (let i = 0; i < n; i++) { if (G.phase !== 'nomdead') G.hp = Math.max(G.hp, 50); g.step(0.05, t0 + i * 0.05); } };
   const kinds = { caves: ['planet', 'moon'], derelict: ['derelict'], station: ['station'] };
   for (const [kind, ks] of Object.entries(kinds)) {
     const by = kind === 'derelict' ? 'shuttle' : 'transporter', o = { kind, by };
     let p = S.sector.pois.find(q => ks.includes(q.kind)); if (!p) { for (let k = 1; k < 40 && !p; k++) { S.newSector(1000 + k); p = S.sector.pois.find(q => ks.includes(q.kind)); } }
     if (!p) { o.err = 'no contact'; out.push(o); continue; }
-    S.pos = [p.pos[0], p.pos[1], p.pos[2] + p.r + 1000]; S.setFocus(p.id); S.scans[p.id] = 2; C.setShields(false); C.flight.warp = 0; C.flight.kms = 0; if (C.fix) C.fix.bayDoors = true; C.tick(0.1);
+    S.pos = [p.pos[0], p.pos[1], p.pos[2] + p.r + 1000]; S.setFocus(p.id); S.scans[p.id] = 2; C.setShields(false); S.target = null; S.auto = false; C.helm.warp = C.helm.impulse = 0; C.flight.warp = C.flight.impulse = C.flight.kms = 0; if (C.fix) C.fix.bayDoors = true; C.tick(0.1);
     const hold0 = S.hold.length; o.can = W.canGo(p.id, S, C, by).ok; g.panelCtx.goAway(by);
     for (let i = 0; i < 400 && !G.away; i++) run(1, i * 0.05);
     o.away = !!G.away; if (!G.away) { o.why = W.canGo(p.id, S, C, by).why; out.push(o); continue; }
@@ -942,7 +942,7 @@ const aw = await page.evaluate(async () => {
     o.homeSolid = g.world.solidAt(P.x, P.z); o.log = W.log.length; o.awayEnts = E().length;
     out.push(o);
   }
-  G.manual = false; return out;
+  G.manual = man0; return out;
 });
 console.log('away:', JSON.stringify(aw));
 for (const o of aw) {
