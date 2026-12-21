@@ -69,7 +69,8 @@ import { PadInput } from './gamepad.js';   // gamepad: synthetic keys + right-st
 import { Menus } from './menus.js';   // Systems Nominal menus: UI layer stack (Esc pops one), quick wheel, belt slots, name tags, portraits, icon toasts (docs/ui.md)
 import { briefNotes, rumourFor } from './socialui.js';   // run-start crew notes + rumours (docs/social.md)
 import { Talk } from './talk.js';   // Systems Nominal conversation close-up: E on crew -> phase 'talk' (docs/talk.md)
-import { Governor, LEVELS, applyLevel } from './perfgov.js';   // auto-quality ladder (dynamic resolution, shadow size, cones, Performance) + crowd draw culling (js/perfcull.js)
+import { Governor, LEVELS, applyLevel } from './perfgov.js';
+import { touchWanted } from './touch.js';   // auto-quality ladder (dynamic resolution, shadow size, cones, Performance) + crowd draw culling (js/perfcull.js)
 import { cullCrowd, uncullCrowd, cullStats as cullStatsRef, lodCfg } from './perfcull.js';
 import { lodStats, lodsSettled } from './meshlod.js';   // crowd LODs built in a worker (js/humans.js queues them)
 import { NavHUD } from './nav-hud.js';   // Systems Nominal navigation + visual HUD: pins, routes, minimap, compass, big map (M), schematic (js/nav.js, minimap.js)
@@ -175,7 +176,7 @@ function clearSplats() { document.querySelectorAll('.persist-splat').forEach(e =
 const SAVE = createSave((() => { try { return localStorage; } catch (e) { return null; } })());
 const CFG = SAVE.cfg();
 const MIX_DEF = { mixSfx: 1, mixAmb: 1, mixMusic: 0.6, mixVoice: 1 }, MIX_UI = [['mxsfx', 'mixSfx'], ['mxamb', 'mixAmb'], ['mxmus', 'mixMusic'], ['mxvoc', 'mixVoice']];
-const sound = new Sound(); sound.vol = CFG.vol; sound.hrtf = CFG.quality === 'high'; sound.mix = mixOf(CFG); attachSpeech(sound); const music = new Music(sound);
+const sound = new Sound(); sound.vol = CFG.vol; sound.hrtf = CFG.quality === 'high'; sound.lite = CFG.quality !== 'high'; sound.mix = mixOf(CFG); attachSpeech(sound); const music = new Music(sound);
 function saveCfg() { SAVE.setCfg(CFG); }
 // GTAO stays opt-in (pause menu): on by default it doubled draw calls in software GL (tools/perf.mjs 337 -> 626) and went over the programs budget.
 // Its sample counts (8 / 8) live in js/fx.js.
@@ -183,7 +184,7 @@ const gov = new Governor(); let perfWorld = null;
 const applyPerf = () => { perfWorld = world; applyLevel(gov.cfg, { post, torch, world }); };
 function setQuality(q, auto = false) {   // auto: the governor (js/perfgov.js) moved it: not saved, so the next session starts on High again
   if (!auto) gov.setManual(q);
-  CFG.quality = q; sound.hrtf = q === 'high'; CEL_WASH.value.x = q === 'high' ? 0 : 1; torch.castShadow = q === 'high'; world?.setFancy(q === 'high'); if (beamCone) beamCone.visible = q === 'high' && P.torch; renderer.setPixelRatio(q === 'high' && !TEST_MODE ? Math.min(devicePixelRatio, 1.5) : 1); resize(); if (!auto) saveCfg(); applyPerf();
+  CFG.quality = q; sound.hrtf = q === 'high'; sound.lite = q !== 'high'; CEL_WASH.value.x = q === 'high' ? 0 : 1; torch.castShadow = q === 'high'; world?.setFancy(q === 'high'); if (beamCone) beamCone.visible = q === 'high' && P.torch; renderer.setPixelRatio(q === 'high' && !TEST_MODE ? Math.min(devicePixelRatio, 1.5) : 1); resize(); if (!auto) saveCfg(); applyPerf();
   const el = $('qsel'); if (el) el.value = q;
   if (q === 'high' && !TEST_MODE) try { G.talk?.warmDof?.(); } catch { /* not built yet */ }   // resize re-created the post buffers: draw the talk depth-of-field pass into them now, not on the next talk
 }
@@ -1462,6 +1463,7 @@ post.setCalm(CFG.calm); post.setAO(CFG.ao); post.setLook(CFG.look); document.bod
 $('vsel').onchange = (e) => { setVoiceMode(e.target.value); if (G.player) speak(G.player, 'Crew voice check.'); };
 $('vsel').value = voiceMode(); $('sens').value = CFG.sens; $('vol').value = CFG.vol; $('qsel').value = CFG.quality;
 if (CFG.quality === 'low') setQuality('low');
+else if (!TEST_MODE && touchWanted(new URLSearchParams(location.search).get('touch'), window.matchMedia?.('(pointer: coarse)').matches)) gov.startAt(2);   // phone / tablet: start at 70 % scale, climb if fast
 $('resume').onmousedown = (e) => e.stopPropagation();
 $('credbtn').onclick = () => showScreen('credits'); $('companybtn').onclick = (e) => { e.stopPropagation(); showCompany(); }; $('companyback').onclick = (e) => { e.stopPropagation(); showScreen('pause'); }; $('credback').onclick = () => showScreen('title');
 $('begin').onclick = startRun; $('again').onclick = startRun; $('again2').onclick = startRun; $('resume').onclick = resumeGame;

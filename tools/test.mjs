@@ -572,6 +572,8 @@ S('perf-governor', null, async () => {   // auto-quality ladder (js/perfgov.js):
   g.setManual('low'); r.pinned = [...Array(3000)].map(() => g.tick(10)).filter(x => x >= 0).length + '/' + g.level; g.setManual('high'); r.manualHigh = g.level + '/' + g.auto;
   g = new Governor(); const seq = []; for (let k = 0; k < 6; k++) { seq.push(...run(g, 40, 14), ...run(g, 12, 40)); } r.flaps = g.changes.filter(c => c[0] === 'down').length; r.upMul = g.upMul;   // load oscillating around the thresholds: recoveries back off, so downs stay few
   const aoSeen = LEVELS.map(L => { let a = null; applyLevel(L, { post: { setScale() {}, allowAO(v) { a = v; } } }); return a; }); r.ao = aoSeen.join();   // optional GTAO (js/fx.js) is allowed on rung 0 only
+  g = new Governor(); g.startAt(2); r.phone = g.level; r.phoneUp = run(g, 12, 40); r.phoneEnd = g.level; g = new Governor(); g.setManual('low'); g.startAt(2); r.phonePinned = g.level;   // touch start: rung 2, climbs to High when fast; a manual Performance pick wins
+  if (!(r.phone === 2 && r.phoneEnd === 0 && r.phonePinned === LEVELS.length - 1)) fail('perf-governor phone start ' + JSON.stringify({ phone: r.phone, phoneUp: r.phoneUp, phoneEnd: r.phoneEnd, phonePinned: r.phonePinned }));
   console.log('perf governor:', JSON.stringify(r));
   const ok = r.ao === 'true,' + LEVELS.slice(1).map(() => 'false').join() && r.smooth === 0 && r.slow.join() === '1,2,3' && r.slowEnd === 3 && r.vslow.join() === String(LEVELS.length - 1) && r.lv > 0 && r.recovEnd === 0 && r.spike === 0 && r.paused === 0 && r.pinned === '0/' + (LEVELS.length - 1) && r.manualHigh === '0/true' && r.upMul > 1 && LEVELS[0].scale === 1 && LEVELS[0].shadow === 1024 && LEVELS[0].cones;
   if (!ok) fail('perf-governor ' + JSON.stringify(r));
