@@ -80,7 +80,7 @@ export class Music {
     const ctx = this.s.ctx, g = ctx.createGain(); this.played++;
     const dst = g; if (n.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = n.pan; g.connect(p); p.connect(out); } else g.connect(out);
     const env = (a, r, peak = n.vol) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + Math.max(a, d - r)); g.gain.exponentialRampToValueAtTime(0.0001, t + d + r); };
-    if (n.inst === 'hat') { const b = ctx.createBufferSource(), f = ctx.createBiquadFilter(); b.buffer = this.s.noiseBuf; f.type = 'highpass'; f.frequency.value = 7000; b.connect(f); f.connect(dst); env(0.002, 0.04); b.start(t, Math.random()); b.stop(t + d + 0.1); return; }
+    if (n.inst === 'hat') { const b = ctx.createBufferSource(), f = ctx.createBiquadFilter(); b.buffer = this.s.noiseBuf; f.type = 'highpass'; f.frequency.value = 7000; b.connect(f); f.connect(dst); env(0.002, 0.04); b.start(t, (this.played * 0.618) % 1); b.stop(t + d + 0.1); return; }
     const hz = midiHz(n.midi), f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.connect(dst); let tail = 0.4;
     const osc = (type, mul = 1, cents = 0, gain = 1) => { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(hz * mul, t); o.detune.value = cents; og.gain.value = gain; o.connect(og); og.connect(f); o.start(t); return o; };
     const stopAll = (os, end) => os.forEach(o => o.stop(end));
