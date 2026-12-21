@@ -21,6 +21,7 @@ import { CEL_WASH } from './gi.js';   // the TV set wash in the materials when t
 import { Space } from './space.js';
 import { Research } from './research.js';
 import { ShipEvents, EVENT_TYPES } from './events.js';   // ship events: ion storms, hull breaches, outbreaks, power cascades, hails, drills (G.shipCore.events)   // research missions: the mission board at the command chair, log and service record (G.shipCore.research)
+import { Voyage } from './voyage.js';   // voyage and career: same crew watch after watch, promotions, captain's log (G.voyage, kept in the ship save)
 import { AwayTeam, siteData, findTiles, SITES } from './away.js';   // away teams: walk a contact's site with up to three crew, bring finds back; the tractor beam (G.shipCore.away)
 import { PilotView } from './pilotview.js';   // the helm's outside view: fly the ship from outside (V at the helm)   // the sector outside: course to a contact, scans, finds beamed aboard (G.shipCore.space)   // flight, power, alert and shields on top of ShipState (Systems Nominal)
 import { PanelUI, stationFor, PANELS } from './panels.js';
@@ -931,12 +932,38 @@ function dutyMenu() {
     { label: 'Show the whole board (B)', run: () => { H.big = !H.big; H.renderBoard(); } },
     { label: 'Mission log', run: () => { const R = G.shipCore?.research, a = R?.current(), L = (R?.log || []).slice(-8).reverse();
       const ev = G.shipCore?.events?.current(); H.openMenu('Mission log', [{ label: a ? `Now: ${a.title}` : 'No mission under way', note: a ? `step ${a.n}/${a.of}: ${a.step}` : 'mission board: command chair', off: true }, ...(ev ? [{ label: `Ship event: ${ev.title}`, note: `step ${ev.n}/${ev.of}: ${ev.step}`, off: true }] : []), ...L.map(e => ({ label: e.text, off: true }))], 'research missions'); }, keepOpen: true },
+    ...(G.voyage ? [{ label: "Captain's log", run: () => H.openMenu("Captain's log", voyageRows(), 'voyage'), keepOpen: true }] : []),
   ];
   H.openMenu('Duty menu', top);
 }
 
 
 // ---- death in Systems Nominal: you are not out of the run, you pick someone else to be. End of watch: summary.
+// ---- voyage and career (js/voyage.js): the voyage rides in the ship save slot
+function loadVoyage() { if (G.testMode) return new Voyage({ seed: G.runSeed + 1 }); const sv = SAVE.ship(); return sv?.voyage ? new Voyage().load(sv.voyage) : new Voyage({ seed: 1 + Math.floor(Math.random() * 1e6) }); }
+function voyageJSON() { const V = G.voyage; if (!V) return undefined; if (G.duty?.trustMap && G.player?.id === V.player?.id) V.keepTrust(G.duty.trustMap); return V.toJSON(); }
+function voyageStart() {   // carry your crew's trust over; one line from the captain's log
+  const V = G.voyage; if (!V || !G.duty) return;
+  if (V.player?.id === G.player.id) for (const [k, v] of Object.entries(V.trust)) { const p = G.roster.people[+k]; if (p && p !== G.player) G.duty.trustMap.set(p.id, v); }
+  if (V.watches) later(() => G.say(`Captain's log, stardate ${V.stardate.toFixed(1)}. Watch ${V.watches + 1} of the voyage. ${G.player.full || G.player.short}, ${G.player.title}, on duty.`, 'comp'), 3000);
+}
+function voyageEnd(ph) {   // the watch ended: merit, maybe a promotion, a log entry, saved
+  const V = G.voyage, C = G.shipCore; if (!V || !G.duty) return { html: '' };
+  const sm = G.duty.summary(), r = V.endWatch({ research: C?.research?.stats(), events: C?.events?.stats(), away: C?.away?.stats(), score: sm.score, avgTrust: G.duty.avgTrust, phase: ph.phase, person: G.player, trust: G.duty.trustMap });
+  saveShip(); const esc = (x) => String(x).replace(/[&<>]/g, '');
+  if (r.promoted) { sound.ding?.(); G.say(`Promoted to ${G.player.rankTitle}.`, 'good'); }
+  return { r, html: `<h4>Captain's log, stardate ${r.stardate.toFixed(1)}</h4>${r.promoted ? `<div><b>Promoted: ${esc(G.player.full)}</b></div>` : ''}<div class="c">${esc(r.entry.text)}</div><div class="c">Voyage: ${V.watches} watch${V.watches === 1 ? '' : 'es'} · merit ${V.merit} of ${r.need} for the next promotion${G.player.rank >= 5 ? ' (top rank reached)' : ''}</div>` };
+}
+function voyageRows() {
+  const V = G.voyage; if (!V) return []; const st = V.stats;
+  return [{ label: `Stardate ${V.stardate.toFixed(1)} · watch ${V.watches + 1}`, note: `${st.missions} missions, ${st.events} events, ${st.trips} away trips, ${V.promos.length} promotion${V.promos.length === 1 ? '' : 's'}`, off: true },
+    ...V.log.slice(-10).reverse().map(e => ({ label: `${e.sd.toFixed(1)} ${e.title}`, note: e.text, off: true })),
+    { label: 'New voyage: offered at the end of a watch', off: true }];
+}
+function H2menu() {   // end card: start over with a new crew, sector and record (asks once)
+  G.hud2.showEnd('<h2>Start a new voyage?</h2><div>A new crew, a new sector and a clean service record. This voyage and its captain\'s log are gone.</div>', [{ label: 'Yes, new voyage', run: () => newVoyage() }, { label: 'No, next watch', run: () => newRun() }]);
+}
+function newVoyage() { G.voyage = new Voyage({ seed: 1 + Math.floor(Math.random() * 1e6) }); if (!G.testMode) SAVE.setShip(null); newRun(); }
 function researchHTML() {   // the service record (js/research.js) on the end-of-watch card
   const R = G.shipCore?.research; if (!R) return ''; const st = R.stats(), last = R.record.slice(-5).reverse(), a = R.current(), esc = (x) => String(x).replace(/[&<>]/g, '');
   return `<h4>Service record</h4><div>${st.done} research mission${st.done === 1 ? '' : 's'} completed, ${st.commended} commended${a ? ` · under way: ${esc(a.title)}, step ${a.n} of ${a.of}` : ''}</div>${last.map(r => `<div class="c">${esc(r.title)}: ${esc(r.grade)}${r.mins ? `, ${r.mins} min` : ''}</div>`).join('')}` + eventsHTML();
@@ -966,12 +993,13 @@ function nomEnd() {
   const left = G.duty.shiftEnd(), pc = paceFor(G.pace?.id), ph = G.phases.status();   // shift end: unfinished mission tasks count against the score (js/duty.js)
   const tasksLine = G.duty.tasks.length ? ` Mission tasks: ${G.duty.tasks.length - left.length} of ${G.duty.tasks.length} done${left.length ? `, ${left.length} left unfinished` : ''}.` : '';
   const rec = G.recorded ? { rank: G.lastRank } : (G.recorded = true, recordRun({ cause: `Watch ended, ship ${ph.phase === 'nominal' ? 'in good order' : ph.phase}`, won: true }));
-  G.hud2.showEnd(summaryHTML('Watch ended', `${pc.label} — ${pc.minutes} minutes on ${G.ship.name}. The ship is ${ph.phase === 'nominal' ? 'in good order' : ph.phase}.${tasksLine}${G.repair ? ` The crew patched ${G.repair.stats.done} fault${G.repair.stats.done === 1 ? '' : 's'}.` : ''}`), [{ label: 'New watch', run: () => newRun() }, { label: 'Back to the menu', run: () => toMenu() }]);
+  const vy = voyageEnd(ph);
+  G.hud2.showEnd(summaryHTML('Watch ended', `${pc.label} — ${pc.minutes} minutes on ${G.ship.name}. The ship is ${ph.phase === 'nominal' ? 'in good order' : ph.phase}.${tasksLine}${G.repair ? ` The crew patched ${G.repair.stats.done} fault${G.repair.stats.done === 1 ? '' : 's'}.` : ''}`) + vy.html, [{ label: G.voyage ? 'Next watch' : 'New watch', run: () => newRun() }, ...(G.voyage ? [{ label: 'Start a new voyage', run: () => H2menu() }] : []), { label: 'Back to the menu', run: () => toMenu() }]);
   { const card = G.hud2.endEl?.querySelector('.card'); if (card) { const el = document.createElement('div'); card.insertBefore(el, card.querySelector('.acts')); renderBoard(el, SAVE, G.mode, rec.rank); } }
 }
 function toMenu() { if (G.phase === 'nomdead' && G.duty && !G.recorded) { G.recorded = true; recordRun({ cause: G.lastCause || 'Died on watch' }); } G.hud2?.hideEnd(); G.hud2?.destroy(); G.hud2 = null; G.phase = 'title'; titleBoard(); showScreen('title'); }
 function switchPlayer(p) {
-  const at = G.sim.where(p), old = G.player; old.isPlayer = false; p.isPlayer = true; G.player = p; G.sim.setPlayer(p); G.comms?.sim.setPlayer(p);
+  const at = G.sim.where(p), old = G.player; if (G.voyage && old.status === 'dead') { G.voyage.died(old, G.lastCause, p); saveShip(); } old.isPlayer = false; p.isPlayer = true; G.player = p; G.sim.setPlayer(p); G.comms?.sim.setPlayer(p);
   const nd = new Duty({ player: p, roster: G.roster, clock: G.comms.clock, sim: G.sim, duties: DUTIES, shipState: G.shipState, say: G.duty.say, seed: G.runSeed, mission: G.mission, pace: G.pace }).inherit(G.duty); if (G.repair) { G.repair.duty = nd; G.repair.player = p; }
   G.duty = nd; G.phases.duty = nd; G.hud2.attach(nd); G.hp = G.maxHp; G.stamina = 100; G.hud2.hideEnd(); hideScreens(); fade(0);
   loadDeck(Math.min(G.ship.decks, Math.max(1, at?.deckNo ?? 1))); deckPrograms(); G.phase = 'play'; requestLock(); G.say(`You are now ${p.full || p.short}, ${p.title}.`, 'good');
@@ -1061,21 +1089,25 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
   if (!NOM()) metaGrant();
   G.shipOrder = shuffle(SHIPS.map((_, i) => i));
   G.ship = NOM() && G.forceShip == null ? SAINT_JOHN : SHIPS[G.forceShip ?? G.shipOrder[0]];   // Systems Nominal boards USF Saint John (js/ships.js); G.forceShip (tests, tools) still picks a province ship
-  G.roster = makeComplement(G.ship, G.runSeed); for (const p of G.roster.people) p.uniform = G.roster.uniformOf(p); G.portraits?.clear();   // portraits are cached by person id: a new crew needs new faces
+  G.voyage = NOM() && (G.testMode ? G.voyageTest : G.forceSeed == null) ? (G.voyage || loadVoyage()) : null; const VS = G.voyage?.seed ?? G.runSeed;   // a voyage keeps its crew and deck plan (seed VS); missions, events and the rest still vary by G.runSeed
+  G.roster = makeComplement(G.ship, VS); for (const p of G.roster.people) p.uniform = G.roster.uniformOf(p); G.portraits?.clear();   // portraits are cached by person id: a new crew needs new faces
   if (earlyCompile) queuePortraitPrograms();   // boarding: the faces' programs link on the GPU while the rest of newRun runs (see queuePortraitPrograms)
   { G.roleChoice = G.roleChoice || readRole(location.search, localStorage); const want = resolveRole(G.roleChoice, G.runSeed), inRoster = G.roster.people.some(p => p.billet === want && p.billet !== 'player');   // role choice (js/role.js): preferred billet, falls back to a random one when this hull has none
-    G.player = NOM() ? pickBillet(G.roster, G.runSeed, inRoster ? want : null) : (G.roster.byBillet.comp?.[0] || G.roster.people[G.roster.people.length - 1]);
+    const was = G.voyage?.player ? G.roster.people[G.voyage.player.id] : null;   // on a voyage you stay the same person, watch after watch
+    G.player = NOM() ? (was && was.billet === G.voyage.player.billet && was.billet !== 'player' ? was : pickBillet(G.roster, G.runSeed, inRoster ? want : null)) : (G.roster.byBillet.comp?.[0] || G.roster.people[G.roster.people.length - 1]);
+    if (G.voyage) { G.voyage.begin(G.player); G.voyage.dress(G.player); }
     if (NOM()) { G.player.isPlayer = true; G.mission = readMission(location.search) ?? pickMission(G.runSeed); G.role = { choice: G.roleChoice, billet: G.player.billet, mission: G.mission, miss: G.roleChoice !== 'random' && !inRoster }; } }   // Systems Nominal: you are dealt (or pick) a billet; the old mode keeps a stable crew member whose voice speaks for you
   G.liftRnd = mulberry32((G.runSeed ^ 0x11f7a3) >>> 0);
   G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; if (NOM()) for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = NOM() ? new ShipCore({ shipState: G.shipState, mission: G.mission }) : null; if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
   G.director = NOM() ? null : new Director();   // no pacing pressure in Systems Nominal
-  G.comms?.destroy(); G.comms = NOM() ? createShipComms({ roster: G.roster, shipState: G.shipState, seed: G.runSeed, mission: G.mission, player: G.player, sound: { alertTone: (p) => { caption('alarm klaxon'); if (G.fx?.alert !== false) sound.alertTone(p); } }, G, onLighting: (on) => { if (world && (!on || G.fx?.alert !== false)) world.setAlert(on); }, urlAlert: new URLSearchParams(location.search).get('alert') }) : null;   // bridge comms + alerts: Systems Nominal only
+  G.comms?.destroy(); G.comms = NOM() ? createShipComms({ roster: G.roster, shipState: G.shipState, seed: VS, mission: G.mission, player: G.player, sound: { alertTone: (p) => { caption('alarm klaxon'); if (G.fx?.alert !== false) sound.alertTone(p); } }, G, onLighting: (on) => { if (world && (!on || G.fx?.alert !== false)) world.setAlert(on); }, urlAlert: new URLSearchParams(location.search).get('alert') }) : null;   // bridge comms + alerts: Systems Nominal only
+  if (G.voyage && G.comms) G.comms.clock.start = { alpha: 0, beta: 8, gamma: 16 }[G.comms.clock.watchOf(G.player)] + 0.5;   // a voyage: you stand your own watch each ship day
   document.body.classList.toggle('nominal', NOM()); P.torch = !NOM(); torch.visible = P.torch; if (beamCone) beamCone.visible = P.torch && CFG.quality === 'high';
-  if (NOM()) { const decks = genShip(G.ship, G.runSeed); G.plan = shipPlan(G.ship, G.runSeed, decks); G.shipDecks = decks.map((data, i) => ({ idx: i, data, used0: new Set(data.used), st: { sites: new Set(), explored: null } })); }
+  if (NOM()) { const decks = genShip(G.ship, VS); G.plan = shipPlan(G.ship, VS, decks); G.shipDecks = decks.map((data, i) => ({ idx: i, data, used0: new Set(data.used), st: { sites: new Set(), explored: null } })); }
   else { G.plan = null; G.shipDecks = null; }
   G.sim = NOM() ? new CrewSim({ roster: G.roster, clock: G.comms.clock, plan: G.plan, data: commsData(), seed: G.runSeed, decks: G.ship.decks, lifts: G.shipDecks?.map(x => x.data.exit) }) : null; if (G.sim) { G.sim.setPlayer(G.player); G.sim.holdBody = simHold; G.sim.on('depart', simDepart); }
-  G.social = G.sim ? generateSocial(G.roster, { seed: G.runSeed, plan: G.plan, data: commsData(), clock: G.comms.clock, ship: G.ship }) : null; if (G.social) G.sim.setSocial(G.social);   // js/social.js: groups, friendships, rivalries (before setupDuty: seeds trust)
-  setupDuty();
+  G.social = G.sim ? generateSocial(G.roster, { seed: VS, plan: G.plan, data: commsData(), clock: G.comms.clock, ship: G.ship }) : null; if (G.social) G.sim.setSocial(G.social);   // js/social.js: groups, friendships, rivalries (before setupDuty: seeds trust)
+  setupDuty(); voyageStart();
   hideScreens(); fade(0);
   loadDeck(1);
   const enter = () => {
@@ -2305,7 +2337,7 @@ function panelChanged(pid, id, r) {   // engineering settings are kept between s
   if (!r?.ok || !G.shipCore) return; G.fx = shipFx();
   if (G.testMode) return; clearTimeout(shipSaveT); shipSaveT = setTimeout(saveShip, 400);
 }
-function saveShip() { if (!G.shipCore || G.testMode) return; SAVE.setShip({ core: G.shipCore.persist(), space: G.shipCore.space?.toJSON(), research: G.shipCore.research?.toJSON(), events: G.shipCore.events?.toJSON(), away: G.shipCore.away?.toJSON() }); }   // the sector, the scans and the pad's finds are kept between shifts too
+function saveShip() { if (!G.shipCore || G.testMode) return; SAVE.setShip({ core: G.shipCore.persist(), space: G.shipCore.space?.toJSON(), research: G.shipCore.research?.toJSON(), events: G.shipCore.events?.toJSON(), away: G.shipCore.away?.toJSON(), voyage: voyageJSON() }); }   // the sector, the scans and the pad's finds are kept between shifts too
 function shipCarryOver() {   // a new shift: the reactor, coolant valve and breakers are as the last watch left them
   const C = G.shipCore; if (!C || G.testMode) return; const sv = SAVE.ship(); if (!sv?.core) return; C.loadPersist(sv.core); if (sv.space) C.space?.load(sv.space); if (sv.research) C.research?.load(sv.research, C.space); if (sv.events) C.events?.load(sv.events); if (sv.away) C.away?.load(sv.away);
   const open = Object.entries(C.breakers).filter(([, v]) => !v).length, r = C.reactor;
@@ -2703,7 +2735,7 @@ Object.defineProperty(window.__game, 'menus', { get: () => G.menus }); Object.de
 Object.defineProperty(window.__game, 'haul', { get: () => G.haul }); Object.defineProperty(window.__game, 'kit', { get: () => G.kit }); window.__game.repairTime = (r) => repairTime(r); Object.assign(window.__game, { opStart, opEnd });   // equipment / carts (js/haul.js)
 Object.defineProperty(window.__game, 'repair', { get: () => G.repair }); Object.defineProperty(window.__game, 'role', { get: () => G.role });   // { choice, billet, mission, miss } (js/role.js)
 Object.defineProperty(window.__game, 'pace', { get: () => G.pace, set: (p) => { G.pace = paceFor(p?.id ?? p); } }); Object.assign(window.__game, { repairStand, repairBodies, ambientBarks });   // crew repair / pace (js/repair.js, js/pace.js)
-Object.defineProperty(window.__game, 'away', { get: () => G.away }); Object.assign(window.__game, { startAway, endAway, awayTick });   // away teams (js/away.js)
+Object.defineProperty(window.__game, 'away', { get: () => G.away }); Object.defineProperty(window.__game, 'voyage', { get: () => G.voyage }); Object.assign(window.__game, { voyageEnd, newVoyage }); Object.assign(window.__game, { startAway, endAway, awayTick });   // away teams (js/away.js)
 Object.defineProperty(window.__game, 'talk', { get: () => G.talk }); window.__game.interact = interact; window.__game.deckPrograms = deckPrograms; window.__game.warmDraws = warmDraws;   // conversation close-up (js/talk.js)
 window.__game.preDeckInfo = () => preDeck && { to: G.shipDecks?.findIndex(s => s.data === preDeck.data), built: preDeck.world.built, gi: !!preDeck.world.gi, warmed: preDeck.warmed, extras: preDeck.extras && { left: preDeck.extras.todo.length, built: preDeck.extras.group.children.length } };   // tools/decktime.mjs: how far the next deck got during the ride   // conversation close-up (js/talk.js)
 titleBoard();
