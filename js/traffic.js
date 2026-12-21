@@ -44,8 +44,8 @@ const norm = (v) => { const L = len(v) || 1; return [v[0] / L, v[1] / L, v[2] / 
 const pct = (x) => `${Math.round(x * 100)} %`;
 
 export class Traffic {
-  constructor({ seed = 1, raids = true } = {}) {
-    this.seed = seed >>> 0; this.raids = raids; this.sectorRef = null; this.charge = 1; this.evade = 0; this.evadeCd = 0; this.shot = null;
+  constructor({ seed = 1, raids = true, shipName = 'Saint John' } = {}) {   // shipName: what other ships call you (the ship you boarded, without USF)
+    this.seed = seed >>> 0; this.raids = raids; this.shipName = shipName; this.sectorRef = null; this.charge = 1; this.evade = 0; this.evadeCd = 0; this.shot = null;
     this.dock = null; this.talk = null; this.incoming = null; this.raidT = 0; this.n = 0; this.reply = null;
     this.helped = []; this.log = []; this.stats = { traded: 0, helped: 0, beaten: 0, escaped: 0, robbed: 0, hits: 0 };
   }
@@ -105,7 +105,7 @@ export class Traffic {
     const s = p.ship;
     if (s.state === 'stranded' && !s.called && S.dist(p) < COMM_KM) { s.called = true; this.incoming = p.id; this.say(core, 'distress', `Comms: distress call from the ${p.name}. Engines dead, life support failing, ${s.souls} aboard.`, 'warn', { id: p.id }); }
     if (s.state === 'helping') { if (S.dist(p) > BEAM_KM * 3) { s.state = 'stranded'; s.help = 0; this.say(core, 'help_lost', `Transporter: lost the lock on our engineers aboard the ${p.name}. Come back in range.`, 'warn'); }
-      else if ((s.help += dt) >= HELP_SECS) { s.state = 'saved'; s.t = 0; this.stats.helped++; this.helped.push(`${S.sector.seed}|${s.short}`); if (this.helped.length > 60) this.helped.shift(); this.say(core, 'saved', `Comms: the ${p.name} has engines again. Our engineers are back aboard. Her captain sends thanks to the Saint John.`, 'good'); } }
+      else if ((s.help += dt) >= HELP_SECS) { s.state = 'saved'; s.t = 0; this.stats.helped++; this.helped.push(`${S.sector.seed}|${s.short}`); if (this.helped.length > 60) this.helped.shift(); this.say(core, 'saved', `Comms: the ${p.name} has engines again. Our engineers are back aboard. Her captain sends thanks to the ${this.shipName}.`, 'good'); } }
     if (s.state === 'saved' && s.t > 25) { s.state = 'leaving'; s.t = 0; }
     if (s.state === 'leaving' && s.t > 5) { this.say(core, 'gone', `Science: the ${p.name} has gone to warp.`); this.remove(S, p.id); }
   }
@@ -225,9 +225,9 @@ export class Traffic {
     const s = p.ship, n = p.name, B = ['bye', 'Close channel'];
     if (s.state === 'leaving' || s.state === 'fleeing') return null;
     if (s.type === 'trader') return { text: `${n}: "Free trader ${s.short} here. Parts, goods, gossip. Dock with us and we'll trade, a find from your pad for anything we have."`, opts: [['news', 'Ask for news'], ['trade', this.docked(core.space)?.id === p.id ? 'Trade a find' : 'Ask to trade'], B] };
-    if (s.type === 'science') return { text: `${n}: "Greetings, Saint John. We have been mapping this system. Happy to swap sensor logs."`, opts: [['share', 'Swap sensor logs'], ['news', 'Ask for news'], B] };
+    if (s.type === 'science') return { text: `${n}: "Greetings, ${this.shipName}. We have been mapping this system. Happy to swap sensor logs."`, opts: [['share', 'Swap sensor logs'], ['news', 'Ask for news'], B] };
     if (s.type === 'distress') return s.state === 'stranded' ? { text: `${n}: "Our engines are dead and life support is failing. ${s.souls} of us aboard. Please help."`, opts: [['help', 'We are on our way'], B] }
-      : { text: `${n}: "${s.state === 'helping' ? 'Your engineers are working. Thank you.' : 'We owe you our lives, Saint John.'}"`, opts: [B] };
+      : { text: `${n}: "${s.state === 'helping' ? 'Your engineers are working. Thank you.' : `We owe you our lives, ${this.shipName}.`}"`, opts: [B] };
     if (s.state === 'closing') return null;
     if (s.state === 'demand') return { text: `${n}: "Lower your shields and hand over your cargo. Last warning."`, opts: [['comply', 'Hand over the cargo'], ['refuse', 'Refuse'], ['bluff', 'Warn them off'], B] };
     if (s.state === 'attack') return { text: `${n}: "Surrender your ship!"`, opts: [['yield', 'Demand they stand down'], B] };

@@ -73,7 +73,7 @@ export const BILLETS = [
   B('services', 'cargo', 'Cargo Handler', 0, 3, 'qm', true),
   B('services', 'holo', 'Holo-Recreation Technician', 0, 1, 'qm'),
 ];
-const CREW_SCALE = { cairn: 1.4, longhouse: 1.0, tandem: 1.3, cruller: 0.8, plough: 1.1, saintjohn: 0.4 };
+const CREW_SCALE = { cairn: 1.4, longhouse: 1.0, tandem: 1.3, cruller: 0.8, plough: 1.1, saintjohn: 0.4, fredericton: 0.25 };
 
 // systems: what each department runs. host = where its main hardware is on a deck:
 //   a prop kind ('warpcore', 'biobed', …, 'console@bridge' = a console in a bridge), 'lift' (the tubelift), or 'junction'

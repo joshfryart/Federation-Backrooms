@@ -15,7 +15,8 @@ import { makeSurvivor, makeCorpse, makeMedHolo, liveFace, markImpostor, makeHuma
 import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
 import { Post, Particles, Decals, Dust, LowInk } from './fx.js';
 import { GI, installGI, bindScene as giBindScene, giUse, giStep, giFrame, giDispose } from './gi.js';   // per-deck baked bounce light + contact occlusion, one shared shader hook (js/gi.js)
-import { shipDeckFor, deckOptions, drawSchematic, deckZone as zoneOfDeck, deckName, SAINT_JOHN } from './ships.js';
+import { shipDeckFor, deckOptions, drawSchematic, deckZone as zoneOfDeck, deckName } from './ships.js';
+import { readShipChoice, saveShipChoice, nominalShip, mountShipControl } from './shippick.js';   // which ship Systems Nominal boards: ?ship= / title-screen buttons
 import { ShipCore } from './shipcore.js';
 import { setInkHeight } from './ink.js';   // cel look ink outlines: line width in px follows the canvas height
 import { CEL_WASH } from './gi.js';   // the TV set wash in the materials when the post chain is off (Low)
@@ -960,7 +961,7 @@ function musicMood() {   // crisis: red alert or a ship emergency; explore / dre
   return null;
 }
 const DUTY_ROOMS = new Set(['lounge', 'mess', 'arboretum', 'quarters', 'readyroom']);   // quiet music where crew unwind, when the ship is at rest
-function loadVoyage() { if (G.testMode) return new Voyage({ seed: G.runSeed + 1 }); const sv = SAVE.ship(); return sv?.voyage ? new Voyage().load(sv.voyage) : new Voyage({ seed: 1 + Math.floor(Math.random() * 1e6) }); }
+function loadVoyage() { if (G.testMode) return new Voyage({ seed: G.runSeed + 1 }); const sv = SAVE.ship(G.ship?.hull); return sv?.voyage ? new Voyage().load(sv.voyage) : new Voyage({ seed: 1 + Math.floor(Math.random() * 1e6) }); }
 function voyageJSON() { const V = G.voyage; if (!V) return undefined; if (G.duty?.trustMap && G.player?.id === V.player?.id) V.keepTrust(G.duty.trustMap); return V.toJSON(); }
 function voyageStart() {   // carry your crew's trust over; one line from the captain's log
   const V = G.voyage; if (!V || !G.duty) return;
@@ -983,7 +984,7 @@ function voyageRows() {
 function H2menu() {   // end card: start over with a new crew, sector and record (asks once)
   G.hud2.showEnd('<h2>Start a new voyage?</h2><div>A new crew, a new sector and a clean service record. This voyage and its captain\'s log are gone.</div>', [{ label: 'Yes, new voyage', run: () => newVoyage() }, { label: 'No, next watch', run: () => newRun() }]);
 }
-function newVoyage() { G.voyage = new Voyage({ seed: 1 + Math.floor(Math.random() * 1e6) }); if (!G.testMode) SAVE.setShip(null); newRun(); }
+function newVoyage() { G.voyage = new Voyage({ seed: 1 + Math.floor(Math.random() * 1e6) }); if (!G.testMode) SAVE.setShip(null, G.ship?.hull); newRun(); }
 function researchHTML() {   // the service record (js/research.js) on the end-of-watch card
   const R = G.shipCore?.research; if (!R) return ''; const st = R.stats(), last = R.record.slice(-5).reverse(), a = R.current(), esc = (x) => String(x).replace(/[&<>]/g, '');
   return `<h4>Service record</h4><div>${st.done} research mission${st.done === 1 ? '' : 's'} completed, ${st.commended} commended${a ? ` · under way: ${esc(a.title)}, step ${a.n} of ${a.of}` : ''}</div>${last.map(r => `<div class="c">${esc(r.title)}: ${esc(r.grade)}${r.mins ? `, ${r.mins} min` : ''}</div>`).join('')}` + eventsHTML();
@@ -1108,7 +1109,8 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
   Object.assign(G, { hp: 100, maxHp: 100, stamina: 100, phaser: 3, maxPhaser: 3, perks: {}, tribbles: 0, kills: 0, stuns: 0, time: 0, endless: false, runSeed: G.forceSeed ?? Math.floor(Math.random() * 1e6) });   // G.forceSeed: tools/test.mjs seed-set smoke runs
   if (!NOM()) metaGrant();
   G.shipOrder = shuffle(SHIPS.map((_, i) => i));
-  G.ship = NOM() && G.forceShip == null ? SAINT_JOHN : SHIPS[G.forceShip ?? G.shipOrder[0]];   // Systems Nominal boards USF Saint John (js/ships.js); G.forceShip (tests, tools) still picks a province ship
+  G.ship = NOM() && G.forceShip == null ? nominalShip(G.shipChoice) : SHIPS[G.forceShip ?? G.shipOrder[0]];   // Systems Nominal boards the ship picked on the title screen (USF Saint John or USF Fredericton, js/shippick.js); G.forceShip (tests, tools) still picks a province ship
+  if (G.voyage && G.voyageHull !== G.ship.hull) G.voyage = null; G.voyageHull = G.ship.hull;   // each ship keeps its own voyage
   G.voyage = NOM() && (G.testMode ? G.voyageTest : G.forceSeed == null) ? (G.voyage || loadVoyage()) : null; const VS = G.voyage?.seed ?? G.runSeed;   // a voyage keeps its crew and deck plan (seed VS); missions, events and the rest still vary by G.runSeed
   G.roster = makeComplement(G.ship, VS); for (const p of G.roster.people) p.uniform = G.roster.uniformOf(p); G.portraits?.clear();   // portraits are cached by person id: a new crew needs new faces
   if (earlyCompile) queuePortraitPrograms();   // boarding: the faces' programs link on the GPU while the rest of newRun runs (see queuePortraitPrograms)
@@ -1118,7 +1120,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
     if (G.voyage) { G.voyage.begin(G.player); G.voyage.dress(G.player); }
     if (NOM()) { G.player.isPlayer = true; G.mission = readMission(location.search) ?? pickMission(G.runSeed); G.role = { choice: G.roleChoice, billet: G.player.billet, mission: G.mission, miss: G.roleChoice !== 'random' && !inRoster }; } }   // Systems Nominal: you are dealt (or pick) a billet; the old mode keeps a stable crew member whose voice speaks for you
   G.liftRnd = mulberry32((G.runSeed ^ 0x11f7a3) >>> 0);
-  G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; if (NOM()) for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = NOM() ? new ShipCore({ shipState: G.shipState, mission: G.mission }) : null; if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.traffic = new Traffic({ seed: G.runSeed, raids: !navigator.webdriver || new URLSearchParams(location.search).get('raids') === '1' }); G.shipCore.traffic.sync(G.shipCore.space); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
+  G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; if (NOM()) for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = NOM() ? new ShipCore({ shipState: G.shipState, mission: G.mission }) : null; if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.traffic = new Traffic({ seed: G.runSeed, raids: !navigator.webdriver || new URLSearchParams(location.search).get('raids') === '1', shipName: G.ship.name.replace(/^USF /, '') }); G.shipCore.traffic.sync(G.shipCore.space); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
   G.director = NOM() ? null : new Director();   // no pacing pressure in Systems Nominal
   G.comms?.destroy(); G.comms = NOM() ? createShipComms({ roster: G.roster, shipState: G.shipState, seed: VS, mission: G.mission, player: G.player, sound: { alertTone: (p) => { caption('alarm klaxon'); if (G.fx?.alert !== false) sound.alertTone(p); } }, G, onLighting: (on) => { if (world && (!on || G.fx?.alert !== false)) world.setAlert(on); }, urlAlert: new URLSearchParams(location.search).get('alert') }) : null;   // bridge comms + alerts: Systems Nominal only
   if (G.voyage && G.comms) G.comms.clock.start = { alpha: 0, beta: 8, gamma: 16 }[G.comms.clock.watchOf(G.player)] + 0.5;   // a voyage: you stand your own watch each ship day
@@ -1469,6 +1471,7 @@ $('resume').onmousedown = (e) => e.stopPropagation();
 $('credbtn').onclick = () => showScreen('credits'); $('companybtn').onclick = (e) => { e.stopPropagation(); showCompany(); }; $('companyback').onclick = (e) => { e.stopPropagation(); showScreen('pause'); }; $('credback').onclick = () => showScreen('title');
 $('begin').onclick = startRun; $('again').onclick = startRun; $('again2').onclick = startRun; $('resume').onclick = resumeGame;
 G.pace = readPace(location.search, localStorage, navigator.webdriver); mountPaceControl(document, G.pace, (p) => { G.pace = p; savePace(p.id, localStorage); });
+G.shipChoice = readShipChoice(location.search, localStorage); mountShipControl(document, G.shipChoice, (c) => { G.shipChoice = c; saveShipChoice(c, localStorage); }, { show: NOM() });
 G.roleChoice = readRole(location.search, localStorage); G.roleCtl = mountRoleControl(document, G.roleChoice, (c) => { G.roleChoice = c; saveRole(c, localStorage); }, DUTIES); loadDuties().then(d => G.roleCtl?.setDuties(d));   // title screen: shift length (js/pace.js)
 $('cont').onclick = () => { G.endless = true; hideScreens(); fade(0, 600); offerPerks(); };
 
@@ -2173,7 +2176,7 @@ const panelCtx = {
   },
   survivors(n) { const pick = missionCrew('medical', 'sickbay', 400, 'mission'); later(() => G.say(`${pick[0]?.short || 'Medical'}: ${n} survivors aboard. Taking them to sickbay.`, 'npc'), 1200); },
   goAway(by) { return startAway(by); },   // js/panels.js away team buttons (transporter room, shuttle bay)
-  pilotView() { if (G.seat?.pid !== 'helm') return G.say('The outside view is at the helm.', 'warn'); if (!G.pilot) G.pilot = new PilotView({ renderer, getCore: () => G.shipCore, say: (m, c) => G.say(m, c), onExit: () => G.say('Back at the helm console.', 'comp') }); if (G.pilot.open()) G.say('Outside view. W/S impulse, A/D turn, R/F pitch, V to come back.', 'comp'); },
+  pilotView() { if (G.seat?.pid !== 'helm') return G.say('The outside view is at the helm.', 'warn'); if (!G.pilot) G.pilot = new PilotView({ renderer, getCore: () => G.shipCore, getHull: () => G.ship?.hull, say: (m, c) => G.say(m, c), onExit: () => G.say('Back at the helm console.', 'comp') }); if (G.pilot.open()) G.say('Outside view. W/S impulse, A/D turn, R/F pitch, V to come back.', 'comp'); },
   takeFind(it) {   // the transporter pad: a find beamed aboard goes into your hands (G put it down, like anything you carry)
     if (G.carry) { G.say(`Your hands are full (${G.carry.name}). [G] to put it down first.`, 'warn'); return false; }
     G.carry = { name: it.name, real: it.name, item: classifyItem(it.name, it.name), from: `transporter pad, from ${it.from}` }; sound.pickup?.(); G.say(`You take: ${it.name}. [G] put it down`, 'good'); return true;
@@ -2369,9 +2372,9 @@ function panelChanged(pid, id, r) {   // engineering settings are kept between s
   if (!r?.ok || !G.shipCore) return; G.fx = shipFx();
   if (G.testMode) return; clearTimeout(shipSaveT); shipSaveT = setTimeout(saveShip, 400);
 }
-function saveShip() { if (!G.shipCore || G.testMode) return; SAVE.setShip({ core: G.shipCore.persist(), space: G.shipCore.space?.toJSON(), research: G.shipCore.research?.toJSON(), events: G.shipCore.events?.toJSON(), away: G.shipCore.away?.toJSON(), traffic: G.shipCore.traffic?.toJSON(), voyage: voyageJSON() }); }   // the sector, the scans and the pad's finds are kept between shifts too
+function saveShip() { if (!G.shipCore || G.testMode) return; SAVE.setShip({ core: G.shipCore.persist(), space: G.shipCore.space?.toJSON(), research: G.shipCore.research?.toJSON(), events: G.shipCore.events?.toJSON(), away: G.shipCore.away?.toJSON(), traffic: G.shipCore.traffic?.toJSON(), voyage: voyageJSON() }, G.ship?.hull); }   // the sector, the scans and the pad's finds are kept between shifts too
 function shipCarryOver() {   // a new shift: the reactor, coolant valve and breakers are as the last watch left them
-  const C = G.shipCore; if (!C || G.testMode) return; const sv = SAVE.ship(); if (!sv?.core) return; C.loadPersist(sv.core); if (sv.space) C.space?.load(sv.space); if (sv.research) C.research?.load(sv.research, C.space); if (sv.events) C.events?.load(sv.events); if (sv.away) C.away?.load(sv.away); if (sv.traffic) C.traffic?.load(sv.traffic); C.traffic?.sync(C.space);
+  const C = G.shipCore; if (!C || G.testMode) return; const sv = SAVE.ship(G.ship?.hull); if (!sv?.core) return; C.loadPersist(sv.core); if (sv.space) C.space?.load(sv.space); if (sv.research) C.research?.load(sv.research, C.space); if (sv.events) C.events?.load(sv.events); if (sv.away) C.away?.load(sv.away); if (sv.traffic) C.traffic?.load(sv.traffic); C.traffic?.sync(C.space);
   const open = Object.entries(C.breakers).filter(([, v]) => !v).length, r = C.reactor;
   if (open || r.setting < 1 || Math.abs(r.coolant - 0.7) > 0.01) later(() => G.say(`Engineering log: reactor ${Math.round(r.setting * 100)} %, coolant valve ${Math.round(r.coolant * 100)} %${open ? `, ${open} breaker${open > 1 ? 's' : ''} open` : ''}.`, 'comp'), 4000);
 }

@@ -162,7 +162,7 @@ const shipTest = (() => {
   const { SHIPS } = SHIPSM, { genShip, shipPlan } = GEN;
   const NEED = ['bridge', 'readyroom', 'engineering', 'sickbay', 'mess', 'lounge', 'gym', 'holodeck', 'lab', 'quarters', 'shuttlebay', 'cargo', 'transporter', 'armory', 'brig', 'datacore', 'arboretum', 'stores'];
   const bad = [], dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]]; let decks = 0;
-  for (const ship of [...SHIPS, SHIPSM.SAINT_JOHN]) for (const seed of [0, 1, 2, 3, 4, 5]) {
+  for (const ship of [...SHIPS, ...SHIPSM.NOMINAL_SHIPS]) for (const seed of [0, 1, 2, 3, 4, 5]) {
     const ds = genShip(ship, seed), plan = shipPlan(ship, seed, ds); decks += ds.length;
     if (ds.length !== ship.decks) bad.push(`${ship.name}: ${ds.length} decks`);
     for (const t of NEED) if (!plan[t]) bad.push(`${ship.name}/${seed}: no ${t}`); else for (const r of plan[t]) if (ds[r.deck].room[r.ty][r.tx] !== t) bad.push(`${ship.name}/${seed}: ${t} not at ${r.deck},${r.tx},${r.ty}`);
@@ -171,10 +171,10 @@ const shipTest = (() => {
     if (!ds.some(d => d.props.some(p => p.kind === 'warpcore'))) bad.push(`${ship.name}/${seed}: no warp core`);
     ds.forEach((d, i) => { if (!d.exitBlocks) bad.push(`${ship.name}/${seed}/${i}: lift is not a dead-end car`); });
   }
-  { // USF Saint John (Systems Nominal's ship): the same decks every run, exactly the rooms its plan lists, deck by deck
-    const SJ = SHIPSM.SAINT_JOHN, key = (ds) => JSON.stringify(ds.map(d => [d.rooms, d.exit])), a = genShip(SJ, 1), b = genShip(SJ, 4242);
-    if (key(a) !== key(b)) bad.push('Saint John: layout changes with the run seed');
-    a.forEach((d, i) => { const got = d.rooms.filter(r => r.type !== 'jefferies').map(r => r.type).sort().join(), want = SJ.plan[i].slice().sort().join(); if (got !== want) bad.push(`Saint John D${i + 1}: rooms ${got} != plan ${want}`); });
+  for (const SJ of SHIPSM.NOMINAL_SHIPS) { // Systems Nominal's ships (USF Saint John, USF Fredericton): the same decks every run, exactly the rooms its plan lists, deck by deck
+    const key = (ds) => JSON.stringify(ds.map(d => [d.rooms, d.exit])), a = genShip(SJ, 1), b = genShip(SJ, 4242);
+    if (key(a) !== key(b)) bad.push(`${SJ.name}: layout changes with the run seed`);
+    a.forEach((d, i) => { const got = d.rooms.filter(r => r.type !== 'jefferies').map(r => r.type).sort().join(), want = SJ.plan[i].slice().sort().join(); if (got !== want) bad.push(`${SJ.name} D${i + 1}: rooms ${got} != plan ${want}`); });
   }
   return { decks, bad };
 })();
@@ -281,7 +281,7 @@ S('fixtures', null, async () => {   // everyday fittings (js/fixtures.js): every
 S('saint-john-walk', null, async () => {   // step 8 walk check: every room on every Saint John deck can be walked to from the lift, and every fitting does something
   const PN = await imp('js/panels.js'), ST = await imp('js/stowage.js'), FX = await imp('js/fixtures.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
   const DECOR = new Set(['table', 'ship_ladder', 'console', 'cart', 'viewscreen']);   // a table holds clutter to take; ladders climb; a plain console is a terminal; carts are pushed (js/haul.js); the viewscreen is set from the bridge
-  for (const seed of [1, 7, 42]) { const decks = GEN.genShip(SHIPSM.SAINT_JOHN, seed); ck(decks.length === 5, `seed ${seed}: five decks`);
+  for (const SH of SHIPSM.NOMINAL_SHIPS) for (const seed of [1, 7, 42]) { const decks = GEN.genShip(SH, seed); ck(decks.length === SH.decks, `${SH.name} seed ${seed}: ${SH.decks} decks`);
     decks.forEach((d, i) => { const W = d.W, H = d.H, seen = new Set([d.start.join()]), q = [d.start];
       while (q.length) { const [x, y] = q.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen.has(k) || d.grid[ny][nx] !== 0) continue; seen.add(k); q.push([nx, ny]); } }
       for (const r of d.rooms) { let ok = false; for (let y = r.y; y < r.y + r.h && !ok; y++) for (let x = r.x; x < r.x + r.w; x++) if (seen.has(x + ',' + y)) { ok = true; break; } ck(ok, `seed ${seed} deck ${i + 1}: ${r.type} can be walked to`); }
@@ -499,9 +499,9 @@ S('panels', null, async () => {   // station panels (js/panels.js): every contro
   ck(PN.stationFor('pad', 'transporter') === 'transporter' && PN.stationFor('replicator', 'mess') === 'replicator' && PN.stationFor('biobed', 'sickbay') === 'sickbay' && PN.stationFor('holocube', 'holodeck') === 'holo' && PN.stationFor('servers', 'computer') === 'computer', 'deck 2 to 4 fittings open their panels');
   ck(PN.stationFor('helm', 'bridge') === 'helm' && PN.stationFor('console', 'bridge') === 'science' && PN.stationFor('chair', 'bridge') === 'command' && PN.stationFor('chair', 'mess') === null && PN.stationFor('navstation', 'bridge') === 'nav' && PN.stationFor('commsstation', 'bridge') === 'comms' && PN.stationFor('console', 'engineering') === 'damage' && PN.stationFor('scrubber', 'engineering') === 'life' && PN.stationFor('fieldgen', 'engineering') === 'fields' && PN.stationFor('heatexch', 'plant') === 'coolant' && PN.stationFor('console', 'mess') === null, 'stations map to panels');
   { const m = PN.panelModel(fresh(), 'ops'); ck(m.groups.flatMap(g => g.controls).filter(c => c.type === 'toggle').length === 7, 'ops shows seven breakers'); ck(m.groups[1].controls.some(c => c.note.includes('MW')), 'breakers show their draw'); }
-  // every station kind the Saint John's rooms put down opens a panel somewhere on the ship
-  { const decks = GEN.genShip(SHIPSM.SAINT_JOHN, 1), got = new Set(); for (const d of decks) for (const p of d.props) { const st = PN.stationFor(p.kind, d.room[p.ty]?.[p.tx]); if (st) got.add(st); }
-    for (const pid of Object.keys(PN.PANELS)) ck(got.has(pid), `the Saint John has a station for the ${pid} panel`); }
+  // every station kind the Saint John's (and the Fredericton's) rooms put down opens a panel somewhere on the ship
+  for (const SH of SHIPSM.NOMINAL_SHIPS) { const decks = GEN.genShip(SH, 1), got = new Set(); for (const d of decks) for (const p of d.props) { const st = PN.stationFor(p.kind, d.room[p.ty]?.[p.tx]); if (st) got.add(st); }
+    for (const pid of Object.keys(PN.PANELS)) ck(got.has(pid), `the ${SH.name} has a station for the ${pid} panel`); }
   { const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) }, S = createSave(st), core = fresh();
     core.setBreaker('hotel', false); core.setCoolant(0.35); ck(S.setShip({ core: core.persist() }), 'ship slot saves'); const S2 = createSave(st), back = S2.ship();
     ck(back.core.breakers.hotel === false && back.core.reactor.coolant === 0.35, 'ship slot reloads ' + JSON.stringify(back)); ck(cleanShip({ core: { reactor: { setting: 'x<script>' }, breakers: { 'bad key!': 1 } } }).core.reactor.setting === undefined, 'junk is dropped');
@@ -549,6 +549,22 @@ const vox = await (async () => {
 })();
 console.log('voices:', JSON.stringify({ ...vox, bad: vox.bad.slice(0, 4) }));
 { const o = vox; if (!(o.bad.length === 0 && o.noFx.length === 0 && o.extra.length === 0 && o.asym === 0 && o.personas === o.people && o.lbad.length === 0 && o.exOk && o.pitch.crew_heavy < o.pitch.crew_m && o.pitch.crew_m < o.pitch.crew_f2)) fail('crew voices: ' + JSON.stringify({ bad: o.bad.slice(0, 3), noFx: o.noFx.slice(0, 3), extra: o.extra, asym: o.asym, lbad: o.lbad.slice(0, 3), exOk: o.exOk, ex: o.ex })); }
+});
+S('second-ship', null, async () => {   // step 9: USF Fredericton (a 3-deck scout) next to the Saint John, the title-screen pick, a save slot per ship, and other ships hail you by name
+  const SP = await imp('js/shippick.js'), { createSave } = await imp('js/save.js'), { Traffic } = await imp('js/traffic.js'), C = await imp('js/crew.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
+  const { SAINT_JOHN, FREDERICTON, NOMINAL_SHIPS, CLASSES } = SHIPSM, mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
+  ck(NOMINAL_SHIPS[0] === SAINT_JOHN && NOMINAL_SHIPS.includes(FREDERICTON), 'Saint John first, Fredericton on the list');
+  ck(FREDERICTON.decks === 3 && CLASSES.fredericton.length < CLASSES.saintjohn.length, 'the Fredericton is the smaller ship');
+  { const a = GEN.genShip(SAINT_JOHN, 1), b = GEN.genShip(FREDERICTON, 1), open = (ds) => ds.reduce((n, d) => n + d.openTiles.length, 0); ck(open(b) < open(a) * 0.8, `less deck to walk (${open(b)} vs ${open(a)} tiles)`); }
+  ck(SP.readShipChoice('', null) === 'saintjohn', 'default ship: Saint John'); ck(SP.readShipChoice('?ship=fredericton', null) === 'fredericton', '?ship= picks the ship');
+  ck(SP.readShipChoice('?ship=nope', null) === 'saintjohn', 'a bad ?ship= falls back'); SP.saveShipChoice('fredericton', st); ck(SP.readShipChoice('', st) === 'fredericton', 'the pick is remembered');
+  ck(SP.nominalShip('fredericton') === FREDERICTON && SP.nominalShip('x') === SAINT_JOHN, 'nominalShip maps ids'); ck(/Fredericton Class scout · 92 m · 3 decks/.test(SP.shipSummary('fredericton')), 'summary line: ' + SP.shipSummary('fredericton'));
+  { const S = createSave(st); S.setShip({ core: { reactor: { setting: 0.5 } } }); S.setShip({ core: { reactor: { setting: 0.8 } } }, 'fredericton');
+    const S2 = createSave(st); ck(S2.ship()?.core.reactor.setting === 0.5 && S2.ship('saintjohn')?.core.reactor.setting === 0.5, 'Saint John keeps the plain slot');
+    ck(S2.ship('fredericton')?.core.reactor.setting === 0.8, 'Fredericton has its own slot'); S2.setShip(null, 'fredericton'); ck(S2.ship('fredericton') === null && S2.ship()?.core.reactor.setting === 0.5, 'a new voyage on one ship leaves the other'); }
+  { const T = new Traffic({ seed: 3, shipName: 'Fredericton' }); ck(T.shipName === 'Fredericton' && new Traffic().shipName === 'Saint John', 'other ships know which ship you are'); }
+  { const r = C.makeComplement(FREDERICTON, 5); ck(r.people.length >= 30 && r.people.length <= C.makeComplement(SAINT_JOHN, 5).people.length, `crew of ${r.people.length}`); }
+  console.log(`second ship: ${bad.length} problems`); if (bad.length) fail('second ship: ' + bad.slice(0, 6).join('; '));
 });
 S('pace-presets', null, async () => {   // First watch / Crunch / Standard scale the clock, duty, tasks and phases (js/pace.js through the modules newRun wires them into)
   const PC = await imp('js/pace.js'), K = await imp('js/clock.js'), C = await imp('js/crew.js'), D = await imp('js/duty.js'), PH = await imp('js/phases.js'), { SHIPS } = SHIPSM;
@@ -955,6 +971,21 @@ for (const o of aw) {
   const bad = o.err || o.why || (!o.away ? 'did not go' : !o.exit ? 'no landing marker' : o.mates !== o.team ? 'team not all down' : o.onSolid ? 'landed in a wall' : !o.followed ? 'team did not follow' : o.got !== o.finds ? `picked up ${o.got}/${o.finds}` : o.picked !== o.finds ? 'pickup lines' : !o.home ? 'not home' : o.hold !== o.finds ? `pad has ${o.hold}/${o.finds}` : o.homeSolid ? 'home in a wall' : o.awayEnts ? 'site left behind' : (o.kind === 'derelict' && !(o.power0 === 0 && o.power1 === 1)) ? `derelict power ${o.power0}->${o.power1}` : (o.by === 'transporter' ? o.room !== 'transporter' : o.room !== 'shuttlebay') ? `came home to ${o.room}` : '');
   if (bad) fail(`away ${o.kind} (${o.by}): ${bad}`);
 }
+});
+S('second-ship-browser', 'nominal', async (page) => {   // step 9: pick USF Fredericton on the title screen and board her: 3 decks load, other ships hail her by name, the pick is remembered
+const v = await page.evaluate(async () => {
+  const g = __game, G = g.G, o = {}; G.forceShip = null; G.forceSeed = 4242; g.setQuality('low');
+  const box = document.getElementById('shipsel'); o.buttons = [...box.querySelectorAll('button')].map(b => b.dataset.ship).join();
+  box.querySelector('button[data-ship="fredericton"]').click(); o.picked = G.shipChoice; o.stored = localStorage.getItem('fb_ship'); o.sum = document.getElementById('shipsum').textContent;
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('show'));
+  g.newRun(); await new Promise(r => setTimeout(r, 300));
+  o.name = G.ship.name; o.decks = G.shipDecks.length; o.hull = G.ship.hull; o.hail = G.shipCore.traffic?.shipName; o.roster = G.roster.people.length;
+  o.loaded = []; for (const n of [1, 2, 3]) { g.loadDeck(n); await new Promise(r => setTimeout(r, 100)); o.loaded.push(!!g.world && g.world.d.rooms.length > 0); }
+  box.querySelector('button[data-ship="saintjohn"]').click(); g.newRun(); await new Promise(r => setTimeout(r, 300)); o.back = G.ship.name + ':' + G.shipDecks.length; return o;
+});
+console.log('second ship:', JSON.stringify(v));
+const vbad = v.buttons !== 'saintjohn,fredericton' ? 'title buttons ' + v.buttons : v.picked !== 'fredericton' || v.stored !== 'fredericton' ? 'pick not kept' : !/Fredericton Class scout/.test(v.sum) ? 'no summary' : v.name !== 'USF Fredericton' || v.decks !== 3 ? `boarded ${v.name} (${v.decks} decks)` : v.hail !== 'Fredericton' ? 'other ships call her ' + v.hail : !v.loaded.every(Boolean) ? 'a deck did not load ' + v.loaded : v.back !== 'USF Saint John:5' ? 'could not go back to the Saint John: ' + v.back : null;
+if (vbad) fail('second ship: ' + vbad);
 });
 S('voyage', 'nominal', async (page) => {   // voyage and career (js/voyage.js): same crew next watch, trust carried, promotion, captain's log
 await installHelpers(page);

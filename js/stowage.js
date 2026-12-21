@@ -23,6 +23,7 @@ export const STOW_PROPS = {
   suitrack: { name: 'EV suit rack', fx: 'locker', cap: 5, extra: [['EV suit, sized, with helmet', 3]] },
   injector_crate: { name: 'injector crate', fx: 'rack', cap: 5, extra: [['Plasma injector, spare, sealed', 2]] },
   desk: { name: 'desk drawer', fx: 'locker', cap: 4 },
+  locker: { name: 'locker', fx: 'locker', cap: 6 },
   workbench: { name: 'workbench drawers', fx: 'toolboard', cap: 7 },
 };
 // wall fixtures (world.searchSites): their own stock lists

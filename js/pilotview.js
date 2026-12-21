@@ -1,5 +1,5 @@
 // The pilot's outside view (Systems Nominal): sit at the helm, press V (or the panel's Outside view button) and the
-// screen shows the Saint John from outside, flying through the sector (js/space.js). Fly her from here:
+// screen shows your ship (the Saint John or the Fredericton) from outside, flying through the sector (js/space.js). Fly her from here:
 //   W / S  impulse up / down        A / D  turn port / starboard        R / F  pitch up / down
 //   1-7    warp factor              0 or X  all stop                    Q  engage on the plotted course
 //   T      flight assist on / off   drag  look around the ship          wheel  closer / further
@@ -19,7 +19,9 @@ const SKY = 900;   // contacts and stars are drawn on a sphere this far from the
 
 // ---------------------------------------------------------------- the Saint John, built from shapes (cel shaded, outlined)
 function toonRamp() { const d = new Uint8Array([70, 150, 255]), t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; }
-function buildShip() {
+// hull: which ship (js/ships.js hull id). 'fredericton' is the scout (an arrowhead with two low drive pods); anything else is the Saint John.
+function buildShip(cls = 'saintjohn') {
+  if (cls === 'fredericton') return buildScout();
   const g = new THREE.Group(), ramp = toonRamp();
   const hull = new THREE.MeshToonMaterial({ color: 0xc9ced6, gradientMap: ramp }), dark = new THREE.MeshToonMaterial({ color: 0x6d7480, gradientMap: ramp });
   const glowB = new THREE.MeshBasicMaterial({ color: 0x66c8ff }), glowR = new THREE.MeshBasicMaterial({ color: 0xff5a3c }), glowA = new THREE.MeshBasicMaterial({ color: 0xffb060 });
@@ -46,6 +48,35 @@ function buildShip() {
     part(new THREE.SphereGeometry(0.4, 16, 10), glowR, s * 2.25, 1.35, -0.45, 0, 0, 0, false);
   }
   part(new THREE.SphereGeometry(0.35, 12, 8), glowB, 0, -0.55, -5.3, 0, 0, 0, false);   // impulse glow, aft
+  g.userData.engine = g.children[g.children.length - 1];
+  return g;
+}
+
+// USF Fredericton, Fredericton Class Scout: a flat arrowhead that widens aft, a command blister forward, two drive pods slung low off the stern
+function buildScout() {
+  const g = new THREE.Group(), ramp = toonRamp();
+  const hull = new THREE.MeshToonMaterial({ color: 0xc4cad0, gradientMap: ramp }), dark = new THREE.MeshToonMaterial({ color: 0x5f6873, gradientMap: ramp }), trim = new THREE.MeshToonMaterial({ color: 0x3fae8a, gradientMap: ramp });
+  const glowB = new THREE.MeshBasicMaterial({ color: 0x66c8ff }), glowR = new THREE.MeshBasicMaterial({ color: 0xff5a3c }), glowA = new THREE.MeshBasicMaterial({ color: 0xffb060 });
+  const ink = new THREE.MeshBasicMaterial({ color: INK_COLOR, side: THREE.BackSide });
+  const part = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, outline = true, sc = null) => {
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); if (sc) m.scale.set(...sc); g.add(m);
+    if (outline) { const o = new THREE.Mesh(geo, ink); o.position.copy(m.position); o.rotation.copy(m.rotation); o.scale.copy(m.scale).multiplyScalar(1.045); g.add(o); }
+    return m;
+  };
+  // the arrowhead: a three-sided cone laid flat, point forward (+z), one face up
+  part(new THREE.ConeGeometry(3.0, 9, 3), hull, 0, 0, 0.6, Math.PI / 2, 0, Math.PI, true, [1, 1, 0.34]);
+  part(new THREE.BoxGeometry(3.4, 0.7, 2.2), hull, 0, -0.15, -3.0);                                             // the wide stern block (bays below)
+  part(new THREE.BoxGeometry(3.42, 0.1, 0.2), trim, 0, 0.22, -1.9, 0, 0, 0, false);                              // a green hull stripe
+  part(new THREE.SphereGeometry(0.62, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), dark, 0, 0.42, 1.2, 0, 0, 0, true, [1, 0.7, 1.5]);   // command blister
+  part(new THREE.BoxGeometry(0.9, 0.06, 0.12), glowA, 0, 0.62, 2.0, 0, 0, 0, false);                             // bridge windows
+  part(new THREE.CircleGeometry(0.3, 18), glowA, 0, -0.25, 4.9, 0, 0, 0, false);                                 // sensor dish at the point
+  for (const s of [-1, 1]) {   // drive pods under the stern quarters, on short struts
+    part(new THREE.BoxGeometry(0.2, 0.8, 0.9), dark, s * 1.45, -0.6, -2.7, 0, 0, s * 0.35);
+    part(new THREE.CapsuleGeometry(0.34, 3.2, 6, 14), hull, s * 1.9, -1.0, -2.6, Math.PI / 2);
+    part(new THREE.BoxGeometry(0.12, 0.08, 2.6), glowB, s * 1.9 + s * 0.3, -1.0, -2.6, 0, 0, 0, false);
+    part(new THREE.SphereGeometry(0.3, 14, 8), glowR, s * 1.9, -1.0, -0.8, 0, 0, 0, false);
+  }
+  part(new THREE.SphereGeometry(0.3, 12, 8), glowB, 0, -0.1, -4.15, 0, 0, 0, false);   // impulse glow, aft
   g.userData.engine = g.children[g.children.length - 1];
   return g;
 }
@@ -82,7 +113,7 @@ export class PilotView {
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 4000);
     s.add(new THREE.HemisphereLight(0x8aa0ff, 0x1a1020, 0.7)); this.sun = new THREE.DirectionalLight(0xfff0d8, 2.4); s.add(this.sun);
     this.stars = buildStars(); s.add(this.stars); this.dust = buildDust(); s.add(this.dust);
-    this.ship = buildShip(); this.ship.rotation.order = 'YXZ'; s.add(this.ship);
+    this.setHull(this.o.getHull?.());
     this.bodies = new Map(); this.contactGroup = new THREE.Group(); s.add(this.contactGroup);
     if (typeof document !== 'undefined') {
       const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -91,9 +122,15 @@ export class PilotView {
       document.body.appendChild(this.hud);
     }
   }
+  // the outside model follows the ship you boarded (o.getHull: js/ships.js hull id)
+  setHull(hull = 'saintjohn') {
+    if (this.ship && this.hull === hull) return;
+    if (this.ship) this.scene.remove(this.ship);
+    this.hull = hull; this.ship = buildShip(hull); this.ship.rotation.order = 'YXZ'; this.scene.add(this.ship);
+  }
   open() {
     const core = this.o.getCore(); if (!core?.space) { this.o.say?.('Helm: no sector data for an outside view.', 'warn'); return false; }
-    this.build(); this.active = true; this.keys = {}; this.cam = null; this.stick = { yaw: 0, pitch: 0, thr: 0 };
+    this.build(); this.setHull(this.o.getHull?.()); this.active = true; this.keys = {}; this.cam = null; this.stick = { yaw: 0, pitch: 0, thr: 0 };
     addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.onKeyUp, true); addEventListener('pointerdown', this.onDown, true); addEventListener('pointermove', this.onMove); addEventListener('pointerup', this.onUp); addEventListener('wheel', this.onWheel, { passive: true });
     this.hud?.classList.add('show'); if (typeof document !== 'undefined') document.body.classList.add('pilot-on'); return true;
   }
