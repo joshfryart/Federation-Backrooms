@@ -6,6 +6,7 @@ import { SHIPS, ROOMS, PERKS, REDSHIRT_LINES, DEATH_LINES, pick } from './data.j
 import { generate, World, TS, genShip, shipPlan, setSpaceFlight, viewscreenCanvas } from './world.js';
 import { tubeStep } from './tube.js';
 import { Sound } from './audio.js';
+import { Music } from './music.js';   // procedural music: travel and crisis moods (musicMood), into the mixer's music bus
 import { makeEnemy, S, THREATS } from './enemies.js';
 import { loadModels, loadEnv, loadTextures, has as hasModel, instance, MODEL_FILES, PBR_SETS } from './assets.js';
 import { makeCrew, makeHologram, animateCrew, makeTribble, makeItem, makeViewmodel, makeHands, dressCrew, prewarmOutfits, outfitStats } from './actors.js';
@@ -173,7 +174,8 @@ function clearSplats() { document.querySelectorAll('.persist-splat').forEach(e =
 
 const SAVE = createSave((() => { try { return localStorage; } catch (e) { return null; } })());
 const CFG = SAVE.cfg();
-const sound = new Sound(); sound.vol = CFG.vol; attachSpeech(sound);
+const MIX_DEF = { mixSfx: 1, mixAmb: 1, mixMusic: 0.6, mixVoice: 1 }, MIX_UI = [['mxsfx', 'mixSfx'], ['mxamb', 'mixAmb'], ['mxmus', 'mixMusic'], ['mxvoc', 'mixVoice']];
+const sound = new Sound(); sound.vol = CFG.vol; sound.mix = mixOf(CFG); attachSpeech(sound); const music = new Music(sound);
 function saveCfg() { SAVE.setCfg(CFG); }
 // GTAO stays opt-in (pause menu): on by default it doubled draw calls in software GL (tools/perf.mjs 337 -> 626) and went over the programs budget.
 // Its sample counts (8 / 8) live in js/fx.js.
@@ -940,6 +942,16 @@ function dutyMenu() {
 
 // ---- death in Systems Nominal: you are not out of the run, you pick someone else to be. End of watch: summary.
 // ---- voyage and career (js/voyage.js): the voyage rides in the ship save slot
+// ---- sound: the mixer (settings sliders) and the music mood (js/music.js)
+function mixOf(c) { const v = (k) => Number.isFinite(+c?.[k]) ? Math.max(0, Math.min(1, +c[k])) : MIX_DEF[k]; return { sfx: v('mixSfx'), amb: v('mixAmb'), music: v('mixMusic'), voice: v('mixVoice') }; }
+const CRISIS_ALERTS = ['red', 'fire', 'hull_breach', 'intruder', 'abandon_ship', 'contamination'];
+function musicMood() {   // crisis: red alert or a ship emergency; travel: the ship under way; otherwise quiet
+  if (!NOM() || !G.shipCore || !['play', 'briefing'].includes(G.phase)) return null;
+  const A = G.comms?.sim?.alerts || G.comms?.alerts, ev = G.shipCore.events?.active;
+  if (CRISIS_ALERTS.some(id => A?.has?.(id)) || (ev && ev.type !== 'drill')) return 'crisis';
+  const F = G.shipCore.flight; if (!G.away && F && (F.warp > 0 || F.impulse > 0.15)) return 'travel';
+  return null;
+}
 function loadVoyage() { if (G.testMode) return new Voyage({ seed: G.runSeed + 1 }); const sv = SAVE.ship(); return sv?.voyage ? new Voyage().load(sv.voyage) : new Voyage({ seed: 1 + Math.floor(Math.random() * 1e6) }); }
 function voyageJSON() { const V = G.voyage; if (!V) return undefined; if (G.duty?.trustMap && G.player?.id === V.player?.id) V.keepTrust(G.duty.trustMap); return V.toJSON(); }
 function voyageStart() {   // carry your crew's trust over; one line from the captain's log
@@ -1431,6 +1443,7 @@ addEventListener('mousedown', (e) => { if (e.target.closest?.('.ui-layer') || (N
 function resumeGame() { hideScreens(); G.phase = 'play'; requestLock(); }
 $('sens').oninput = (e) => { CFG.sens = +e.target.value; saveCfg(); };
 $('vol').oninput = (e) => { CFG.vol = +e.target.value; sound.setVolume(CFG.vol); saveCfg(); };
+for (const [id, k] of MIX_UI) { const el = $(id); if (!el) continue; el.value = CFG[k] ?? MIX_DEF[k]; el.oninput = (e) => { CFG[k] = +e.target.value; sound.setMix(mixOf(CFG)); saveCfg(); }; }   // the mixer: effects, ambience, music, voices
 $('qsel').onchange = (e) => setQuality(e.target.value);
 { const cp = $('capson'), cb = $('cbmode'); document.body.classList.toggle('cb', !!CFG.cb); setMapPalette(!!CFG.cb);
   if (cp) { cp.checked = !!CFG.caps; cp.onchange = (e) => { CFG.caps = e.target.checked; saveCfg(); }; }
@@ -1883,7 +1896,7 @@ function step(dt, t) {
   const [tx, ty] = world.tile(P.x, P.z);
   const rt = world.d.room[ty]?.[tx];
   $('roomname').textContent = G.away ? G.away.label : rt ? ROOMS[rt].label : 'Corridor';
-  sound.setRoom(rt || null); sound.roomTick(dt);   // per-room ambience bed + events (js/audio.js ROOM_AMB)
+  sound.setRoom(rt || null); sound.roomTick(dt); music.set(musicMood()); music.tick();   // per-room ambience bed + events (js/audio.js ROOM_AMB)
   if (rt === 'jefferies' && !G.hints.tube) { G.hints.tube = 1; G.say('You squeeze into a Jiffy tube. The big ones cannot follow — the small ones can.', 'npc'); }
   mapT += dt; if (mapT > 0.12) { mapT = 0; world.reveal(P.x, P.z, 3); drawMap(); updateHUD(); }
   if (NOM() && !G.away) G.nav?.frame(dt);   // route tick 0.12 s inside; minimap / compass 30 Hz; floor chevrons + beacon
@@ -2121,11 +2134,11 @@ const STATION_SAY = { helm: 'You take the helm.', nav: 'You sit at navigation.',
 function sitAt(lp, pid) {
   if (!G.panels || G.phase !== 'play' || P.cart || G.carry) return false;
   const x = (lp.tx + 0.5) * 2.5, z = (lp.ty + 0.5) * 2.5; if (Math.hypot(x - P.x, z - P.z) > 3.4) return false;
-  if (!G.panels.show(pid)) return false;
+  if (!G.panels.show(pid)) return false; sound.panel(true);
   P.yaw = Math.atan2(-(x - P.x), -(z - P.z)); P.pitch = -0.28; P.vx = 0; P.vz = 0; G.seat = { pid, kind: lp.kind, tx: lp.tx, ty: lp.ty };
   G.say(STATION_SAY[pid] || 'Station panel.', 'comp'); return true;
 }
-function standUp() { G.seat = null; }
+function standUp() { G.seat = null; sound.panel(false); }
 // what the panels reach beyond the ship core (js/panels.js ctx)
 const panelCtx = {
   say: (m, c) => G.say(m, c),
@@ -2334,6 +2347,7 @@ function drawViewStatus(V, C) {
 }
 let shipSaveT = 0;
 function panelChanged(pid, id, r) {   // engineering settings are kept between shifts (js/save.js ship slot)
+  sound.console(!!r?.ok);   // console acknowledge / refuse (js/audio.js)
   if (!r?.ok || !G.shipCore) return; G.fx = shipFx();
   if (G.testMode) return; clearTimeout(shipSaveT); shipSaveT = setTimeout(saveShip, 400);
 }
@@ -2735,7 +2749,7 @@ Object.defineProperty(window.__game, 'menus', { get: () => G.menus }); Object.de
 Object.defineProperty(window.__game, 'haul', { get: () => G.haul }); Object.defineProperty(window.__game, 'kit', { get: () => G.kit }); window.__game.repairTime = (r) => repairTime(r); Object.assign(window.__game, { opStart, opEnd });   // equipment / carts (js/haul.js)
 Object.defineProperty(window.__game, 'repair', { get: () => G.repair }); Object.defineProperty(window.__game, 'role', { get: () => G.role });   // { choice, billet, mission, miss } (js/role.js)
 Object.defineProperty(window.__game, 'pace', { get: () => G.pace, set: (p) => { G.pace = paceFor(p?.id ?? p); } }); Object.assign(window.__game, { repairStand, repairBodies, ambientBarks });   // crew repair / pace (js/repair.js, js/pace.js)
-Object.defineProperty(window.__game, 'away', { get: () => G.away }); Object.defineProperty(window.__game, 'voyage', { get: () => G.voyage }); Object.assign(window.__game, { voyageEnd, newVoyage }); Object.assign(window.__game, { startAway, endAway, awayTick });   // away teams (js/away.js)
+Object.defineProperty(window.__game, 'away', { get: () => G.away }); Object.defineProperty(window.__game, 'voyage', { get: () => G.voyage }); Object.assign(window.__game, { voyageEnd, newVoyage, musicMood, music, sound }); Object.assign(window.__game, { startAway, endAway, awayTick });   // away teams (js/away.js)
 Object.defineProperty(window.__game, 'talk', { get: () => G.talk }); window.__game.interact = interact; window.__game.deckPrograms = deckPrograms; window.__game.warmDraws = warmDraws;   // conversation close-up (js/talk.js)
 window.__game.preDeckInfo = () => preDeck && { to: G.shipDecks?.findIndex(s => s.data === preDeck.data), built: preDeck.world.built, gi: !!preDeck.world.gi, warmed: preDeck.warmed, extras: preDeck.extras && { left: preDeck.extras.todo.length, built: preDeck.extras.group.children.length } };   // tools/decktime.mjs: how far the next deck got during the ride   // conversation close-up (js/talk.js)
 titleBoard();

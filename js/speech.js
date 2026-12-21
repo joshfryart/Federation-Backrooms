@@ -55,16 +55,16 @@ function consonant(kind, a, v, vol, ctx, dest, noiseBuf, off = Math.random()) {
   const d = kind === 'fric' ? 0.07 : 0.025; bg.gain.setValueAtTime(0, Math.max(0, a - 0.01)); bg.gain.linearRampToValueAtTime(vol * (kind === 'fric' ? 0.5 : 0.8), a); bg.gain.linearRampToValueAtTime(0, a + d); b.connect(bf); bf.connect(bg); bg.connect(dest); b.start(Math.max(0, a - 0.01), off); b.stop(a + d + 0.02);
 }
 function babble(p, text, delay = 0, gainMul = 1) {
-  const v = p.voice || NEUTRAL_VOICE, plan = babblePlan(text, v), ctx = sound?.ctx; if (!ctx || !sound.master || ctx.state === 'closed') return plan.total;
+  const v = p.voice || NEUTRAL_VOICE, plan = babblePlan(text, v), ctx = sound?.ctx; if (!ctx || !sound.vbus || ctx.state === 'closed') return plan.total;
   const t0 = ctx.currentTime + 0.05 + delay, f0 = 120 * v.pitch, vol = Math.min(1, v.volume) * 0.34 * gainMul;
-  const { osc, bands, amp, mix, nodes } = voiceRig(v, f0, vol, ctx, sound.master, sound.noiseBuf);
+  const { osc, bands, amp, mix, nodes } = voiceRig(v, f0, vol, ctx, sound.vbus, sound.noiseBuf);
   for (const s of plan.syl) {
     const a = t0 + s.at, e = a + s.dur, F = VOW[s.vow] || VOW.a, ph = s.at / Math.max(0.01, plan.total);
     const sustain = vol * (s.stress ? 1 : 0.8) * (s.cons === 'nasal' ? 0.75 : 1), contour = 1 + (s.stress ? 0.07 : 0) - ph * 0.08 + (s.end === '?' ? 0.18 : s.end ? -0.1 : 0);
     osc.frequency.setTargetAtTime(f0 * contour, a, 0.025);
     bands.forEach((b, i) => b.frequency.setTargetAtTime(F[i] * v.formant * (v.size > 0.8 ? 0.97 : 1), a, 0.02));
     amp.gain.setTargetAtTime(sustain, a, 0.012); amp.gain.setTargetAtTime(0.0001, Math.max(a + 0.02, e - 0.035), 0.012);
-    consonant(s.cons, a, v, vol, ctx, sound.master, sound.noiseBuf);
+    consonant(s.cons, a, v, vol, ctx, sound.vbus, sound.noiseBuf);
   }
   const end = t0 + plan.total + 0.1; for (const n of nodes) { n.start(t0 - 0.02); n.stop(end); }
   osc.onended = () => { try { amp.disconnect(); mix.disconnect(); } catch (e) { /* already gone */ } };
@@ -88,7 +88,7 @@ export function singPlan(notes, voice = NEUTRAL_VOICE, { octave = null } = {}) {
 /** schedule a sung phrase on ctx (default: the game's Sound engine). opts: { ctx, dest, noiseBuf, gain, jitter (s), detune (cents), octave } -> phrase length (s) */
 export function sing(p, notes, opts = {}) {
   if (!SING) return 0;
-  const v0 = p.voice || NEUTRAL_VOICE, v = { ...v0, breath: v0.breath * 0.35 * (opts.breath ?? 1), rough: v0.rough * 0.6 }, ctx = opts.ctx || sound?.ctx, dest = opts.dest || sound?.master, nb = opts.noiseBuf || sound?.noiseBuf; if (!ctx || !dest || !notes.length) return 0;   // sung, the breath / rasp are steadier than in speech (and a crowd of them is a hiss)
+  const v0 = p.voice || NEUTRAL_VOICE, v = { ...v0, breath: v0.breath * 0.35 * (opts.breath ?? 1), rough: v0.rough * 0.6 }, ctx = opts.ctx || sound?.ctx, dest = opts.dest || sound?.vbus, nb = opts.noiseBuf || sound?.noiseBuf; if (!ctx || !dest || !notes.length) return 0;   // sung, the breath / rasp are steadier than in speech (and a crowd of them is a hiss)
   const plan = singPlan(notes, v, opts), det = Math.pow(2, (opts.detune || 0) / 1200), vol = Math.min(1, v.volume) * 0.34 * (opts.gain ?? 1), j = opts.jitter || 0;
   const f0 = plan[0].f * det, rig = voiceRig(v, f0, vol, ctx, dest, nb, { rate: 4.8 + v.vibrato * 1.6, depth: 0 });
   const { osc, bands, amp, nodes, lfoG } = rig, t0 = Math.max(0.05, plan[0].at + j), end = plan[plan.length - 1].at + plan[plan.length - 1].dur + j;
@@ -154,16 +154,16 @@ export function speak(person, text, opts = {}) {
 }
 // non-verbal cues (hum, whistle, sigh, clear throat, mutter, knuckles, clicks) from a tag's habit; person.voice colours them
 export function cue(person, kind, delay = 0) {
-  const ctx = sound?.ctx; if (!ctx || !sound.master || getMode() === 'subs') return; const p = person || { voice: NEUTRAL_VOICE }, v = p.voice || NEUTRAL_VOICE, t = ctx.currentTime + 0.05 + delay;
+  const ctx = sound?.ctx; if (!ctx || !sound.vbus || getMode() === 'subs') return; const p = person || { voice: NEUTRAL_VOICE }, v = p.voice || NEUTRAL_VOICE, t = ctx.currentTime + 0.05 + delay;
   try {
     const env = (g, a, d, peak) => { g.gain.setValueAtTime(0.0001, t + a); g.gain.linearRampToValueAtTime(peak, t + a + 0.05); g.gain.linearRampToValueAtTime(0.0001, t + a + d); };
     if (kind === 'hum' || kind === 'whistle') {
       const o = ctx.createOscillator(), g = ctx.createGain(), n = [0, 2, 4, 2, 5, 4, 2], f = (kind === 'hum' ? 100 : 700) * v.pitch; o.type = kind === 'hum' ? 'sawtooth' : 'sine';
-      n.forEach((s, i) => o.frequency.setValueAtTime(f * Math.pow(2, s / 12), t + i * 0.28)); const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = kind === 'hum' ? 420 : 3000; o.connect(lp); lp.connect(g); g.connect(sound.master); env(g, 0, 2, kind === 'hum' ? 0.07 : 0.035); o.start(t); o.stop(t + 2.1);
+      n.forEach((s, i) => o.frequency.setValueAtTime(f * Math.pow(2, s / 12), t + i * 0.28)); const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = kind === 'hum' ? 420 : 3000; o.connect(lp); lp.connect(g); g.connect(sound.vbus); env(g, 0, 2, kind === 'hum' ? 0.07 : 0.035); o.start(t); o.stop(t + 2.1);
     } else if (kind === 'mutter') babble({ ...p, voice: { ...v, volume: 0.35 } }, 'mm hmm mm', delay, 1);
     else if (sound.noiseBuf) {   // sigh / clear / crack / smack / click2: shaped noise
       const clicks = kind === 'click2' ? [0, 0.14] : kind === 'crack' ? [0, 0.1, 0.19] : kind === 'smack' ? [0, 0.3] : [0], sigh = kind === 'sigh', clear = kind === 'clear';
-      for (const c of clicks) { const b = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); b.buffer = sound.noiseBuf; f.type = sigh ? 'lowpass' : 'bandpass'; f.frequency.value = sigh ? 1200 : clear ? 500 : 2400; f.Q.value = 1; const d = sigh ? 0.9 : clear ? 0.25 : 0.03; g.gain.setValueAtTime(0, t + c); g.gain.linearRampToValueAtTime(sigh ? 0.07 : 0.1, t + c + 0.01); g.gain.linearRampToValueAtTime(0, t + c + d); b.connect(f); f.connect(g); g.connect(sound.master); b.start(t + c, Math.random()); b.stop(t + c + d + 0.05); }
+      for (const c of clicks) { const b = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); b.buffer = sound.noiseBuf; f.type = sigh ? 'lowpass' : 'bandpass'; f.frequency.value = sigh ? 1200 : clear ? 500 : 2400; f.Q.value = 1; const d = sigh ? 0.9 : clear ? 0.25 : 0.03; g.gain.setValueAtTime(0, t + c); g.gain.linearRampToValueAtTime(sigh ? 0.07 : 0.1, t + c + 0.01); g.gain.linearRampToValueAtTime(0, t + c + d); b.connect(f); f.connect(g); g.connect(sound.vbus); b.start(t + c, Math.random()); b.stop(t + c + d + 0.05); }
     }
   } catch (e) { /* silent */ }
 }
