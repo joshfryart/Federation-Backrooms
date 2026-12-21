@@ -5,6 +5,9 @@
 //   d: metres; rel: bearing relative to facing (0 ahead, + left, +-PI behind); pan: -1 left .. +1 right; gain: distance falloff (1 within
 //   4 m, ~0.67 at 18 m, ~0.34 at 32 m; gentle, since most enemy calls already scale their volume by distance), x0.55 when occluded (no line of sight); cutoff: lowpass Hz (air absorption with distance, darker
 //   from behind, muffled through walls); heard: inside the caption range (26 m in the open, 16 m through walls).
+// sound variety (pitch jitter, where a noise loop starts, when an ambient event comes) draws from its own stream, never Math.random:
+// the game's seeded random (tools/test.mjs --seed, the crowd sim) must not shift when a sound plays or an effect is remade
+let rs = 0x2545f491; const rnd = () => ((rs = (Math.imul(rs, 1664525) + 1013904223) >>> 0) / 4294967296);
 export const HEAR_R = 26, HEAR_R_OCC = 16;
 export function spatial(lis, x, z, occluded = false) {
   const dx = x - lis.x, dz = z - lis.z, d = Math.hypot(dx, dz);
@@ -166,12 +169,12 @@ export class Sound {
 
     // pink and brown noise for softer beds (js/audio.js ROOM_AMB, away sites); white for hiss
     { const len = ctx.sampleRate * 3, pk = this.pinkBuf = ctx.createBuffer(1, len, ctx.sampleRate), br = this.brownBuf = ctx.createBuffer(1, len, ctx.sampleRate), P = pk.getChannelData(0), B = br.getChannelData(0);
-      let b0 = 0, b1 = 0, b2 = 0, bl = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b0 = 0.99765 * b0 + w * 0.099; b1 = 0.963 * b1 + w * 0.2965; b2 = 0.57 * b2 + w * 1.0527; P[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2; bl = (bl + 0.02 * w) / 1.02; B[i] = bl * 3.5; } }
+      let b0 = 0, b1 = 0, b2 = 0, bl = 0; for (let i = 0; i < len; i++) { const w = rnd() * 2 - 1; b0 = 0.99765 * b0 + w * 0.099; b1 = 0.963 * b1 + w * 0.2965; b2 = 0.57 * b2 + w * 1.0527; P[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2; bl = (bl + 0.02 * w) / 1.02; B[i] = bl * 3.5; } }
     // noise buffer
     const len = ctx.sampleRate * 2;
     this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = this.noiseBuf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    for (let i = 0; i < len; i++) d[i] = rnd() * 2 - 1;
   }
   // the same engine on an OfflineAudioContext (tools/video renders the shanty with it): bus + noise, no ambience. tone() / noise() /
   // thud() then schedule at their `delay` in seconds from the start of the render.
@@ -221,20 +224,26 @@ export class Sound {
   }
 
   setRoom(key) {
+<<<<<<< HEAD
     if (!this.ctx || this.roomKey === key) return; this.roomKey = key; this.setVerb(key); const a = Sound.SITE_AMB[this.siteKey] || (key == null ? Sound.CORRIDOR_AMB : Sound.ROOM_AMB[key]), t = this.ctx.currentTime;
-    this.roomAmb = a || null; this.roomT = 2 + Math.random() * 3; this.roomEvT = {};
+    this.roomAmb = a || null; this.roomT = 2 + rnd() * 3; this.roomEvT = {};
     const bb = a?.b; this.roomG2.gain.setTargetAtTime(bb ? bb[2] : 0, t, 0.6); if (bb) { this.roomBP2.frequency.setTargetAtTime(bb[0], t, 0.5); this.roomBP2.Q.value = bb[1]; }
     const pp = a?.p, tg = a?.t?.[1] || 0; this.roomLfoG.gain.setTargetAtTime(pp ? tg * pp[1] : 0, t, 0.6); if (pp) this.roomLfo.frequency.setTargetAtTime(pp[0], t, 0.3);
+=======
+    if (!this.ctx || this.roomKey === key) return; this.roomKey = key; this.setVerb(key); const a = Sound.ROOM_AMB[key], t = this.ctx.currentTime;
+    this.roomAmb = a || null; this.roomT = 2 + rnd() * 3;
+>>>>>>> claude/sound-fx
     this.roomG.gain.setTargetAtTime(a ? a.g : 0.003, t, 0.6); if (a) { this.roomBP.frequency.setTargetAtTime(a.f, t, 0.5); this.roomBP.Q.value = a.q; }
     const tn = a?.t; this.roomTG.gain.setTargetAtTime(tn ? tn[1] : 0, t, 0.6); if (tn) { this.roomOsc.type = tn[2]; this.roomOsc.frequency.setTargetAtTime(tn[0], t, 0.3); }
   }
   roomTick(dt) {
+<<<<<<< HEAD
     const a = this.roomAmb; if (!this.ctx || !a?.ev || this.muted) return; const T = this.roomEvT || (this.roomEvT = {});
-    for (const [k, every] of a.ev) { if (T[k] == null) T[k] = every * (0.3 + Math.random() * 0.9); T[k] -= dt; if (T[k] > 0) continue; T[k] = every * (0.6 + Math.random() * 0.9); this.ambEvent(k); }
+    for (const [k, every] of a.ev) { if (T[k] == null) T[k] = every * (0.3 + rnd() * 0.9); T[k] -= dt; if (T[k] > 0) continue; T[k] = every * (0.6 + rnd() * 0.9); this.ambEvent(k); }
   }
   // one ambient event into the ambience bus, panned somewhere in the room
   ambEvent(k) {
-    if (!this.ctx) return; const ctx = this.ctx, pan = ctx.createStereoPanner(); pan.pan.value = Math.random() * 1.6 - 0.8; pan.connect(this.ambBus); const prev = this._dest; this._dest = pan; const R = Math.random;
+    if (!this.ctx) return; const ctx = this.ctx, pan = ctx.createStereoPanner(); pan.pan.value = rnd() * 1.6 - 0.8; pan.connect(this.ambBus); const prev = this._dest; this._dest = pan; const R = Math.random;
     try {
       if (k === 'blip') { this.tone(1900, 0.05, 'sine', 0.012); this.tone(1900, 0.05, 'sine', 0.012, 0, 0.55); }
       else if (k === 'chirp') this.tone(1760, 0.07, 'sine', 0.025);
@@ -252,6 +261,12 @@ export class Sound {
       else if (k === 'bird') { const f = 2600 + R() * 1400; for (let i = 0; i < 2 + (R() * 3 | 0); i++) this.tone(f * (1 + R() * 0.2), 0.08, 'sine', 0.01, 600, i * 0.12); }   // a little arboretum bird
       else if (k === 'rock') { this.noise(0.2, 0.03, 600, 1, 'lowpass'); for (let i = 0; i < 3 + (R() * 4 | 0); i++) this.noise(0.03, 0.02, 1500 + R() * 2000, 3, 'bandpass', 0.1 + i * (0.06 + R() * 0.09)); }   // pebbles skittering down
       else if (k === 'pa') { this.tone(784, 0.25, 'sine', 0.014); this.tone(1046, 0.4, 'sine', 0.014, 0, 0.22); }   // the station's own chime, nobody on it
+=======
+    const a = this.roomAmb; if (!this.ctx || !a?.ev || this.muted) return; this.roomT -= dt; if (this.roomT > 0) return;
+    this.roomT = a.ev[1] * (0.6 + rnd() * 0.9); const k = a.ev[0], prev = this._dest; this._dest = this.ambBus; try {
+    if (k === 'blip') { this.tone(1900, 0.05, 'sine', 0.012); this.tone(1900, 0.05, 'sine', 0.012, 0, 0.55); } else if (k === 'chirp') this.tone(1760, 0.07, 'sine', 0.025); else if (k === 'drip') this.tone(1400 + rnd() * 600, 0.08, 'sine', 0.03, -500);
+    else if (k === 'clang') this.clang(0.04); else if (k === 'thud') this.thud(0.08); else if (k === 'zap') this.noise(0.12, 0.05, 2500, 1.5, 'bandpass');
+>>>>>>> claude/sound-fx
     } finally { this._dest = prev; }
     setTimeout(() => { try { pan.disconnect(); } catch (e) { /* gone */ } }, 4000);
   }
@@ -277,19 +292,19 @@ export class Sound {
   powerDown() { this.noise(0.08, 0.12, 900, 1, 'bandpass'); this.synth({ f: 220, dur: 1.5, type: 'sawtooth', vol: 0.12, slide: -170, det: [-8, 8], lp: [2500, 120], sub: 0.5 }); this.sweep(0.8, 0.08, 800, 90, 0.7, 'lowpass', 0.05, 'brown'); }   // breaker clack, everything spins down
   powerUp() { this.thud(0.4); this.synth({ f: 55, dur: 1.0, type: 'sawtooth', vol: 0.1, slide: 165, det: [-8, 8], lp: [150, 2200], a: 0.1, sub: 0.5 }); this.sweep(0.6, 0.06, 1500, 6000, 1.5, 'bandpass', 0.15); this.flick(); }   // clunk, spin up, lights
   splash(vol = 0.12) { this.noise(0.18, vol, 1800, 1.2, 'bandpass'); this.noise(0.3, vol * 0.7, 500, 0.8, 'lowpass', 0.03); }
-  drip() { this.tone(1400 + Math.random() * 600, 0.08, 'sine', 0.05, -500); }
+  drip() { this.tone(1400 + rnd() * 600, 0.08, 'sine', 0.05, -500); }
   // faraway wrongness: footsteps, scraping, a whisper that isn't there
   distant(kind) {
     if (!this.ctx) return; const ctx = this.ctx, t0 = ctx.currentTime;
-    const pan = ctx.createStereoPanner(); pan.pan.value = Math.random() * 2 - 1;
+    const pan = ctx.createStereoPanner(); pan.pan.value = rnd() * 2 - 1;
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380;
     const out = ctx.createGain(); out.gain.value = 0.5; pan.connect(lp); lp.connect(out); out.connect(this.master);
     const burst = (dt, dur, vol, f) => { const s = ctx.createBufferSource(); s.buffer = this.noiseBuf; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 0.8;
-      const g = ctx.createGain(); this._env(g, t0 + dt, 0.01, dur, vol); s.connect(bp); bp.connect(g); g.connect(pan); s.start(t0 + dt, Math.random()); s.stop(t0 + dt + dur + 0.1); };
-    if (kind === 'steps') { const n = 4 + Math.floor(Math.random() * 6), gap = 0.55 + Math.random() * 0.2; for (let i = 0; i < n; i++) burst(i * gap, 0.12, 0.35 * (1 - i / (n + 2)), 200); }
+      const g = ctx.createGain(); this._env(g, t0 + dt, 0.01, dur, vol); s.connect(bp); bp.connect(g); g.connect(pan); s.start(t0 + dt, rnd()); s.stop(t0 + dt + dur + 0.1); };
+    if (kind === 'steps') { const n = 4 + Math.floor(rnd() * 6), gap = 0.55 + rnd() * 0.2; for (let i = 0; i < n; i++) burst(i * gap, 0.12, 0.35 * (1 - i / (n + 2)), 200); }
     else if (kind === 'scrape') { burst(0, 1.8, 0.18, 700); burst(0.2, 1.4, 0.12, 1200); }
     else if (kind === 'door') { burst(0, 0.7, 0.25, 900); burst(0.75, 0.15, 0.3, 160); }
-    else { for (let i = 0; i < 9; i++) burst(i * 0.18, 0.2, 0.1 + Math.random() * 0.08, 1800 + Math.random() * 1800); lp.frequency.value = 3200; } // whisper
+    else { for (let i = 0; i < 9; i++) burst(i * 0.18, 0.2, 0.1 + rnd() * 0.08, 1800 + rnd() * 1800); lp.frequency.value = 3200; } // whisper
   }
   setTension(t) { // 0..1
     if (!this.ctx) return;
@@ -318,7 +333,7 @@ export class Sound {
     const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf;
     const f = this.ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
     const g = this.ctx.createGain(); this._env(g, t, 0.005, dur, vol);
-    s.connect(f); f.connect(g); g.connect(this._dest || this.sfxBus || this.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+    s.connect(f); f.connect(g); g.connect(this._dest || this.sfxBus || this.master); s.start(t, rnd()); s.stop(t + dur + 0.05);
   }
 
   // a richer voice for the remade effects: layered detuned oscillators through a filter that moves, with attack and release.
@@ -339,17 +354,17 @@ export class Sound {
   sweep(dur, vol, f0, f1, q = 1, type = 'bandpass', delay = 0, buf = 'white', a = 0.02) {
     if (!this.ctx) return; const ctx = this.ctx, t = ctx.currentTime + delay, s = ctx.createBufferSource(); s.buffer = buf === 'pink' ? this.pinkBuf : buf === 'brown' ? this.brownBuf : this.noiseBuf;
     const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
-    const g = ctx.createGain(); this._env(g, t, Math.min(a, dur * 0.5), dur, vol); s.connect(f); f.connect(g); g.connect(this._dest || this.sfxBus || this.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+    const g = ctx.createGain(); this._env(g, t, Math.min(a, dur * 0.5), dur, vol); s.connect(f); f.connect(g); g.connect(this._dest || this.sfxBus || this.master); s.start(t, rnd()); s.stop(t + dur + 0.05);
   }
   setMuffle(on) { if (!this.muffle || this.muffleOn === !!on) return; this.muffleOn = !!on; this.muffle.frequency.setTargetAtTime(on ? 700 : 20000, this.ctx.currentTime, 0.12); this.setVerb(on ? 'jefferies' : this.roomKey ?? null); }
-  crawl(vol = 0.1) { this.noise(0.07, vol, 180 + Math.random() * 60, 1.2, 'lowpass'); this.noise(0.05, vol * 0.5, 2200 + Math.random() * 400, 4, 'bandpass', 0.03); }   // knees and palms on a grated duct floor
+  crawl(vol = 0.1) { this.noise(0.07, vol, 180 + rnd() * 60, 1.2, 'lowpass'); this.noise(0.05, vol * 0.5, 2200 + rnd() * 400, 4, 'bandpass', 0.03); }   // knees and palms on a grated duct floor
   // footsteps by floor (stepFloor): deck plate (a dull knock with a faint ring), carpet (soft), grating (metal rattle), ground (away sites: grit)
   step(vol = 0.15, floor = 'plate') {
-    const j = 0.85 + Math.random() * 0.3, N = (d, g, f, q, t, dl) => this.noise(d, g, f * j, q, t, dl);
+    const j = 0.85 + rnd() * 0.3, N = (d, g, f, q, t, dl) => this.noise(d, g, f * j, q, t, dl);
     if (floor === 'carpet') { N(0.07, vol * 0.7, 240, 0.7, 'lowpass'); N(0.05, vol * 0.18, 1400, 0.8, 'bandpass', 0.01); }
     else if (floor === 'grate') { N(0.06, vol * 0.8, 320, 0.8, 'lowpass'); this.tone(620 * j, 0.09, 'triangle', vol * 0.12, -80); N(0.05, vol * 0.3, 3200, 3, 'bandpass', 0.02); N(0.04, vol * 0.2, 2600, 3, 'bandpass', 0.05); }
     else if (floor === 'ground') { N(0.08, vol * 0.8, 260, 0.6, 'lowpass'); this.sweep(0.1, vol * 0.25, 2600 * j, 1500, 1.2, 'bandpass', 0.01); }
-    else { N(0.08, vol, 300 + Math.random() * 120, 0.8, 'lowpass'); this.tone(95 * j, 0.07, 'sine', vol * 0.35, -25); N(0.03, vol * 0.12, 2400, 2, 'bandpass', 0.005); }
+    else { N(0.08, vol, 300 + rnd() * 120, 0.8, 'lowpass'); this.tone(95 * j, 0.07, 'sine', vol * 0.35, -25); N(0.03, vol * 0.12, 2400, 2, 'bandpass', 0.005); }
   }
   phaser() {   // charge whine, then the beam: a detuned buzz with a falling sizzle and a hit of air
     this.synth({ f: 900, dur: 0.12, type: 'sine', vol: 0.05, slide: 1400, a: 0.08, r: 0.02 });
@@ -370,7 +385,7 @@ export class Sound {
     this.tone(180, 0.9, 'square', vol * 0.5, -100);
     this.noise(1.0, vol * 0.8, 500, 0.7, 'bandpass');
   }
-  growl(vol = 0.1) { this.tone(70 + Math.random() * 20, 0.6, 'sawtooth', vol, -20); this.noise(0.5, vol * 0.5, 300, 1, 'lowpass'); }
+  growl(vol = 0.1) { this.tone(70 + rnd() * 20, 0.6, 'sawtooth', vol, -20); this.noise(0.5, vol * 0.5, 300, 1, 'lowpass'); }
   heartbeat(vol = 0.3) { this.tone(60, 0.12, 'sine', vol, -20); this.tone(52, 0.14, 'sine', vol * 0.8, -15, 0.16); }
   lift() {   // turbolift: doors, the car hums up to speed and back down, a chime on arrival
     this.sweep(0.18, 0.06, 1800, 1200, 1, 'bandpass');
@@ -380,10 +395,10 @@ export class Sound {
   }
   death() { this.noise(1.6, 0.5, 120, 0.5, 'lowpass'); this.tone(300, 1.6, 'sawtooth', 0.3, -270); }
   shriek(vol = 0.25) { this.tone(900, 0.7, 'sawtooth', vol, 700); this.tone(1300, 0.6, 'square', vol * 0.5, -500, 0.05); this.noise(0.6, vol * 0.5, 2200, 1, 'bandpass'); }
-  mutter(vol = 0.1) { for (let i = 0; i < 4; i++) this.tone(110 + Math.random() * 90, 0.15, 'sawtooth', vol, 40, i * 0.17); this.noise(0.7, vol * 0.4, 700, 1.5, 'bandpass'); }
+  mutter(vol = 0.1) { for (let i = 0; i < 4; i++) this.tone(110 + rnd() * 90, 0.15, 'sawtooth', vol, 40, i * 0.17); this.noise(0.7, vol * 0.4, 700, 1.5, 'bandpass'); }
   whir(vol = 0.12) { this.tone(240, 0.8, 'sawtooth', vol, 160); this.tone(120, 0.9, 'square', vol * 0.5, 80); }
   giggle(vol = 0.15) { for (let i = 0; i < 5; i++) this.tone(900 + (i % 2) * 220, 0.08, 'sine', vol, 150, i * 0.1); this.tone(1800, 0.5, 'triangle', vol * 0.3, -600, 0.1); }
-  skitter(vol = 0.15) { for (let i = 0; i < 8; i++) this.noise(0.03, vol, 3500 + Math.random() * 1500, 4, 'highpass', i * 0.04); }
+  skitter(vol = 0.15) { for (let i = 0; i < 8; i++) this.noise(0.03, vol, 3500 + rnd() * 1500, 4, 'highpass', i * 0.04); }
   thud(vol = 0.3, delay = 0) { this.tone(55, 0.25, 'sine', vol, -20, delay); this.noise(0.12, vol * 0.5, 150, 0.7, 'lowpass', delay); }
   klaxon() { for (let i = 0; i < 3; i++) this.synth({ f: 460, dur: 0.42, type: 'sawtooth', vol: 0.07, slide: 220, det: [-18, 16], lp: [1800, 3600], q: 3, a: 0.04, r: 0.08, sub: 0.3, delay: i * 0.55 }); }   // the red alert whoop
   // per-alert klaxon / chime patterns (js/alerts.js ALERTS[id].klaxon)
@@ -401,7 +416,7 @@ export class Sound {
     else if (id === 'abandon') for (let i = 0; i < 3; i++) { T(300, 1.0, 'sawtooth', 0.08, 600, i * 1.1); T(450, 1.0, 'square', 0.04, 450, i * 1.1); }
     else if (id === 'clear') { T(784, 0.25, 'sine', 0.13); T(1046, 0.5, 'sine', 0.13, 0, 0.22); }
   }
-  clang(vol = 0.25) { this.tone(160 + Math.random() * 80, 0.9, 'triangle', vol, -60); this.noise(0.3, vol * 0.6, 900, 4, 'bandpass'); }
+  clang(vol = 0.25) { this.tone(160 + rnd() * 80, 0.9, 'triangle', vol, -60); this.noise(0.3, vol * 0.6, 900, 4, 'bandpass'); }
   zap() { this.noise(0.25, 0.22, 2500, 1.5, 'bandpass'); this.tone(1200, 0.12, 'sawtooth', 0.06, -900); }
   chirp() { this.tone(1760, 0.06, 'sine', 0.08); this.tone(3520, 0.04, 'sine', 0.02); this.tone(2349, 0.1, 'sine', 0.08, 0, 0.07); this.tone(4698, 0.06, 'sine', 0.02, 0, 0.07); this.sweep(0.12, 0.012, 6000, 9000, 3, 'bandpass', 0.03); }   // combadge / comms chirp
   tell() { this.noise(0.12, 0.05, 700, 6, 'bandpass', 0.02); }   // Slimeling impostor tell: quiet wet tick
@@ -412,7 +427,7 @@ export class Sound {
   setMix(m = {}) { this.mix = { ...(this.mix || {}), ...m }; if (!this.ctx) return; for (const k of ['sfx', 'amb', 'music', 'voice']) if (this[k + 'Bus'] && Number.isFinite(+this.mix[k])) this[k + 'Bus'].gain.setTargetAtTime(Math.max(0, Math.min(1, +this.mix[k])), this.ctx.currentTime, 0.05); }
   get vbus() { return this.voiceBus || this.master; }   // where crew voices go (js/speech.js)
   // consoles (station panels): a soft two-note acknowledge, a lower buzz when the control refuses; panel open / close
-  console(ok = true) { const j = [1, 1.122, 0.891][Math.random() * 3 | 0]; this.noise(0.012, 0.03, 3500, 2, 'bandpass'); if (ok) { this.synth({ f: 1568 * j, dur: 0.06, type: 'triangle', vol: 0.05, det: [4], delay: 0.01 }); this.synth({ f: 2093 * j, dur: 0.09, type: 'triangle', vol: 0.045, det: [4], delay: 0.065, lp: [9000, 3000] }); } else { this.synth({ f: 311, dur: 0.12, type: 'square', vol: 0.045, det: [-10], lp: [1800, 700] }); this.synth({ f: 233, dur: 0.18, type: 'square', vol: 0.04, det: [-10], lp: [1500, 500], delay: 0.11 }); } }   // a soft tap, then the two-note acknowledge (pitch varies a little) or a low refusal
+  console(ok = true) { const j = [1, 1.122, 0.891][rnd() * 3 | 0]; this.noise(0.012, 0.03, 3500, 2, 'bandpass'); if (ok) { this.synth({ f: 1568 * j, dur: 0.06, type: 'triangle', vol: 0.05, det: [4], delay: 0.01 }); this.synth({ f: 2093 * j, dur: 0.09, type: 'triangle', vol: 0.045, det: [4], delay: 0.065, lp: [9000, 3000] }); } else { this.synth({ f: 311, dur: 0.12, type: 'square', vol: 0.045, det: [-10], lp: [1800, 700] }); this.synth({ f: 233, dur: 0.18, type: 'square', vol: 0.04, det: [-10], lp: [1500, 500], delay: 0.11 }); } }   // a soft tap, then the two-note acknowledge (pitch varies a little) or a low refusal
   panel(open = true) { const a = open ? [1175, 1568, 2349] : [2349, 1568, 1175]; a.forEach((f, i) => { this.tone(f, 0.07, 'sine', 0.04, 0, i * 0.045); this.tone(f * 2, 0.04, 'sine', 0.01, 0, i * 0.045); }); this.sweep(0.15, 0.015, open ? 2000 : 6000, open ? 6000 : 2000, 2, 'bandpass'); }
   flick() { this.noise(0.04, 0.08, 3000, 2, 'highpass'); this.tone(120, 0.15, 'sine', 0.02, 0, 0.02); }
   // the transporter: a rising shimmer of bells over a hiss that swells and fades (dir 'out' rises, 'in' settles)
@@ -456,5 +471,5 @@ export class Sound {
     else if (kind === 'force') { N(0.5, 0.12, heavy ? 300 : light ? 900 : 550, 1.2, 'bandpass'); T(heavy ? 140 : 260, 0.45, 'sawtooth', 0.04, -60); }
   }
   // one grind of a door being pried by hand (repeated while E is held); bigger, lower and slower for heavy doors
-  pry(mat = 'std') { const heavy = mat === 'heavy', light = mat === 'light'; this.noise(0.2, 0.08, heavy ? 260 : light ? 700 : 400, 1, 'bandpass'); if (Math.random() < (heavy ? 0.5 : 0.3)) this.tone(heavy ? 90 : light ? 300 : 180, 0.18, 'triangle', 0.035, -30); }
+  pry(mat = 'std') { const heavy = mat === 'heavy', light = mat === 'light'; this.noise(0.2, 0.08, heavy ? 260 : light ? 700 : 400, 1, 'bandpass'); if (rnd() < (heavy ? 0.5 : 0.3)) this.tone(heavy ? 90 : light ? 300 : 180, 0.18, 'triangle', 0.035, -30); }
 }
