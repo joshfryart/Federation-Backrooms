@@ -454,6 +454,65 @@ S('toon-body', 'nominal', async (page) => {   // round 3 crew build (js/toonbody
 });
 
 
+S('galaxy', null, async () => {   // the bigger galaxy (js/galaxy.js + js/space.js): ~40 systems, lanes, jumps, star chart, themed sectors, world sites, saves
+  const GX = await imp('js/galaxy.js'), SP = await imp('js/space.js'), AW = await imp('js/away.js'), PN = await imp('js/panels.js'), { ShipCore } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { cleanShip } = await imp('js/save.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
+  const fresh = (seed = 7) => { const ss = new ShipState(SHIPSM.SAINT_JOHN, 5); for (const s of SYSTEMS) ss.repair(s.id); const c = new ShipCore({ shipState: ss, mission: 'quiet_watch' }); c.space = new SP.Space({ seed }); return c; };
+  // the map: same seed same map, other seed other map; every system reachable; names unique
+  for (const seed of [1, 7, 12345, 99]) {
+    const g = GX.makeGalaxy(seed, 'Home'), g2 = GX.makeGalaxy(seed, 'Home');
+    ck(JSON.stringify(g) === JSON.stringify(g2), `galaxy ${seed} is deterministic`);
+    ck(g.systems.length === GX.N_SYSTEMS, `galaxy ${seed} has ${GX.N_SYSTEMS} systems (${g.systems.length})`);
+    ck(new Set(g.systems.map(s => s.name)).size === g.systems.length, `galaxy ${seed} names are unique`);
+    ck(new Set(g.systems.map(s => s.seed)).size === g.systems.length, `galaxy ${seed} seeds are unique`);
+    const seen = new Set([0]), q = [0]; while (q.length) { const i = q.shift(); for (const [a, b] of g.lanes) { const j = a === i ? b : b === i ? a : -1; if (j >= 0 && !seen.has(j)) { seen.add(j); q.push(j); } } }
+    ck(seen.size === g.systems.length, `galaxy ${seed}: every system reachable by lanes (${seen.size})`);
+    ck(new Set(g.systems.map(s => s.cls)).size >= 4 && new Set(g.systems.map(s => s.theme)).size >= 5, `galaxy ${seed} mixes star classes and themes`);
+  }
+  ck(JSON.stringify(GX.makeGalaxy(1).systems.map(s => s.name)) !== JSON.stringify(GX.makeGalaxy(2).systems.map(s => s.name)), 'another voyage seed, another map');
+  // the home system is the sector the seed always made; other systems differ by class and theme
+  { const S = new SP.Space({ seed: 7 }), old = SP.makeSector(7); ck(JSON.stringify(S.sector) === JSON.stringify(old), 'home sector unchanged by the galaxy');
+    ck(S.galaxy.current().name === old.pois[0].name, 'chart names the home system after its star');
+    const G = S.galaxy, kinds = new Set(); let worlds = 0, binary = 0;
+    for (const s of G.systems.slice(1)) { const sec = SP.makeSector(s.seed, G.profile(s)); ck(sec.pois[0].name.startsWith(s.name), `${s.name}: star named for the system`); ck(sec.pois.filter(p => p.kind === 'planet' || p.kind === 'giant').length >= 1, `${s.name} has planets`);
+      ck(sec.pois.every(p => Array.isArray(p.finds) && Number.isFinite(p.r) && p.pos.every(Number.isFinite)), `${s.name}: every contact sane`);
+      if (s.theme === 'graveyard') ck(sec.pois.filter(p => p.kind === 'derelict').length >= 4, `${s.name}: a wreck field has wrecks`);
+      if (s.theme === 'trade') ck(sec.pois.filter(p => p.kind === 'station').length >= 3, `${s.name}: a trade hub has stations`);
+      if (s.cls === 'binary') { binary++; ck(sec.pois.filter(p => p.kind === 'star').length === 2, `${s.name}: binary has two stars`); }
+      for (const p of sec.pois) { if (p.world) { worlds++; kinds.add(p.world); ck(SP.WORLD_COLOR[p.world] === p.color, `${p.name}: world colour`); } } }
+    ck(kinds.size >= 4 && worlds > 30, `worlds vary (${[...kinds]}, ${worlds})`);
+    // away sites: planets of different worlds have different caves; wreck-field wrecks are hulks
+    const looks = new Set(); for (const s of G.systems.slice(1, 14)) { const sec = SP.makeSector(s.seed, G.profile(s)); for (const p of sec.pois) { const k = AW.siteKind(p); if (!k) continue; const l = AW.siteLook(p, k); looks.add(l.label || k); if (k === 'caves' && p.world && p.world !== 'rocky') ck(l.label === AW.WORLD_SITES[p.world].label && l.extra.length === 3, `${p.name}: ${p.world} caves`); } }
+    ck(looks.size >= 5, `away sites vary by world (${[...looks]})`);
+    const ice = { id: 'planet3', name: 'Test III', kind: 'planet', world: 'ice' }, d = AW.siteData(ice); ck(d && d.pal.fog === AW.WORLD_SITES.ice.pal.fog && /^Ice caves/.test(d.siteName), `an ice world's site is ice caves (${d?.siteName})`); }
+  // jumps: refused near the star, without warp, off-lane; a jump takes time, drops you in the new system, charts its neighbours
+  { const c = fresh(), S = c.space, G = S.galaxy, n = G.neighbours()[0], far = G.systems.find(s => s.id !== G.cur && !G.linked(G.cur, s.id));
+    ck(!S.canJump(far.id, c).ok, 'no jump off the lanes'); ck(!S.canJump(G.cur, c).ok, 'no jump to where you are');
+    const keep = S.pos; S.pos = [0, 0, 0.1 * SP.AU]; ck(/star/.test(S.canJump(n.id, c).why || ''), 'too close to the star'); S.pos = keep;
+    const got = []; c.on(ev => ev.type === 'space' && got.push(ev.what));
+    G.pick = n.id; const r = PN.setControl(c, 'nav', 'jump_go', true); ck(r.ok && S.jump?.to === n.id && c.helm.warp >= 1, `nav panel engages the jump (${JSON.stringify(S.jump)})`);
+    ck(/^to /.test(PN.controlValue(c, 'nav', 'ro_jump')), 'jump readout shows the jump');
+    const was = S.sector.seed; for (let i = 0; i < 10; i++) { c.tick(0.5); S.tick(0.5, c); } ck(S.sector.seed === was && S.jump, 'still in the corridor after 5 s');
+    for (let i = 0; i < 120 && S.jump; i++) { c.tick(0.5); S.tick(0.5, c); }
+    ck(!S.jump && G.cur === n.id && S.sector.seed === n.seed && got.includes('system'), `arrived at ${n.name} (${got})`);
+    ck(c.helm.warp === 0 && G.visited.has(n.id) && G.neighbours().every(x => G.known(x.id)), 'out of warp, visited, neighbours charted');
+    ck(S.sector.pois[0].name.startsWith(n.name), 'the sector is the new system');
+    // a dropped jump stays home
+    const c2 = fresh(), S2 = c2.space, n2 = S2.galaxy.neighbours()[0]; S2.jumpTo(n2.id, c2); for (let i = 0; i < 4; i++) S2.tick(0.5, c2); c2.setWarp(0); S2.tick(0.5, c2); ck(!S2.jump && S2.galaxy.cur === 's0', 'dropping out of warp loses the jump');
+    // save and load: the system, chart and sector come back
+    const j = cleanShip({ core: c.persist(), space: S.toJSON() }); ck(j.space.galaxy?.cur === n.id, 'save keeps the chart');
+    const L = new SP.Space({ seed: 7 }).load(j.space); ck(L.galaxy.cur === n.id && L.sector.seed === n.seed && JSON.stringify(L.sector.pois.map(p => p.name)) === JSON.stringify(S.sector.pois.map(p => p.name)), 'load puts you back in that system');
+    ck(L.galaxy.visited.size === 2, 'load keeps visited systems');
+    const L2 = new SP.Space({ seed: 4242 }).load(j.space); ck(L2.galaxy.map.seed === 7 && L2.galaxy.cur === n.id && L2.sector.seed === n.seed, 'a new run loads the saved voyage chart');
+    const junk = cleanShip({ core: {}, space: { seed: 7, galaxy: { cur: '<x>', visited: ['s99', 'zz', 's1'], charted: 'no' } } }); ck(!junk.space.galaxy.cur && junk.space.galaxy.visited.length === 2, 'junk chart ids dropped');
+    // flying past the edge comes in along a lane
+    const c3 = fresh(), S3 = c3.space, G3 = S3.galaxy; S3.pos = [SP.EDGE * 0.999, 0, 0]; c3.setCourse(270, 0); c3.flight.heading = 270; c3.setWarp(7); for (let i = 0; i < 40 && G3.cur === 's0'; i++) { c3.tick(0.5); S3.tick(0.5, c3); }
+    ck(G3.cur !== 's0' && G3.linked('s0', G3.cur) && S3.sector.seed === G3.current().seed, `past the edge: into a neighbour (${G3.cur})`);
+    // long-range scan charts more; the chart svg marks the ship and pick
+    const c4 = fresh(), G4 = c4.space.galaxy, before = G4.charted.size; PN.setControl(c4, 'science', 'scan_long', true); ck(G4.charted.size >= before, 'long-range scan charts nearby systems');
+    G4.pick = G4.neighbours()[0].id; const svg = GX.chartSVG(G4); ck(/stroke="#7fd37a"/.test(svg) && /stroke="#f7a541"/.test(svg) && (svg.match(/data-sys=/g) || []).length === GX.N_SYSTEMS, 'chart draws every star, the ship and the pick');
+  }
+  console.log(`galaxy: ${bad.length} problems`); if (bad.length) fail('galaxy: ' + bad.slice(0, 6).join('; '));
+});
 S('panels', null, async () => {   // station panels (js/panels.js): every control does what it says, and the save keeps the ship slot clean
   const SP = await imp('js/space.js'), PN = await imp('js/panels.js'), { ShipCore, MAX_WARP } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { createSave, cleanShip } = await imp('js/save.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
   const fresh = () => { const ss = new ShipState(SHIPSM.SAINT_JOHN, 5); for (const s of SYSTEMS) ss.repair(s.id); return new ShipCore({ shipState: ss, mission: 'quiet_watch' }); };
@@ -466,6 +525,7 @@ S('panels', null, async () => {   // station panels (js/panels.js): every contro
     if (c.type === 'lever' || c.type === 'valve') { for (const x of [c.min, c.max, (c.min + c.max) / 2]) { const r = PN.setControl(core, c.pid, c.id, x); ck(r.ok && r.value >= c.min - 1e-9 && r.value <= c.max + 1e-9, `${c.pid}.${c.id} = ${x} -> ${r.value}`); }
       ck(PN.setControl(core, c.pid, c.id, c.max * 9 + 5).value <= c.max, `${c.pid}.${c.id} clamps`); continue; }
     if (c.type === 'button') { ck(PN.setControl(core, c.pid, c.id, true).ok, `${c.pid}.${c.id} presses`); continue; }
+    if (c.type === 'chart') { core.space = new SP.Space({ seed: 3 }); ck(PN.setControl(core, c.pid, c.id, 1).ok === false, `${c.pid}.${c.id} chart takes no input`); const m = PN.panelModel(core, c.pid).groups.flatMap(g => g.controls).find(x => x.id === c.id); ck(/^<svg[\s\S]*<\/svg>$/.test(m.svg || ''), `${c.pid}.${c.id} draws an svg`); continue; }
     bad.push(`${c.pid}.${c.id}: unknown type ${c.type}`);
   }
   { const c = fresh(); PN.setControl(c, 'helm', 'warp', 6); for (let i = 0; i < 100; i++) c.tick(0.1); ck(c.flight.warp > 1, 'helm warp lever engages warp'); PN.setControl(c, 'helm', 'allstop', true); for (let i = 0; i < 20; i++) c.tick(0.1); ck(c.flight.warp === 0, 'all stop drops warp');
@@ -986,6 +1046,24 @@ const v = await page.evaluate(async () => {
 console.log('second ship:', JSON.stringify(v));
 const vbad = v.buttons !== 'saintjohn,fredericton' ? 'title buttons ' + v.buttons : v.picked !== 'fredericton' || v.stored !== 'fredericton' ? 'pick not kept' : !/Fredericton Class scout/.test(v.sum) ? 'no summary' : v.name !== 'USF Fredericton' || v.decks !== 3 ? `boarded ${v.name} (${v.decks} decks)` : v.hail !== 'Fredericton' ? 'other ships call her ' + v.hail : !v.loaded.every(Boolean) ? 'a deck did not load ' + v.loaded : v.back !== 'USF Saint John:5' ? 'could not go back to the Saint John: ' + v.back : null;
 if (vbad) fail('second ship: ' + vbad);
+});
+S('galaxy-browser', 'nominal', async (page) => {   // step 10: the Navigation panel shows the star chart; a warp jump takes the ship to the next system and the save keeps it
+const v = await page.evaluate(async () => {
+  const g = __game, G = g.G, o = {}; G.forceShip = null; G.forceSeed = 4242; g.setQuality('low'); document.querySelectorAll('.screen').forEach(s => s.classList.remove('show'));
+  g.newRun(); await new Promise(r => setTimeout(r, 300));
+  const C = G.shipCore, S = C.space, X = S.galaxy; o.sys = X.current().name; o.n = X.systems.length;
+  G.panels.show('nav'); await new Promise(r => setTimeout(r, 50));
+  const el = document.getElementById('sn-panel'); o.svg = el.querySelectorAll('.chart svg circle[data-sys]').length; o.keys = el.querySelectorAll('[data-row="jump_dest"] button').length;
+  const k = el.querySelector('[data-row="jump_dest"] button'); k?.click(); o.pick = X.pick;
+  S.pos = [S.pos[0] * 4, S.pos[1], S.pos[2] * 4]; if (Math.hypot(...S.pos) < 0.6 * 1.496e8) S.pos = [0, 0, 0.8 * 1.496e8];
+  el.querySelector('[data-btn="jump_go"]').click(); o.jumping = !!S.jump; await new Promise(r => setTimeout(r, 80)); o.ring = el.querySelector('.chart svg line[stroke-dasharray]') ? 1 : 0;
+  for (let i = 0; i < 200 && S.jump; i++) S.tick(0.25, C);
+  o.cur = X.cur; o.now = X.current().name; o.sector = S.sector.name; o.saved = JSON.stringify(S.toJSON()).includes(`"cur":"${X.cur}"`);
+  G.panels.hide(); return o;
+});
+console.log('galaxy:', JSON.stringify(v));
+const vbad = v.n !== 40 ? 'systems ' + v.n : v.svg !== 40 ? 'chart stars ' + v.svg : !v.keys || !v.pick ? 'no jump keys' : !v.jumping || !v.ring ? 'jump did not start' : v.cur !== v.pick || !v.sector.startsWith(v.now) ? `did not arrive (${v.cur}, ${v.sector})` : !v.saved ? 'save lost the chart' : '';
+if (vbad) fail('galaxy browser: ' + vbad);
 });
 S('voyage', 'nominal', async (page) => {   // voyage and career (js/voyage.js): same crew next watch, trust carried, promotion, captain's log
 await installHelpers(page);

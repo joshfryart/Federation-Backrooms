@@ -13,6 +13,8 @@
 // Beaming a find aboard needs the ship out of warp within 50 000 km of the contact, the shields down and the
 // transporter working. Beamed finds wait on the transporter pad (hold) until someone takes them off.
 
+import { Galaxy, STAR_CLASSES, JUMP_CLEAR_AU, jumpSecs } from './galaxy.js';
+
 export const AU = 1.496e8;
 export const BEAM_KM = 50000;
 export const DROP_KM = 5e5;   // where the autopilot brings her out of warp, short of the arrival point
@@ -56,17 +58,22 @@ export function fmtKm(km) {
 }
 
 // a sector: one star system and what drifts around it. Deterministic for a seed.
-export function makeSector(seed = 1) {
-  const r = rng(seed * 2654435761), pick = (a) => a[Math.floor(r() * a.length)], pois = [];
-  const star = pick(STARS), add = (kind, name, pos, rad, extra = {}) => { const p = { id: `${kind}${pois.length}`, kind, name, pos, r: rad, ...extra }; pois.push(p); return p; };
+// prof (optional, from js/galaxy.js): { name, cls, theme } for a system away from home: its star, planet count, worlds and extras.
+// With no prof the sector is exactly the one this seed has always made (the home system, older saves).
+export const WORLDS = ['rocky', 'ice', 'desert', 'ocean', 'volcanic', 'jungle'];
+export const WORLD_COLOR = { rocky: 0x9a8f84, ice: 0xd8eaf6, desert: 0xd8b27a, ocean: 0x4a86c0, volcanic: 0x8a3c2a, jungle: 0x5a9a52 };
+export function makeSector(seed = 1, prof = null) {
+  const r = rng(seed * 2654435761), pick = (a) => a[Math.floor(r() * a.length)], pois = [], C = prof ? STAR_CLASSES[prof.cls] || STAR_CLASSES.G : null;
+  const picked = pick(STARS), star = prof?.name || picked, add = (kind, name, pos, rad, extra = {}) => { const p = { id: `${kind}${pois.length}`, kind, name, pos, r: rad, ...extra }; pois.push(p); return p; };
   const ring = (rad, incl = 0.04) => { const a = r() * Math.PI * 2, i = (r() - 0.5) * incl; return [Math.sin(a) * rad * Math.cos(i), Math.sin(i) * rad, Math.cos(a) * rad * Math.cos(i)]; };
   const near = (p, rad) => { const d = ring(rad, 0.5); return [p.pos[0] + d[0], p.pos[1] + d[1], p.pos[2] + d[2]]; };
-  add('star', star, [0, 0, 0], 7e5);
-  const n = 4 + Math.floor(r() * 3); let orbit = 0.35 + r() * 0.2;
+  const sun = add('star', prof?.cls === 'binary' ? `${star} A` : star, [0, 0, 0], C ? C.r : 7e5); if (C) { sun.cls = prof.cls; sun.color = C.color; }
+  const n = C ? C.planets[0] + Math.floor(r() * (C.planets[1] - C.planets[0] + 1)) : 4 + Math.floor(r() * 3); let orbit = (C && prof.cls === 'D' ? 0.15 : 0.35) + r() * 0.2;
+  if (prof?.cls === 'binary') { const b = add('star', `${star} B`, ring(0.12 * AU, 0.1), 4e5); b.cls = 'K'; b.color = STAR_CLASSES.K.color; orbit += 0.3; }
   const planets = [];
   for (let i = 0; i < n; i++) {
     const giant = orbit > 3 && r() < 0.7, p = add(giant ? 'giant' : 'planet', `${star} ${ROMAN[i]}`, ring(orbit * AU), giant ? 5e4 + r() * 3e4 : 3e3 + r() * 5e3);
-    planets.push(p);
+    planets.push(p); if (C && !giant) p.world = orbit < 0.6 ? pick(['volcanic', 'desert', 'rocky']) : orbit > 2.5 ? pick(['ice', 'rocky']) : pick(WORLDS);
     const moons = giant ? 1 + Math.floor(r() * 2) : r() < 0.5 ? 1 : 0;
     for (let m = 0; m < moons; m++) add('moon', `${p.name}-${String.fromCharCode(97 + m)}`, near(p, (giant ? 8e5 : 3e5) * (1 + m + r())), 800 + r() * 1800);
     orbit *= 1.6 + r() * 0.9;
@@ -79,10 +86,23 @@ export function makeSector(seed = 1) {
   add('comet', `Comet ${star}-${1 + Math.floor(r() * 90)}`, ring((1.5 + r() * 4) * AU, 0.6), 6);
   add('nebula', `${pick(['Ash', 'Violet', 'Wren', 'Corvus', 'Hollow'])} Nebula`, ring((orbit * 1.4) * AU, 0.4), 2.5 * AU);
   add('anomaly', 'Subspace anomaly', near(planets[planets.length - 1], 3e6 + r() * 4e6), 50);
+  if (prof) themeExtras(prof.theme, { r, pick, add, ring, near, planets, star, orbit, home });
+  if (C) for (const p of pois) { if (p.kind === 'moon') p.world = r() < 0.6 ? 'ice' : 'rocky'; if (p.world) p.color = WORLD_COLOR[p.world]; }
   // each contact gets two or three of its kind's finds, picked by the seed
   for (const p of pois) { const all = FINDS[p.kind] || [], k = Math.min(all.length, 2 + Math.floor(r() * 2)), idx = all.map((_, i) => i).sort(() => r() - 0.5).slice(0, k).sort((a, b) => a - b); p.finds = idx.map(i => ({ name: all[i][0], tier: all[i][1], beam: all[i][2] })); }
   const start = near(home, 2.5e6);
   return { seed, name: `${star} system`, pois, start, home: home.id };
+}
+
+// what a system's theme adds (js/galaxy.js THEMES)
+function themeExtras(theme, { r, pick, add, ring, near, planets, star, orbit, home }) {
+  const P = () => planets[Math.floor(r() * planets.length)], wreck = () => `${pick(['SS', 'Freighter', 'Transport', 'USS', 'Courier'])} ${pick(['Kalinda', 'Meridian', 'Osk', 'Tavros', 'Hadley', 'Vireo', 'Lantern', 'Gusk', 'Ardent', 'Peregrine'])}`;
+  if (theme === 'graveyard') for (let i = 0; i < 3; i++) add('derelict', `${wreck()} (wreck ${i + 1})`, near(P(), 4e5 + r() * 9e5), 0.3 + r() * 0.3);
+  if (theme === 'trade') { add('station', `${star} trade hub`, near(home, 6e5), 2); add('station', `${star} cargo depot`, near(P(), 5e5), 1.5); }
+  if (theme === 'frontier') { add('station', `${star} frontier outpost`, near(P(), 4e5), 1); add('derelict', wreck(), near(P(), 8e5), 0.3); }
+  if (theme === 'nebula') { add('nebula', `${star} inner cloud`, near(home, 4e7), 0.8 * AU); add('nebula', `${star} veil`, ring(orbit * 0.5 * AU, 0.3), 1.5 * AU); add('anomaly', 'Ion pocket', near(home, 2e7), 40); }
+  if (theme === 'belt') { add('asteroids', `${star} inner belt`, ring(1.1 * AU), 3e5); add('asteroids', `${star} outer belt`, ring(orbit * 0.6 * AU), 5e5); add('comet', `Comet ${star}-${100 + Math.floor(r() * 800)}`, ring((2 + r() * 3) * AU, 0.5), 5); }
+  if (theme === 'anomaly') { add('anomaly', 'Graviton eddy', near(P(), 2e6 + r() * 3e6), 60); add('anomaly', 'Temporal rift', near(home, 5e6 + r() * 5e6), 30); }
 }
 
 // how close the ship stops when it arrives at a contact (distance from its centre)
@@ -91,9 +111,10 @@ export function arriveAt(p) { return p.kind === 'ship' ? p.r + 3000 : p.kind ===
 export class Space {
   constructor({ seed = 1 } = {}) {
     this.sector = makeSector(seed); this.pos = [...this.sector.start]; this.target = null; this.auto = false; this._set = null;
-    this.focus = this.sector.home; this.scans = {}; this.scanning = null; this.taken = {}; this.hold = []; this.log = [];
+    this.focus = this.sector.home; this.scans = {}; this.scanning = null; this.taken = {}; this.hold = []; this.log = []; this.jump = null;
+    this.galaxy = new Galaxy({ seed, homeName: this.sector.pois[0].name });
   }
-  newSector(seed) { this.sector = makeSector(seed); this.pos = [...this.sector.start]; this.focus = this.sector.home; this.target = null; this.auto = false; this._set = null; this.scans = {}; this.taken = {}; this.scanning = null; }
+  newSector(seed, prof = null) { this.sector = makeSector(seed, prof); this.pos = [...this.sector.start]; this.focus = this.sector.home; this.target = null; this.auto = false; this._set = null; this.scans = {}; this.taken = {}; this.scanning = null; }
   poi(id) { return this.sector.pois.find(p => p.id === id) || null; }
   dist(p) { p = typeof p === 'string' ? this.poi(p) : p; return p ? len(sub(p.pos, this.pos)) : Infinity; }
   surface(p) { p = typeof p === 'string' ? this.poi(p) : p; return p ? Math.max(0, this.dist(p) - p.r) : Infinity; }
@@ -119,9 +140,36 @@ export class Space {
     return { ok: true, warp: core.helm.warp, impulse: core.helm.impulse };
   }
 
+  // ---- warp jumps between systems (js/galaxy.js): along a lane, clear of the star, warp to spare
+  enterSystem(id) { const G = this.galaxy, s = G.sys(id); if (!s) return false; G.enter(id); this.newSector(s.seed, G.profile(s)); return true; }
+  canJump(id, core) {
+    const G = this.galaxy, s = G.sys(id); if (!s) return { ok: false, why: 'No system picked on the chart.' };
+    if (id === G.cur) return { ok: false, why: 'We are already there.' };
+    if (!G.linked(G.cur, id)) return { ok: false, why: 'No warp lane goes there from here.' };
+    if (this.jump) return { ok: false, why: 'Already in warp to another system.' };
+    if (!core || core.warpCap() < 1) return { ok: false, why: 'No warp drive.' };
+    if (len(this.pos) < JUMP_CLEAR_AU * AU) return { ok: false, why: 'Too close to the star. Clear half an AU first.' };
+    const ly = G.ly(s); return { ok: true, ly, secs: jumpSecs(ly), name: G.label(s) };
+  }
+  jumpTo(id, core) {
+    const c = this.canJump(id, core); if (!c.ok) return c;
+    this.cancel(); this.scanning = null; this.jump = { to: id, t: 0, secs: c.secs }; this.galaxy.pick = id; core.setWarp(Math.min(core.warpCap(), 8));
+    core.emit?.({ type: 'space', what: 'jump', name: c.name, ly: c.ly, secs: c.secs });
+    return c;
+  }
+  jumpLeft() { return this.jump ? Math.max(0, this.jump.secs - this.jump.t) : null; }
+
   // ---- time: dt seconds; core gives speed and attitude
   tick(dt, core) {
     if (!core || !(dt > 0)) return;
+    if (this.jump) {   // in the warp corridor between systems: the ship holds no place in either until she comes out
+      const J = this.jump, name = this.galaxy.label(J.to);
+      if (core.helm.warp < 1) { this.jump = null; core.emit?.({ type: 'space', what: 'jumplost', name }); return; }
+      if ((J.t += dt) < J.secs) return;
+      this.jump = null; this.enterSystem(J.to); core.setWarp(0); core.allStop(); core.flight.warp = 0; core.flight.kms = 0;
+      core.emit?.({ type: 'space', what: 'system', name: this.sector.name, desc: this.galaxy.describe(J.to) });
+      return;
+    }
     const f = core.flight, h = core.helm, p = this.auto ? this.poi(this.target) : null;
     // somebody turned the helm by hand: the autopilot lets go
     if (this.auto && this._set && (Math.abs(h.heading - this._set.h) > 0.01 || Math.abs(h.pitch - this._set.p) > 0.01)) { this.cancel(); core.emit?.({ type: 'space', what: 'manual' }); }
@@ -153,7 +201,7 @@ export class Space {
     for (let i = 0; i < 3; i++) this.pos[i] += dir[i] * step;
     // flown out past the edge of the system: the next one comes up ahead (a new sector, entered from its far side)
     const out = len(this.pos);
-    if (out > EDGE) { const back = this.pos.map(x => -x / out * EDGE * 0.9); this.newSector(this.sector.seed + 1); this.pos = back; core.emit?.({ type: 'space', what: 'sector', name: this.sector.name }); }
+    if (out > EDGE) { const back = this.pos.map(x => -x / out * EDGE * 0.9), nx = this.galaxy.exitToward(this.pos[0], this.pos[2]); if (nx) this.enterSystem(nx.id); else this.newSector(this.sector.seed + 1); this.pos = back; core.emit?.({ type: 'space', what: 'sector', name: this.sector.name }); }
     // a scan under way
     const s = this.scanning;
     if (s) {
@@ -208,10 +256,14 @@ export class Space {
   }
   eta(core) { const t = this.poi(this.target), v = core?.flight?.kms || 0; if (!t || !v) return null; return Math.max(0, this.dist(t) - arriveAt(t)) / v; }
 
-  toJSON() { return { seed: this.sector.seed, pos: [...this.pos], focus: this.focus, scans: { ...this.scans }, taken: { ...this.taken }, hold: this.hold.map(h => ({ ...h })), log: this.log.slice(-40) }; }
+  toJSON() { return { seed: this.sector.seed, galaxy: this.galaxy.toJSON(), pos: [...this.pos], focus: this.focus, scans: { ...this.scans }, taken: { ...this.taken }, hold: this.hold.map(h => ({ ...h })), log: this.log.slice(-40) }; }
   load(o) {
     if (!o || typeof o !== 'object') return this;
-    if (Number.isFinite(+o.seed) && +o.seed !== this.sector.seed) this.newSector(+o.seed >>> 0);
+    // the chart belongs to the voyage the save came from: its seed (or, in a save from before the chart, the sector's seed)
+    const gs = Number.isFinite(+o.galaxy?.seed) ? +o.galaxy.seed >>> 0 : !o.galaxy && Number.isFinite(+o.seed) ? +o.seed >>> 0 : null;
+    if (gs != null && gs !== this.galaxy.map.seed) this.galaxy = new Galaxy({ seed: gs, homeName: makeSector(gs).pois[0].name });
+    if (o.galaxy && typeof o.galaxy === 'object') this.galaxy.load(o.galaxy);
+    if (Number.isFinite(+o.seed) && +o.seed !== this.sector.seed) { const s = this.galaxy.bySeed(+o.seed); if (s) { this.galaxy.enter(s.id); this.newSector(s.seed, this.galaxy.profile(s)); } else this.newSector(+o.seed >>> 0); }
     if (Array.isArray(o.pos) && o.pos.length === 3 && o.pos.every(Number.isFinite) && len(o.pos) <= EDGE) this.pos = o.pos.slice();
     if (this.poi(o.focus)) this.focus = o.focus;
     for (const [k, v] of Object.entries(o.scans || {})) if (this.poi(k) && [0, 1, 2].includes(v)) this.scans[k] = v;

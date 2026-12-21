@@ -61,6 +61,10 @@ function cleanSpace(o) {
   if (isObj(o.taken)) for (const k of Object.keys(o.taken).slice(0, 128)) if (k.length < 80) out.taken[k] = true;
   if (Array.isArray(o.hold)) out.hold = o.hold.filter(isObj).slice(0, 24).map(h => ({ name: sstr(h.name, 60), from: sstr(h.from, 60) })).filter(h => h.name);
   if (Array.isArray(o.log)) out.log = o.log.filter(x => typeof x === 'string').slice(-40).map(x => x.slice(0, 120));
+  if (isObj(o.galaxy)) {   // the star chart (js/galaxy.js toJSON): system ids only; Galaxy.load checks them against the map
+    const sid = (v) => typeof v === 'string' && /^s\d{1,2}$/.test(v), g = o.galaxy, ids = (a) => Array.isArray(a) ? a.filter(sid).slice(0, 64) : [];
+    out.galaxy = { visited: ids(g.visited), charted: ids(g.charted) }; if (Number.isFinite(+g.seed)) out.galaxy.seed = num(g.seed, 1, 0, 2 ** 32 - 1) >>> 0; if (sid(g.cur)) out.galaxy.cur = g.cur; if (sid(g.pick)) out.galaxy.pick = g.pick;
+  }
   return out;
 }
 // the research slot (js/research.js toJSON): Research.load whitelists the shape; strings lose markup here too

@@ -2117,7 +2117,10 @@ function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power br
   else if (ev.type === 'space') {   // js/space.js: arriving, dropping out of warp, scan results, a new system ahead
     const SAY = { arrive: [`Helm: arriving at ${ev.name}. All stop.`, 'comp'], dropout: [`Helm: dropping out of warp, ${ev.name} ahead.`, 'comp'], manual: ['Helm: autopilot off, flying by hand.', 'comp'],
       scan: [`Science: ${ev.name}, ${ev.kind}, ${{ passive: 'identified', active: 'scanned', survey: 'surveyed' }[ev.mode]}.${ev.finds?.length ? ` Found: ${ev.finds.join(', ')}.` : ' Nothing new.'}`, ev.finds?.length ? 'good' : 'comp'],
-      scanlost: [`Science: lost the scan of ${ev.name}.`, 'warn'], sector: [`Helm: we have left the system. Long-range sensors show the ${ev.name} ahead.`, 'comp'] }[ev.what];
+      scanlost: [`Science: lost the scan of ${ev.name}.`, 'warn'], sector: [`Helm: we have left the system. Long-range sensors show the ${ev.name} ahead.`, 'comp'],
+      jump: [`Helm: warp jump to ${ev.name}, ${(+ev.ly).toFixed(1)} light years. About ${ev.secs} seconds.`, 'comp'], jumplost: [`Helm: out of warp. The jump to ${ev.name} is lost.`, 'warn'],
+      system: [`Helm: arriving in the ${ev.name}. ${ev.desc ? ev.desc[0].toUpperCase() + ev.desc.slice(1) + '.' : ''} All stop.`, 'good'] }[ev.what];
+    if (ev.what === 'system') sound.warp?.(false);
     if (SAY) G.say(SAY[0], SAY[1]); if (ev.what !== 'manual' && ev.what !== 'dropout') saveShip();
   }
   else if (ev.type === 'traffic') {   // js/traffic.js: hails, docking, trades, distress calls, raiders and phaser fire
@@ -2259,7 +2262,7 @@ function loadSite(trip) {
   resetMover(P); rope.visible = hook.visible = false; G.haul?.dispose(); G.haul = null;
   d.visit = 1; d.flooded = false; d.loopRun = null; d.emptyRuns = null; G.fieldCache = null; G.liminal = null;
   W.placeFinds(findTiles(d, trip.finds.length));
-  const S = SITES[trip.kind], site = { ...G.ship, ...S.pal, name: d.siteName };
+  const S = SITES[trip.kind], site = { ...G.ship, ...(d.pal || S.pal), name: d.siteName };
   world = new World(d, site); giUse(world, TS, renderer); scene.add(world.group); world.setFancy(CFG.quality === 'high');
   world.nearFn = (x, z, r) => Math.hypot(P.x - x, P.z - z) < r || ents.some(e => e.mesh && Math.hypot(e.x - x, e.z - z) < r);
   if (world.lift) world.lift.visible = false; if (world.liftLight) world.liftLight.visible = false;   // no tubelift on a planet
