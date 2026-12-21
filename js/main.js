@@ -175,7 +175,7 @@ function clearSplats() { document.querySelectorAll('.persist-splat').forEach(e =
 const SAVE = createSave((() => { try { return localStorage; } catch (e) { return null; } })());
 const CFG = SAVE.cfg();
 const MIX_DEF = { mixSfx: 1, mixAmb: 1, mixMusic: 0.6, mixVoice: 1 }, MIX_UI = [['mxsfx', 'mixSfx'], ['mxamb', 'mixAmb'], ['mxmus', 'mixMusic'], ['mxvoc', 'mixVoice']];
-const sound = new Sound(); sound.vol = CFG.vol; sound.mix = mixOf(CFG); attachSpeech(sound); const music = new Music(sound);
+const sound = new Sound(); sound.vol = CFG.vol; sound.hrtf = CFG.quality === 'high'; sound.mix = mixOf(CFG); attachSpeech(sound); const music = new Music(sound);
 function saveCfg() { SAVE.setCfg(CFG); }
 // GTAO stays opt-in (pause menu): on by default it doubled draw calls in software GL (tools/perf.mjs 337 -> 626) and went over the programs budget.
 // Its sample counts (8 / 8) live in js/fx.js.
@@ -183,7 +183,7 @@ const gov = new Governor(); let perfWorld = null;
 const applyPerf = () => { perfWorld = world; applyLevel(gov.cfg, { post, torch, world }); };
 function setQuality(q, auto = false) {   // auto: the governor (js/perfgov.js) moved it: not saved, so the next session starts on High again
   if (!auto) gov.setManual(q);
-  CFG.quality = q; CEL_WASH.value.x = q === 'high' ? 0 : 1; torch.castShadow = q === 'high'; world?.setFancy(q === 'high'); if (beamCone) beamCone.visible = q === 'high' && P.torch; renderer.setPixelRatio(q === 'high' && !TEST_MODE ? Math.min(devicePixelRatio, 1.5) : 1); resize(); if (!auto) saveCfg(); applyPerf();
+  CFG.quality = q; sound.hrtf = q === 'high'; CEL_WASH.value.x = q === 'high' ? 0 : 1; torch.castShadow = q === 'high'; world?.setFancy(q === 'high'); if (beamCone) beamCone.visible = q === 'high' && P.torch; renderer.setPixelRatio(q === 'high' && !TEST_MODE ? Math.min(devicePixelRatio, 1.5) : 1); resize(); if (!auto) saveCfg(); applyPerf();
   const el = $('qsel'); if (el) el.value = q;
   if (q === 'high' && !TEST_MODE) try { G.talk?.warmDof?.(); } catch { /* not built yet */ }   // resize re-created the post buffers: draw the talk depth-of-field pass into them now, not on the next talk
 }

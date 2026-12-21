@@ -15,6 +15,35 @@ export function spatial(lis, x, z, occluded = false) {
   if (occluded) { gain *= 0.55; cutoff = Math.min(cutoff, 900); }
   return { d, rel, pan, gain, cutoff, heard: d <= (occluded ? HEAR_R_OCC : HEAR_R) };
 }
+// Room reverb (setRoom): a reverb impulse made in code. Pure and seeded, so node can test it. secs is the tail length;
+// opts: pre (s, pre-delay), damp (0..1, how fast the highs die: hard metal 0.2, soft rooms 0.7), er (early reflections, count), seed.
+// Returns two Float32Arrays (left, right), decorrelated so the tail is wide. Peak normalised to 1.
+export function makeIR(rate, secs, { pre = 0.008, damp = 0.4, er = 6, seed = 1 } = {}) {
+  const n = Math.max(16, Math.floor(rate * secs)), p0 = Math.floor(rate * pre), out = [];
+  for (let c = 0; c < 2; c++) {
+    let a = (seed * 9301 + 49297 + c * 7919) % 233280; const rnd = () => (a = (a * 9301 + 49297) % 233280) / 233280 * 2 - 1;
+    const d = new Float32Array(n); let lp = 0;
+    for (let i = p0; i < n; i++) {   // tail: noise, exponential decay (-60 dB at the end), a one-pole lowpass that closes over time
+      const u = (i - p0) / (n - p0), k = Math.min(0.97, 0.05 + damp * 0.9 * u);
+      lp += (rnd() - lp) * (1 - k); d[i] = lp * Math.pow(10, -3 * u) * (1 + k);
+    }
+    for (let j = 0; j < er; j++) { const t = p0 + Math.floor(rate * (0.004 + 0.011 * j + Math.abs(rnd()) * 0.006)); if (t < n) d[t] += (j % 2 ? -1 : 1) * 0.7 * Math.pow(0.78, j); }   // early reflections off the near walls
+    let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(d[i])); if (pk > 0) for (let i = 0; i < n; i++) d[i] /= pk;
+    out.push(d);
+  }
+  return out;
+}
+// reverb kinds: [secs, wet, damp, pre]. Room types (js/gen.js) map onto them in ROOM_VERB; corridors (no room) use 'corridor'
+export const VERBS = {
+  closet: [0.35, 0.10, 0.65, 0.002], quarters: [0.5, 0.12, 0.7, 0.004], room: [0.8, 0.16, 0.55, 0.006], lab: [0.9, 0.17, 0.35, 0.006],
+  corridor: [1.3, 0.22, 0.3, 0.012], tube: [0.6, 0.26, 0.15, 0.002], hall: [2.2, 0.28, 0.35, 0.02], bay: [3.2, 0.32, 0.25, 0.03],
+};
+export const ROOM_VERB = {
+  bridge: 'lab', readyroom: 'quarters', sickbay: 'lab', morgue: 'room', shuttlebay: 'bay', cargo: 'hall', stores: 'room', arboretum: 'hall', plant: 'room',
+  washroom: 'closet', laundry: 'room', gym: 'hall', lab: 'lab', datacore: 'lab', holodeck: 'hall', brig: 'room', armory: 'room', mess: 'hall', lounge: 'quarters',
+  atrium: 'hall', quarters: 'quarters', workshop: 'room', transporter: 'lab', airlock: 'closet', jefferies: 'tube', engineering: 'hall',
+};
+export const verbFor = (key) => VERBS[key == null ? 'corridor' : (ROOM_VERB[key] || 'room')];
 // sound-caption text per Sound method when it comes from an enemy emitter (js/main.js shows it with a direction arrow if captions are on)
 export const EMIT_CAPS = { growl: 'growl', mutter: 'muttering', whir: 'whirring', giggle: 'giggling', skitter: 'skittering', tell: 'wet tick', shriek: 'shriek', roar: 'roar', squelch: 'squelch', zap: 'crackle', step: 'scuff' };
 
@@ -93,18 +122,26 @@ export class Sound {
     jefferies: { f: 180, q: 0.5, g: 0.02, t: [48, 0.015, 'sawtooth'], ev: ['clang', 11] },
   };
   // master -> dry + cavernous reverb -> muffle -> destination, and the shared noise buffer (init, and offline renders)
-  _bus(ctx, wetGain = 0.34, irSecs = 2.6) {
+  _bus(ctx, wetGain = 0.34, irSecs = 2.6, fixed = false) {
     this.master = ctx.createGain(); this.master.gain.value = this.vol ?? 0.8;
     // mixer: four buses into the master (setMix). Effects (tone / noise / at), ambience (hum, buzz, room beds), music (js/music.js), voices (js/speech.js: sound.vbus)
     const mx = this.mix || {}; for (const [k, d] of [['sfx', 1], ['amb', 1], ['music', 0.6], ['voice', 1]]) { const g = this[k + 'Bus'] = ctx.createGain(); g.gain.value = mx[k] ?? d; g.connect(this.master); }
-    // cavernous reverb: everything sounds like an empty hallway
-    const irLen = Math.floor(ctx.sampleRate * irSecs), ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < irLen; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 2.6); }
-    const conv = ctx.createConvolver(); conv.buffer = ir; const wet = ctx.createGain(); wet.gain.value = wetGain;
+    // output: master -> dry + room reverb (two slots that crossfade, setRoom) -> muffle -> glue compressor -> limiter -> destination.
+    // The limiter keeps a red alert over music over a phaser from clipping; the glue evens loud and quiet layers.
     const dry = ctx.createGain(); dry.gain.value = 0.9;
-    this.muffle = ctx.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000; this.muffle.connect(ctx.destination);   // inside a Jiffy tube everything outside is muffled (setMuffle)
-    this.master.connect(dry); dry.connect(this.muffle); this.master.connect(conv); conv.connect(wet); wet.connect(this.muffle);
+    this.muffle = ctx.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000;   // inside a Jiffy tube everything outside is muffled (setMuffle)
+    const glue = this.glue = ctx.createDynamicsCompressor(); glue.threshold.value = -20; glue.knee.value = 12; glue.ratio.value = 2.5; glue.attack.value = 0.02; glue.release.value = 0.25;
+    const lim = this.limiter = ctx.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.08;
+    this.muffle.connect(glue); glue.connect(lim); lim.connect(ctx.destination);
+    this.master.connect(dry); dry.connect(this.muffle);
+    this.verbs = []; for (let i = 0; i < 2; i++) { const conv = ctx.createConvolver(), wet = ctx.createGain(); wet.gain.value = 0; this.master.connect(conv); conv.connect(wet); wet.connect(this.muffle); this.verbs.push({ conv, wet, kind: null }); }
+    this.verbIR = {}; this.verbSlot = 0;
+    if (fixed) { const [L, R] = makeIR(ctx.sampleRate, irSecs, { damp: 0.15, pre: 0.01, seed: 3 }), b = ctx.createBuffer(2, L.length, ctx.sampleRate); b.copyToChannel(L, 0); b.copyToChannel(R, 1); this.verbs[0].conv.buffer = b; this.verbs[0].wet.gain.value = wetGain; this.verbs[0].kind = 'fixed'; }
+    else this.setVerb(null, true);
 
+    // pink and brown noise for softer beds (js/audio.js ROOM_AMB, away sites); white for hiss
+    { const len = ctx.sampleRate * 3, pk = this.pinkBuf = ctx.createBuffer(1, len, ctx.sampleRate), br = this.brownBuf = ctx.createBuffer(1, len, ctx.sampleRate), P = pk.getChannelData(0), B = br.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, bl = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b0 = 0.99765 * b0 + w * 0.099; b1 = 0.963 * b1 + w * 0.2965; b2 = 0.57 * b2 + w * 1.0527; P[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2; bl = (bl + 0.02 * w) / 1.02; B[i] = bl * 3.5; } }
     // noise buffer
     const len = ctx.sampleRate * 2;
     this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -113,7 +150,15 @@ export class Sound {
   }
   // the same engine on an OfflineAudioContext (tools/video renders the shanty with it): bus + noise, no ambience. tone() / noise() /
   // thud() then schedule at their `delay` in seconds from the start of the render.
-  static offline(ctx, { wet = 0.34, ir = 2.6 } = {}) { const s = new Sound(); s.ctx = ctx; s._bus(ctx, wet, ir); return s; }
+  static offline(ctx, { wet = 0.34, ir = 2.6 } = {}) { const s = new Sound(); s.ctx = ctx; s._bus(ctx, wet, ir, true); return s; }
+  // the room reverb: build (and cache) the IR for this room's kind in the idle slot, then crossfade to it
+  setVerb(key, now = false) {
+    const ctx = this.ctx; if (!ctx || !this.verbs) return; const kind = key == null ? 'corridor' : (ROOM_VERB[key] || 'room'), [secs, wet, damp, pre] = VERBS[kind];
+    const cur = this.verbs[this.verbSlot]; if (cur.kind === kind) return; const nx = this.verbs[1 - this.verbSlot], t = ctx.currentTime;
+    let b = this.verbIR[kind]; if (!b) { const [L, R] = makeIR(ctx.sampleRate, secs, { damp, pre, seed: secs * 100 | 0 }); b = this.verbIR[kind] = ctx.createBuffer(2, L.length, ctx.sampleRate); b.copyToChannel(L, 0); b.copyToChannel(R, 1); }
+    if (nx.kind !== kind) { nx.conv.buffer = b; nx.kind = kind; }
+    const tc = now ? 0.001 : 0.35; cur.wet.gain.setTargetAtTime(0, t, tc); nx.wet.gain.setTargetAtTime(wet, t, tc); this.verbSlot = 1 - this.verbSlot; this.verbKind = kind;
+  }
 
   // ---- positional audio ----
   // the listener (the player): set once a frame from js/main.js step()
@@ -123,8 +168,12 @@ export class Sound {
   at(x, z, fn, occluded = false) {
     const sp = this.lis ? spatial(this.lis, x, z, occluded) : null;
     if (!this.ctx) return sp; if (!sp) { fn(); return sp; }
-    const ctx = this.ctx, pan = ctx.createStereoPanner(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
-    pan.pan.value = sp.pan; lp.type = 'lowpass'; lp.frequency.value = sp.cutoff; lp.Q.value = 0.5; g.gain.value = sp.gain;
+    const ctx = this.ctx, lp = ctx.createBiquadFilter(), g = ctx.createGain(); let pan;
+    if (this.hrtf && ctx.createPanner) {   // High quality: head-related panning (front / behind / sides you can hear on headphones); distance stays ours (gain, cutoff)
+      pan = ctx.createPanner(); pan.panningModel = 'HRTF'; pan.distanceModel = 'linear'; pan.rolloffFactor = 0; const near = sp.d < 0.3, r = 1;
+      const px = near ? 0 : -Math.sin(sp.rel) * r, pz = near ? -r : -Math.cos(sp.rel) * r;
+      if (pan.positionX) { pan.positionX.value = px; pan.positionY.value = 0; pan.positionZ.value = pz; } else pan.setPosition(px, 0, pz);
+    } else { pan = ctx.createStereoPanner(); pan.pan.value = sp.pan; } lp.type = 'lowpass'; lp.frequency.value = sp.cutoff; lp.Q.value = 0.5; g.gain.value = sp.gain;
     pan.connect(lp); lp.connect(g); g.connect(this.sfxBus || this.master);
     const prev = this._dest; this._dest = pan; try { fn(); } finally { this._dest = prev; }
     setTimeout(() => { try { pan.disconnect(); } catch (e) { /* gone */ } }, 4000);   // longest enemy sound is ~1.2 s; free the chain after
@@ -147,7 +196,7 @@ export class Sound {
   }
 
   setRoom(key) {
-    if (!this.ctx || this.roomKey === key) return; this.roomKey = key; const a = Sound.ROOM_AMB[key], t = this.ctx.currentTime;
+    if (!this.ctx || this.roomKey === key) return; this.roomKey = key; this.setVerb(key); const a = Sound.ROOM_AMB[key], t = this.ctx.currentTime;
     this.roomAmb = a || null; this.roomT = 2 + Math.random() * 3;
     this.roomG.gain.setTargetAtTime(a ? a.g : 0.003, t, 0.6); if (a) { this.roomBP.frequency.setTargetAtTime(a.f, t, 0.5); this.roomBP.Q.value = a.q; }
     const tn = a?.t; this.roomTG.gain.setTargetAtTime(tn ? tn[1] : 0, t, 0.6); if (tn) { this.roomOsc.type = tn[2]; this.roomOsc.frequency.setTargetAtTime(tn[0], t, 0.3); }
@@ -209,7 +258,27 @@ export class Sound {
     s.connect(f); f.connect(g); g.connect(this._dest || this.sfxBus || this.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
   }
 
-  setMuffle(on) { if (!this.muffle || this.muffleOn === !!on) return; this.muffleOn = !!on; this.muffle.frequency.setTargetAtTime(on ? 700 : 20000, this.ctx.currentTime, 0.12); }
+  // a richer voice for the remade effects: layered detuned oscillators through a filter that moves, with attack and release.
+  // o: { f, dur, type, vol, a (attack s), r (release s), slide (Hz), det (cents per extra layer, e.g. [-7, 7]), lp: [from Hz, to Hz], q, delay, sub (an octave-down sine, 0..1) }
+  synth(o) {
+    if (!this.ctx) return; const ctx = this.ctx, t = ctx.currentTime + (o.delay || 0), dur = o.dur || 0.2, a = o.a ?? 0.005, r = o.r ?? dur * 0.6, vol = o.vol ?? 0.1;
+    const g = ctx.createGain(), f = ctx.createBiquadFilter(); f.type = o.ft || 'lowpass'; f.Q.value = o.q ?? 0.7; const lp = o.lp || [12000, 12000];
+    f.frequency.setValueAtTime(lp[0], t); f.frequency.exponentialRampToValueAtTime(Math.max(40, lp[1]), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.setValueAtTime(vol, t + Math.max(a, dur - r)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    f.connect(g); g.connect(this._dest || this.sfxBus || this.master);
+    const dets = [0, ...(o.det || [])], each = 1 / Math.sqrt(dets.length);
+    const osc = (type, mul, gain, cents) => { const ob = ctx.createOscillator(), og = ctx.createGain(); ob.type = type; ob.detune.value = cents; ob.frequency.setValueAtTime(o.f * mul, t);
+      if (o.slide) ob.frequency.exponentialRampToValueAtTime(Math.max(20, (o.f + o.slide) * mul), t + dur); og.gain.value = gain; ob.connect(og); og.connect(f); ob.start(t); ob.stop(t + dur + 0.05); };
+    for (const c of dets) osc(o.type || 'sawtooth', 1, each, c);
+    if (o.sub) osc('sine', 0.5, o.sub, 0);
+  }
+  // noise through a filter that sweeps from f0 to f1 (whooshes, hiss that opens or closes); buf: 'white' | 'pink' | 'brown'
+  sweep(dur, vol, f0, f1, q = 1, type = 'bandpass', delay = 0, buf = 'white', a = 0.02) {
+    if (!this.ctx) return; const ctx = this.ctx, t = ctx.currentTime + delay, s = ctx.createBufferSource(); s.buffer = buf === 'pink' ? this.pinkBuf : buf === 'brown' ? this.brownBuf : this.noiseBuf;
+    const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+    const g = ctx.createGain(); this._env(g, t, Math.min(a, dur * 0.5), dur, vol); s.connect(f); f.connect(g); g.connect(this._dest || this.sfxBus || this.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+  }
+  setMuffle(on) { if (!this.muffle || this.muffleOn === !!on) return; this.muffleOn = !!on; this.muffle.frequency.setTargetAtTime(on ? 700 : 20000, this.ctx.currentTime, 0.12); this.setVerb(on ? 'jefferies' : this.roomKey ?? null); }
   crawl(vol = 0.1) { this.noise(0.07, vol, 180 + Math.random() * 60, 1.2, 'lowpass'); this.noise(0.05, vol * 0.5, 2200 + Math.random() * 400, 4, 'bandpass', 0.03); }   // knees and palms on a grated duct floor
   step(vol = 0.15) { this.noise(0.09, vol, 300 + Math.random() * 120, 0.8, 'lowpass'); }
   phaser() { this.tone(1800, 0.35, 'sawtooth', 0.15, -1500); this.tone(900, 0.4, 'square', 0.06, -700); }
