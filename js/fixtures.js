@@ -59,5 +59,23 @@ export const FIXTURES = {
   briefing_table: { verb: 'Look over the table', run: () => ({ text: 'The table display shows this watch\'s survey plan and the crew rota.', cls: 'comp' }) },
   folding_table: { verb: 'Look over the table', run: () => ({ text: 'A folding table, set up for the watch. Nothing on it needs you.', cls: 'comp' }) },
   weaponrack: { verb: 'Check the rack', run: () => ({ text: 'Phaser rifles, racked and locked. Security officers only.', cls: 'comp' }) },
+  // added with the second ship (USF Fredericton): fittings its rooms put down that had nothing to do yet
+  buffertank: { verb: 'Check the buffer', run: () => ({ text: 'Pattern buffer: empty, cycled and ready. Degradation 0.002 %.', cls: 'comp' }) },
+  issuecounter: { verb: 'Sign for kit', run: () => ({ text: 'You sign the issue log. The armourer nods: kit is drawn from the rack, not the counter.', cls: 'comp' }) },
+  chargerack: { verb: 'Check the chargers', run: () => ({ text: 'Charging rack: six cells, five green, one still charging.', cls: 'comp' }) },
+  scan_arch: { verb: 'Walk through', run: () => ({ text: 'The arch chirps green. No weapons, no contraband.', cls: 'good' }) },
+  exam_couch: { verb: 'Sit on the couch', run: (ctx) => { ctx.rest(0.3); return { text: 'You sit on the exam couch. The paper crinkles. You feel a little better.', cls: 'good' }; } },
+  med_dispenser: { verb: 'Read the stock', run: () => ({ text: 'Medication dispenser: stock in range, nothing expired. Doses need a medic\'s code.', cls: 'comp' }) },
+  pool_table: { verb: 'Play a frame', run: () => ({ text: 'You sink three balls and scratch on the fourth.', cls: 'comp' }) },
+  card_table: { verb: 'Deal a hand', run: () => ({ text: 'You deal a hand of solitaire. It does not come out.', cls: 'comp' }) },
+  exercise_bike: { verb: 'Ride the bike', run: (ctx) => { ctx.rest(-0.25); return { text: 'Ten minutes on the bike. Legs burning, heart up.', cls: 'good' }; } },
+  holodesk: { verb: 'Browse programs', run: () => ({ text: 'Holo program list: harbour at dawn, river canoe, rooftop garden, sparring partner. The safeties are on.', cls: 'comp' }) },
+  pipes: { verb: 'Check the pipes', run: () => ({ text: 'You put a hand on the pipe. Warm, steady flow, no drips.', cls: 'comp' }) },
+  lathe: { verb: 'Check the lathe', run: () => ({ text: 'The lathe is chucked up with a coupling half-turned. Guard down, power off.', cls: 'comp' }) },
+  drill_press: { verb: 'Check the drill', run: () => ({ text: 'Drill press: bit sharp, table clean, power off.', cls: 'comp' }) },
+  knee_mill: { verb: 'Check the mill', run: () => ({ text: 'The mill is zeroed and locked. A bracket waits in the vice.', cls: 'comp' }) },
+  maint_stand: { verb: 'Check the stand', run: () => ({ text: 'Maintenance stand: shuttle thruster panel off, tagged out for inspection.', cls: 'comp' }) },
+  pallet: { verb: 'Check the pallet', run: () => ({ text: 'An empty pallet, ready for the next load.', cls: 'comp' }) },
+  cargo_pad: { verb: 'Check the pad', run: () => ({ text: 'Cargo transporter pad: clear, locked off from the main transporter.', cls: 'comp' }) },
 };
 export const fixtureFor = (kind) => FIXTURES[kind] || null;

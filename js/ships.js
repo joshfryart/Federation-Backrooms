@@ -46,6 +46,16 @@ export const CLASSES = {
     },
     pods: [{ u: 0.95, v0: 0.45, v1: 1.2, f0: 0.55, f1: 0.8 }, { u: -0.95, v0: 0.45, v1: 1.2, f0: 0.55, f1: 0.8 }],
   },
+  fredericton: {   // Fredericton Class Scout: an arrowhead that widens aft, a short command deck forward, the bays under the stern, two drive pods slung low aft
+    name: 'Fredericton', decks: 3, role: 'scout', length: 92,
+    inside(u, v, f) {
+      const w = 0.34 + (v + 1) / 2 * 0.62, body = Math.abs(v) <= 1 && Math.abs(u) <= w;
+      if (f < 0.3) return body && v <= 0.45;   // Deck 1, Command: the forward two thirds
+      if (f < 0.7) return body;                // Deck 2, Habitat: the full arrowhead
+      return body && v >= -0.55;               // Deck 3, Engineering: the wide stern and the bays
+    },
+    pods: [{ u: 0.88, v0: 0.35, v1: 1.15, f0: 0.72, f1: 0.98 }, { u: -0.88, v0: 0.35, v1: 1.15, f0: 0.72, f1: 0.98 }],
+  },
 };
 
 // registry suffix = the year the province joined Confederation
@@ -81,6 +91,23 @@ export const SAINT_JOHN = {
     ['engineering', 'plant', 'plant', 'workshop', 'stores'],                                                    // D5: Main Engineering, Life Support and Gravity plant rooms, Machine Shop, Parts
   ],
 };
+
+// Systems Nominal's second ship: USF Fredericton, lead ship of the Fredericton Class Scout (about 92 m, 3 decks). Smaller and quicker to walk than the
+// Saint John, built with the same parts: every system's hardware has a room aboard, packed onto three decks. Fixed like the Saint John.
+// Registry year: Fredericton, New Brunswick, incorporated as a city (1848).
+export const FREDERICTON = {
+  ...S('Fredericton', 'FR', 1848, 'fredericton', 0xb8bcc2, 0x3e4a52, 0xeef4fa, 0x3fae8a, 0x0e1214, 0.05),
+  fixed: true, planSeed: 1848,
+  zones: ['Command', 'Habitat', 'Engineering'],
+  deckNames: ['Command', 'Habitat', 'Engineering'],
+  plan: [
+    ['bridge', 'readyroom', 'lab', 'datacore', 'transporter', 'armory', 'brig', 'washroom'],                       // D1: Bridge, Ready Room, Science Lab, Computer Core, Beam Room, Security
+    ['sickbay', 'mess', 'lounge', 'gym', 'quarters', 'quarters', 'quarters', 'arboretum', 'holodeck', 'washroom'], // D2: Sickbay, Galley, Lounge, Fitness, Hydroponics, Holo, crew quarters
+    ['engineering', 'plant', 'workshop', 'shuttlebay', 'cargo', 'stores', 'airlock'],                              // D3: Main Engineering, plant room, Machine Shop, Shuttlebay, Cargo, Parts, EVA
+  ],
+};
+// the ships Systems Nominal can board, picked on the title screen (js/shippick.js); the first is the default
+export const NOMINAL_SHIPS = [SAINT_JOHN, FREDERICTON];
 
 // what a deck is for, by how far down the ship it is
 export const ZONES = [
@@ -145,7 +172,7 @@ export function drawSchematic(canvas, ship, shipDeck = 0, { labels = true } = {}
     g.fillStyle = col; g.fillRect(pad, H * 0.035, Math.max(3, W * 0.006), H * 0.14);
     g.font = `bold ${px(0.075)}px ${F}`; g.fillText(ship.name.toUpperCase(), pad + W * 0.016, H * 0.07);
     g.font = `${px(0.044)}px ${M}`; g.fillStyle = 'rgba(255,255,255,.72)'; g.fillText(`${ship.reg} · ${c.name.toUpperCase()}-CLASS ${c.role.toUpperCase()} · ${c.length} M · ${D} DECKS`, pad + W * 0.016, H * 0.145);
-    g.textAlign = 'right'; g.fillStyle = 'rgba(160,190,220,.5)'; g.font = `${px(0.036)}px ${M}`; g.fillText('USF BUREAU OF HULLS · SHEET ' + (SHIPS.includes(ship) ? String(SHIPS.indexOf(ship) + 1).padStart(2, '0') + '/' + SHIPS.length : 'SJ-01'), W - pad, H * 0.07); g.textAlign = 'left';
+    g.textAlign = 'right'; g.fillStyle = 'rgba(160,190,220,.5)'; g.font = `${px(0.036)}px ${M}`; g.fillText('USF BUREAU OF HULLS · SHEET ' + (SHIPS.includes(ship) ? String(SHIPS.indexOf(ship) + 1).padStart(2, '0') + '/' + SHIPS.length : ship.reg.slice(-2) + '-01'), W - pad, H * 0.07); g.textAlign = 'left';
   }
   // engine pods (not walkable): glow + body
   for (const p of c.pods) {

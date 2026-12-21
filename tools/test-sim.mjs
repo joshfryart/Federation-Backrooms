@@ -6,10 +6,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const imp = (p) => import(pathToFileURL(join(ROOT, p)).href);
 
 export async function simTests(fail) {
-  const { SHIPS, SAINT_JOHN } = await imp('js/ships.js'), C = await imp('js/crew.js'), K = await imp('js/clock.js'), { CrewSim } = await imp('js/sim.js'), G = await imp('js/gen.js');
+  const { SHIPS, SAINT_JOHN, FREDERICTON } = await imp('js/ships.js'), C = await imp('js/crew.js'), K = await imp('js/clock.js'), { CrewSim } = await imp('js/sim.js'), G = await imp('js/gen.js');
   const data = JSON.parse(readFileSync(join(ROOT, 'assets/data/comms.json'), 'utf8')), ck = (c, m) => { if (!c) fail('sim: ' + m); return !!c; };
   let people = 0, trips = 0, bridgeSeen = 0;
-  for (const ship of [SHIPS[0], SHIPS[4], SHIPS[7], SAINT_JOHN]) {   // SAINT_JOHN: Systems Nominal's own ship (5 fixed decks)
+  for (const ship of [SHIPS[0], SHIPS[4], SHIPS[7], SAINT_JOHN, FREDERICTON]) {   // SAINT_JOHN, FREDERICTON: Systems Nominal's own ships (5 and 3 fixed decks)
     const seed = 5, roster = C.makeComplement(ship, seed), clock = new K.ShipClock({ seed }); clock.assign(roster);
     const plan = G.shipPlan(ship, seed), sim = new CrewSim({ roster, clock, plan, data, seed, decks: ship.decks });
     const ev = []; sim.on('arrive', e => ev.push(e));

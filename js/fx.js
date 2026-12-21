@@ -31,6 +31,7 @@ export const GRADES = {
     cruller: { gain: [1.02, 1.01, 0.98], contrast: 0.03 },
     tandem: { lift: [1.02, 0.99, 0.98], sat: 0.95, contrast: 0.04 },          // grimy twin hulls
     plough: { lift: [0.98, 1.01, 1.02], sat: 1.03 },
+    fredericton: { lift: [0.98, 1.0, 1.03], gain: [1.0, 1.01, 1.0], sat: 1.02 },   // the scout: cool and clean
   },
   room: {   // room types (the room the player stands in; corridors use the ship layer alone). One entry per type js/gen.js can put in d.rooms
     // (js/data.js ROOMS minus 'jefferies', which is carved into the tile map only): checkGrades() below, `node tools/shot-rooms.mjs --check`.

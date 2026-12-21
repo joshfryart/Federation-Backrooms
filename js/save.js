@@ -6,7 +6,7 @@
 //   save.best() / setBest(n)  best deck                                            save.recordRun(run)         stats + leaderboard, returns { rank, entry }
 //   save.board(mode)          top 10 for 'nominal' | 'madness'                     save.exportJSON() / importJSON(text) / reset()
 //   save.persistent           false when storage could not be written (private window / blocked)
-//   save.ship() / setShip(o)  Systems Nominal: the ship's engineering settings kept between shifts { core: ShipCore.persist() } (js/panels.js)
+//   save.ship(hull) / setShip(o, hull)  Systems Nominal: the ship's engineering settings kept between shifts { core: ShipCore.persist() } (js/panels.js); one slot per ship
 // Storage layout: one canonical key `fb_save` (schema SAVE_VERSION). The old keys fb_cfg / fb_meta / fb_best are still MIRRORED on every write, because
 // other modules (js/lcars-buttons.js) read them directly; fb_pace / fb_voicemode / fb_navtour stay owned by their modules and are only
 // snapshotted into the export and restored on import. First load with no fb_save migrates the old keys. Local only: no network, no personal data.
@@ -16,7 +16,7 @@ import { AwayTeam } from './away.js';   // the away team slot (trips, finds, wha
 import { Traffic } from './traffic.js';
 import { Voyage } from './voyage.js';   // the voyage slot (watches, career, captain's log)
 export const SAVE_KEY = 'fb_save', SAVE_VERSION = 1, BOARD_SIZE = 10, RUN_HISTORY = 40, MODES = ['nominal', 'madness'];
-const EXTRA_KEYS = ['fb_pace', 'fb_voicemode', 'fb_navtour'];
+const EXTRA_KEYS = ['fb_pace', 'fb_voicemode', 'fb_navtour', 'fb_ship'];
 const DEF_CFG = { sens: 1, vol: 0.8, mixSfx: 1, mixAmb: 1, mixMusic: 0.6, mixVoice: 1, quality: 'high', calm: false, caps: false, cb: false, ao: false, look: 'celtv' };
 const DEF_META = { runs: 0, bestDeck: 0, kills: 0, wins: 0 };
 
@@ -94,9 +94,12 @@ function clean(d) {   // coerce whatever was parsed into a well-formed blob
   for (const m of MODES) o.board[m] = sortBoard(m, (Array.isArray(d?.board?.[m]) ? d.board[m] : []).map(cleanRun).filter((r) => r && r.mode === m));
   o.runs = (Array.isArray(d?.runs) ? d.runs : []).map(cleanRun).filter(Boolean).slice(-RUN_HISTORY);
   if (isObj(d?.extra)) for (const k of EXTRA_KEYS) if (typeof d.extra[k] === 'string') o.extra[k] = d.extra[k].slice(0, 400);
+  o.ships = {};   // other Systems Nominal ships' slots, by hull id (the Saint John keeps the plain ship slot, so older saves load as they were)
+  if (isObj(d?.ships)) for (const [k, v] of Object.entries(d.ships).slice(0, 8)) if (/^[a-z]{1,16}$/.test(k) && k !== 'saintjohn') { const c = cleanShip(v); if (c) o.ships[k] = c; }
   return o;
 }
 
+const slotOf = (hull) => typeof hull === 'string' && hull !== 'saintjohn' && /^[a-z]{1,16}$/.test(hull);
 export function createSave(storage) {
   let ok = true;
   const rd = (k) => { try { return storage ? storage.getItem(k) : null; } catch (e) { ok = false; return null; } };
@@ -119,8 +122,9 @@ export function createSave(storage) {
     best: () => data.best, setBest(n) { data.best = Math.max(data.best, num(n, 0, 0, 999) | 0); flush(); return data.best; },
     board: (mode) => (data.board[mode] || []).map((r) => ({ ...r })),
     runs: () => data.runs.map((r) => ({ ...r })),
-    ship: () => data.ship ? JSON.parse(JSON.stringify(data.ship)) : null,
-    setShip(o) { data.ship = cleanShip(o); flush(); return !!data.ship; },
+    // hull: which ship's slot (js/ships.js hull id); none or 'saintjohn' = the plain slot. Each ship keeps its own engineering, sector and voyage.
+    ship: (hull) => { const v = slotOf(hull) ? data.ships[hull] : data.ship; return v ? JSON.parse(JSON.stringify(v)) : null; },
+    setShip(o, hull) { const c = cleanShip(o); if (slotOf(hull)) { if (c) data.ships[hull] = c; else delete data.ships[hull]; } else data.ship = c; flush(); return !!c; },
     // record one finished run: update career counters + best deck, append to history, insert into the board. rank = 1-based place on the board or 0 (missed the top 10)
     recordRun(run) {
       const r = cleanRun({ t: Date.now(), ...run }); if (!r) return { rank: 0, entry: null };
