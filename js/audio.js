@@ -90,36 +90,61 @@ export class Sound {
     this.roomG = ctx.createGain(); this.roomG.gain.value = 0; rn.connect(this.roomBP); this.roomBP.connect(this.roomG); this.roomG.connect(this.ambBus); rn.start();
     this.roomOsc = ctx.createOscillator(); this.roomOsc.type = 'sine'; this.roomOsc.frequency.value = 100; this.roomTG = ctx.createGain(); this.roomTG.gain.value = 0; this.roomOsc.connect(this.roomTG); this.roomTG.connect(this.ambBus); this.roomOsc.start();
     this.roomT = 0;
+    // a slow pulse on the room tone (the warp core throb in engineering, a monitor's breath in sickbay): ROOM_AMB p: [rate Hz, depth 0..1]
+    this.roomLfo = ctx.createOscillator(); this.roomLfo.frequency.value = 1; this.roomLfoG = ctx.createGain(); this.roomLfoG.gain.value = 0; this.roomLfo.connect(this.roomLfoG); this.roomLfoG.connect(this.roomTG.gain); this.roomLfo.start();
+    // second bed layer: pink noise, its own band (ROOM_AMB b: [Hz, Q, gain])
+    const rn2 = ctx.createBufferSource(); rn2.buffer = this.pinkBuf; rn2.loop = true; this.roomBP2 = ctx.createBiquadFilter(); this.roomBP2.type = 'bandpass'; this.roomBP2.frequency.value = 800;
+    this.roomG2 = ctx.createGain(); this.roomG2.gain.value = 0; rn2.connect(this.roomBP2); this.roomBP2.connect(this.roomG2); this.roomG2.connect(this.ambBus); rn2.start();
+    // the drive: engines under the deck that rise with impulse, a bright shimmer and a slow pulse at warp (setDrive)
+    this.drive = ctx.createGain(); this.drive.gain.value = 0; this.driveLP = ctx.createBiquadFilter(); this.driveLP.type = 'lowpass'; this.driveLP.frequency.value = 160; this.driveLP.connect(this.drive); this.drive.connect(this.ambBus);
+    this.driveOsc = [36, 54.2, 72.5].map((f, i) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const g = ctx.createGain(); g.gain.value = [0.5, 0.25, 0.15][i]; o.connect(g); g.connect(this.driveLP); o.start(); return o; });
+    const wn = ctx.createBufferSource(); wn.buffer = this.pinkBuf; wn.loop = true; this.warpBP = ctx.createBiquadFilter(); this.warpBP.type = 'bandpass'; this.warpBP.frequency.value = 3200; this.warpBP.Q.value = 0.9;
+    this.warpG = ctx.createGain(); this.warpG.gain.value = 0; wn.connect(this.warpBP); this.warpBP.connect(this.warpG); this.warpG.connect(this.ambBus); wn.start();
+    const wl = ctx.createOscillator(); wl.frequency.value = 0.35; this.warpLfo = ctx.createGain(); this.warpLfo.gain.value = 0; wl.connect(this.warpLfo); this.warpLfo.connect(this.warpG.gain); wl.start();
+    // wind on away sites: brown noise through a lowpass that a very slow wobble opens and closes (gusts)
+    const wd = ctx.createBufferSource(); wd.buffer = this.brownBuf; wd.loop = true; this.windLP = ctx.createBiquadFilter(); this.windLP.type = 'lowpass'; this.windLP.frequency.value = 500; this.windLP.Q.value = 2;
+    this.windG = ctx.createGain(); this.windG.gain.value = 0; wd.connect(this.windLP); this.windLP.connect(this.windG); this.windG.connect(this.ambBus); wd.start();
+    const gl = ctx.createOscillator(); gl.frequency.value = 0.07; const gd = ctx.createGain(); gd.gain.value = 320; gl.connect(gd); gd.connect(this.windLP.frequency); gl.start();
+    this.siteKey = null; this.powerOn = true;
   }
 
   // ambience per room type: noise band (Hz, Q, gain), a tone (Hz, gain, waveform) and sporadic events
+  // ambience per room type: f/q/g noise band, t a tone [Hz, gain, waveform], p a pulse on the tone [rate Hz, depth], b a second pink band [Hz, Q, gain],
+  // ev sporadic events [[kind, every s], ...] (roomTick). Corridors (no room) use CORRIDOR_AMB; away sites use SITE_AMB instead (setSite)
   static ROOM_AMB = {
-    engineering: { f: 140, q: 0.5, g: 0.03, t: [55, 0.03, 'sawtooth'], ev: ['clang', 9] },
-    bridge: { f: 2200, q: 1.5, g: 0.004, t: [1320, 0.0015, 'sine'], ev: ['chirp', 4] },
-    readyroom: { f: 900, q: 0.8, g: 0.004, ev: ['chirp', 14] },
-    sickbay: { f: 3000, q: 3, g: 0.003, t: [880, 0.002, 'sine'], ev: ['blip', 2.2] },
-    morgue: { f: 200, q: 0.6, g: 0.014, t: [60, 0.01, 'sine'] },
-    shuttlebay: { f: 220, q: 0.4, g: 0.02, ev: ['clang', 16] },
-    cargo: { f: 260, q: 0.5, g: 0.014, ev: ['clang', 20] },
-    stores: { f: 300, q: 0.6, g: 0.008 },
-    arboretum: { f: 1800, q: 0.7, g: 0.016, ev: ['drip', 4] },
-    plant: { f: 1600, q: 0.7, g: 0.016, ev: ['drip', 4] },
-    washroom: { f: 1400, q: 0.6, g: 0.014, ev: ['drip', 2.5] },
-    laundry: { f: 180, q: 0.6, g: 0.02, t: [30, 0.02, 'triangle'] },
-    gym: { f: 320, q: 0.5, g: 0.008, ev: ['thud', 5] },
-    lab: { f: 2600, q: 2.5, g: 0.004, t: [740, 0.0015, 'sine'], ev: ['blip', 3] },
-    datacore: { f: 1100, q: 0.9, g: 0.016, t: [120, 0.01, 'sawtooth'], ev: ['blip', 1.4] },
-    holodeck: { f: 600, q: 0.5, g: 0.002, t: [440, 0.001, 'sine'] },
-    brig: { f: 400, q: 0.8, g: 0.006, t: [60, 0.012, 'square'], ev: ['clang', 18] },
-    armory: { f: 500, q: 0.8, g: 0.004 },
-    mess: { f: 700, q: 0.6, g: 0.012, ev: ['clang', 12] },
-    lounge: { f: 500, q: 0.5, g: 0.008 },
-    atrium: { f: 380, q: 0.4, g: 0.01, ev: ['drip', 3.5] },
-    quarters: { f: 350, q: 0.6, g: 0.004 },
-    workshop: { f: 900, q: 0.7, g: 0.008, ev: ['zap', 12] },
-    transporter: { f: 1000, q: 1.2, g: 0.006, t: [220, 0.008, 'sine'] },
-    airlock: { f: 250, q: 0.5, g: 0.012 },
-    jefferies: { f: 180, q: 0.5, g: 0.02, t: [48, 0.015, 'sawtooth'], ev: ['clang', 11] },
+    engineering: { f: 140, q: 0.5, g: 0.03, t: [55, 0.035, 'sawtooth'], p: [1.1, 0.7], b: [2600, 1.5, 0.006], ev: [['clang', 9], ['steam', 14], ['console', 6]] },
+    bridge: { f: 2200, q: 1.5, g: 0.004, t: [1320, 0.0015, 'sine'], b: [400, 0.6, 0.006], ev: [['console', 2.5], ['chirp', 9], ['murmur', 18]] },
+    readyroom: { f: 900, q: 0.8, g: 0.004, ev: [['chirp', 14]] },
+    sickbay: { f: 3000, q: 3, g: 0.003, t: [880, 0.002, 'sine'], b: [600, 0.7, 0.003], ev: [['monitor', 1.6], ['console', 8]] },
+    morgue: { f: 200, q: 0.6, g: 0.014, t: [60, 0.01, 'sine'], p: [0.2, 0.4] },
+    shuttlebay: { f: 220, q: 0.4, g: 0.02, b: [1200, 0.5, 0.006], ev: [['clang', 16], ['steam', 20], ['servo', 12]] },
+    cargo: { f: 260, q: 0.5, g: 0.014, ev: [['clang', 20], ['servo', 15]] },
+    stores: { f: 300, q: 0.6, g: 0.008, ev: [['creak', 30]] },
+    arboretum: { f: 1800, q: 0.7, g: 0.016, b: [4500, 1, 0.004], ev: [['drip', 4], ['bird', 11]] },
+    plant: { f: 1600, q: 0.7, g: 0.016, ev: [['drip', 4], ['steam', 18]] },
+    washroom: { f: 1400, q: 0.6, g: 0.014, ev: [['drip', 2.5]] },
+    laundry: { f: 180, q: 0.6, g: 0.02, t: [30, 0.02, 'triangle'], p: [0.8, 0.5], ev: [['thud', 6]] },
+    gym: { f: 320, q: 0.5, g: 0.008, ev: [['thud', 5], ['murmur', 14]] },
+    lab: { f: 2600, q: 2.5, g: 0.004, t: [740, 0.0015, 'sine'], ev: [['blip', 3], ['console', 7]] },
+    datacore: { f: 1100, q: 0.9, g: 0.016, t: [120, 0.01, 'sawtooth'], b: [5200, 2, 0.004], ev: [['blip', 1.4]] },
+    holodeck: { f: 600, q: 0.5, g: 0.002, t: [440, 0.001, 'sine'], p: [0.15, 0.6] },
+    brig: { f: 400, q: 0.8, g: 0.006, t: [60, 0.012, 'square'], ev: [['clang', 18], ['field', 9]] },
+    armory: { f: 500, q: 0.8, g: 0.004, ev: [['console', 15]] },
+    mess: { f: 700, q: 0.6, g: 0.012, b: [900, 0.8, 0.005], ev: [['clatter', 5], ['murmur', 4]] },
+    lounge: { f: 500, q: 0.5, g: 0.008, ev: [['murmur', 6], ['clatter', 12]] },
+    atrium: { f: 380, q: 0.4, g: 0.01, ev: [['drip', 3.5], ['murmur', 12]] },
+    quarters: { f: 350, q: 0.6, g: 0.004, ev: [['creak', 40]] },
+    workshop: { f: 900, q: 0.7, g: 0.008, ev: [['zap', 12], ['servo', 9]] },
+    transporter: { f: 1000, q: 1.2, g: 0.006, t: [220, 0.008, 'sine'], p: [0.5, 0.3], ev: [['console', 10]] },
+    airlock: { f: 250, q: 0.5, g: 0.012, ev: [['creak', 14], ['steam', 25]] },
+    jefferies: { f: 180, q: 0.5, g: 0.02, t: [48, 0.015, 'sawtooth'], ev: [['clang', 11], ['steam', 16], ['creak', 20]] },
+  };
+  static CORRIDOR_AMB = { f: 320, q: 0.5, g: 0.004, ev: [['creak', 28], ['steam', 35], ['murmur', 40]] };
+  // away sites (js/away.js SITES): w wind [gain, base Hz]; hum: ship-like power hum (0 = dead); every room on the site shares the bed
+  static SITE_AMB = {
+    caves: { f: 260, q: 0.5, g: 0.008, w: [0.09, 380], hum: 0, b: [1800, 0.9, 0.004], ev: [['drip', 1.8], ['rock', 9], ['creak', 30]] },
+    derelict: { f: 140, q: 0.5, g: 0.01, w: [0.035, 900], hum: 0, t: [41, 0.012, 'sawtooth'], p: [0.12, 0.8], ev: [['creak', 6], ['groan', 13], ['clang', 17], ['drip', 7]] },
+    station: { f: 500, q: 0.6, g: 0.006, hum: 0.022, b: [2400, 1.5, 0.003], ev: [['console', 5], ['servo', 11], ['pa', 28], ['steam', 19]] },
   };
   // master -> dry + cavernous reverb -> muffle -> destination, and the shared noise buffer (init, and offline renders)
   _bus(ctx, wetGain = 0.34, irSecs = 2.6, fixed = false) {
@@ -196,21 +221,59 @@ export class Sound {
   }
 
   setRoom(key) {
-    if (!this.ctx || this.roomKey === key) return; this.roomKey = key; this.setVerb(key); const a = Sound.ROOM_AMB[key], t = this.ctx.currentTime;
-    this.roomAmb = a || null; this.roomT = 2 + Math.random() * 3;
+    if (!this.ctx || this.roomKey === key) return; this.roomKey = key; this.setVerb(key); const a = Sound.SITE_AMB[this.siteKey] || (key == null ? Sound.CORRIDOR_AMB : Sound.ROOM_AMB[key]), t = this.ctx.currentTime;
+    this.roomAmb = a || null; this.roomT = 2 + Math.random() * 3; this.roomEvT = {};
+    const bb = a?.b; this.roomG2.gain.setTargetAtTime(bb ? bb[2] : 0, t, 0.6); if (bb) { this.roomBP2.frequency.setTargetAtTime(bb[0], t, 0.5); this.roomBP2.Q.value = bb[1]; }
+    const pp = a?.p, tg = a?.t?.[1] || 0; this.roomLfoG.gain.setTargetAtTime(pp ? tg * pp[1] : 0, t, 0.6); if (pp) this.roomLfo.frequency.setTargetAtTime(pp[0], t, 0.3);
     this.roomG.gain.setTargetAtTime(a ? a.g : 0.003, t, 0.6); if (a) { this.roomBP.frequency.setTargetAtTime(a.f, t, 0.5); this.roomBP.Q.value = a.q; }
     const tn = a?.t; this.roomTG.gain.setTargetAtTime(tn ? tn[1] : 0, t, 0.6); if (tn) { this.roomOsc.type = tn[2]; this.roomOsc.frequency.setTargetAtTime(tn[0], t, 0.3); }
   }
   roomTick(dt) {
-    const a = this.roomAmb; if (!this.ctx || !a?.ev || this.muted) return; this.roomT -= dt; if (this.roomT > 0) return;
-    this.roomT = a.ev[1] * (0.6 + Math.random() * 0.9); const k = a.ev[0], prev = this._dest; this._dest = this.ambBus; try {
-    if (k === 'blip') { this.tone(1900, 0.05, 'sine', 0.012); this.tone(1900, 0.05, 'sine', 0.012, 0, 0.55); } else if (k === 'chirp') this.tone(1760, 0.07, 'sine', 0.025); else if (k === 'drip') this.tone(1400 + Math.random() * 600, 0.08, 'sine', 0.03, -500);
-    else if (k === 'clang') this.clang(0.04); else if (k === 'thud') this.thud(0.08); else if (k === 'zap') this.noise(0.12, 0.05, 2500, 1.5, 'bandpass');
+    const a = this.roomAmb; if (!this.ctx || !a?.ev || this.muted) return; const T = this.roomEvT || (this.roomEvT = {});
+    for (const [k, every] of a.ev) { if (T[k] == null) T[k] = every * (0.3 + Math.random() * 0.9); T[k] -= dt; if (T[k] > 0) continue; T[k] = every * (0.6 + Math.random() * 0.9); this.ambEvent(k); }
+  }
+  // one ambient event into the ambience bus, panned somewhere in the room
+  ambEvent(k) {
+    if (!this.ctx) return; const ctx = this.ctx, pan = ctx.createStereoPanner(); pan.pan.value = Math.random() * 1.6 - 0.8; pan.connect(this.ambBus); const prev = this._dest; this._dest = pan; const R = Math.random;
+    try {
+      if (k === 'blip') { this.tone(1900, 0.05, 'sine', 0.012); this.tone(1900, 0.05, 'sine', 0.012, 0, 0.55); }
+      else if (k === 'chirp') this.tone(1760, 0.07, 'sine', 0.025);
+      else if (k === 'drip') { const f = 1200 + R() * 900; this.tone(f, 0.08, 'sine', 0.03, -500); this.tone(f * 1.5, 0.04, 'sine', 0.008, -300, 0.01); }
+      else if (k === 'clang') this.clang(0.04); else if (k === 'thud') this.thud(0.08); else if (k === 'zap') this.noise(0.12, 0.05, 2500, 1.5, 'bandpass');
+      else if (k === 'console') { const n = 1 + (R() * 3 | 0), base = [1319, 1568, 1760, 2093][R() * 4 | 0]; for (let i = 0; i < n; i++) this.tone(base * [1, 1.122, 1.335, 0.891][R() * 4 | 0], 0.05, 'sine', 0.012, 0, i * 0.08); }
+      else if (k === 'monitor') { this.tone(988, 0.09, 'sine', 0.014); this.tone(1976, 0.05, 'sine', 0.003); }
+      else if (k === 'murmur') { const n = 3 + (R() * 5 | 0), f0 = 400 + R() * 500; for (let i = 0; i < n; i++) this.noise(0.12 + R() * 0.15, 0.012, f0 * (0.8 + R() * 0.6), 4, 'bandpass', i * (0.12 + R() * 0.12)); }   // voices across the room, too far to make out
+      else if (k === 'clatter') { const n = 2 + (R() * 3 | 0); for (let i = 0; i < n; i++) this.tone(2400 + R() * 1800, 0.06, 'triangle', 0.01, 0, i * (0.06 + R() * 0.1)); this.noise(0.05, 0.012, 3500, 3, 'bandpass'); }   // dishes and cutlery
+      else if (k === 'creak') this.synth({ f: 70 + R() * 60, dur: 0.9 + R() * 0.8, type: 'sawtooth', vol: 0.014, slide: (R() - 0.5) * 50, det: [-15], lp: [400, 900], q: 6, a: 0.25 });   // the hull settling
+      else if (k === 'groan') { this.synth({ f: 45 + R() * 20, dur: 2.2, type: 'sawtooth', vol: 0.02, slide: -15, det: [-20, 13], lp: [300, 150], q: 4, a: 0.6, sub: 0.5 }); this.sweep(2, 0.008, 900, 400, 3, 'bandpass', 0.2, 'brown', 0.5); }
+      else if (k === 'steam') this.sweep(0.6 + R() * 0.6, 0.012, 5000, 3000, 1, 'bandpass', 0, 'white', 0.05);   // a vent letting off pressure
+      else if (k === 'servo') this.synth({ f: 260 + R() * 120, dur: 0.5 + R() * 0.4, type: 'square', vol: 0.008, slide: 120, det: [7], lp: [900, 1600], a: 0.05 });
+      else if (k === 'field') { this.synth({ f: 180, dur: 0.6, type: 'sawtooth', vol: 0.01, det: [-9, 9], lp: [1500, 900], a: 0.1 }); this.noise(0.2, 0.008, 3000, 2, 'bandpass'); }   // the brig's forcefield flickers
+      else if (k === 'bird') { const f = 2600 + R() * 1400; for (let i = 0; i < 2 + (R() * 3 | 0); i++) this.tone(f * (1 + R() * 0.2), 0.08, 'sine', 0.01, 600, i * 0.12); }   // a little arboretum bird
+      else if (k === 'rock') { this.noise(0.2, 0.03, 600, 1, 'lowpass'); for (let i = 0; i < 3 + (R() * 4 | 0); i++) this.noise(0.03, 0.02, 1500 + R() * 2000, 3, 'bandpass', 0.1 + i * (0.06 + R() * 0.09)); }   // pebbles skittering down
+      else if (k === 'pa') { this.tone(784, 0.25, 'sine', 0.014); this.tone(1046, 0.4, 'sine', 0.014, 0, 0.22); }   // the station's own chime, nobody on it
     } finally { this._dest = prev; }
+    setTimeout(() => { try { pan.disconnect(); } catch (e) { /* gone */ } }, 4000);
+  }
+  // an away site (js/away.js SITES kind) or null back aboard: its own bed, wind, and the ship hum on or off
+  setSite(kind) {
+    if (!this.ctx || this.siteKey === (kind || null)) return; this.siteKey = kind || null; const S = Sound.SITE_AMB[this.siteKey], t = this.ctx.currentTime;
+    this.windG.gain.setTargetAtTime(S?.w ? S.w[0] : 0, t, 1.2); if (S?.w) this.windLP.frequency.setTargetAtTime(S.w[1], t, 0.5);
+    this.hum.gain.setTargetAtTime(S ? S.hum : this.powerOn ? 0.035 : 0, t, 0.8); if (S) this.setDrive(0, 0);
+    const k = this.roomKey; this.roomKey = Symbol('site'); this.setRoom(k);   // re-read the bed
+  }
+  // the ship's drive under the deck: impulse 0..1, warp factor (0 = none). Rises with speed; warp adds a shimmer that breathes
+  setDrive(impulse = 0, warp = 0) {
+    if (!this.ctx || this.siteKey) { impulse = 0; warp = 0; } if (!this.ctx) return;
+    const q = Math.round(impulse * 20) / 20 + (warp > 0 ? 10 + Math.round(warp * 4) : 0); if (q === this.driveQ) return; this.driveQ = q; const t = this.ctx.currentTime;
+    const v = warp > 0 ? 0.045 : impulse * 0.04; this.drive.gain.setTargetAtTime(this.powerOn ? v : 0, t, 0.8); this.driveLP.frequency.setTargetAtTime(warp > 0 ? 420 : 140 + impulse * 220, t, 0.8);
+    this.driveOsc.forEach((o, i) => o.frequency.setTargetAtTime([36, 54.2, 72.5][i] * (1 + (warp > 0 ? 0.3 : impulse * 0.2)), t, 1.2));
+    const w = warp > 0 ? Math.min(0.014, 0.004 + warp * 0.0012) : 0; this.warpG.gain.setTargetAtTime(w, t, 1); this.warpLfo.gain.setTargetAtTime(w * 0.6, t, 1); this.warpBP.frequency.setTargetAtTime(2400 + warp * 300, t, 1);
   }
 
+
   setBuzz(v) { if (this.ctx) this.buzz.gain.setTargetAtTime(v * 0.012, this.ctx.currentTime, 0.15); }
-  setPower(on) { if (!this.ctx) return; const t = this.ctx.currentTime; this.hum.gain.setTargetAtTime(on ? 0.035 : 0.0, t, on ? 0.05 : 0.4); this.nzGain.gain.setTargetAtTime(on ? 0.008 : 0.002, t, 0.3); if (!on) this.buzz.gain.setTargetAtTime(0, t, 0.1); }
+  setPower(on) { if (!this.ctx) return; this.powerOn = !!on; const t = this.ctx.currentTime; this.hum.gain.setTargetAtTime(on ? (this.siteKey ? Sound.SITE_AMB[this.siteKey]?.hum ?? 0 : 0.035) : 0.0, t, on ? 0.05 : 0.4); this.driveQ = null; this.nzGain.gain.setTargetAtTime(on ? 0.008 : 0.002, t, 0.3); if (!on) this.buzz.gain.setTargetAtTime(0, t, 0.1); }
   powerDown() { this.noise(0.08, 0.12, 900, 1, 'bandpass'); this.synth({ f: 220, dur: 1.5, type: 'sawtooth', vol: 0.12, slide: -170, det: [-8, 8], lp: [2500, 120], sub: 0.5 }); this.sweep(0.8, 0.08, 800, 90, 0.7, 'lowpass', 0.05, 'brown'); }   // breaker clack, everything spins down
   powerUp() { this.thud(0.4); this.synth({ f: 55, dur: 1.0, type: 'sawtooth', vol: 0.1, slide: 165, det: [-8, 8], lp: [150, 2200], a: 0.1, sub: 0.5 }); this.sweep(0.6, 0.06, 1500, 6000, 1.5, 'bandpass', 0.15); this.flick(); }   // clunk, spin up, lights
   splash(vol = 0.12) { this.noise(0.18, vol, 1800, 1.2, 'bandpass'); this.noise(0.3, vol * 0.7, 500, 0.8, 'lowpass', 0.03); }
