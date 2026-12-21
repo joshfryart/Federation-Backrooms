@@ -41,7 +41,11 @@ export async function soundTests(fail) {
     const FX = { door: [['open'], ['close'], ['open', 'heavy'], ['close', 'light'], ['seal', 'heavy'], ['key'], ['force']], step: [[0.15, 'plate'], [0.15, 'carpet'], [0.15, 'grate'], [0.15, 'ground']],
       beam: [['out'], ['in']], warp: [[true], [false]], shuttle: [[true], [false]], tractor: [[1.6]], phaser: [[]], lift: [[]], klaxon: [[]], chirp: [[]], console: [[true], [false]], panel: [[true], [false]],
       powerDown: [[]], powerUp: [[]], pickup: [[]], heal: [[]], ding: [[]], denied: [[]], flick: [[]], alertTone: [['red'], ['fire'], ['breach'], ['intruder'], ['abandon'], ['clear'], ['chime']] };
-    for (const [k, list] of Object.entries(FX)) for (const a of list) { made.n = 0; let err = null; try { snd[k](...a); } catch (e) { err = e.message; }
+    for (const k of ['blip', 'chirp', 'drip', 'clang', 'thud', 'zap', 'console', 'monitor', 'murmur', 'clatter', 'creak', 'groan', 'steam', 'servo', 'field', 'bird', 'rock', 'pa']) FX['ambEvent:' + k] = [[k]];
+    const used = new Set([...Object.values(Sound.ROOM_AMB), Sound.CORRIDOR_AMB, ...Object.values(Sound.SITE_AMB)].flatMap(a => (a.ev || []).map(e => e[0])));
+    ck([...used].every(k => FX['ambEvent:' + k]), 'every ambient event kind is tested ' + [...used].filter(k => !FX['ambEvent:' + k]));
+    ck(['caves', 'derelict', 'station'].every(k => Sound.SITE_AMB[k]) && Object.values(Sound.SITE_AMB).every(a => a.ev?.length >= 3), 'each away site has its own bed and events');
+    for (const [k, list] of Object.entries(FX)) for (const a of list) { made.n = 0; let err = null; try { const [m] = k.split(':'); snd[m](...a); } catch (e) { err = e.message; }
       ck(!err && made.n > 0 && made.n < 90, `effect ${k}(${a.join(',')}): ${err || made.n + ' nodes'}`); } }
   if (bad.length) fail('sound: ' + bad.join('; '));
 }
