@@ -945,6 +945,9 @@ function dutyMenu() {
 // ---- sound: the mixer (settings sliders) and the music mood (js/music.js)
 function mixOf(c) { const v = (k) => Number.isFinite(+c?.[k]) ? Math.max(0, Math.min(1, +c[k])) : MIX_DEF[k]; return { sfx: v('mixSfx'), amb: v('mixAmb'), music: v('mixMusic'), voice: v('mixVoice') }; }
 const CRISIS_ALERTS = ['red', 'fire', 'hull_breach', 'intruder', 'abandon_ship', 'contamination'];
+// what the player walks on (footsteps, js/audio.js step): carpet in quarters and lounges, grating in engineering, the tubes and cargo, ground on away sites, deck plate elsewhere
+const FLOOR_CARPET = new Set(['quarters', 'readyroom', 'lounge', 'holodeck']), FLOOR_GRATE = new Set(['engineering', 'jefferies', 'cargo', 'shuttlebay', 'workshop', 'stores', 'datacore']);
+function stepFloor() { if (G.away) return 'ground'; const [tx, ty] = world.tile(P.x, P.z), rt = world.d.room[ty]?.[tx]; return FLOOR_CARPET.has(rt) ? 'carpet' : FLOOR_GRATE.has(rt) ? 'grate' : 'plate'; }
 function musicMood() {   // crisis: red alert or a ship emergency; travel: the ship under way; otherwise quiet
   if (!NOM() || !G.shipCore || !['play', 'briefing'].includes(G.phase)) return null;
   const A = G.comms?.sim?.alerts || G.comms?.alerts, ev = G.shipCore.events?.active;
@@ -1800,7 +1803,7 @@ function step(dt, t) {
     P.stepD = 0;
     if (world.flooded) { sound.splash(P.crouch ? 0.05 : P.sprint ? 0.2 : 0.11); for (let i = 0; i < (P.sprint ? 10 : 5); i++) water.add(P.x + (Math.random() - 0.5) * 0.4, 0.08, P.z + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 1.4, 1.2 + Math.random() * 1.2, (Math.random() - 0.5) * 1.4, WATER, 0.6); }
     else if (world.isTube(...world.tile(P.x, P.z))) sound.crawl(0.1);
-    else sound.step(P.crouch ? 0.05 : P.sprint ? 0.22 : 0.13);
+    else sound.step(P.crouch ? 0.05 : P.sprint ? 0.22 : 0.13, stepFloor());
   }
   const boots = (1 - perk('boots') * 0.3) * (perk('boots') >= 2 && perk('ghost') ? 0.6 : 1);   // Ghost Protocol synergy
   const sneakNoise = !P.grounded ? 0 : speedNow < 0.5 ? 0 : P.mode === 'slide' ? 9 : P.crouch ? 2.5 : P.sprint ? 15 : 7;
@@ -2096,6 +2099,7 @@ function shipFx() { const base = SHIP().effects(); return G.shipCore ? G.shipCor
 function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power brownouts, alert condition, shields
   G.fx = shipFx(); if (!world || G.phase !== 'play') return;
   crewRespond(ev);   // the crew answer it: engineers go, the bay clears, someone near you says something (js/crewresp.js)
+  if (ev.type === 'warp') sound.warp?.(ev.state === 'engaged');
   if (ev.type === 'warp' && ev.why !== 'ordered') G.say(ev.state === 'engaged' ? `Helm: warp ${ev.warp.toFixed(1)}, engaged.` : `Computer: dropped out of warp, ${ev.why}.`, ev.state === 'engaged' ? 'comp' : 'warn');
   else if (ev.type === 'brownout') { G.say(`Computer: ${ev.name} ${ev.breaker ? 'breaker open, no power' : 'brownout, not enough power'}.`, 'warn'); sound.powerDown(); }
   else if (ev.type === 'powered') { G.say(`Computer: ${ev.name} power restored.`, 'good'); sound.powerUp(); }
@@ -2179,8 +2183,8 @@ const panelCtx = {
   beamTo(i) {   // the transporter: you to another deck's pad (or its ladder well, or its lift car); the same fade as the ladder
     const D = G.ship?.decks || 5; if (!(i >= 0 && i < D) || G.phase !== 'play') return false; if (i === G.shipDeck) { G.say('Transporter: you are on that deck already.', 'comp'); return false; }
     if (G.carry) { G.say('Transporter: put down what you carry first. Cargo goes by the cargo pad.', 'warn'); return false; }
-    G.panels?.hide?.(); standUp(); G.phase = 'lift'; sound.tone?.(880, 0.9, 'sine', 0.06, 600); flash('#9cf', 0.5); fade(1, 400);
-    later(() => { loadDeck(i + 1); deckPrograms(); standBeside('pad', 'transporter');
+    G.panels?.hide?.(); standUp(); G.phase = 'lift'; sound.beam?.('out'); flash('#9cf', 0.5); fade(1, 400);
+    later(() => { loadDeck(i + 1); deckPrograms(); standBeside('pad', 'transporter'); sound.beam?.('in');
       P.vx = P.vz = 0; P.pitch = 0; G.phase = 'play'; fade(0, 500); G.say(`You materialise on Deck ${i + 1}.`, 'good'); }, 600);
     return true;
   },
@@ -2220,8 +2224,8 @@ function startAway(by) {
   const team = W.pickTeam(G.roster, G.player), r = W.go(sp.focus, sp, C, team, by, G.time || 0); if (!r.ok) { G.say(r.why, 'warn'); return r; }
   G.panels?.hide?.(); standUp(); if (G.sites?.active) G.sites.cancel('left the ship'); clearJobGo(); G.phase = 'lift';
   const names = team.map(m => m.person.short).join(', '), who = `you${names ? `, ${names}` : ''}`;
-  if (by === 'shuttle') { G.say(`Shuttle away to ${r.trip.name}: ${who}. Down in ${r.secs} seconds.`, 'comp'); sound.thud?.(0.4); fade(1, 900); later(() => loadSite(r.trip), r.secs * 1000); }
-  else { G.say(`Energize. Away team to ${r.trip.name}: ${who}.`, 'comp'); sound.tone?.(880, 0.9, 'sine', 0.06, 600); flash('#9cf', 0.5); fade(1, 400); later(() => loadSite(r.trip), 600); }
+  if (by === 'shuttle') { G.say(`Shuttle away to ${r.trip.name}: ${who}. Down in ${r.secs} seconds.`, 'comp'); sound.shuttle?.(true); fade(1, 900); later(() => loadSite(r.trip), r.secs * 1000); }
+  else { G.say(`Energize. Away team to ${r.trip.name}: ${who}.`, 'comp'); sound.beam?.('out'); flash('#9cf', 0.5); fade(1, 400); later(() => loadSite(r.trip), 600); }
   saveShip(); return r;
 }
 function awayMarker(by) {   // where you came down: a ring on the ground (and a light) to come back to
@@ -2233,7 +2237,7 @@ function awayMarker(by) {   // where you came down: a ring on the ground (and a 
 function loadSite(trip) {
   const W = AWT(); if (!W || W.trip !== trip) { G.phase = 'play'; fade(0, 400); return; }
   const C = G.shipCore, p = C.space.poi(trip.poi), d = p && siteData(p, trip.kind); if (!d) { W.abandon(); G.phase = 'play'; fade(0, 400); G.say('Nowhere to set down.', 'warn'); return; }
-  saveDeckState(); releaseCling(); clearRider();
+  saveDeckState(); releaseCling(); clearRider(); if (trip.by === 'shuttle') sound.shuttle?.(false); else sound.beam?.('in');
   clearLevel(); decals.clear(); blood.clear(); sparks.clear(); steam.clear(); smoke.clear(); clearSplats();
   resetMover(P); rope.visible = hook.visible = false; G.haul?.dispose(); G.haul = null;
   d.visit = 1; d.flooded = false; d.loopRun = null; d.emptyRuns = null; G.fieldCache = null; G.liminal = null;
@@ -2305,11 +2309,11 @@ function endAway() {
   const W = AWT(), C = G.shipCore; if (!W?.trip || !G.away || G.phase !== 'play') return false;
   const r = W.back(C.space, C, G.time || 0); if (!r.ok) { G.say(r.why, 'warn'); return false; }
   G.phase = 'lift'; const shuttle = r.by === 'shuttle';
-  if (shuttle) { G.say(`Shuttle lifting off from ${r.name}.`, 'comp'); sound.thud?.(0.4); fade(1, 900); } else { G.say('Energize.', 'comp'); sound.tone?.(880, 0.9, 'sine', 0.06, 600); flash('#9cf', 0.5); fade(1, 400); }
+  if (shuttle) { G.say(`Shuttle lifting off from ${r.name}.`, 'comp'); sound.shuttle?.(true); fade(1, 900); } else { G.say('Energize.', 'comp'); sound.beam?.('out'); flash('#9cf', 0.5); fade(1, 400); }
   later(() => homeFrom(r), shuttle ? r.secs * 1000 : 600); saveShip(); return true;
 }
 function homeFrom(r) {
-  G.away = null; const shuttle = r.by === 'shuttle';
+  G.away = null; const shuttle = r.by === 'shuttle'; if (shuttle) sound.shuttle?.(false); else sound.beam?.('in');
   P.torch = false; torch.visible = false; if (beamCone) beamCone.visible = false;
   loadDeck(awayDeck(shuttle ? 'shuttlebay' : 'transporter') + 1); deckPrograms(); standBeside(shuttle ? 'shuttle' : 'pad', shuttle ? 'shuttlebay' : 'transporter');
   P.vx = P.vz = 0; P.pitch = 0; G.phase = 'play'; fade(0, 500);
@@ -2318,7 +2322,7 @@ function homeFrom(r) {
 function towTick(dt) {   // the tractor beam holds on whatever the ship is doing, aboard or away
   const W = AWT(), C = G.shipCore; if (!W || !C?.space) return;
   for (const e of W.tick(dt, C.space, C)) {
-    if (e.what === 'towed') { G.say(`Tractor beam: ${e.item.toLowerCase()} from ${e.name} reeled into the shuttle bay.`, 'good'); sound.powerUp?.(); saveShip(); }
+    if (e.what === 'towed') { G.say(`Tractor beam: ${e.item.toLowerCase()} from ${e.name} reeled into the shuttle bay.`, 'good'); sound.tractor?.(); saveShip(); }
     else if (e.what === 'lost') G.say(`Tractor beam lost the ${e.item.toLowerCase()}: ${e.why}`, 'warn');
   }
 }
@@ -2743,7 +2747,7 @@ const ready = (async () => {
   Loading.hide(TEST_MODE); mark('boot:title');
 })();
 $('begin').disabled = true; $('begin').textContent = 'Loading assets…';
-window.__game = { ready, outfitStats, renderStats, SAVE, recordRun, titleBoard, gov, get cullStats() { return cullStatsRef; }, lodCfg, lodStats, lodsSettled, get jobgame() { return G.jobgame; }, get sites() { return G.sites; }, startJob, goJob, atJob, jobFor, dutyHere, enterHide, exitHide, get hands() { return hands; }, get warmed() { return ready.then(() => warmed); }, CFG, setQuality, decals, blood, sparks, post, die, G, P, get world() { return world; }, get director() { return G.director; }, get repairPts() { return repairPts; }, get shipState() { return G.shipState; }, get shipCore() { return G.shipCore; }, get panels() { return G.panels; }, sitAt, standUp, crewRespond, useFixture, fixtureAt, panelCtx, get stow() { return G.stow; }, get stowUI() { return G.stowUI; }, stowTarget, get alerts() { return G.comms?.alerts; }, get comms() { return G.comms?.bus; }, get commsSim() { return G.comms?.sim; }, get bridge() { return G.comms?.bridge; }, get clock() { return G.comms?.clock; }, get commsHud() { return G.comms?.hud; }, get roster() { return G.roster; }, get sim() { return G.sim; }, get social() { return G.social; }, get duty() { return G.duty; }, get phases() { return G.phases; }, nomDie, nomEnd, switchPlayer, talkMenu, terminalMenu, startWalk, pathField, gaitFor, describeGait, fidgetStep, dodgeCheck, evacuationStep, simBodies, simTileFor, liftWaitSpots: () => world?.car ? liftWaitSpots(world.car) : [], liftQueueSpots: () => world?.car ? liftQueueSpots(world.car) : [], refuseReact, get hud2() { return G.hud2; }, get gorns() { return gorns; }, get ents() { return ents; }, newRun, loadDeck, fire, killMad, advance, renderOnce: () => render(1 / 30, elapsed), panelLights, updatePanelLights, get manualTimers() { return timers.length; }, S, spawnRepairer, complete: completeDeck, step: (dt, t) => { if (G.manual) scene.updateMatrixWorld();   /* what the skipped render did: world matrices for look-at raycasts, name tags */ const r = (G.phase === 'ride' || G.phase === 'select') ? liftStep(dt, t) : step(dt, t); if (G.manual) runTimers(dt); return r; }, liftTo: chooseDeck, rollRider, boardLift, leaveRider, destOf, riderDest, get rider() { return G.lift?.rider; }, speak, liftLine, openLiftPanel, closeLiftPanel, inCarTile, setMode(m) { G.mode = m === 'madness' ? 'madness' : 'nominal'; }, shipPlan, camera, scene, renderer, makeEnemy, sound };
+window.__game = { ready, outfitStats, renderStats, SAVE, recordRun, titleBoard, gov, get cullStats() { return cullStatsRef; }, lodCfg, lodStats, lodsSettled, get jobgame() { return G.jobgame; }, get sites() { return G.sites; }, startJob, goJob, atJob, jobFor, dutyHere, enterHide, exitHide, get hands() { return hands; }, get warmed() { return ready.then(() => warmed); }, CFG, setQuality, decals, blood, sparks, post, die, G, P, get world() { return world; }, get director() { return G.director; }, get repairPts() { return repairPts; }, get shipState() { return G.shipState; }, get shipCore() { return G.shipCore; }, get panels() { return G.panels; }, sitAt, standUp, crewRespond, useFixture, fixtureAt, panelCtx, get stow() { return G.stow; }, get stowUI() { return G.stowUI; }, stowTarget, get alerts() { return G.comms?.alerts; }, get comms() { return G.comms?.bus; }, get commsSim() { return G.comms?.sim; }, get bridge() { return G.comms?.bridge; }, get clock() { return G.comms?.clock; }, get commsHud() { return G.comms?.hud; }, get roster() { return G.roster; }, get sim() { return G.sim; }, get social() { return G.social; }, get duty() { return G.duty; }, get phases() { return G.phases; }, nomDie, nomEnd, switchPlayer, talkMenu, terminalMenu, startWalk, pathField, gaitFor, describeGait, fidgetStep, dodgeCheck, evacuationStep, simBodies, simTileFor, liftWaitSpots: () => world?.car ? liftWaitSpots(world.car) : [], liftQueueSpots: () => world?.car ? liftQueueSpots(world.car) : [], refuseReact, get hud2() { return G.hud2; }, get gorns() { return gorns; }, get ents() { return ents; }, newRun, loadDeck, fire, killMad, advance, renderOnce: () => render(1 / 30, elapsed), panelLights, updatePanelLights, get manualTimers() { return timers.length; }, S, spawnRepairer, complete: completeDeck, step: (dt, t) => { if (G.manual) scene.updateMatrixWorld();   /* what the skipped render did: world matrices for look-at raycasts, name tags */ const r = (G.phase === 'ride' || G.phase === 'select') ? liftStep(dt, t) : step(dt, t); if (G.manual) runTimers(dt); return r; }, liftTo: chooseDeck, rollRider, boardLift, leaveRider, destOf, riderDest, get rider() { return G.lift?.rider; }, speak, liftLine, openLiftPanel, closeLiftPanel, inCarTile, setMode(m) { G.mode = m === 'madness' ? 'madness' : 'nominal'; }, shipPlan, camera, scene, renderer, makeEnemy, sound, stepFloor };
 window.__game.GI = GI;   // js/gi.js shared uniforms (tools/test.mjs smoke)
 Object.defineProperty(window.__game, 'menus', { get: () => G.menus }); Object.defineProperty(window.__game, 'ui', { get: () => G.menus?.UI });   // js/menus.js, js/ui-mode.js
 Object.defineProperty(window.__game, 'haul', { get: () => G.haul }); Object.defineProperty(window.__game, 'kit', { get: () => G.kit }); window.__game.repairTime = (r) => repairTime(r); Object.assign(window.__game, { opStart, opEnd });   // equipment / carts (js/haul.js)

@@ -37,5 +37,21 @@ export async function soundTests(fail) {
     const ROOM_AMB = A.Sound.ROOM_AMB; ck(Object.keys(ROOM_AMB).every(k => ROOM_VERB[k] && VERBS[ROOM_VERB[k]]), 'every room with ambience has a reverb ' + Object.keys(ROOM_AMB).filter(k => !ROOM_VERB[k]));
     ck(verbFor(null) === VERBS.corridor && verbFor('nope') === VERBS.room && verbFor('shuttlebay')[0] > verbFor('washroom')[0] * 4, 'reverb sizes follow the room');
     ck(Object.values(VERBS).every(([secs, wet, damp, pre]) => secs > 0.2 && secs < 4 && wet > 0 && wet < 0.4 && damp >= 0 && damp <= 1 && pre >= 0 && pre < 0.05), 'reverb kinds in range'); }
+  { const { Sound } = await imp('js/audio.js'), made = { n: 0 }, mk = mockAudio(made), snd = Sound.offline(mk, {});   // every effect runs on a stand-in audio context, and stays cheap
+    const FX = { door: [['open'], ['close'], ['open', 'heavy'], ['close', 'light'], ['seal', 'heavy'], ['key'], ['force']], step: [[0.15, 'plate'], [0.15, 'carpet'], [0.15, 'grate'], [0.15, 'ground']],
+      beam: [['out'], ['in']], warp: [[true], [false]], shuttle: [[true], [false]], tractor: [[1.6]], phaser: [[]], lift: [[]], klaxon: [[]], chirp: [[]], console: [[true], [false]], panel: [[true], [false]],
+      powerDown: [[]], powerUp: [[]], pickup: [[]], heal: [[]], ding: [[]], denied: [[]], flick: [[]], alertTone: [['red'], ['fire'], ['breach'], ['intruder'], ['abandon'], ['clear'], ['chime']] };
+    for (const [k, list] of Object.entries(FX)) for (const a of list) { made.n = 0; let err = null; try { snd[k](...a); } catch (e) { err = e.message; }
+      ck(!err && made.n > 0 && made.n < 90, `effect ${k}(${a.join(',')}): ${err || made.n + ' nodes'}`); } }
   if (bad.length) fail('sound: ' + bad.join('; '));
+}
+
+// a stand-in WebAudio context: enough for Sound to build and schedule its graphs in node, counting the nodes it makes
+function mockAudio(made) {
+  const param = (v = 0) => ({ value: v, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} });
+  const node = (extra = {}) => { made.n++; return { connect() {}, disconnect() {}, start() {}, stop() {}, gain: param(1), frequency: param(440), detune: param(0), Q: param(1), pan: param(0),
+    threshold: param(0), knee: param(0), ratio: param(1), attack: param(0), release: param(0), positionX: param(0), positionY: param(0), positionZ: param(0), ...extra }; };
+  const buf = (ch, len, rate) => { const d = Array.from({ length: ch }, () => new Float32Array(len)); return { length: len, sampleRate: rate, numberOfChannels: ch, getChannelData: (c) => d[c], copyToChannel: (a, c) => d[c].set(a) }; };
+  return { sampleRate: 8000, currentTime: 0, destination: node(), createGain: () => node(), createOscillator: () => node(), createBiquadFilter: () => node(), createBufferSource: () => node(), createStereoPanner: () => node(),
+    createPanner: () => node(), createConvolver: () => node(), createDynamicsCompressor: () => node(), createBuffer: buf };
 }
