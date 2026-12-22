@@ -573,11 +573,23 @@ function bloodTex(kind) {
     }
   });
 }
+// The drawn look of a mark: the soft texture cut to a hard edge with a dark line round it. Blood (0) is one flat red with a lighter wet shape inside, a scorch (1) a
+// ragged burnt star with a brown rim, claw marks (2) keep their strokes. Costs nothing extra: same texture read, same draw call; the classic look is untouched.
+function drawnDecal(mat, kind) {
+  mat.customProgramCacheKey = () => 'decal' + kind;
+  mat.onBeforeCompile = (sh) => { sh.uniforms.uCel = LOOK; sh.fragmentShader = 'uniform float uCel;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    if (uCel > 0.5) { float da = diffuseColor.a;
+      ${kind === 1 ? `vec2 dp = vMapUv * 2.0 - 1.0; float an = atan(dp.y, dp.x), dr = length(dp) + 0.13 * abs(fract(an * 2.2282) * 2.0 - 1.0) + 0.09 * abs(fract(an * 3.5014 + 0.3) * 2.0 - 1.0) + (0.5 - da) * 0.12, w = fwidth(length(dp)) + 0.012;
+      diffuseColor.a = smoothstep(0.86 + w, 0.86 - w, dr) * 0.9; diffuseColor.rgb = mix(vec3(0.1, 0.045, 0.02), vec3(0.012, 0.01, 0.014), smoothstep(0.72 + w, 0.72 - w, dr)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.035, 0.045), smoothstep(0.34 + w, 0.34 - w, dr));` :
+      kind === 2 ? `diffuseColor.a = smoothstep(0.35, 0.5, da);` :
+      `float w = max(fwidth(da), 0.05); vec3 red = vec3(0.2, 0.004, 0.014); float wet = texture2D(map, vMapUv + vec2(0.035, -0.045)).a * texture2D(map, vMapUv - vec2(0.03, -0.02)).a;
+      diffuseColor.a = smoothstep(0.42 - w, 0.42 + w, da) * 0.95; diffuseColor.rgb = mix(vec3(0.05, 0.0, 0.015), red, smoothstep(0.74 - w, 0.74 + w, da)); diffuseColor.rgb = mix(diffuseColor.rgb, red * 2.1, smoothstep(0.9, 0.97, da) * smoothstep(0.86, 0.94, wet) * step(0.55, fract(vMapUv.x * 3.0 + vMapUv.y * 2.0)));`} }`); };
+}
 export class Decals {
   constructor(scene) {
     this.scene = scene; this.sets = {};
     const mk = (name, map, cap) => {
-      const mat = new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+      const mat = new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); drawnDecal(mat, name === 'scorch' ? 1 : name === 'claw' ? 2 : 0);
       const geo = new THREE.PlaneGeometry(1, 1);
       const im = new THREE.InstancedMesh(geo, mat, cap); im.count = 0; im.frustumCulled = false; im.receiveShadow = true;
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im); this.sets[name] = { im, cap, n: 0 };

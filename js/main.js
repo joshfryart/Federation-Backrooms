@@ -26,7 +26,7 @@ import { ShipEvents, EVENT_TYPES } from './events.js';   // ship events: ion sto
 import { Voyage } from './voyage.js';   // voyage and career: same crew watch after watch, promotions, captain's log (G.voyage, kept in the ship save)
 import { Traffic } from './traffic.js';   // other ships in the sector: traders, science ships, distress calls, raiders (G.shipCore.traffic)
 import { AwayTeam, siteData, findTiles, SITES } from './away.js';   // away teams: walk a contact's site with up to three crew, bring finds back; the tractor beam (G.shipCore.away)
-import { addZap, fireZap, tickZap } from './zap.js';
+import { addZap, fireZap, tickZap } from './zap.js'; import { addFlames, burn, tickFlames } from './flames.js';
 import { PilotView } from './pilotview.js';   // the helm's outside view: fly the ship from outside (V at the helm)   // the sector outside: course to a contact, scans, finds beamed aboard (G.shipCore.space)   // flight, power, alert and shields on top of ShipState (Systems Nominal)
 import { PanelUI, stationFor, PANELS } from './panels.js';
 import { Stowage, StowUI, isStowProp, stowName } from './stowage.js';
@@ -194,6 +194,7 @@ function setQuality(q, auto = false) {   // auto: the governor (js/perfgov.js) m
 }
 
 addZap(scene);   // the energy weapon's bolt (js/zap.js)
+addFlames(scene);   // the flames of a fire alert (js/flames.js)
 
 // ---------------- game state ----------------
 const G = {
@@ -1762,6 +1763,7 @@ function smokeStep(dt) {
     S.srcs.push({ id, kind: 'room', room: R, age, ts: TS, cx, cz });
     if (!a.smokeSeen) { a.smokeSeen = 1; caption('smoke', cx, cz); }
   }
+  const lit = S.srcs.find(s => s.id === 'fire' && s.room); burn(world, lit?.room || null, lit?.age); tickFlames(dt, CFG.calm);
   const densAt = (x, z) => { const [tx, ty] = world.tile(x, z); let d = haze; for (const s of S.srcs) d = Math.max(d, densityAt(s, x, z, tx, ty)); return Math.min(1, d); };
   const play = G.phase === 'play' && world;
   S.here = play && (S.srcs.length || haze) ? densAt(P.x, P.z) * (P.crouch ? 0.7 : 1) : 0;
