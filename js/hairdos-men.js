@@ -16,13 +16,6 @@ const sides = (K, { w = 0.026, back = 1, out = 0.012, nape = -0.1 } = {}) => { f
   for (const [a0, p0, a1, p1, a2, p2] of [[0.72, 0.95, 1.25, 1.1, 1.85, 1.3], [0.9, 1.15, 1.35, 1.3, 1.95, 1.5], [1.15, 0.85, 1.7, 1.05, 2.4, 1.35], [1.75, 1.2, 2.2, 1.45, 2.75, 1.75]]) { const e = K.on(s * a2 * back, p2 + jit(0.1), out + 0.012); const m = K.on(s * a1, p1, out); K.path([K.on(s * a0, p0, -0.008), K.on(s * (a0 + a1) / 2, (p0 + p1) / 2 - 0.04, out * 0.6), m, e, add(add(e, nrm(s * a2, 1.3), rnd(0.012, 0.03)), add(e, m, -1), 0.45)], w * rnd(0.85, 1.15), { th: 0.5, prof: LOCK, rings: 9, sides: 6, smooth: 1 }); }
   K.path([K.on(s * 1.12, 1.15, -0.006), K.on(s * 1.13, 1.36, 0.016), K.on(s * 1.13, 1.55, 0.024), K.on(s * 1.07, 1.8, 0.024)], 0.017, { th: 0.5, prof: [0.8, 1, 0.8, 0], rings: 6, sides: 5, smooth: 1 }); }   // sideburn
   for (let k = 0; k < 5; k++) { const a = PI + (k - 2) * 0.36 + jit(0.12); hang(K, a, 1.3 + jit(0.2), nape - 0.02 * (k % 2) + jit(0.015), 0.1, 0.027, { fat: 0.008, kick: 0.016, rings: 9, wave: 0.09 * (k % 2 ? 1 : -1) }); } };
-// a round curl lying on the hair like a snail: r out to its edge, the middle a little proud
-const snail = (K, az, ph, r, w, { lift = 0.006, turns = 1.35, dir = 1, a0 = 0, ...o } = {}) => { const n = nrm(az, ph), c = K.on(az, ph, lift), e = [Math.cos(az), 0, -Math.sin(az)], f = [-Math.cos(ph) * Math.sin(az), Math.sin(ph), -Math.cos(ph) * Math.cos(az)], P = [], N = Math.round(turns * 9);
-  for (let i = 0; i <= N; i++) { const t = i / N, a = a0 + dir * t * turns * 2 * Math.PI, q = r * (1 - 0.72 * t); P.push(add(add(add(c, e, Math.cos(a) * q), f, Math.sin(a) * q), n, 0.016 * t)); } K.path(P, w, { th: 0.95, prof: [0.45, 1, 1.05, 1, 0.8], rings: N, sides: 5, smooth: 1, even: 1, dye: 0, ...o }); };
-// a fat soft ringlet: a thick lock wound so tight that the turns touch
-const coil = (K, pts, r, turns, w, o = {}) => K.curl(pts, r, turns, w, { th: 1, prof: [0.6, 1, 1.05, 1, 0.95, 0.45], rings: Math.round(turns * 7), sides: 5, ...o });
-// a wet sausage curl: round swellings one after the other, swaying from side to side as they go down
-const sausage = (K, pts, w, n, o = {}) => { const prof = [0.55]; for (let k = 0; k < n; k++) prof.push(1.04 - 0.3 * k / n, 0.7 - 0.2 * k / n); prof[prof.length - 1] = 0; K.curl(pts, 0.007, n / 2, w, { th: 1, prof, rings: n * 4, sides: 6, ...o }); };
 const RIM = 0.16, TX = 0.5, TZ = -0.12, ftWall = (th) => ftPlan(th) * (1 + 0.03 * Math.cos(th * 12)), ftRim = (th) => ftPlan(th) * (FT.k0 + FT.k1 * RIM) / (1 - ftPlan(th) * FT.k1 * (TX * Math.sin(th) + TZ * Math.cos(th)));   // the flat top's level, tipped over sideways and forward
 export const MEN = {
   pomp: { w: 1, locks: (K) => {   // the towering roll has slipped off to one side and hangs over that brow
