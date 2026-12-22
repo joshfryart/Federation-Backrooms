@@ -36,7 +36,7 @@ class Sweep extends Act {   // a push broom, loose debris, and a dustpan on the 
   init(p, r) {
     this.w = 1.15; this.h = 1.05; this.pan = { x: 0.36, y: -0.3, r: 0.17 }; this.head = 0; this.half = 0.15; const n = p.n || 26; this.chips = [];
     for (let i = 0; i < n; i++) { let x, y; do { x = rf(r, -0.48, 0.42); y = rf(r, -0.38, 0.44); } while (dist(x, y, this.pan.x, this.pan.y) < 0.27); this.chips.push({ x, y, vx: 0, vy: 0, a: r() * TAU, k: Math.floor(r() * 4), s: rf(r, 0.7, 1.35), in: false }); }
-    this.note = 'Push the broom: herd it all into the dustpan'; }
+    this.note = p.note || 'Push the broom: herd it all into the dustpan'; }
   step(dt) {
     const dx = this.x - this.lx, dy = this.y - this.ly, d = Math.hypot(dx, dy), P = this.pan;
     if (this.down && d > 1e-4) { const a = Math.atan2(dy, dx), k = Math.min(1, d / 0.05); this.head += wrapA(a - this.head) * k; }
