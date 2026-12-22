@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { giPatch } from './gi.js';
 import { LOOK } from './look.js';
-import { roomPaint, deckMarks, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
+import { roomPaint, deckMarks, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
 import { SEARCHABLE, clutterFor } from './items.js';
 import { buildInstanced, kindForName } from './itemart.js';
 import { ROOMS, mulberry32 } from './data.js';
@@ -393,7 +393,11 @@ export function buildProp(kind) {
     case 'viewscreen': {
       g.add(rbox(2.5, 1.56, 0.12, m.dark, 0, 0.72, 0, 0.05)); const sp = box(2.3, 1.36, 0.02, m.view, 0, 0.82, 0.062); g.add(sp);
       const st = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.36), viewStatusMat()); st.position.set(0, 0.82, 0.074); st.visible = false; g.add(st); g.userData.vscreen = { space: sp, status: st };
-      g.add(rbox(2.6, 0.72, 0.5, m.dark, 0, 0, 0, 0.06)); g.add(box(2.2, 0.03, 0.02, m.glowB, 0, 0.6, 0.26)); g.add(rbox(2.2, 0.3, 0.02, m.screenB, 0, 0.2, 0.255, 0.01)); break; }
+      g.add(rbox(2.6, 0.72, 0.5, m.dark, 0, 0, 0, 0.06)); g.add(box(2.2, 0.03, 0.02, m.glowB, 0, 0.6, 0.26)); g.add(rbox(2.2, 0.3, 0.02, m.screenB, 0, 0.2, 0.255, 0.01));
+      if (LOOK.value > 0) ownRandom(() => {   // cel look: a service panel, cooling fins and a light strip on the back, which was one blank slab in the middle of the bridge
+        g.add(rbox(2.1, 0.86, 0.04, m.metal, 0, 1.08, -0.075, 0.02)); for (let i = 0; i < 5; i++) g.add(box(1.3, 0.05, 0.03, m.dark, -0.28, 1.26 + i * 0.12, -0.105));
+        g.add(rbox(0.46, 0.56, 0.03, m.panel, 0.7, 1.24, -0.105, 0.02)); g.add(box(1.9, 0.03, 0.02, m.glowB, 0, 1.13, -0.1)); g.add(rbox(1.9, 0.4, 0.03, m.panel, 0, 0.14, -0.26, 0.02)); });
+      break; }
     case 'warpcore': {
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, WH, 20), m.core); c.position.y = WH / 2; c.name = 'core'; g.add(c);
       g.add(cyl(0.75, 0.9, 0.42, m.metal, 0, 0, 0, 24)); g.add(cyl(0.9, 0.75, 0.36, m.metal, 0, WH - 0.36, 0, 24)); g.add(cyl(0.56, 0.56, 0.1, m.hazard, 0, 0.42, 0, 24));

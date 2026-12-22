@@ -8,7 +8,7 @@ import { LOOK } from './look.js';
 export const ROOM_PAINT = {
   bridge: { stripe: 0xe8a21c, floor: 0x2f4f86, wall: 0xc9d3e6, mark: 'ring' },
   readyroom: { stripe: 0xe8a21c, floor: 0x5c3f6e, wall: 0xe0d2c0, mark: 'border' },
-  engineering: { stripe: 0xf0641e, floor: 0x7a5a3c, wall: 0xd8b48c, mark: 'ring' },
+  engineering: { stripe: 0xf0641e, floor: 0x5e5a5c, wall: 0xd0c0ac, mark: 'ring' },
   plant: { stripe: 0xf0641e, floor: 0x4c6660, wall: 0xbcc8bc, mark: 'bay' },
   workshop: { stripe: 0xf0a01e, floor: 0x5c5c50, wall: 0xd2c6a6, mark: 'bay' },
   sickbay: { stripe: 0x18b8a8, floor: 0xaee0d8, wall: 0xdcf2ee, mark: 'border' },
@@ -37,7 +37,7 @@ export const roomPaint = (type) => (type && LOOK.value > 0 && !madness() && ROOM
 
 // ---- deck markings
 // three.js draws an id from Math.random for every object it makes: a private stream, so seeded runs are the same with and without the markings
-function ownRandom(fn) { const R = Math.random; let s = 0x3a7c15; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; try { return fn(); } finally { Math.random = R; } }
+export function ownRandom(fn) { const R = Math.random; let s = 0x3a7c15; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; try { return fn(); } finally { Math.random = R; } }
 const H = 0.007;   // just over the deck, under the way-finding decals (0.012)
 const paint = (geo, hex, k) => { const c = new THREE.Color(hex).multiplyScalar(k), n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); return geo; };
 const slab = (x0, z0, x1, z1) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, H, (z0 + z1) / 2); return g; };
