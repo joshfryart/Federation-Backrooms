@@ -396,7 +396,7 @@ function cyl(rt, rb, h, mat, x = 0, y = 0, z = 0, seg = 16) { const m = new THRE
 // CC0 scanned prop (Poly Haven) scaled to `height`; null if the file did not load
 function model(name, height, x = 0, z = 0, ry = 0, y = 0) {
   if (!hasModel(name)) return null; const i = instance(name, { height }); i.root.position.set(x, y, z); i.root.rotation.y = ry;
-  i.root.traverse(o => { if (o.isMesh) { o.frustumCulled = true; o.material.envMapIntensity = 0.6; } }); return i.root;
+  i.root.traverse(o => { if (o.isMesh) { o.frustumCulled = true; o.material.envMapIntensity = 0.6; if (name === 'ph_utilbox' || name === 'ph_barrel') envSurface(o.material, { detail: 0, grime: 0, floor: 0 }); } }); return i.root;   // the scans' rust and scratches become flat paint in the drawn look
 }
 // the bridge viewscreen's modes (js/panels.js command chair): forward / aft / status (a canvas the game draws) / off
 let VSTAT = null;
