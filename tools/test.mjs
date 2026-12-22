@@ -414,8 +414,11 @@ S('cel-materials', 'nominal', async (page) => {   // the cel look is in the mate
     const read = () => { const gl = R.getContext(), px = new Uint8Array(96 * 96 * 4); gl.readPixels(0, 0, 96, 96, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
     const dark = (px) => { let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] < 30 && px[i + 1] < 30 && px[i + 2] < 30) n++; return n; };
     R.render(sc, cam); const plain = read();
+    // the pass also puts paint colour back after the tone map (js/fx.js celPop): apply the same curve to the plain draw, so 'same' still means untouched by ink
+    const toL = (v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4, toS = (v) => 255 * ((v = Math.min(1, Math.max(0, v))) <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+    const base = Uint8Array.from(plain); for (let i = 0; i < base.length; i += 4) { const c = [0, 1, 2].map(k => toL(plain[i + k])), l = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722; for (let k = 0; k < 3; k++) { const v = Math.max(0, l + (c[k] - l) * 1.26) ** 0.88; base[i + k] = toS((v + (v * v * (3 - 2 * v) - v) * 0.32) * 1.06); } }
     const L = new F.LowInk(R); L.render(sc, cam); const inked = read(); L.dispose(); R.dispose();
-    const lum = (px, i) => px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11, pd = dark(plain); let id = 0; for (let i = 0; i < plain.length; i += 4) if (lum(inked, i) < lum(plain, i) - 30) id++;   /* ink: pixels the pass darkened */ let same = 0; for (let i = 0; i < plain.length; i += 4) if (Math.abs(plain[i] - inked[i]) < 6 && Math.abs(plain[i + 1] - inked[i + 1]) < 6 && Math.abs(plain[i + 2] - inked[i + 2]) < 6) same++;
+    const lum = (px, i) => px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11, pd = dark(plain); let id = 0; for (let i = 0; i < plain.length; i += 4) if (lum(inked, i) < lum(base, i) - 30) id++;   /* ink: pixels the pass darkened */ let same = 0; for (let i = 0; i < plain.length; i += 4) if (Math.abs(base[i] - inked[i]) < 6 && Math.abs(base[i + 1] - inked[i + 1]) < 6 && Math.abs(base[i + 2] - inked[i + 2]) < 6) same++;
     ck(pd === 0, `no ink without the pass (${pd})`); ck(id > 40, `ink round the box (${id} px darkened)`); ck(same > 96 * 96 * 0.8, `away from the edges the picture matches the plain draw (${same} px same)`);
     return { bad, pd, id, same };
     } finally { Math.random = R0; }
