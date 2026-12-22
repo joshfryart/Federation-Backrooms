@@ -1029,7 +1029,7 @@ export class World {
       });
       im.receiveShadow = true; g.add(im);
     }
-    { const marks = deckMarks(d.rooms, TS, (x, y) => this.grid[y]?.[x] !== undefined && this.grid[y][x] !== 1); if (marks) g.add(marks); }
+    { const marks = deckMarks(d.rooms, TS, (x, y) => this.grid[y]?.[x] !== undefined && this.grid[y][x] !== 1, open.filter(t => !d.room[t[1]][t[0]]), ship.accent); if (marks) g.add(marks); }
     dummy.rotation.set(0, 0, 0);
     yield;
     // ceiling: per-room variants (acoustic tile, riveted metal, slatted baffle, clinical light panel, felt coffers); corridors follow the hull class

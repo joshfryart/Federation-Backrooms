@@ -142,7 +142,7 @@ if ( uCel > 0.001 ) {
   float celH = dot( reflectedLight.directSpecular, vec3( 0.2126, 0.7152, 0.0722 ) );
   if ( celH > 1e-4 ) reflectedLight.directSpecular *= mix( 1.0, 0.34 * smoothstep( 0.22, 0.3, celH ) / celH, uCel );
   // night: with the power out the shadows are midnight blue, never plain black, so the drawing stays readable by its shapes
-  reflectedLight.indirectDiffuse += ( 0.02 + diffuseColor.rgb ) * vec3( 0.008, 0.016, 0.050 ) * caOn * ( 1.0 - smoothstep( 0.1, 0.6, max( giTint.r, max( giTint.g, giTint.b ) ) ) );
+  reflectedLight.indirectDiffuse += ( 0.02 + diffuseColor.rgb ) * vec3( 0.020, 0.040, 0.115 ) * caOn * ( 1.0 - smoothstep( 0.1, 0.6, max( giTint.r, max( giTint.g, giTint.b ) ) ) );
 #ifndef CEL_PEOPLE
   if ( caOn > 0.5 ) {
     if ( caN.y > 0.9 && caW.y < 0.12 ) reflectedLight.directSpecular *= 0.0;   // the deck mirrors the lamps themselves (js/lampart.js), not a round glare

@@ -43,9 +43,18 @@ const paint = (geo, hex, k) => { const c = new THREE.Color(hex).multiplyScalar(k
 const slab = (x0, z0, x1, z1) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, H, (z0 + z1) / 2); return g; };
 const ring = (x, z, r0, r1, a0 = 0, a = Math.PI * 2) => { const g = new THREE.RingGeometry(r0, r1, Math.max(6, Math.round(56 * a / 6.283)), 1, a0, a); g.rotateX(-Math.PI / 2); g.translate(x, H, z); return g; };
 /** one mesh with the painted markings of every room on the deck, or null. rooms: d.rooms (tile rects), TS: tile size, isOpen(x, y): walkable tile */
-export function deckMarks(rooms, TS, isOpen) { return ownRandom(() => deckMarks0(rooms, TS, isOpen)); }
-function deckMarks0(rooms, TS, isOpen) {
+export function deckMarks(rooms, TS, isOpen, halls, accent) { return ownRandom(() => deckMarks0(rooms, TS, isOpen, halls, accent)); }
+function deckMarks0(rooms, TS, isOpen, halls = [], accent = 0x3f7fd0) {
   const parts = [];
+  // corridors: a band in the ship's colour and a thin white line along every wall, turning the corners with it and stopping at doors and side passages
+  if (LOOK.value > 0 && !madness()) for (const [tx, ty] of halls) {
+    const x = tx * TS, z = ty * TS, W = !isOpen(tx - 1, ty), E = !isOpen(tx + 1, ty), N = !isOpen(tx, ty - 1), S = !isOpen(tx, ty + 1);
+    for (const [m, w, col, k] of [[0.3, 0.15, accent, 0.62], [0.51, 0.04, 0xffffff, 0.6]]) {
+      const x0 = x + (W ? m : 0), x1 = x + TS - (E ? m : 0), z0 = z + (N ? m : 0), z1 = z + TS - (S ? m : 0), zi0 = z0 + (N ? w : 0), zi1 = z1 - (S ? w : 0);
+      if (N) parts.push(paint(slab(x0, z0, x1, z0 + w), col, k)); if (S) parts.push(paint(slab(x0, z1 - w, x1, z1), col, k));
+      if (W) parts.push(paint(slab(x0, zi0, x0 + w, zi1), col, k)); if (E) parts.push(paint(slab(x1 - w, zi0, x1, zi1), col, k));
+    }
+  }
   for (const r of rooms) {
     const p = roomPaint(r.type); if (!p?.mark) continue;
     const x0 = r.x * TS, z0 = r.y * TS, x1 = (r.x + r.w) * TS, z1 = (r.y + r.h) * TS, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, half = Math.min(x1 - x0, z1 - z0) / 2;
