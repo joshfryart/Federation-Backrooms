@@ -257,6 +257,7 @@ export class Menus {
   warmPortraits(dt) {
     const G = this.G; if (G.phase !== 'play' || this.UI.frozen || !G.roster) return;
     if (this._wr !== G.roster) { this._wr = G.roster; this._wl = this.portraitOrder(); this._wi = 0; this._wt = 1.2; }
+    while (this._wi < this._wl.length && this.portraits.cache.has(this.portraits.key(this._wl[this._wi]))) this._wi++;   // drawn on the loading screen already
     if ((this._wt -= dt) > 0 || dt > 0.05 || this._wi >= this._wl.length) return; this._wt = 0.35; this.portraits.get(this._wl[this._wi++]);
   }
   // ---------------------------------------------------------------- per animation frame (runs while the world is paused)

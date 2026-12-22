@@ -1276,7 +1276,8 @@ function dropPortraitPrograms() {
   const g = ptPre; ptPre = null; if (!g) return; const kept = new Set(G.portraits?.kept?.values() || []), done = new Set();   // never a material a face kept (or a shared one)
   for (const h of g.children) { releaseHuman(h); h.traverse(o => { for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) if (m.dispose && !m.userData?.shared && !kept.has(m) && !done.has(m)) { done.add(m); m.dispose(); } }); }
 }
-let runLoading = false, runRetries = 0; const PORTRAIT_BATCH_MS = 120;   // crew portraits rendered per paint during boarding: keeps the bar and the face card moving several times a second
+let runLoading = false, runRetries = 0; const PORTRAIT_CAP_MS = 4000;   // and no longer than this in all: on a slow phone every face took most of the wait (the rest are drawn during play, js/menus.js warmPortraits)
+const PORTRAIT_BATCH_MS = 120;   // crew portraits rendered per paint during boarding: keeps the bar and the face card moving several times a second
 async function startRun() {
   if (runLoading || G.phase === 'loading') return; runLoading = true;
   try {
@@ -1298,8 +1299,8 @@ async function startRun() {
       // once the first world frame is done. Each batch is one atlas and one GPU readback (Portraits.renderManyAsync). The last face of each batch fades in over the previous one.
       // Two batches in flight: batch k+1 is drawn (CPU: build the body, submit the draw) while batch k's pixels are still on their way back, so the main thread
       // is not idle while the GPU works through the compile above and the previous faces.
-      let got = 0, prev = null; const show = (done) => { got += done.length; const shown = done.filter(d => d.url).pop(); Loading.set(0.58 + 0.4 * (got / n), `Crew portraits ${Math.min(got, n)} / ${n}`); if (shown) Loading.crew(shown.url, shown.p.short || shown.p.full, shown.p.title); };
-      for (let i = 0; i < n;) {
+      const pt0 = performance.now(), spent = () => performance.now() - pt0; let got = 0, prev = null; const show = (done) => { got += done.length; const shown = done.filter(d => d.url).pop(); Loading.set(0.58 + 0.4 * Math.min(1, Math.max(got / n, spent() / PORTRAIT_CAP_MS)), `Crew portraits ${Math.min(got, n)} / ${n}`); if (shown) Loading.crew(shown.url, shown.p.short || shown.p.full, shown.p.title); };
+      for (let i = 0; i < n && spent() < PORTRAIT_CAP_MS;) {
         const b = G.portraits.renderManyAsync(list.slice(i), PORTRAIT_BATCH_MS); i += Math.max(1, b.n);
         if (prev) show(await prev); prev = b.done; await paint();
       }
