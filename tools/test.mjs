@@ -420,6 +420,25 @@ S('cel-materials', 'nominal', async (page) => {   // the cel look is in the mate
   });
   console.log(`low ink: ${r.id} px inked (plain dark ${r.pd}), ${r.same} px unchanged, ${r.bad.length} problems`); if (r.bad.length) fail('low ink: ' + r.bad.slice(0, 6).join('; '));
 });
+S('ink-solid', 'nominal', async (page) => {   // a phone draws the scene at 70 % and the last pass scales it up: the outline of a person must be one unbroken line there, not speckle (js/fx.js InkMask, WholeComposer)
+  const r = await page.evaluate(async () => {
+    const T = await import('three'), F = await import('/js/fx.js'), bad = [], ck = (c, msg) => { if (!c) bad.push(msg); };
+    const R0 = Math.random; let rs = 9; Math.random = () => ((rs = (rs * 16807) % 2147483647) - 1) / 2147483646; try {   // private random stream (see cel-materials)
+    const P = __game.post, k0 = P.scale, c0 = P.composer, w0 = c0._width, h0 = c0._height; P.setSize(836, 327); P.setScale(0.7);   // 585.2 x 228.9 texels
+    ck([c0.renderTarget1, c0.renderTarget2].every(t => t.width % 1 === 0 && t.height % 1 === 0), `whole texels at 70 % (${c0.renderTarget1.width} x ${c0.renderTarget1.height})`); P.setScale(k0); P.setSize(w0, h0);
+    // a person (tagged alpha) in front of a wall, a slanted edge between them with 4x MSAA quarters, 70 texels drawn on 100 canvas pixels
+    const n = 70, d = new Float32Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const q = Math.round(4 * Math.min(1, Math.max(0, x + 0.5 - (24 + y * 0.31)))) / 4, i = (y * n + x) * 4; d[i] = d[i + 1] = d[i + 2] = 0.5; d[i + 3] = 2.6 * (1 - q) + (2.2 - 16) * q; }
+    const tx = new T.DataTexture(d, n, n, T.RGBAFormat, T.FloatType); tx.minFilter = tx.magFilter = T.LinearFilter; tx.needsUpdate = true;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 100; const R = new T.WebGLRenderer({ canvas: cv, preserveDrawingBuffer: true }); R.setSize(100, 100, false); R.getContext().getExtension('OES_texture_float_linear');
+    const X = new F.FinalPass(); X.renderToScreen = true; X.uniforms.bloomOn.value = 0; X.uniforms.calm.value = 1; X.uniforms.dither.value = 0; X.render(R, null, { texture: tx, width: n, height: n });
+    const gl = R.getContext(), px = new Uint8Array(4e4); gl.readPixels(0, 0, 100, 100, gl.RGBA, gl.UNSIGNED_BYTE, px); X.dispose(); tx.dispose(); R.dispose();
+    let broken = 0, wide = 0; for (let y = 6; y < 94; y++) { let runs = 0, len = 0, on = false; const paper = px[(y * 100 + 8) * 4]; for (let x = 6; x < 94; x++) { const v = px[(y * 100 + x) * 4] < paper * 0.5; if (v) len++; if (v && !on) runs++; on = v; } if (runs !== 1) broken++; if (len > 6) wide++; }
+    ck(broken === 0, `one line on every row (${broken} rows of 88 broken)`); ck(wide === 0, `no wider than 6 px (${wide} rows)`);
+    return { bad, broken };
+    } finally { Math.random = R0; }
+  });
+  console.log(`ink solid: ${r.broken} broken rows, ${r.bad.length} problems`); if (r.bad.length) fail('ink solid: ' + r.bad.join('; '));
+});
 S('toon-body', 'nominal', async (page) => {   // round 3 crew build (js/toonbody.js): bigger head, broader shoulders, narrower waist, in the bind pose, joints blended
   const r = await page.evaluate(async () => {
     await __game.ready; const T = await import('three'), TB = await import('/js/toonbody.js'), m = await import('/js/humans.js'), bad = [], ck = (c, msg) => { if (!c) bad.push(msg); };

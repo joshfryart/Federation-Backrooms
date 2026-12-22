@@ -126,7 +126,7 @@ export class GameBloomPass extends UnrealBloomPass {
 const POP_GLSL = 'vec3 celPop(vec3 c){ c = clamp(c, 0.0, 1.0); float l = dot(c, vec3(0.2126,0.7152,0.0722)); c = max(mix(vec3(l), c, 1.26), 0.0); c = pow(c, vec3(0.88)); return mix(c, c * c * (3.0 - 2.0 * c), 0.32) * 1.06; }';
 // Weight of the lines on rooms and objects (1 = the thin line the crew keep). Outlines get the full weight, creases, seams and paint edges about a third of the
 // extra; far things and small canvases get less. Crew pixels (alpha CREW_TAG lower, js/look.js) and everything within two taps of them stay at 1, and so
-// does the inside of unlit things (alpha 1: screens, lamps). 9 reads a pixel, + 2 where a heavy line may go, + 16 only on the edge of a person.
+// does the inside of unlit things (alpha 1: screens, lamps). 9 reads a texel, + 16 only on the edge of a person; then up to 17 of the small mask (InkMask).
 export const INK_WEIGHT = { value: 1.7 };
 const INK_GLSL = `uniform float inkW;
   vec4 inkA(vec2 uv){ return texture2D(tDiffuse, uv); }
@@ -135,10 +135,10 @@ const INK_GLSL = `uniform float inkW;
   vec4 inkT(vec2 p){ vec4 s = texture2D(tDiffuse, (p + 0.5) * texel); s.a += ${(CREW_TAG / 4).toFixed(1)} * clamp(ceil((0.9 - s.a) / ${(CREW_TAG / 4).toFixed(1)}), 0.0, 4.0); return s; }
   vec4 inkX(vec2 uv, vec2 o){   // the same filtered tap as inkA(uv + o * texel), o along one axis, made of untagged texels
     vec2 p = uv / texel - 0.5, ax = step(vec2(1e-4), abs(o)), q = mix(floor(p + 0.5), p + o, ax), i = floor(q + 1e-3); return mix(inkT(i), inkT(i + ax), clamp(dot(q - i, ax), 0.0, 1.0)); }
-  float ink(vec2 uv, vec4 m){
+  // x: how much of this texel the line covers, y: x times how dark the line is
+  vec2 ink(vec2 uv, vec4 m){
     float h = 0.0015 / texel.y, r = max(1.0, h), wt = (inkW - 1.0) * clamp(h, 0.6, 1.0) * step(1.02, m.a);
-    float r1 = 1.0 + 0.35 * wt * smoothstep(3.3, 2.4, m.a); vec2 t = texel * r;
-    vec2 x1 = vec2(t.x * r1, 0.0), y1 = vec2(0.0, t.y * r1), x2 = vec2(t.x * 2.0, 0.0), y2 = vec2(0.0, t.y * 2.0);
+    vec2 t = texel * r, x1 = vec2(t.x, 0.0), y1 = vec2(0.0, t.y), x2 = vec2(t.x * 2.0, 0.0), y2 = vec2(0.0, t.y * 2.0);
     vec4 e = inkA(uv + x1), w = inkA(uv - x1), n = inkA(uv + y1), s = inkA(uv - y1); vec4 f = vec4(inkA(uv + x2).a, inkA(uv - x2).a, inkA(uv + y2).a, inkA(uv - y2).a);
     vec4 g = vec4(e.a, w.a, n.a, s.a), lo4 = min(f, g), hi4 = max(f, g); float lo = min(min(lo4.x, lo4.y), min(lo4.z, lo4.w)), hi = max(max(hi4.x, hi4.y), max(hi4.z, hi4.w));
     if (min(lo, m.a) < 0.9) {   // a person at or beside this pixel: the thin line
@@ -147,29 +147,81 @@ const INK_GLSL = `uniform float inkW;
         e = inkX(uv, vec2(r, 0.0)); w = inkX(uv, vec2(-r, 0.0)); n = inkX(uv, vec2(0.0, r)); s = inkX(uv, vec2(0.0, -r));
         f = vec4(inkX(uv, vec2(r * 2.0, 0.0)).a, inkX(uv, vec2(-r * 2.0, 0.0)).a, inkX(uv, vec2(0.0, r * 2.0)).a, inkX(uv, vec2(0.0, -r * 2.0)).a); g = vec4(e.a, w.a, n.a, s.a);
       }
-      r1 = 1.0; m.a += ${(CREW_TAG / 4).toFixed(1)} * clamp(ceil((0.9 - m.a) / ${(CREW_TAG / 4).toFixed(1)}), 0.0, 4.0);
+      m.a += ${(CREW_TAG / 4).toFixed(1)} * clamp(ceil((0.9 - m.a) / ${(CREW_TAG / 4).toFixed(1)}), 0.0, 4.0);
     }
-    // a line where the surface jumps or turns between the two sides of the pixel, and still differs two taps out (so a pinhole between wall panels
-    // draws nothing), less twice the slope of the flatter side (a floor running away from the eye is not an edge)
-    vec2 d1 = abs(g.xz - g.yw), d2 = abs(f.xz - f.yw); vec4 sl = abs(f - g);
-    vec2 sh = min(d1, d2) - 2.2 * r1 / (2.0 - r1) * min(sl.xz, sl.yw);
-    // the heavier line also asks how far the pixel is off the straight line between its two sides (0 on any flat or evenly sloping surface)
-    if (wt > 0.01) sh = max(sh, min(abs(g.xz + g.yw - 2.0 * m.a), d2) - 0.06);
-    float shape = max(sh.x, sh.y);
+    float cover = 0.0, dark = 0.0;
+    if (max(abs(f.x - f.y), abs(f.z - f.w)) > 0.04) {   // flat all round: nothing to work out
+      // a line where the surface jumps or turns across the five taps, less the slope of the flatter side (a floor running away from the eye is not an edge)
+      vec2 d2 = abs(f.xz - f.yw); vec4 sl = abs(f - g); vec2 st = smoothstep(vec2(0.04), vec2(0.2), d2 - 4.4 * min(sl.xz, sl.yw));
+      // where in those taps the edge lies: how many of the five are on the far side of it. An edge texel holds a mix of both sides (4x MSAA), so this is finer than
+      // a texel, and the line comes out as coverage of a band round the edge instead of whole texels in steps. Edges seen on both axes: distance to the slant
+      vec2 J = f.xz - f.yw; J = mix(J, vec2(1e-3), step(abs(J), vec2(1e-3)));
+      vec2 at = abs(clamp((f.xz - g.xz) / J, 0.0, 1.0) + clamp((f.xz - m.a) / J, 0.0, 1.0) + clamp((f.xz - g.yw) / J, 0.0, 1.0) - 1.5);   // 0 = through the middle of this pixel
+      float hw = 1.7 + 0.3 * min(1.0, wt * 1.45) * smoothstep(3.2, 2.35, min(lo, m.a));   // half the band + half a texel: heavier on near outlines
+      vec2 cv = clamp(hw - at, 0.0, 1.0); cover = st.x > st.y ? cv.x : cv.y; dark = max(st.x, st.y);
+      if (min(st.x, st.y) > 0.3) cover = max(max(cv.x, cv.y), clamp(hw - at.x * at.y / max(length(at), 1e-3), 0.0, 1.0));
+      // detail finer than the taps (the rims of a stack of plates, a seam a texel wide) can only come out as a scatter of dots: no line at all is cleaner
+      vec2 hv = max(max(max(f.xz, f.yw), max(g.xz, g.yw)), vec2(m.a)) - min(min(min(f.xz, f.yw), min(g.xz, g.yw)), vec2(m.a)), tv = sl.xz + sl.yw + abs(m.a - g.xz) + abs(m.a - g.yw);
+      vec2 bz = smoothstep(vec2(1.35), vec2(1.8), tv / max(hv, vec2(0.01))) * step(vec2(0.05), hv); dark *= 1.0 - max(bz.x, bz.y) * smoothstep(0.7, 0.5, max(hv.x, hv.y));
+    }
     float paint = max(length(inkC(e) - inkC(w)), length(inkC(n) - inkC(s)));
     float far = smoothstep(3.9, 3.0, m.a);   // thins out down a long corridor instead of clotting
-    float k = smoothstep(0.04, 0.2, shape) * (0.35 + 0.65 * far);
-    // the outer part of an outline: a big jump that only the far taps see, and that is still there one tap further (nothing thin, no pinhole)
-    vec2 o = min(abs(f.xz + f.yw - 2.0 * m.a), d2); bool ox = o.x > o.y; float ob = ox ? o.x : o.y;
-    if (wt > 0.01 && ob > 0.1) {   // whole texels here: a tap mixed with a sliver of a person's tag would look like a jump
-      vec2 c = floor(uv / texel) + 0.5, o3 = (ox ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * floor(3.0 * r + 0.01); float p = inkA((c + o3) * texel).a, q = inkA((c - o3) * texel).a;
-      if (min(p, q) > 0.9) k = max(k, smoothstep(0.1, 0.2, min(ob, abs(p - q))) * min(1.0, wt * 1.45) * smoothstep(3.2, 2.35, min(lo, m.a)));
+    dark *= 0.35 + 0.65 * far; paint = smoothstep(0.55, 1.0, paint) * 0.7;
+    vec2 on = vec2(cover * smoothstep(0.08, 0.3, dark), smoothstep(0.08, 0.3, paint)); return vec2(max(on.x, on.y), max(on.x * dark, on.y * paint));
+  }`;
+
+// The lines are worked out once per texel of the scene target (InkMask), never per canvas pixel: under dynamic resolution (js/perfgov.js, every phone) the canvas is
+// finer than the scene, and a pixel that fell between two texels read half a crew tag, which came out as speckle round people and dotted rails. R holds
+// where a line is, G the same times how dark it is. The last pass draws the mask onto the canvas through a cubic filter and one threshold, which joins the
+// steps into a smooth solid edge at the canvas's own resolution and drops lone dots.
+const INKMASK_FRAG = `precision highp float; precision highp sampler2D;
+  uniform sampler2D tDiffuse; uniform vec2 texel; varying vec2 vUv;
+  ${COMP_GLSL}
+  ${INK_GLSL}
+  void main(){ gl_FragColor = vec4(ink(vUv, inkA(vUv)), 0.0, 1.0); }`;
+// Second step, one stroke instead of dashes: find which way the line runs from the 3 x 3 texels round this one, then take the mean along it. A gap or a bead three
+// texels long evens out into the line; nothing grows sideways. Where the texels show no direction (corners, grain) the mask stays as it is.
+const INKPEN_FRAG = `precision highp float;
+  uniform sampler2D tInk; uniform vec2 texel; varying vec2 vUv;
+  vec2 k(vec2 o){ return texture2D(tInk, vUv + o * texel).rg; }
+  void main(){
+    if (k(vec2(-0.5)).r + k(vec2(0.5)).r + k(vec2(0.5, -0.5)).r + k(vec2(-0.5, 0.5)).r < 0.01) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }   // bare paper all round, most of the picture: four filtered taps see all nine texels
+    vec2 m = k(vec2(0.0)); float a = k(vec2(-1.0, -1.0)).r, b = k(vec2(0.0, -1.0)).r, c = k(vec2(1.0, -1.0)).r, d = k(vec2(-1.0, 0.0)).r, f = k(vec2(1.0, 0.0)).r, g = k(vec2(-1.0, 1.0)).r, h = k(vec2(0.0, 1.0)).r, i = k(vec2(1.0, 1.0)).r;
+    vec4 X = vec4(b - a + m.r - d, c - b + f - m.r, m.r - d + h - g, f - m.r + i - h), Y = vec4(d - a + m.r - b, m.r - b + f - c, g - d + h - m.r, h - m.r + i - f);   // slope in each of the four 2 x 2 cells
+    float lone = smoothstep(1.3, 2.6, (a + b + c + d + f + g + h + i) / max(m.r, 0.05));   // a dot with next to nothing round it is no line: a seam too thin for the texels leaves a row of them
+    float E = dot(X, X), G = dot(Y, Y), F = dot(X, Y), D = sqrt((E - G) * (E - G) + 4.0 * F * F), T = E + G;
+    if (T > 0.02) {
+      vec2 v = E > G ? vec2(-F * 2.0, E - G + D) : vec2(-(G - E + D), F * 2.0); v /= max(length(v), 1e-4);   // across the steepest way
+      vec2 s = (k(v) + k(-v) + 2.0 * (k(2.5 * v) + k(-2.5 * v)) + m) / 7.0;
+      m = mix(m, s, smoothstep(0.35, 0.7, D / T));
     }
-    // a lip or groove about a pixel wide (a table rim, a seam round a tank): the pixel itself turns away from both sides, which agree. Without this it came out as dots
-    if (wt > 0.01) { vec2 l2 = min(abs(m.a - g.xz), abs(m.a - g.yw)); vec2 lp = l2 * step(d1, vec2(0.08)) * step(d2, vec2(0.16)); float lq = max(lp.x, lp.y); k = max(k, smoothstep(0.03, 0.17, lq) * (1.0 - smoothstep(0.45, 0.6, lq)) * 0.8 * far); }
-    return max(k, smoothstep(0.55, 1.0, paint) * 0.7);
+    gl_FragColor = vec4(m * lone, 0.0, 1.0); }`;
+const INKDRAW_GLSL = `uniform sampler2D tInk; uniform float inkSoft;
+  vec3 inkOn(vec3 c, float k){ float l = dot(c, vec3(0.2126,0.7152,0.0722)); return mix(c, mix(vec3(l), c, 1.3) * 0.045 + vec3(0.006, 0.004, 0.012), k); }
+  float inkDraw(vec2 uv){   // cubic B-spline in four filtered taps, then the threshold, about one canvas pixel soft
+    vec2 p = uv / texel - 0.5, i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
+    vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, a = w0 + w1, b = 1.0 - a;
+    vec2 u0 = (i - 0.5 + w1 / a) * texel, u1 = (i + 1.5 + w3 / b) * texel;
+    vec2 s = (texture2D(tInk, u0).rg * a.x + texture2D(tInk, vec2(u1.x, u0.y)).rg * b.x) * a.y + (texture2D(tInk, vec2(u0.x, u1.y)).rg * a.x + texture2D(tInk, u1).rg * b.x) * b.y;
+    return smoothstep(0.4 - inkSoft, 0.4 + inkSoft, s.r) * min(1.0, 1.15 * s.g / max(s.r, 0.01)); }`;   // 1.15: pressed a little harder than the plain filter had it; at 1.35 the lines flickered more while the camera turned
+export class InkMask {
+  constructor() { ownRandom(() => {
+    this.rt = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+    this.uniforms = { tDiffuse: { value: null }, inkW: INK_WEIGHT, texel: { value: new THREE.Vector2(1, 1) } };
+    this.material = new THREE.RawShaderMaterial({ name: 'InkMask', uniforms: this.uniforms, vertexShader: FINAL_VERT, fragmentShader: INKMASK_FRAG, depthTest: false, depthWrite: false });
+    this.pen = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+    this.penMaterial = new THREE.RawShaderMaterial({ name: 'InkPen', uniforms: { tInk: { value: this.rt.texture }, texel: this.uniforms.texel }, vertexShader: FINAL_VERT, fragmentShader: INKPEN_FRAG, depthTest: false, depthWrite: false });
+    this._quad = new FullScreenQuad(this.material); this._penQuad = new FullScreenQuad(this.penMaterial); }); }
+  // src: the scene target's texture, w x h texels
+  render(renderer, src, w, h) {
+    if (w !== this.rt.width || h !== this.rt.height) { this.rt.setSize(w, h); this.pen.setSize(w, h); }
+    this.uniforms.tDiffuse.value = src; this.uniforms.texel.value.set(1 / w, 1 / h);
+    renderer.setRenderTarget(this.rt); this._quad.render(renderer); renderer.setRenderTarget(this.pen); this._penQuad.render(renderer); return this.pen.texture;
   }
-  vec3 inkOn(vec3 c, float k){ float l = dot(c, vec3(0.2126,0.7152,0.0722)); return mix(c, mix(vec3(l), c, 1.3) * 0.045 + vec3(0.006, 0.004, 0.012), k); }`;
+  dispose() { this.rt.dispose(); this.pen.dispose(); this.material.dispose(); this.penMaterial.dispose(); this._quad.dispose(); this._penQuad.dispose(); }
+}
+// half width of the threshold: the filtered mask climbs about 0.5 per scene texel, so this is about one canvas pixel (scene texels / canvas pixels = k)
+const _inkV = new THREE.Vector2(), inkSoftFor = (k) => Math.min(0.24, Math.max(0.1, 0.2 * k));
 
 // ---------------------------------------------------------------- the merged final pass
 const FINAL_VERT = `precision highp float; uniform mat4 modelViewMatrix, projectionMatrix; attribute vec3 position; attribute vec2 uv; varying vec2 vUv;
@@ -184,7 +236,7 @@ const FINAL_FRAG = `precision highp float; precision highp sampler2D;
   ${COMP_GLSL}
   vec3 src(vec2 uv){ return comp(clamp(texture2D(tDiffuse, uv).rgb, 0.0, 1000.0)); }
   ${POP_GLSL}
-  ${INK_GLSL}
+  ${INKDRAW_GLSL}
   void main(){
     vec2 d = vUv - 0.5; float r2 = dot(d,d);
     vec2 ca = d * (0.0006 + r2 * 0.007 + danger * 0.006 + hurt * 0.02) * (1.0 - calm * 0.8);
@@ -214,7 +266,7 @@ const FINAL_FRAG = `precision highp float; precision highp sampler2D;
     if (look > 0.001) {   // retro TV set: magenta wash from the top left, teal from the bottom right, a warm haze lifting the blacks
       float wm = smoothstep(1.1, 0.0, length(vUv - vec2(0.0, 1.0))), wt = smoothstep(1.1, 0.0, length(vUv - vec2(1.0, 0.0)));
       c *= mix(vec3(1.0), vec3(1.1, 0.93, 1.08), wm * 0.35 * look) * mix(vec3(1.0), vec3(0.9, 1.05, 1.1), wt * 0.35 * look);
-      inkK = ink(uv, m4) * 0.97 * look;
+      inkK = inkDraw(uv) * 0.97 * look;
     }
     // cel look: taking a hit is drawn, as in a comic panel: ink wedges driving in from the edge of the frame, redrawn eight times a second
     if (look > 0.5 && hurt > 0.03) { vec2 q = d * vec2(res.x / res.y, 1.0); float sa = atan(q.y, q.x) * 13.0, sk = floor(time * 8.0) * (1.0 - calm), si = floor(sa), sh = rnd(vec2(si, sk)), sr = length(q) * 1.25;
@@ -248,14 +300,15 @@ export class FinalPass extends Pass {
   constructor() {
     super();
     this.uniforms = { tDiffuse: { value: null }, tBloom: { value: null }, bloomOn: { value: 1 }, time: { value: 0 }, danger: { value: 0 }, hurt: { value: 0 }, calm: { value: 0 },
-      res: { value: new THREE.Vector2(1, 1) }, texel: { value: new THREE.Vector2(1, 1) }, sharpen: { value: 0 }, dither: { value: 1 / 255 }, look: { value: 1 }, inkW: INK_WEIGHT, toneMappingExposure: { value: 1 },
+      res: { value: new THREE.Vector2(1, 1) }, texel: { value: new THREE.Vector2(1, 1) }, sharpen: { value: 0 }, dither: { value: 1 / 255 }, look: { value: 1 }, tInk: { value: null }, inkSoft: { value: 0.2 }, toneMappingExposure: { value: 1 },
       gLift: { value: new THREE.Vector3(...GRADE_BASE.lift) }, gGain: { value: new THREE.Vector3(...GRADE_BASE.gain) }, gSat: { value: 1 }, gContrast: { value: GRADE_BASE.contrast }, gExpo: { value: 1 } };
     this.material = new THREE.RawShaderMaterial({ name: 'FinalPass', uniforms: this.uniforms, vertexShader: FINAL_VERT, fragmentShader: FINAL_FRAG, depthTest: false, depthWrite: false });
-    this._fsQuad = new FullScreenQuad(this.material); this._key = null;
+    this._fsQuad = new FullScreenQuad(this.material); this._key = null; this.inkMask = new InkMask();
   }
   render(renderer, writeBuffer, readBuffer) {
     const U = this.uniforms, img = readBuffer.texture.image; U.tDiffuse.value = readBuffer.texture; U.toneMappingExposure.value = renderer.toneMappingExposure;
-    U.texel.value.set(1 / Math.max(1, img?.width || readBuffer.width || 1), 1 / Math.max(1, img?.height || readBuffer.height || 1));
+    const w = Math.max(1, img?.width || readBuffer.width || 1), h = Math.max(1, img?.height || readBuffer.height || 1); U.texel.value.set(1 / w, 1 / h);
+    if (U.look.value > 0.001) { U.tInk.value = this.inkMask.render(renderer, readBuffer.texture, w, h); U.inkSoft.value = inkSoftFor(this.renderToScreen ? h / renderer.getDrawingBufferSize(_inkV).y : 1); }
     const key = renderer.outputColorSpace + '|' + renderer.toneMapping + '|' + !!this.renderToScreen;   // rebuild defines as OutputPass did (tone map + sRGB only when drawing to the canvas)
     if (key !== this._key) {
       this._key = key; const D = this.material.defines = {};
@@ -265,13 +318,13 @@ export class FinalPass extends Pass {
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); if (!this.renderToScreen && this.clear) renderer.clear();
     this._fsQuad.render(renderer);
   }
-  dispose() { this.material.dispose(); this._fsQuad.dispose(); }
+  dispose() { this.material.dispose(); this._fsQuad.dispose(); this.inkMask.dispose(); }
 }
 
 // ---------------------------------------------------------------- Low quality ink (cel + TV set look)
 // Low draws straight to the canvas, so the post chain's ink (FinalPass above) never ran there and props and walls had no outline. With the cel
 // look on, Low now draws the scene (and the held tool) into one plain colour target and this pass copies it to the canvas with the same
-// colour-aware Sobel ink, tone mapping and sRGB. It is one full-screen pass of 9 taps (a few more on heavy lines and round people): no bloom, AO, bands or grade (the materials already band
+// colour-aware ink, tone mapping and sRGB. It is the ink mask (js/fx.js InkMask) and one copy of 5 taps: no bloom, AO, bands or grade (the materials already band
 // the light and add the TV wash on Low, js/gi.js). The classic look skips it and draws straight to the canvas as before.
 const LOWINK_FRAG = `precision highp float; precision highp sampler2D;
   uniform sampler2D tDiffuse; uniform vec2 texel;   // toneMappingExposure is declared by tonemapping_pars_fragment
@@ -280,9 +333,9 @@ const LOWINK_FRAG = `precision highp float; precision highp sampler2D;
   varying vec2 vUv;
   ${COMP_GLSL}
   ${POP_GLSL}
-  ${INK_GLSL}
+  ${INKDRAW_GLSL}
   void main(){
-    vec4 m4 = texture2D(tDiffuse, vUv); float inkK = ink(vUv, m4) * 0.97;
+    vec4 m4 = texture2D(tDiffuse, vUv); float inkK = inkDraw(vUv) * 0.97;
     gl_FragColor = vec4(comp(clamp(m4.rgb, 0.0, 1000.0)), 1.0);
     #ifdef LINEAR_TONE_MAPPING
       gl_FragColor.rgb = LinearToneMapping(gl_FragColor.rgb);
@@ -309,9 +362,9 @@ export class LowInk {
   _init(renderer) {
     this.renderer = renderer; const s = renderer.getDrawingBufferSize(new THREE.Vector2()), aa = !!renderer.getContext().getContextAttributes?.()?.antialias;
     this.rt = new THREE.WebGLRenderTarget(Math.max(1, s.x), Math.max(1, s.y), { type: THREE.HalfFloatType, samples: aa ? 4 : 0 });   // keeps the canvas's own anti-aliasing
-    this.uniforms = { tDiffuse: { value: this.rt.texture }, inkW: INK_WEIGHT, texel: { value: new THREE.Vector2(1 / Math.max(1, s.x), 1 / Math.max(1, s.y)) }, toneMappingExposure: { value: 1 } };
+    this.uniforms = { tDiffuse: { value: this.rt.texture }, tInk: { value: null }, inkSoft: { value: inkSoftFor(1) }, texel: { value: new THREE.Vector2(1 / Math.max(1, s.x), 1 / Math.max(1, s.y)) }, toneMappingExposure: { value: 1 } };
     this.material = new THREE.RawShaderMaterial({ name: 'LowInk', uniforms: this.uniforms, vertexShader: FINAL_VERT, fragmentShader: LOWINK_FRAG, depthTest: false, depthWrite: false });
-    this._quad = new FullScreenQuad(this.material); this._key = null;
+    this._quad = new FullScreenQuad(this.material); this._key = null; this.inkMask = new InkMask();
   }
   setSize() { const s = this.renderer.getDrawingBufferSize(this._sz || (this._sz = new THREE.Vector2())), w = Math.max(1, s.x), h = Math.max(1, s.y); if (w !== this.rt.width || h !== this.rt.height) this.rt.setSize(w, h); this.uniforms.texel.value.set(1 / w, 1 / h); }
   // draw the scene (and an optional overlay scene drawn on top with fresh depth, the held tool) through the ink to the canvas
@@ -322,9 +375,10 @@ export class LowInk {
     const prev = R.getRenderTarget(), ac = R.autoClear;
     R.setRenderTarget(this.rt); R.render(scene, camera);
     if (overlay) { R.autoClear = false; R.clearDepth(); R.render(overlay.scene, overlay.camera); R.autoClear = ac; }
+    U.tInk.value = this.inkMask.render(R, this.rt.texture, this.rt.width, this.rt.height);
     R.setRenderTarget(null); this._quad.render(R); R.setRenderTarget(prev);
   }
-  dispose() { this.rt.dispose(); this.material.dispose(); this._quad.dispose(); }
+  dispose() { this.rt.dispose(); this.material.dispose(); this._quad.dispose(); this.inkMask.dispose(); }
 }
 
 // Optional ground-truth ambient occlusion (High quality only, opt-in in the pause menu, and only on rung 0 of the js/perfgov.js ladder).
@@ -352,12 +406,20 @@ class GameGTAOPass extends GTAOPass {
     try { super.render(renderer, writeBuffer, readBuffer, dt, mask); } finally { sm.autoUpdate = au; }
   }
 }
+// Whole texels only: 70 % of a phone's screen is 877.8 x 343.35, the GPU makes that 877 x 343, and every shader told "one texel = 1 / 877.8" drifted most of a
+// texel off by the far side of the picture. The ink pass reads single texels, so its lines broke up.
+class WholeComposer extends EffectComposer {
+  setSize(w, h) {
+    this._width = w; this._height = h; const W = Math.max(1, Math.floor(w * this._pixelRatio)), H = Math.max(1, Math.floor(h * this._pixelRatio));
+    this.renderTarget1.setSize(W, H); this.renderTarget2.setSize(W, H); for (const p of this.passes) p.setSize(W, H);
+  }
+}
 export class Post {
   constructor(renderer, scene, camera, overlay = null) {
     this.renderer = renderer; this.enabled = true;
     const size = renderer.getSize(new THREE.Vector2());
     const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
-    this.composer = new EffectComposer(renderer, rt);
+    this.composer = new WholeComposer(renderer, rt);
     const wp = new RenderPass(scene, camera); this.composer.addPass(wp); this.scenePasses = [wp];   // the passes that draw a scene (world, viewmodel): Talk.warm can skip them
     // AO goes between the world and the viewmodel overlay: the held tool is neither darkened nor casts AO onto the world
     this.ao = new GameGTAOPass(scene, camera, Math.max(1, size.x * AO_RES), Math.max(1, size.y * AO_RES), undefined, { radius: 0.45, distanceExponent: 1.5, thickness: 1, scale: 1, samples: 8, distanceFallOff: 1 }, { radius: 6, samples: 8 });
