@@ -328,6 +328,29 @@
   </svg>
   <div class="in"><svg class="crest" style="width:clamp(30px,8vh,60px);height:clamp(30px,8vh,60px);color:#8fe8d8"><use href="#crest"/></svg><div class="eyebrow">Escape pod telemetry · signal nominal</div><h1>You <b>escaped</b></h1><h2>Escape pod away</h2><p id="winstats"></p><div><button class="btn" id="cont">Keep going (endless)</button> <button class="btn alt" id="again2">New run</button></div></div></div>
 
+<script>
+// Start-up guard: when the game cannot start (no WebGL, a file that did not arrive, old and new files mixed in the browser's cache, the graphics context lost while loading) the
+// loading screen says so and offers a fresh start, instead of standing still. Plain script on purpose: it runs even when no module does.
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, said = false;
+  function say(why, late) {   // late: also while boarding; before the title screen every error is fatal, after it the game copes with small ones itself
+    var el = $('boot'), bg = $('begin'); if (!late && bg && !bg.disabled) return; if (said || !el || !el.classList.contains('show')) return; said = true;
+    $('boot-title').textContent = 'The game could not start'; $('boot-status').textContent = 'Stopped'; $('boot-sub').textContent = String(why).slice(0, 180);
+    var b = $('boot-go'); b.textContent = 'Load it again'; b.style.display = 'inline-block';
+    b.onclick = function (e) {   // fetch every script again past the cache first: a plain reload could mix old and new files once more
+      e.stopPropagation(); b.disabled = true; b.textContent = 'Loading…';
+      var u = performance.getEntriesByType('resource').map(function (r) { return r.name; }).filter(function (n) { return n.indexOf(location.origin) === 0 && /\.(js|css)(\?|$)/.test(n); });
+      var go = function () { location.reload(); }; setTimeout(go, 15000); Promise.all(u.map(function (n) { return fetch(n, { cache: 'reload' }).catch(function () {}); })).then(go);
+    };
+  }
+  window.addEventListener('error', function (e) {
+    if (e.target && e.target.tagName === 'SCRIPT') return say('A game file did not load. Check the connection.');
+    if (e.message) say(/webgl/i.test(e.message) ? 'This browser cannot draw 3D graphics (WebGL). Try the page in Chrome.' : e.message);
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { say((e.reason && e.reason.message) || e.reason || 'Unknown error'); });
+  document.addEventListener('webglcontextlost', function () { say('The phone or computer ran out of graphics memory.', true); }, true);
+})();
+</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 <script type="module" src="./js/main.js"></script>
 <script type="module" src="./js/hud-skin.js"></script>
