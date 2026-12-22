@@ -126,7 +126,7 @@ export class GameBloomPass extends UnrealBloomPass {
 const POP_GLSL = 'vec3 celPop(vec3 c){ c = clamp(c, 0.0, 1.0); float l = dot(c, vec3(0.2126,0.7152,0.0722)); c = max(mix(vec3(l), c, 1.26), 0.0); c = pow(c, vec3(0.88)); return mix(c, c * c * (3.0 - 2.0 * c), 0.32) * 1.06; }';
 // Weight of the lines on rooms and objects (1 = the thin line the crew keep). Outlines get the full weight, creases, seams and paint edges about a third of the
 // extra; far things and small canvases get less. Crew pixels (alpha CREW_TAG lower, js/look.js) and everything within two taps of them stay at 1, and so
-// does the inside of unlit things (alpha 1: screens, lamps). 9 reads a texel, + 16 only on the edge of a person; then up to 18 of the small mask (InkMask).
+// does the inside of unlit things (alpha 1: screens, lamps). 9 reads a texel, + 16 only on the edge of a person; then up to 17 of the small mask (InkMask).
 export const INK_WEIGHT = { value: 1.7 };
 const INK_GLSL = `uniform float inkW;
   vec4 inkA(vec2 uv){ return texture2D(tDiffuse, uv); }
