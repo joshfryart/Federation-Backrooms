@@ -42,6 +42,7 @@ import { gameFor, rushNote, learnedStore } from './jobgames.js';   // job mini-g
 import { JobGameUI } from './jobgame-ui.js';
 import { jobFor, siteRushNote } from './worksites.js';   // physical jobs: work sites in the room (beds, shelves, grime patches, straps…) with the item in hand
 import { WorkSites } from './worksite-ui.js';
+import { Hands } from './hands/ui.js';
 import { liftLine, loadPersonas, bark as voiceBark, habitCue, TAG_EFFECTS } from './voice.js';
 import { speak, cue as voiceCue, attach as attachSpeech, getMode as voiceMode, setMode as setVoiceMode } from './speech.js';
 import { movePlayer, resetMover, startGrapple, MOVE } from './move.js';
@@ -564,7 +565,9 @@ G.jobgame = new JobGameUI({ G, CFG, sound, caption: (t) => caption(t), store: le
 // instruction card for that tool; the result sets the job's quality and time (win: proper and faster; fail: rushed, still done). Esc cancels:
 // nothing happens and the job stays due. No tool at the spot, no UI (headless node), or the job cannot start here: the old direct path.
 G.jobSeq = 0;
-G.sites = new WorkSites({ THREE, G, P, keys, scene, getWorld: () => world, CFG, sound });   // js/worksite-ui.js: in-room work sites (markers, checklist, item in hand)
+G.sites = new WorkSites({ THREE, G, P, keys, scene, getWorld: () => world, CFG, sound, paint: roomPaint });
+G.hands = new Hands({ G, CFG, sound, caption: (t) => caption(t) });   // the hands-on close-up at a work site (js/hands/ui.js, docs/hands.md)
+//   // js/worksite-ui.js: in-room work sites (markers, checklist, item in hand)
 // opts.console: play the station's console game even when the job is physical (tests / debugging)
 const resultCard = (res, label) => { if (res.quality === 'proper') { G.sites?.card?.(`${String(res.label || 'Done').toUpperCase()} — ${label}`, ''); return; } const ok = res.why === 'time' ? 'OUT OF TIME' : res.label.startsWith('Ran') ? 'OUT OF TIME' : 'FUMBLED'; G.sites?.card?.(`${ok} — ${label}. Logged as RUSHED, duty score down.`, 'bad'); };   // one full-width card for every job end (games, console jobs, work sites)
 const stillThere = (label) => G.duty?.roam ? `Stopped: ${label}. [E] at the station starts it again.` : `Stopped — ${label} is still due.`;
@@ -1573,6 +1576,7 @@ function step(dt, t) {
   G.time += dt; G.deckTime += dt;
 
   // look fallback (arrow keys)
+  if (G.hands?.open) { keys.ArrowLeft = keys.ArrowRight = keys.ArrowUp = keys.ArrowDown = false; pressed.jump = false; }
   if (keys.ArrowLeft) P.yaw += 2 * dt; if (keys.ArrowRight) P.yaw -= 2 * dt;
   if (keys.ArrowUp) P.pitch = Math.min(1.4, P.pitch + 1.5 * dt); if (keys.ArrowDown) P.pitch = Math.max(-1.4, P.pitch - 1.5 * dt);
 
@@ -1580,7 +1584,7 @@ function step(dt, t) {
   let fx = 0, fz = 0;
   if (keys.KeyW) fz -= 1; if (keys.KeyS) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1;
   if (G.touchMove) { fx += G.touchMove.x; fz += G.touchMove.z; }   // js/touch.js: the on-screen move stick (analog direction)
-  if (G.seat) { fx = 0; fz = 0; }   // at a station panel: you stay put until you step away (E / Esc)
+  if (G.seat || G.hands?.open) { fx = 0; fz = 0; }   // at a station panel: you stay put until you step away (E / Esc)
   const moving = fx || fz;
   P.slow = (P.cbSlow ?? 1) * (P.smokeSlow ?? 1);   // smokeSlow: dense alert smoke (smokeStep)   // cbSlow: holding / grabbed / restrained / staggered (js/grapple.js)
   movePlayer(dt, P, world, { fx, fz, sprint: !!(keys.ShiftLeft || keys.ShiftRight), crouch: !!(keys.KeyC || keys.ControlLeft), crouchPressed: pressed.crouch, jump: pressed.jump, grappleCancel: pressed.grappleCancel }, moveApi);
@@ -2325,6 +2329,7 @@ function render(dt, t) {
   const t0 = performance.now(); cullCrowd(ents, camera, P.x, P.z, G.phase === 'talk' || !!G.talk?.active, G.phase === 'play' ? world : null); try { render1(dt, t); } finally { uncullCrowd(); renderStats.n++; renderStats.ms += performance.now() - t0; }
 }
 function render1(dt, t) {
+  if (G.hands?.open && G.hands.render(renderer)) return;   // hands on the job: the close-up is drawn instead of the deck
   if (G.pilot?.active) { if (G.phase === 'play' && G.seat?.pid === 'helm') return G.pilot.render(dt); G.pilot.close(); }   // the outside view draws instead of the deck
   if (CFG.quality === 'high') {
     const danger = parseFloat($('danger').style.opacity) || 0;

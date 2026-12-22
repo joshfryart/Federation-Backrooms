@@ -12,3 +12,11 @@ export function handsTests(fail = (m) => { console.log('FAIL', m); process.exitC
   return { n, times };
 }
 if (process.argv[1]?.endsWith('test-hands.mjs')) { const r = handsTests(); console.log(r.n, 'plays'); for (const k in r.times) console.log(k.padEnd(8), (r.times[k].reduce((a, b) => a + b) / r.times[k].length).toFixed(1), 's'); }
+export async function planTests(fail) {
+  const { PLAN, R, stepsFor } = await import('../js/hands/plan.js'), { handsRun } = await import('../js/hands/run.js'), { JOBS } = await import('../js/jobs/index.js').catch(() => ({})); const used = new Set(); let jobs = 0;
+  const mods = Object.values(JOBS || {}); void mods;
+  for (const id in PLAN) { let S; try { S = stepsFor(id); } catch (e) { fail('hands: ' + e.message); continue; } jobs++; S.flat().forEach(s => used.add(s.key));
+    for (const how of ['win', 'bad']) { const n = S.length === 1 ? 3 : S.length, run = handsRun({ id, title: id, dept: 'ops' }, Array.from({ length: n }, () => ({ act: 'job' })), S, 5); let f = 0; for (; f < 30 * 600 && run.state === 'work'; f++) run.step(1 / 30, how === 'win' ? run.hint(run.next, f) : run.bad(run.next, f)); if (run.state !== (how === 'win' ? 'win' : 'fail')) fail(`hands: ${id} ${how}: ends ${run.state}, faults ${run.faults} at ${run.next}/${run.cur}`); if (how === 'win' && !run.outcome()?.perfect) fail(`hands: ${id} clean play has faults`); } }
+  const idle = Object.keys(R).filter(k => !used.has(k)); return { jobs, recipes: used.size, idle };
+}
+if (process.argv[1]?.endsWith('test-hands.mjs')) console.log(await planTests((m) => { console.log('FAIL', m); process.exitCode = 1; }));
