@@ -627,6 +627,13 @@ function figure(inner, kind, seed) {
   if (r < 24) { const k = 0.7 + ((h >>> 16) % 100) / 160, a = [1 + 0.20 * k, 1 + 0.42 * k], c = [1 + 0.12 * k, 1 + 0.24 * k]; across('spine_03', 1, 1, c[0], c[1]); across('spine_02', c[0], c[1], a[0], a[1]); across('spine_01', a[0], a[1]); }
   else if (man && r < 46) for (const s of ['l', 'r']) { inner.getObjectByName('upperarm_' + s)?.scale.setScalar(1.14); inner.getObjectByName('hand_' + s)?.scale.setScalar(1.06); }
 }
+// the scanned pressure suit in the drawn look: its photograph is read soft (a small mip) and laid down as four flat tones, no fabric grain, shaded like the rest of the crew
+function suitPaint(m) {
+  m.onBeforeCompile = (sh) => { giPatch(sh); lookPatch(sh, 'cloth');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `if (uLook > 0.5) { vec3 sp = texture2D(map, vMapUv, 3.0).rgb; float sl = max(dot(sp, vec3(0.2126, 0.7152, 0.0722)), 1e-3), sq = sl < 0.035 ? 0.05 : sl < 0.11 ? 0.16 : sl < 0.26 ? 0.36 : 0.62;
+      vec3 sh0 = sp / sl; diffuseColor.rgb *= clamp(mix(vec3(1.0), sh0, 0.9), 0.0, 2.6) * sq * 1.75; } else {\n#include <map_fragment>\n}`); };
+  m.customProgramCacheKey = () => 'suitpaint1';
+}
 export function makeHuman(opts = {}) {
   const per = opts.person; let seed = opts.seed;
   if (seed === undefined && per) { seed = (per.id + 1) * 7919; for (const ch of (per.family || '') + (per.given || '')) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619); }
@@ -647,7 +654,7 @@ export function makeHuman(opts = {}) {
     const m = o.material = o.material.clone(); mats[name.split('_')[0]] = m;
     if (name === 'body' && kind !== 'suit') { m.color.copy(skin); m.roughness = 0.58; m.emissive = skin.clone().multiply(new THREE.Color(0.9, 0.35, 0.25)); m.emissiveIntensity = opts.slime ? 0.07 : 0.035;   // a little warmth in the shade (the wrap-light SSS in skinShader does the rest)
       if (!opts.slime && !opts.material) mats.skinU = skinShader(m, { wound: Math.min(1, (opts.bloody || 0) * 0.9), seed: rnd() * 40, pale: opts.pale || 0, kind });
-      if (opts.slime) { m.color.set(0x4f9a52); m.roughness = 0.18; m.emissive = new THREE.Color(0x0c5a1c); m.emissiveIntensity = 0.7; } }
+      if (opts.slime) { skinShader(m, { wound: 0, seed: 0, pale: 0, kind }); m.color.set(0x4f9a52); m.roughness = 0.18; m.emissive = new THREE.Color(0x0c5a1c); m.emissiveIntensity = 0.7; } }
     else if (name === 'hair') { m.color.setRGB(hair[0], hair[1], hair[2]); m.alphaTest = 0.27; m.alphaToCoverage = true; m.transparent = false; m.side = THREE.DoubleSide; m.roughness = 0.7;   // alpha to coverage: soft card edges under MSAA (High's post buffer / the canvas), a plain alpha test without it
       const hh = seed !== undefined ? Math.imul((seed >>> 0) ^ 0x5bd1e995, 0x27d4eb2d) : Math.imul(Math.round(hair[0] * 997 + hair[1] * 89 + height * 1e4) ^ 0x5bd1e995, 0x27d4eb2d);   // own hash: no draw from rnd (it would reshuffle every later pick)
       hairShader(m, crownOf(kind), hairUniforms(kind, hairStyleFor(kind, opts.hairStyle ?? pickHairStyle(hh >>> 8), ((hh >>> 4) & 1023) / 1024), skin)); }   // skin: the hairline blends into it (js/hairwear.js r3)
@@ -661,14 +668,16 @@ export function makeHuman(opts = {}) {
     else if (name === 'teeth') { m.alphaTest = 0.5; m.color.setScalar(0.62); }   // teeth sit in the mouth's shade (nothing occludes them here): full white they glowed in the close-up, most of all on dark skin
     else if (name === 'eyelashes') { m.color.copy(skin).multiplyScalar(0.36); m.roughness = 0.75; }   // (r3: 0.18: the lower strip still read as a dark band under the eye and the upper as liner)   // the lash meshes are solid strips (no alpha card): near-black (the GLB's 0.012) they read as heavy eyeliner rings in the close-up; a deep shade of the skin keeps the lid line without the ink
     if (opts.tint) m.color.multiply(new THREE.Color(opts.tint));
+    if (kind === 'suit' && name === 'body' && m.map) suitPaint(m);
   });
   if (kind !== 'suit') {   // face shape (js/faceshape.js): from the seed, or for a seedless body from what was already drawn (no extra draw on rnd)
     const fk = seed !== undefined ? seed >>> 0 : (Math.imul(Math.round(height * 1e4), 2654435761) ^ skin.getHex() ^ Math.round(hair[0] * 977 + hair[1] * 131)) >>> 0;
     H_shape = applyFaceShape(inner, kind, opts.faceShape || faceShapeFor(fk, { kind, skin, rank: opts.rank ?? per?.rank })); }
   const hairCut = hairCutOf(kind, seed ?? skin.getHex());
-  if (!opts.material && kind !== 'suit' && !opts.slime) attachHairShell(inner, hairShellOf(kind, src.scene), hair, hairCut, skin);
-  const TH = (!opts.material && kind !== 'suit' && !opts.slime) ? attachToonHead(inner, toonHeadOf(kind, src.scene), skin, { kind, cut: hairCut, seed: seed ?? skin.getHex(), female: !/crew_m|crew_heavy/.test(kind),   // drawn toon head (cel + TV set); the realistic one shows in classic
-    iris: H_iris ? new THREE.Color(Math.min(1, H_iris.x * 3.2), Math.min(1, H_iris.y * 3.2), Math.min(1, H_iris.z * 3.2)) : null,
+  const face = opts.slime ? new THREE.Color(0x2f8f3c) : skin;   // a Slimeling: the same drawn head, in slime
+  if (!opts.material && kind !== 'suit') attachHairShell(inner, hairShellOf(kind, src.scene), hair, hairCut, face);
+  const TH = (!opts.material && kind !== 'suit') ? attachToonHead(inner, toonHeadOf(kind, src.scene), face, { kind, cut: hairCut, seed: seed ?? skin.getHex(), female: !/crew_m|crew_heavy/.test(kind),   // drawn toon head (cel + TV set); the realistic one shows in classic
+    iris: opts.slime ? new THREE.Color(0.75, 1, 0.1) : H_iris ? new THREE.Color(Math.min(1, H_iris.x * 3.2), Math.min(1, H_iris.y * 3.2), Math.min(1, H_iris.z * 3.2)) : null,
     hair: toonBeardColour(hair, hairCut, skin), grey: Math.max(...hair) > 0.7 && Math.max(...hair) - Math.min(...hair) < 0.12,
     brow: toonHairColour(hair, skin).multiplyScalar(0.5).lerp(new THREE.Color(0.05, 0.025, 0.02), 0.45) }) : null;   // solid toon hair (cel + TV set); the cards show in classic
   if (!opts.material && kind !== 'suit' && opts.kit !== false) addKit(kind, inner, height, uniform, opts.name ?? per?.family ?? '');

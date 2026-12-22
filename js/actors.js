@@ -60,7 +60,19 @@ function gMats() {
     bone: new THREE.MeshStandardMaterial({ color: 0xe6dcc0, roughness: 0.55 }),
     rep,
   };
-  return gornMats;
+  gornLook(); return gornMats;
+}
+// the drawn Gronk (cel + TV set): flat lizard green, a sand belly and dark plates with a few brushed scale marks instead of the photographed hide. Swapped with the look (pause menu); classic keeps its maps
+let gornKit = null;
+function gornLook() {
+  const M = gornMats, on = LOOK.value > 0.5; if (M.drawn === on) return; M.drawn = on; const hide = ['skin', 'belly', 'dark'];
+  if (!gornKit) { gornKit = { old: Object.fromEntries(hide.map(k => [k, { color: M[k].color.clone(), map: M[k].map, bumpMap: M[k].bumpMap, normalMap: M[k].normalMap, roughnessMap: M[k].roughnessMap, aoMap: M[k].aoMap, roughness: M[k].roughness }])) };
+    const marks = canvasTex(256, 256, (g, s) => { g.fillStyle = '#fff'; g.fillRect(0, 0, s, s); g.strokeStyle = 'rgba(28,44,30,0.62)'; g.lineCap = 'round';   // crescents in little groups of three: how a cartoonist says "scales"
+      for (const [x, y] of [[40, 50], [168, 34], [104, 128], [214, 150], [38, 196], [150, 218]]) for (const [dx, dy, r] of [[0, 0, 15], [25, 5, 13], [11, 20, 12]]) { g.lineWidth = 5; g.beginPath(); g.arc(x + dx, y + dy, r, 0.25, Math.PI - 0.25); g.stroke(); } });
+    marks.wrapS = marks.wrapT = THREE.RepeatWrapping; gornKit.marks = { skin: M.rep(marks, 3, 2), belly: null, dark: null }; }
+  const C = { skin: 0x3d7a2c, belly: 0xd8b25c, dark: 0x174a3a };
+  for (const k of hide) { const m = M[k], o = gornKit.old[k]; if (on) { m.color.set(C[k]); m.map = gornKit.marks[k]; m.bumpMap = m.normalMap = m.roughnessMap = m.aoMap = null; m.roughness = 0.9; } else { m.color.copy(o.color); for (const q of ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'aoMap', 'roughness']) m[q] = o[q]; } m.needsUpdate = true; }
+  M.tooth.color.set(on ? 0xfff6da : 0xe9e1c0); M.eye.color.set(on ? 0xffd21c : 0xd88a10); M.eye.emissive.set(on ? 0xd89a00 : 0xff7a08);
 }
 
 export function makeGorn() {
@@ -86,10 +98,10 @@ export function makeGorn() {
   for (const sx of [-1, 1]) {
     head.add(mk(new THREE.SphereGeometry(0.025, 6, 4), M.pupil, sx * 0.05, -0.02, 0.77));
     // compound eyes on the sides
-    const eye = mk(new THREE.SphereGeometry(0.075, 16, 12), eyeM, sx * 0.29, 0.1, 0.22); eye.scale.set(0.8, 1, 1.1); head.add(eye);
-    const slit = mk(new THREE.SphereGeometry(0.04, 10, 8), M.pupil, sx * 0.338, 0.1, 0.245); slit.scale.set(0.35, 1.5, 0.5); head.add(slit);
-    const lid = mk(new THREE.SphereGeometry(0.085, 12, 8, 0, Math.PI * 2, 0, 1.2), M.dark, sx * 0.285, 0.115, 0.22); lid.scale.set(0.85, 1, 1.15); lid.rotation.z = -sx * 0.5; head.add(lid);
-    const brow = mk(cap(0.06, 0.3, 6), M.dark, sx * 0.27, 0.23, 0.2); brow.rotation.set(0, 0, Math.PI / 2 + sx * 0.4); brow.rotation.order = 'XYZ'; head.add(brow);
+    const eye = mk(new THREE.SphereGeometry(0.075, 16, 12), eyeM, sx * 0.235, 0.15, 0.27); eye.scale.set(1.35, 1.5, 1.35); head.add(eye);
+    const slit = mk(new THREE.SphereGeometry(0.04, 10, 8), M.pupil, sx * 0.262, 0.15, 0.352); slit.scale.set(0.38, 1.9, 0.6); head.add(slit);
+    const lid = mk(new THREE.SphereGeometry(0.085, 12, 8, 0, Math.PI * 2, 0, 1.2), M.dark, sx * 0.235, 0.165, 0.265); lid.scale.set(1.4, 1.4, 1.42); lid.rotation.z = -sx * 0.5; head.add(lid);
+    const brow = mk(cap(0.06, 0.3, 6), M.dark, sx * 0.21, 0.285, 0.33); brow.rotation.set(0, 0, Math.PI / 2 + sx * 0.42); brow.rotation.order = 'XYZ'; head.add(brow);
     for (let i = 0; i < 3; i++) { const cs = mk(new THREE.ConeGeometry(0.035, 0.16, 5), M.dark, sx * (0.28 - i * 0.02), -0.12 - i * 0.05, 0.02 - i * 0.07); cs.rotation.z = -sx * 1.2; head.add(cs); }
   }
   // crest
@@ -150,7 +162,7 @@ export function makeGorn() {
   blob.rotation.x = -Math.PI / 2; blob.position.y = 0.02; blob.scale.set(1, 1.3, 1); g.add(blob);
   // ---- polish: nictitating lids, forked tongue, osteoderms, old scars, a trophy bandolier and a broken shackle ----
   const lids = [];
-  for (const sx of [-1, 1]) { const nl = mk(new THREE.SphereGeometry(0.081, 12, 8), M.lid, sx * 0.292, 0.1, 0.222); nl.scale.set(0.82, 0.02, 1.12); nl.castShadow = false; head.add(nl); lids.push(nl); }
+  for (const sx of [-1, 1]) { const nl = mk(new THREE.SphereGeometry(0.081, 12, 8), M.lid, sx * 0.235, 0.15, 0.272); nl.scale.set(1.37, 0.03, 1.37); nl.castShadow = false; head.add(nl); lids.push(nl); }
   const tongue = grp(0, 0.03, 0.3); jaw.add(tongue);
   { const base = mk(cap(0.014, 0.2, 5), M.tongue, 0, 0, 0.1); base.rotation.x = Math.PI / 2; base.scale.set(1.6, 1, 0.6); tongue.add(base);
     for (const sx of [-1, 1]) { const tip = mk(new THREE.ConeGeometry(0.01, 0.1, 5), M.tongue, sx * 0.018, 0, 0.26); tip.rotation.set(Math.PI / 2, 0, -sx * 0.25); tongue.add(tip); } tongue.scale.z = 0.05; }
@@ -175,6 +187,7 @@ export function makeGorn() {
 
 // ex: { stunned, look (yaw to the quarry relative to the body, radians), attacking }
 export function animateGorn(g, speed, t, roaring, ex = {}) {
+  if (gornMats && gornMats.drawn !== LOOK.value > 0.5) gornLook();
   const u = g.userData; const f = Math.min(1, speed / 3), st = !!ex.stunned;
   const ph = t * (2.3 + speed * 1.15);
   for (const L of u.legs) {
@@ -203,7 +216,7 @@ export function animateGorn(g, speed, t, roaring, ex = {}) {
   u.head.rotation.x = st ? 0.4 : roaring ? -0.35 : Math.sin(t * 1.3) * 0.04; u.head.rotation.z = st ? 0.22 : Math.sin(t * 0.7 + u.seed) * 0.04;
   u.jaw.rotation.x = st ? 0.32 : roaring ? 0.65 + Math.sin(t * 28) * 0.05 : 0.04 + Math.max(0, Math.sin(t * 1.5)) * 0.06;
   // nictitating lids: each eye blinks on its own clock; half shut when stunned
-  if (u.lids) u.lids.forEach((l, i) => { const b = (t * 0.23 + u.seed + i * 0.37) % 1, k = st ? 0.62 : b > 0.955 ? Math.sin((b - 0.955) / 0.045 * Math.PI) : 0; l.scale.y = 0.02 + 0.98 * k; l.position.y = 0.1 + 0.07 * (1 - k); l.visible = k > 0.01; });
+  if (u.lids) u.lids.forEach((l, i) => { const b = (t * 0.23 + u.seed + i * 0.37) % 1, k = st ? 0.62 : b > 0.955 ? Math.sin((b - 0.955) / 0.045 * Math.PI) : 0; l.scale.y = 0.03 + 1.5 * k; l.position.y = 0.15 + 0.1 * (1 - k); l.visible = k > 0.01; });
   // tongue: quick tasting flicks, lolling when stunned
   if (u.tongue) { const b = (t * 0.31 + u.seed * 0.5) % 1, fl = st ? 0.8 : roaring ? 0.4 : b > 0.9 ? Math.abs(Math.sin((b - 0.9) * 10 * Math.PI * 2)) : 0; u.tongue.scale.z = 0.05 + fl * 0.95; u.tongue.rotation.x = st ? 0.5 : Math.sin(t * 40) * 0.08 * fl; u.tongue.rotation.y = st ? 0.3 : 0; }
   if (u.eyeM) u.eyeM.emissiveIntensity = st ? (Math.sin(t * 37) > 0.2 ? 0.25 : 0.04) : 0.55 + (roaring ? 0.6 : 0);
@@ -449,12 +462,14 @@ function spiderMats() {
     for (const cx of [32, 96]) for (let i = 0; i < 5; i++) { const y = 22 + i * 20; g.beginPath(); g.moveTo(cx - 13 + i, y - 7); g.lineTo(cx, y + 3); g.lineTo(cx + 13 - i, y - 7); g.stroke(); }
   });
   marks.wrapS = marks.wrapT = THREE.RepeatWrapping;
+  const drawn = LOOK.value > 0.5 ? canvasTex(128, 128, (g, s) => { g.fillStyle = '#b3202e'; g.fillRect(0, 0, s, s); g.strokeStyle = '#ffd9a0'; g.lineWidth = 9; g.lineJoin = 'miter'; for (const cx of [32, 96]) for (let i = 0; i < 3; i++) { const y = 34 + i * 30; g.beginPath(); g.moveTo(cx - 18 + i * 3, y - 11); g.lineTo(cx, y + 5); g.lineTo(cx + 18 - i * 3, y - 11); g.stroke(); } }) : null;   // the drawn one: flat paint, three bold chevrons
+  if (drawn) drawn.wrapS = drawn.wrapT = THREE.RepeatWrapping;
   return spM = {
-    skin: withSet(new THREE.MeshStandardMaterial({ color: 0x2a1418, roughness: 0.25, metalness: 0.1 }), 'flesh', 2, 2, 1.2),
-    flesh: withSet(new THREE.MeshStandardMaterial({ color: 0xffffff, map: marks, roughness: 0.3 }), 'flesh', 1.5, 1.5, 1),
+    skin: drawn ? new THREE.MeshStandardMaterial({ color: 0x3c1c4c, roughness: 0.9 }) : withSet(new THREE.MeshStandardMaterial({ color: 0x2a1418, roughness: 0.25, metalness: 0.1 }), 'flesh', 2, 2, 1.2),
+    flesh: drawn ? new THREE.MeshStandardMaterial({ color: 0xffffff, map: drawn, roughness: 0.9 }) : withSet(new THREE.MeshStandardMaterial({ color: 0xffffff, map: marks, roughness: 0.3 }), 'flesh', 1.5, 1.5, 1),
     eye: new THREE.MeshStandardMaterial({ color: 0xff3020, emissive: 0xff2010, emissiveIntensity: 1.9, roughness: 0.1 }),
     fang: new THREE.MeshStandardMaterial({ color: 0xd8d0b0, roughness: 0.3 }),
-    joint: new THREE.MeshStandardMaterial({ color: 0x5a2228, roughness: 0.3, metalness: 0.05 }),
+    joint: new THREE.MeshStandardMaterial({ color: drawn ? 0xd0402e : 0x5a2228, roughness: 0.3, metalness: 0.05 }),
     geo: { up: cap(0.02, 0.3, 5), low: cap(0.015, 0.4, 5), tar: cap(0.011, 0.13, 4), claw: new THREE.ConeGeometry(0.014, 0.07, 5), knee: new THREE.SphereGeometry(0.03, 7, 5), bristle: new THREE.ConeGeometry(0.006, 0.07, 4) },
   };
 }
@@ -469,7 +484,7 @@ export function makeSpider() {
       if (onAbd) d.position.set(v.x * 0.26, 0.36 + v.y * 0.26 * 0.85, -0.28 + v.z * 0.26 * 1.2); else d.position.set(v.x * 0.2, 0.34 + v.y * 0.2 * 0.7, 0.05 + v.z * 0.2 * 1.2);
       d.quaternion.setFromUnitVectors(up, v.clone().add(new THREE.Vector3(0, 0, -0.5)).normalize()); const sc = 0.6 + Math.random() * 1.1; d.scale.set(1, sc, 1); d.translateY(0.03 * sc); d.updateMatrix(); im.setMatrixAt(i, d.matrix); }
     g.add(im); }
-  for (let i = 0; i < 8; i++) { const big = i === 1 || i === 2, row = i < 4 ? 0 : 1, k = i % 4; const e = mk(new THREE.SphereGeometry(big ? 0.027 : 0.015, 7, 5), eye, (k - 1.5) * (row ? 0.075 : 0.055), 0.395 + row * 0.05, 0.235 - row * 0.035); e.castShadow = false; g.add(e); }
+  for (let i = 0; i < 8; i++) { const big = i === 1 || i === 2, row = i < 4 ? 0 : 1, k = i % 4; const e = mk(new THREE.SphereGeometry(big ? (LOOK.value > 0.5 ? 0.044 : 0.027) : 0.015, 7, 5), eye, (k - 1.5) * (row ? 0.075 : 0.055), 0.395 + row * 0.05, 0.235 - row * 0.035); e.castShadow = false; g.add(e); }
   // chelicerae with fangs (they work when it feeds) and two feeler palps
   const jaws = [];
   for (const sx of [-1, 1]) {
