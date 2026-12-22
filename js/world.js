@@ -217,7 +217,18 @@ function envCompile(sh) {
   envP = modelMatrix * envP; vEnvW = envP.xyz; vEnvN = normalize( mat3( modelMatrix ) * envNo ); }`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEnvW;\nvarying vec3 vEnvN;\nuniform sampler2D uEnvDetail;\nuniform sampler2D uEnvWear;\nuniform vec4 uEnvP;\nuniform vec4 uDado;')
     .replace('#include <map_fragment>', PAINT_FRAG)
-    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    // the cel look overwrites roughness, metalness and the bumps just below, so it does not read those photo maps at all (uCel is uniform: a phone skips the fetches)
+    .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness;
+#ifdef USE_ROUGHNESSMAP
+  if ( uCel < 0.999 ) roughnessFactor *= texture2D( roughnessMap, vRoughnessMapUv ).g;
+#endif`)
+    .replace('#include <metalnessmap_fragment>', `float metalnessFactor = metalness;
+#ifdef USE_METALNESSMAP
+  if ( uCel < 0.999 ) metalnessFactor *= texture2D( metalnessMap, vMetalnessMapUv ).b;
+#endif`)
+    .replace('#include <normal_fragment_maps>', `if ( uCel < 0.999 ) {
+#include <normal_fragment_maps>
+}
 roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( metalnessFactor, 0.05, uCel );   // cel look: painted, not metal: one even sheen instead of the photo's blotches
  normal = normalize( mix( normal, nonPerturbedNormal, uCel ) );   // cel look: flat planes, so the light bands have clean edges; seams come from the paint and the crease shading below
 {
@@ -225,7 +236,7 @@ roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( meta
   vec2 eUV = eX ? vEnvW.zy : eY ? vEnvW.xz : vEnvW.xy;
   float eDist = length( vViewPosition );
   // grime: dirt blotches + streaks, more toward the deck on walls (a soft 0.9 m ramp broken up by the blotch mask, so it never reads as a band)
-  vec3 eW = texture2D( uEnvWear, eUV * 0.3125 ).rgb;
+  vec3 eW = vec3( 0.5 ); ${paintOff() ? '' : 'if ( uCel < 0.999 ) '}eW = texture2D( uEnvWear, eUV * 0.3125 ).rgb;
   float eLow = ( 1.0 - eA.y ) * ( 1.0 - smoothstep( 0.0, 0.9, vEnvW.y ) ); eLow *= eLow;
   float eDirt = clamp( uEnvP.y * ( eW.r * 0.8 + eLow * 0.45 * eW.r ), 0.0, 1.0 );
   eDirt *= 1.0 - uCel * ${paintOff() ? '0.0' : '1.0'};   // cel look: painted surfaces, next to no grime (Madness keeps its dirt)
