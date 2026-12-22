@@ -215,7 +215,7 @@ function envCompile(sh) {
   envP = instanceMatrix * envP; envNo = mat3( instanceMatrix ) * envNo;
 #endif
   envP = modelMatrix * envP; vEnvW = envP.xyz; vEnvN = normalize( mat3( modelMatrix ) * envNo ); }`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEnvW;\nvarying vec3 vEnvN;\nuniform sampler2D uEnvDetail;\nuniform sampler2D uEnvWear;\nuniform vec4 uEnvP;')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEnvW;\nvarying vec3 vEnvN;\nuniform sampler2D uEnvDetail;\nuniform sampler2D uEnvWear;\nuniform vec4 uEnvP;\nuniform vec4 uDado;')
     .replace('#include <map_fragment>', PAINT_FRAG)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( metalnessFactor, 0.05, uCel );   // cel look: painted, not metal: one even sheen instead of the photo's blotches
@@ -241,6 +241,8 @@ roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( meta
   // cel look, painted metal furniture: a thin light line drawn along every rounded edge, and the slanted shine (js/gi.js) on its upright faces
   if ( uCel > 0.5 && uEnvP.z > 0.0 ) { float eL2 = smoothstep( 20.0, 32.0, eCurv ) * ( 1.0 - smoothstep( 0.008, 0.016, eFoot ) ); diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.9 + 0.05, eL2 ); celShine = 0.8;
     if ( abs( vEnvN.y ) < 0.5 ) diffuseColor.rgb *= vEnvW.y < 0.085 ? vec3( 0.28, 0.28, 0.36 ) : ( vEnvW.y < 0.46 && min( diffuseColor.r, diffuseColor.b ) > 0.4 ) ? vec3( 0.42, 0.56, 0.74 ) : vec3( 1.0 ); }   // and a dark plinth where it meets the floor; pale units are two-tone, blue-grey below knee height
+  // uDado: the painted lower wall (js/roompaint.js wainscot) on a wall that is one big shell, such as a crawlway's housing: plinth, skirt, ink line, stripe
+  if ( uCel > 0.5 && uDado.a > 0.5 && abs( vEnvN.y ) < 0.5 && vEnvW.y < 1.12 ) diffuseColor.rgb = vEnvW.y < 0.12 ? vec3( 0.03, 0.035, 0.06 ) : vEnvW.y < 0.96 ? uDado.rgb * 0.8 : vEnvW.y < 0.99 ? vec3( 0.02, 0.02, 0.04 ) : uDado.rgb * 1.3;
   // albedo floor (uEnvP.w, linear luminance): after grime and wear; soft knee from 0 -> w up to 2w -> 2w, hue kept
   float eL = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
   if ( eL < 2.0 * uEnvP.w ) diffuseColor.rgb = eL > 1e-4 ? diffuseColor.rgb * ( ( uEnvP.w + eL * eL / ( 4.0 * uEnvP.w ) ) / eL ) : vec3( uEnvP.w );
@@ -260,7 +262,7 @@ roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( meta
 function envSurface(mat, { detail = 0.5, grime = 0.5, wear = 0, floor = 0.04 } = {}) {
   const dt = surfaceMap('detail'), wt = surfaceMap('wear'); if (!dt || !wt || !mat?.isMeshStandardMaterial || mat.userData.envU) return mat;
   if (mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return mat;   // someone else patches this one
-  mat.userData.envU = { uEnvDetail: { value: dt }, uEnvWear: { value: wt }, uEnvP: { value: new THREE.Vector4(detail, grime, wear, floor) } };
+  mat.userData.envU = { uEnvDetail: { value: dt }, uEnvWear: { value: wt }, uEnvP: { value: new THREE.Vector4(detail, grime, wear, floor) }, uDado: { value: new THREE.Vector4(0, 0, 0, 0) } };
   mat.onBeforeCompile = envCompile; mat.customProgramCacheKey = () => ENV_KEY;
   return mat;
 }
@@ -1059,7 +1061,7 @@ export class World {
       const m = mats();
       const shell = new THREE.MeshStandardMaterial({ map: T.wall, normalMap: T.d.wall.normal, roughness: 0.8, metalness: 0.3, color: wallCol.clone().multiplyScalar(0.8) });
       const inner = new THREE.MeshStandardMaterial({ color: 0x4a4f57, metalness: 0.7, roughness: 0.5, normalMap: T.d.deck.normal, normalScale: new THREE.Vector2(0.4, 0.4) });
-      envSurface(shell, { detail: 0.35, grime: 0.6 }); envSurface(inner, { detail: 0.35, grime: 0.4, wear: 0.4 });
+      envSurface(shell, { detail: 0.35, grime: 0.6 }); if (shell.userData.envU && !paintOff()) { const c = new THREE.Color(ship.accent).lerp(new THREE.Color(0x4a5568), 0.5); shell.userData.envU.uDado.value.set(c.r, c.g, c.b, 1); } envSurface(inner, { detail: 0.35, grime: 0.4, wear: 0.4 });
       const amber = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.75, 0.2) });
       const red = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 0.2, 0.12) });
       const grilleMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 0.95, 0.7) });   // the lit room glowing through a tube-wall vent
