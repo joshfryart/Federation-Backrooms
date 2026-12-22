@@ -34,7 +34,7 @@ At broken hardware, Use opens the repair as a close-up (`repair:<system>` in the
 
 ## Settings
 
-`place` and `count` take `set`: shelf, shelves, rack, peg, board, table, deck, pads, person, hands, chart, chess, stack, bags (`SETS` in `views.js`). `lever` takes `skin`: hatch, clamp, release, alert, press, crowbar. `press`: talk, tile, bulb, load, grip, lungs. `tug`: strap, handle, cable, cuff. `faders` take `pic` (`PICS`) for the live picture above the sliders. `talk` takes `say` (`SAY` in `acts.js`): the lines, the right answer and the wrong one.
+`place` and `count` take `set`: shelf, shelves, rack, peg, board, table, deck, pads, person, hands, chart, chess, stack, bags, case (`SETS` in `views.js`). `lever` takes `skin`: hatch, clamp, release, alert, press, crowbar. `press`: talk, tile, bulb, load, grip, lungs. `tug`: strap, handle, cable, cuff. `faders` take `pic` (`PICS`) for the live picture above the sliders. `talk` takes `say` (`SAY` in `acts.js`): the lines, the right answer and the wrong one.
 
 ## The motions
 
@@ -50,3 +50,11 @@ Recipes: `r('dial', 'Set the flow', { unit: 'FLOW' })`.
 - Test it: `node tools/test-hands.mjs` plays every motion on 12 seeds and every job twice (well and badly); `node tools/test.mjs --only hands` plays in the real game by finger, keys and Esc.
 
 The older console game of each desk job (`create()` in `js/jobs/*.js`) is still there for tests: `startJob(it, { classic: true })`.
+
+## Details worth knowing
+
+- `tick` with `write: [...]` is a form you fill in by dragging the pencil along each line; with `read: 1` its rows are dials, named after the room you are in (`DIALS` in `plan.js`).
+- `dock` draws a live window: `scene` is stars (gates), dock, pad, planet or dish (`SPACE` in `views.js`).
+- `wave` takes `card: [[wrong texts], [right texts]]` for passes, `tagged` for triage tags, `craft` for the shuttle and light wands.
+- `cable` with `skin: 'patient'` and `to` puts the sockets on a person. Keep the pads clear of the straight line from a lead to another pad.
+- When something hurts you while the close-up is open, the card says so: the health bar is hidden behind it.
