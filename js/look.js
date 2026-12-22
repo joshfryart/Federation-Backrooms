@@ -15,6 +15,7 @@ const v3 = (a) => `vec3(${a.map(x => x.toFixed(3)).join(', ')})`;
 export function lookPatch(sh, part) {
   sh.uniforms.uLook = LOOK; const T = TONE[part];
   if (part === 'cloth') sh.fragmentShader = sh.fragmentShader.replaceAll('uHWDetail > 0.5', 'uHWDetail > 0.5 && uLook < 0.5');   // no weave folds, pilling or wear in the paint (js/hairwear.js clothPatch)
+  sh.fragmentShader = sh.fragmentShader.replace('+ 0.3 * dot( eGN', '+ 0.06 * dot( eGN');   // js/gi.js EDGE_FRAG: the outline pass draws people where the depth jumps, not on every dip of a cheek or wrinkle of a sleeve
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'uniform float uLook; float lkS = 0.0;\n#include <common>')
     .replace('#include <lights_physical_fragment>', `vec3 lkN = normal; if (uLook > 0.5) { ${part === 'cloth' ? 'lkN = nonPerturbedNormal; ' : ''}normal = vec3(0.0, 0.5, 0.866); }
     #include <lights_physical_fragment>`)
@@ -22,7 +23,8 @@ export function lookPatch(sh, part) {
     .replace('vec3 totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;', `vec3 totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
     if (uLook > 0.5) { normal = lkN;
       const vec3 LW = vec3(0.2126, 0.7152, 0.0722); vec3 lkL = lkE / max(diffuseColor.rgb, vec3(0.004)); float lkV = max(dot(lkL, LW), 1e-4);
-      vec3 lkC = mix(vec3(1.0), clamp(lkL / lkV, 0.0, 2.0), 0.45) * lkV;   // the room's light: its level, and about half of its colour
+      vec3 lkH = clamp(lkL / lkV, 0.0, 2.0); lkV *= 1.3 / pow(1.0 + lkV / 0.45, 0.78);   // a bright room lifts a person only a little past a normal one: the paint keeps its colour instead of washing out
+      vec3 lkC = mix(vec3(1.0), lkH, 0.35) * lkV;   // the room's light: its level (compressed), and about a third of its colour
       float lkD = dot(lkN, vec3(-0.5, 0.52, 0.692)), lkW = clamp(fwidth(lkD), 0.004, 0.06);
       float lkLit = smoothstep(${T.edge.toFixed(2)} - lkW, ${T.edge.toFixed(2)} + lkW, lkD) * (1.0 - lkS);
       totalDiffuse = diffuseColor.rgb * lkC * mix(${v3(T.shadow)}, vec3(1.06, 1.02, 0.97), lkLit);
@@ -31,14 +33,20 @@ export function lookPatch(sh, part) {
       reflectedLight.directSpecular = reflectedLight.indirectSpecular = vec3(0.0); }`);
 }
 // Where the toon hair ends (js/toonhair.js cuts the shell with it, js/toonhead.js paints its shadow on the forehead with it). f: face space (js/toonhead.js),
-// st = (part angle, height at the part, lowest y of the long hair, 1 = short men's cut). Returns > 0 inside the hair (metres in y, roughly); lk = (across a lock 0..1, -).
+// st = (part angle, height at the part, lowest y of the long hair, style: 0 long, 1 swept, 2 crew cut, 3 curls, 4 pixie, 5 tied back). Returns > 0 inside the hair (metres in y, roughly); lk = (across a lock 0..1, -).
 export const HAIR_EDGE = `
 float hrAng(vec3 f) { return atan(f.x, f.z + 0.085); }   // 0 = front, only jumps at the back
 float hrSaw(float x) { float f = fract(x); return f < 0.8 ? pow(f / 0.8, 1.7) : (1.0 - f) / 0.2; }   // one lock: a long sweep down to a point, a quick way back up
 float hairIn(vec3 f, vec4 st) {
   float a = hrAng(f), b = abs(a);
-  if (st.w > 0.5) {   // short: a hairline with small locks, clear round the ear, down to the nape
-    float y = mix(0.063 - 0.011 * hrSaw(a * 2.3 + 0.45), 0.044, smoothstep(0.45, 0.8, b)); y = mix(y, 0.008, smoothstep(0.92, 1.2, b)); y = mix(y, -0.078, smoothstep(1.95, 2.2, b));
+  if (st.w > 0.5) {   // short: a hairline of its own per style, clear round the ear, down to the nape
+    float y, tm = 0.044, sb = 0.008;
+    if (st.w < 1.5) y = 0.066 + 0.012 * clamp(a / 0.6, -1.0, 1.0) - 0.007 * hrSaw(a * 1.9 + 0.3);   // swept to one side
+    else if (st.w < 2.5) { y = 0.068 - 0.006 * smoothstep(0.1, 0.4, b); tm = 0.054; sb = 0.012; }   // crew cut: a clean square line
+    else if (st.w < 3.5) { y = 0.062 - 0.007 * abs(sin(a * 7.0 + 0.6)); tm = 0.045; }   // curls: scalloped
+    else if (st.w < 4.5) { y = 0.053 + 0.014 * clamp(a / 0.5, -1.0, 1.0) - 0.021 * hrSaw(a * 2.1 + 0.35); tm = 0.03 + 0.008 * sign(a); sb = -0.026 + 0.05 * abs(b - 1.12); }   // pixie: a slanted fringe, points in front of the ear
+    else { y = 0.07 - 0.005 * b; tm = 0.047; sb = 0.01; }   // tied back: a smooth high line
+    y = mix(y, tm, smoothstep(0.45, 0.8, b)); y = mix(y, sb, smoothstep(0.92, 1.2, b)); y = mix(y, 0.008, smoothstep(1.3, 1.42, b)); y = mix(y, st.w > 4.5 ? -0.05 : -0.078, smoothstep(1.95, 2.2, b));
     return f.y - y; }
   float d = a - st.x, u = abs(d) * 3.3 + 0.12, n = floor(u), am = 0.012 + 0.006 * fract(sin(n * 12.9 + st.x * 7.0) * 43.7);
   float y = mix(st.y, 0.037, smoothstep(0.0, 0.62, abs(d))) - am * hrSaw(u) * smoothstep(0.0, 0.2, abs(d));

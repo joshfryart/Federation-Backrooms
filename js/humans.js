@@ -12,7 +12,7 @@ import { giPatch } from './gi.js';
 import { lookPatch } from './look.js';
 import { addInk, inkMaterial, INK_COLOR } from './ink.js';
 import { toonBody, TOON } from './toonbody.js';   // round 3 crew proportions (larger head, broader shoulders, narrower waist): js/toonbody.js   // cel + TV set ink outlines (inverted hull, every graphics level): js/ink.js   // cel + TV set crew finish (rim, warm skin shadows, hair shine): js/look.js   // baked deck GI on the custom crew programs too (same programs: code added, no new cache key)
-import { hairShellOf, hairCutOf, attachHairShell } from './toonhair.js';   // solid sculpted toon hair in cel + TV set (design target Dec 20): js/toonhair.js
+import { hairShellOf, hairCutOf, attachHairShell, toonHairColour } from './toonhair.js';   // solid sculpted toon hair in cel + TV set (design target Dec 20): js/toonhair.js
 import { toonHeadOf, attachToonHead } from './toonhead.js';   // drawn toon heads in cel + TV set (design target Dec 20): js/toonhead.js
 import { addFaceShapes, faceShapeFor, applyFaceShape } from './faceshape.js';   // per-person face shape morphs (stream C1)
 import { skinFaceOf, skinDetailFor, skinDetailPatch, toonFacePatch, TOON_EYE } from './skin-detail.js';   // stream C2: face-space skin detail in the skin program (pores, blush, lips, stubble, freckles, ...)
@@ -571,10 +571,10 @@ export function makeHuman(opts = {}) {
     const fk = seed !== undefined ? seed >>> 0 : (Math.imul(Math.round(height * 1e4), 2654435761) ^ skin.getHex() ^ Math.round(hair[0] * 977 + hair[1] * 131)) >>> 0;
     H_shape = applyFaceShape(inner, kind, opts.faceShape || faceShapeFor(fk, { kind, skin, rank: opts.rank ?? per?.rank })); }
   const hairCut = hairCutOf(kind, seed ?? skin.getHex());
-  if (!opts.material && kind !== 'suit' && !opts.slime) attachHairShell(inner, hairShellOf(kind, src.scene), hair, hairCut);
+  if (!opts.material && kind !== 'suit' && !opts.slime) attachHairShell(inner, hairShellOf(kind, src.scene), hair, hairCut, skin);
   const TH = (!opts.material && kind !== 'suit' && !opts.slime) ? attachToonHead(inner, toonHeadOf(kind, src.scene), skin, { cut: hairCut, female: !/crew_m|crew_heavy/.test(kind),   // drawn toon head (cel + TV set); the realistic one shows in classic
     iris: H_iris ? new THREE.Color(Math.min(1, H_iris.x * 3.2), Math.min(1, H_iris.y * 3.2), Math.min(1, H_iris.z * 3.2)) : null,
-    brow: new THREE.Color(Math.min(1, hair[0] * 0.3), Math.min(1, hair[1] * 0.2), Math.min(1, hair[2] * 0.13)).multiplyScalar(0.5).lerp(new THREE.Color(0.05, 0.025, 0.02), 0.45) }) : null;   // solid toon hair (cel + TV set); the cards show in classic
+    brow: toonHairColour(hair, skin).multiplyScalar(0.5).lerp(new THREE.Color(0.05, 0.025, 0.02), 0.45) }) : null;   // solid toon hair (cel + TV set); the cards show in classic
   if (!opts.material && kind !== 'suit' && opts.kit !== false) addKit(kind, inner, height, uniform, opts.name ?? per?.family ?? '');
   if (opts.rank !== undefined && !opts.material && kind !== 'suit') { addPips(inner, opts.rank); g.userData.rank = RANKS[opts.rank][0]; }
   if (kind !== 'suit' && !opts.height) {   // build: lean / average / stocky, a little taller or shorter, so a crowd of four meshes does not read as four people

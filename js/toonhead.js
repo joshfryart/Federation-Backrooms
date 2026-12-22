@@ -68,18 +68,22 @@ function buildToonHead(kind, root) {
   const neck = female ? { c: new THREE.Vector3(0, -0.15, -0.08), r: new THREE.Vector3(0.041, 0.075, 0.043) } : { c: new THREE.Vector3(0, -0.15, -0.084), r: new THREE.Vector3(0.054, 0.08, 0.055) };
   const ell = (q, e) => { const x = (q.x - e.c.x) / e.r.x, y = (q.y - e.c.y) / e.r.y, z = (q.z - e.c.z) / e.r.z; return (Math.hypot(x, y, z) - 1) * Math.min(e.r.x, e.r.y, e.r.z); };
   const smin = (a, b, kk) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / kk)); return b + (a - b) * h - kk * h * (1 - h); };
-  const ears = [-1, 1].map(sx => ({ c: new THREE.Vector3(sx * (cran.r.x * 0.88 - 0.004), -0.016, -0.097), r: new THREE.Vector3(female ? 0.001 : 0.013, 0.024, 0.013) }));   // women's ears are under the hair
   const taper = (q) => new THREE.Vector3(q.x / (1 - (female ? 0.31 : 0.2) * ss(0.012, -0.06, q.y)), q.y, q.z);   // the skull narrows below the eye line into the cheeks
-  const sdf = (q) => { let d = smin(ell(taper(q), cran), ell(q, jaw), 0.028); d = smin(d, ell(q, chin), 0.014); d = smin(d, ell(q, neck), 0.016); if (!female) for (const e of ears) d = smin(d, ell(q, e), 0.006); return d; };
+  const sdf = (q) => { let d = smin(ell(taper(q), cran), ell(q, jaw), 0.028); d = smin(d, ell(q, chin), 0.014); d = smin(d, ell(q, neck), 0.016); return d; };
   const rayR = (d) => { let lo = 0.004, hi = 0.3; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (sdf(C.clone().addScaledVector(d, m)) < 0) lo = m; else hi = m; } return (lo + hi) / 2; };
   for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const d = dir(t, p), th = t / NT * 2 * Math.PI, thf = Math.min(th, 2 * Math.PI - th), back = ss(0.9, 1.7, thf);
     const keep = ss(0.42, 0.62, d.y) * (1 - back) + ss(-0.15, 0.15, d.y) * back;   // crown and back of the skull: the real one
     const j = at(t, p), rp = rayR(d); R[j] = rp + (Math.min(rp + 0.004, R[j]) - rp) * keep; }
   blur(R, 2); pole(R);
   noseY = -0.035; mY = -0.064; chinY = -0.11; noseZ = zFront - 0.002;
+  // the finished surface, for the short cuts of js/toonhair.js: > 0 outside, face space
+  const surf = (f) => { const x = f.x - C.x, y = f.y - C.y, z = f.z - C.z, r = Math.hypot(x, y, z) || 1e-6, a = (Math.atan2(x, z) / (2 * Math.PI) * NT + NT) % NT, b = Math.acos(Math.max(-1, Math.min(1, y / r))) / Math.PI * NP, t0 = Math.floor(a), p0 = Math.min(NP - 1, Math.floor(b)), u = a - t0, w = b - p0;
+    return r - ((R[at(t0, p0)] * (1 - u) + R[at(t0 + 1, p0)] * u) * (1 - w) + (R[at(t0, p0 + 1)] * (1 - u) + R[at(t0 + 1, p0 + 1)] * u) * w); };
   // mesh: two poles + rings, in the body mesh's own (skinned) space through the head bone's bind skin
   const Mw = new THREE.Matrix4().multiplyMatrices(body.matrixWorld, body.bindMatrixInverse).multiply(head.matrixWorld).multiply(body.skeleton.boneInverses[iHead]).multiply(body.bindMatrix), Mi = Mw.clone().invert();
-  const nv = 2 + (NP - 1) * NT, P = new Float32Array(nv * 3), FA = new Float32Array(nv * 3), put = (i, f) => { f.toArray(FA, i * 3); toW(f).applyMatrix4(Mi).toArray(P, i * 3); };
+  // the ears: a small open shell each side, hinged on the cheek and standing off the skull at the back, merged into this mesh (its folds are painted in the shader)
+  const EN = 16, ER = [0, 0.45, 0.8, 1, 0.92], EC = new THREE.Vector3(0, -0.014, -0.096), ek = female ? 0.86 : 1; { let lo = 0.02, hi = 0.12; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (sdf(new THREE.Vector3(m, EC.y, EC.z)) < 0) lo = m; else hi = m; } EC.x = lo; }
+  const n0v = 2 + (NP - 1) * NT, nv = n0v + 2 * ER.length * EN, P = new Float32Array(nv * 3), FA = new Float32Array(nv * 3), put = (i, f) => { f.toArray(FA, i * 3); toW(f).applyMatrix4(Mi).toArray(P, i * 3); };
   put(0, C.clone().addScaledVector(new THREE.Vector3(0, 1, 0), R[at(0, 0)])); put(1, C.clone().addScaledVector(new THREE.Vector3(0, -1, 0), R[at(0, NP)]));
   const ring = (p, t) => 2 + (p - 1) * NT + ((t + NT) % NT);
   for (let p = 1; p < NP; p++) for (let t = 0; t < NT; t++) { const f = C.clone().addScaledVector(dir(t, p), R[at(t, p)]);
@@ -89,14 +93,21 @@ function buildToonHead(kind, root) {
   const idx = [];
   for (let t = 0; t < NT; t++) { idx.push(0, ring(1, t), ring(1, t + 1)); idx.push(1, ring(NP - 1, t + 1), ring(NP - 1, t)); }
   for (let p = 1; p < NP - 1; p++) for (let t = 0; t < NT; t++) { const a = ring(p, t), b = ring(p, t + 1), c = ring(p + 1, t), d = ring(p + 1, t + 1); idx.push(a, c, b, b, c, d); }
+  for (const [s, sx] of [[0, 1], [1, -1]]) for (let r = 0; r < ER.length; r++) for (let j = 0; j < EN; j++) { const a = j / EN * 2 * Math.PI, i = n0v + (s * ER.length + r) * EN + j, sn = Math.sin(a);
+    const b = ER[r] * 0.0145 * ek * Math.cos(a) * (1 + 0.28 * sn), y = ER[r] * 0.0265 * ek * sn, back = 0.5 + 0.5 * b / 0.0145;   // b: towards the back of the head
+    const x = r === 4 ? -0.008 : (0.002 + 0.0115 * back) * ek - (r === 0 ? 0.005 : r === 1 ? 0.004 : r === 2 ? 0 : 0.001);
+    put(i, new THREE.Vector3(sx * (EC.x + x), EC.y + y, EC.z - b - 0.2 * y));
+    if (r < ER.length - 1) { const j2 = (j + 1) % EN - j, A = i, B = i + j2, C1 = i + EN, D = C1 + j2; if (sx > 0) idx.push(A, C1, B, B, C1, D); else idx.push(A, B, C1, B, D, C1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aFace', new THREE.BufferAttribute(FA, 3)); g.setIndex(idx);
   g.computeVertexNormals();
   { const i0 = ring(NP >> 1, 0), n0 = new THREE.Vector3().fromBufferAttribute(g.attributes.normal, i0), p0 = new THREE.Vector3().fromBufferAttribute(g.attributes.position, i0).applyMatrix4(Mw), q0 = p0.clone().add(n0.clone().transformDirection(Mw)), cw = toW(C);
     if (q0.distanceTo(cw) < p0.distanceTo(cw)) { for (let i = 0; i < idx.length; i += 3) { const x = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = x; } g.setIndex(idx); g.computeVertexNormals(); } }
+  { const N = g.attributes.normal, cm = toW(C).applyMatrix4(Mi), nn = new THREE.Vector3(), rd = new THREE.Vector3(), low = (q) => ss(-0.115, -0.09, q);   // the normals of the skull lean on a plain ball: one clean shadow edge down the face, no islands in the dips of the temple and cheek
+    for (let i = 2; i < n0v; i++) { nn.fromBufferAttribute(N, i); rd.fromArray(P, i * 3).sub(cm).normalize(); nn.lerp(rd, 0.62 * low(FA[i * 3 + 1])).normalize(); N.setXYZ(i, nn.x, nn.y, nn.z); } }
   const SI = new Uint16Array(nv * 4), SW = new Float32Array(nv * 4); for (let i = 0; i < nv; i++) { SI[i * 4] = iHead; SW[i * 4] = 1; }
   g.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4));
   bg.setAttribute('aHead', new THREE.BufferAttribute(AH, 1));   // the source body: every clone and LOD carries it
-  g.userData.face = new THREE.Vector4(mY, noseY, chinY, noseZ); g.userData.ear = new THREE.Vector4(ears[1].c.x, ears[1].c.y, ears[1].c.z, 0);
+  g.userData.surf = surf; g.userData.face = new THREE.Vector4(mY, noseY, chinY, noseZ); g.userData.ear = new THREE.Vector4(EC.x, EC.y, EC.z, ek);
   return g;
 }
 const heads = {};
@@ -144,10 +155,12 @@ void toonFace(inout vec3 col, vec3 f, vec3 skin) {
     float bt = mix(0.0042, 0.0028, fem) * (1.0 - 0.55 * smoothstep(0.1, 1.0, bx)) * smoothstep(-1.15, -0.85, bx);
     float brow = tAA(abs(q.y - by) - bt, px) * tAA(abs(bx) - 1.0, px / 0.023);
     col = mix(col, uBrow, brow * fr); }
-  // ears: a darker bowl and a C line open to the front
-  { vec2 e = vec2((f.z - uEar.z) / 0.014, (f.y - uEar.y) / 0.024); float r = length(e), side = smoothstep(uEar.x - 0.012, uEar.x - 0.004, abs(f.x)), pe = max(fwidth(r), 1e-4);
-    col = mix(col, skin * 0.78, tAA(r - 0.55, pe) * side);
-    col = mix(col, skin * 0.45, tAA(abs(r - 0.62) - 0.07, pe) * smoothstep(0.35, -0.1, e.x / max(r, 1e-3)) * side); }
+  // ears: a bowl in shadow, open to the front, the fold inside the rim, and a line where the ear meets the cheek
+  { float ey = (f.y - uEar.y) / uEar.w, eb = (uEar.z - f.z) / uEar.w - 0.2 * ey, side = step(uEar.x - 0.004, abs(f.x)); vec2 e = vec2(eb / 0.0145, ey / 0.0265); float r = length(e), pe = max(fwidth(r), 1e-4), on = side * step(r, 1.12);
+    float bowl = length((e - vec2(-0.12, -0.1)) / vec2(0.5, 0.46)) - 1.0; lkS = max(lkS, tAA(bowl, pe * 2.0) * on);
+    float rim = tAA(abs(length((e - vec2(-0.05, 0.02)) / vec2(0.72, 0.76)) - 1.0) - 0.09, pe) * step(-0.35, e.y) * smoothstep(-0.75, -0.5, e.x);
+    float hinge = tAA(abs(e.x + 0.92 - 0.25 * e.y * e.y) - 0.07, pe) * step(abs(e.y), 0.5);
+    col = mix(col, skin * vec3(0.36, 0.22, 0.22), max(rim, hinge) * on * (1.0 - smoothstep(0.0025, 0.005, px)) * 0.85); }
   // nose: a shadow stroke down the right side and a short curve under the tip
   { float hN = clamp((q.y - nY) / 0.03, 0.0, 1.0); lkS = max(lkS, tAA(abs(q.x - mix(0.0052, 0.0030, hN)) - mix(0.0042, 0.0004, hN), px) * step(nY, q.y) * step(q.y, nY + 0.03) * fr * uLook);   // the side of the nose: a wedge of shadow
     float tip = tAA(abs(length(vec2(q.x * 0.8, q.y - nY - 0.004)) - 0.0075) - 0.0006, px) * step(q.y, nY + 0.0) * step(abs(q.x), 0.0085);
@@ -182,7 +195,7 @@ export function attachToonHead(inner, geo, skin, { female = false, iris = null, 
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFace; varying vec3 vTF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTF = aFace;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTF; uniform vec4 uTF, uTP, uEar, uCut; uniform vec3 uIris, uBrow;\n' + HAIR_EDGE + FACE_GLSL)
         .replace('#include <metalnessmap_fragment>', 'toonFace(diffuseColor.rgb, vTF, diffuse);\n#include <metalnessmap_fragment>'); };
-    m.customProgramCacheKey = () => 'toonhead2';
+    m.customProgramCacheKey = () => 'toonhead3';
     const sm = new THREE.SkinnedMesh(geo, m); sm.name = 'toonhead'; sm.position.copy(body.position); sm.quaternion.copy(body.quaternion); sm.scale.copy(body.scale);
     sm.bindMode = body.bindMode; body.parent.add(sm); sm.bind(body.skeleton, body.bindMatrix); sm.frustumCulled = false; sm.castShadow = body.castShadow;
     if (body.material.userData.uHeadCut) body.material.userData.uHeadCut.value = female ? 1 : 0.6;   // how low the cut goes: women's slim drawn neck needs more of the old jaw gone, men keep the real nape

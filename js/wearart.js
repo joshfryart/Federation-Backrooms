@@ -13,6 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toBones, sample as sampleGesture } from './movement.js';
 import { pbr } from './assets.js';
 import { giPatch } from './gi.js';
+import { lookPatch } from './look.js';
 import { clothAttr, clothUniforms, clothPatch } from './hairwear.js';   // seams / stitching / folds / wear on the duty-outfit cloth (stream C5)
 
 const PI = Math.PI;
@@ -167,9 +168,9 @@ void RE_Direct_Wear( const in IncidentLight directLight, const in vec3 geometryP
   { vec3 dpx = dFdx( -vViewPosition ), dpy = dFdy( -vViewPosition ); float hx = dFdx( wS.x ), hy = dFdy( wS.x );
     vec3 r1 = cross( dpy, normal ), r2 = cross( normal, dpx ); float det = dot( dpx, r1 );
     vec3 grad = sign( det ) * ( hx * r1 + hy * r2 ); normal = normalize( abs( det ) * normal - grad * 0.0025 ); }`);
-    sh.fragmentShader = fs; giPatch(sh);
+    sh.fragmentShader = fs; giPatch(sh); lookPatch(sh, 'cloth');   // the cel look: the same flat two-tone paint as the uniforms (js/look.js)
   };
-  m.customProgramCacheKey = () => tex ? 'wear3' : 'wear3n'; m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => tex ? 'wear4' : 'wear4n'; m.needsUpdate = true; return m;
 }
 const MAT = {
   cloth: () => _mat.cloth || (_mat.cloth = clothWeave(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide }))),
