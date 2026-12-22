@@ -4,7 +4,7 @@ import { giPatch, CEL_ART } from './gi.js';
 import { LOOK } from './look.js';
 import { lampArt } from './lampart.js';   // the cel look's lamp reflections and halos
 import { doorArt, crateMat } from './doorart.js';   // the cel look's drawn sliding doors
-import { roomPaint, deckMarks, wainscot, stripeMat, holoGrid, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
+import { roomPaint, deckMarks, wainscot, superGraphics, stripeMat, holoGrid, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
 import { SEARCHABLE, clutterFor } from './items.js';
 import { buildInstanced, kindForName } from './itemart.js';
 import { ROOMS, mulberry32 } from './data.js';
@@ -255,8 +255,12 @@ roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( meta
   // tall cabinets: a drawn seam at shoulder height with a paler door above it, so a plain back is not one blank sheet
   if ( uCel > 0.5 && uEnvP.z > 0.0 && abs( vEnvN.y ) < 0.3 && vEnvW.y > 1.22 ) { float eS = max( fwidth( vEnvW.y ), 0.001 ); diffuseColor.rgb *= mix( 0.3, 1.16, smoothstep( 1.236, 1.236 + eS, vEnvW.y ) ); }
   // uDado: the painted lower wall (js/roompaint.js wainscot) on a wall that is one big shell, such as a crawlway's housing: plinth, skirt, ink line, stripe
-  if ( uCel > 0.5 && uDado.a > 0.5 && abs( vEnvN.y ) < 0.5 && vEnvW.y < 1.12 ) {
+  if ( uCel > 0.5 && uDado.a > 0.5 && abs( vEnvN.y ) < 0.5 && vEnvW.y < 1.62 ) {
     bool eIn = abs( fract( ( eX ? vEnvW.x : vEnvW.z ) / ${TS.toFixed(3)} ) - 0.5 ) < 0.46;   // a face inside the tile, not on its border: the crawlway's own side, a steel duct with an amber line
+    if ( vEnvW.y > 1.12 ) {   // the painted bands (js/roompaint.js superGraphics), at the same heights
+      float bv = ( vEnvW.y - 1.2 ) / 0.13, bw = fwidth( bv ), be = min( fract( bv ), 1.0 - fract( bv ) );
+      if ( ! eIn && bv > -0.17 ) diffuseColor.rgb = bv < 0.0 || bv > 3.0 || be < max( 0.085, bw * 0.5 ) ? vec3( 0.007, 0.005, 0.011 ) : bv < 1.0 ? uDado.rgb * 0.4 : bv < 2.0 ? uDado.rgb * 1.15 : vec3( 0.74, 0.33, 0.018 );
+    } else
     diffuseColor.rgb = vEnvW.y < 0.12 ? vec3( 0.03, 0.035, 0.06 ) : vEnvW.y < 0.96 ? ( eIn ? vec3( 0.13, 0.15, 0.2 ) : uDado.rgb * 0.8 ) : vEnvW.y < 0.99 ? vec3( 0.02, 0.02, 0.04 ) : eIn ? vec3( 0.8, 0.36, 0.04 ) : uDado.rgb * 1.3;
   }
   // albedo floor (uEnvP.w, linear luminance): after grime and wear; soft knee from 0 -> w up to 2w -> 2w, hue kept
@@ -1253,7 +1257,7 @@ export class World {
         const px = (x + 0.5) * TS + dx * (TS / 2 + 0.02), pz = (y + 0.5) * TS + dy * (TS / 2 + 0.02), ry = Math.atan2(dx, dy);
         const roomT = d.room[y + dy][x + dx];
         const roll = rndv();
-        stripes.push({ px, pz, ry, room: roomT });
+        stripes.push({ px, pz, ry, room: roomT, tx: x, ty: y, dx, dy });
         const face = { tx: x, ty: y, dx, dy, px, pz, ry, room: roomT, wall: this.wallKind[x + y * W] }; this.wallFaces.push(face);   // .deco = something already hangs here
         if (this.grid[y + dy][x + dx] === 2) face.deco = true;   // a prop stands against this wall (gen.js wall placements): no fixture, search site or junction behind it
         if (roll < 0.18) { lcars.push(face.lc = { px, pz, ry, n: 1 + Math.floor(rndv() * 3) }); face.deco = true; }
@@ -1274,6 +1278,7 @@ export class World {
       stripes.forEach((s, i) => { dummy.position.set(s.px, 1.05, s.pz); dummy.rotation.set(0, s.ry, 0); dummy.updateMatrix(); sm.setMatrixAt(i, dummy.matrix); sm.setColorAt(i, new THREE.Color(roomPaint(s.room)?.stripe ?? ship.accent).multiplyScalar(0.55)); });
       sm.count = stripes.length; g.add(sm);
       { const wc = wainscot(stripes.filter(s => s.room !== 'jefferies' && s.room !== 'holodeck'), TS, ship.accent); if (wc) g.add(wc); }
+      { const sg = superGraphics(stripes.filter(s => s.room !== 'jefferies' && s.room !== 'holodeck' && !this.isTube(s.tx + s.dx, s.ty + s.dy)), TS, ship.accent, WH); if (sg) g.add(sg); }
       { const hg = holoGrid(stripes.filter(s => s.room === 'holodeck'), d.rooms.filter(r => r.type === 'holodeck').flatMap(r => Array.from({ length: r.w * r.h }, (_, i) => [r.x + i % r.w, r.y + Math.floor(i / r.w)])).filter(([x, y]) => d.room[y]?.[x] === 'holodeck' && this.grid[y][x] !== 1), TS, WH, (x, y) => this.ceilAt(x, y)); if (hg) { g.add(hg); this.holoMat = hg.material; } }
       const pal = [ship.accent, 0xcc99cc, 0x9999ff, 0xff9966, 0xffcc99].map(c => new THREE.Color(c).multiplyScalar(0.8));
       const items = []; lcars.forEach(l => { for (let k = 0; k < l.n; k++) items.push({ ...l, k }); });
