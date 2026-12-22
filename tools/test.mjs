@@ -793,11 +793,12 @@ const park = await page.evaluate(async () => {
       for (let i = 0; i < 60 * 40 && k < pts.length; i++) { const [tx, tz] = pts[k]; P.yaw = Math.atan2(P.x - tx, P.z - tz); tick(1); g.G.phase = 'play'; secs++;
         const [px, py] = bw.tile(P.x, P.z); if (bw.isTube(px, py)) { if (P.crouch) ducked = true; if (px === bt.tiles[bt.bend][0] && py === bt.tiles[bt.bend][1] && P.crouch) cornerDucked = true; } if (!ok.has(px + ',' + py)) strayed++; if (Math.hypot(P.x - tx, P.z - tz) < 0.45) k++; }
       window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); r.bend = { len: bt.tiles.length, corner: bt.bend, ducked, cornerDucked, strayed, secs: +(secs / 60).toFixed(1), reached: k >= pts.length }; r.bend.ok = r.bend.reached && ducked && cornerDucked && strayed === 0; } }
-  // ship systems: break life support, walk to its repair point on this deck, hold E until it is fixed
+  // ship systems: break life support, walk to its repair point on this deck, press E and mend it by hand in the close-up (js/hands/)
   { const S = g.shipState; reset(); g.G.hp = 100; g.G.phase = 'play';
     S.damage('life', 0.9); tick(2); const fx = g.G.fx; const rp = g.repairPts.find(p => p.sys === 'life');
     r.sys = { status: S.status('life'), suffocate: fx.suffocate, points: g.repairPts.length, junctions: g.repairPts.filter(p => !p.main).length };
-    if (rp) { P.x = rp.x; P.z = rp.z; const hp0 = g.G.hp; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); let i = 0; for (; i < 60 * 15 && S.status('life') !== 'nominal'; i++) { g.G.phase = 'play'; tick(1); } window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' }));
+    if (rp) { P.x = rp.x; P.z = rp.z; const hp0 = g.G.hp; const { autoStep } = await import('/js/hands/acts.js'), H = g.G.hands, h = { x: 0, y: -0.25, down: false }; tick(2); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); tick(2); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' })); r.sys.opened = H.open;
+      let i = 0; for (; i < 60 * 90 && S.status('life') !== 'nominal'; i++) { g.G.phase = 'play'; if (H.act && !H.act.done) { autoStep(H.act, h, 1 / 60); H.target = { x: h.x, y: h.y }; H.want = h.down; } tick(1); }
       r.sys.repaired = S.status('life') === 'nominal'; r.sys.secs = +(i / 60).toFixed(1); r.sys.hpLost = +(hp0 - g.G.hp).toFixed(1); }
     r.sys.roster = g.roster.people.length; r.sys.ship = g.G.ship.name; }
   return r;
