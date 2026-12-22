@@ -5,6 +5,7 @@ import { LOOK } from './look.js';
 import { lampArt } from './lampart.js';   // the cel look's lamp reflections and halos
 import { doorArt, crateMat } from './doorart.js';   // the cel look's drawn sliding doors
 import { roomPaint, deckMarks, wainscot, superGraphics, stripeMat, holoGrid, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
+import { backArt } from './backart.js';
 import { shuttleHull } from './shuttleart.js';
 import { SEARCHABLE, clutterFor } from './items.js';
 import { buildInstanced, kindForName } from './itemart.js';
@@ -1315,7 +1316,7 @@ export class World {
     // props
     let morgueTray = false;
     for (const p of d.props) {
-      const m = buildProp(p.kind);
+      const m = buildProp(p.kind); backArt(p.kind, m);
       const [cx, cz] = this.center(p.tx, p.ty);
       m.position.set(cx, 0, cz); m.rotation.y = p.kind === 'viewscreen' ? 0 : p.rot;
       if (p.kind === 'viewscreen') { m.position.z -= TS * 0.35; }
