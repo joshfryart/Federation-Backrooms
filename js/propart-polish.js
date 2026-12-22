@@ -391,7 +391,7 @@ function arcade() {
   b.box(0.5, 0.2, 0.01, P.slot, 0, 0.3, 0.365); for (const x of [-0.08, 0.08]) { b.box(0.02, 0.05, 0.012, P.amber, x, 0.36, 0.37); b.box(0.014, 0.12, 0.01, P.slot, x, 0.28, 0.372); }
   b.box(0.7, 0.14, 0.01, P.rubber, 0, 0.0, 0.365);                                                                                      // kick plate
   b.box(0.72, 0.14, 0.04, P.marquee, 0, 1.56, 0.29);                                                                                    // marquee
-  b.push(0, 1.12, 0.16, -0.25); b.box(0.56, 0.42, 0.01, P.arcscreen, 0, 0, 0); b.box(0.62, 0.48, 0.008, P.rubber, 0, -0.03, -0.01); b.pop();   // screen tilted back
+  b.push(0, 1.11, 0.236, -0.29); b.box(0.56, 0.42, 0.01, P.arcscreen, 0, 0, 0); b.box(0.62, 0.48, 0.008, P.rubber, 0, -0.03, -0.01); b.pop();   // screen tilted back
   b.push(0, 0.9, 0.28, 0.28); b.box(0.64, 0.04, 0.3, P.dark, 0, 0, 0); b.box(0.64, 0.01, 0.3, P.body, 0, 0.04, 0);
   for (const sx of [-1, 1]) { b.cyl(0.012, 0.012, 0.07, P.steel, sx * 0.14, 0.05, 0.0, 6); b.sph(0.03, sx > 0 ? P.red : P.blue, sx * 0.14, 0.13, 0.0, 8); for (let k = 0; k < 3; k++) b.cyl(0.017, 0.017, 0.012, [P.yellow, P.green, P.cyan][k], sx * 0.14 + 0.07 + k * 0.045 * sx * 0.0 + (k - 1) * 0.04 * (sx > 0 ? 1 : 1) + sx * 0.12 + 0.0, 0.05, 0.05 + (k % 2) * 0.05, 8); }
   b.pop();
