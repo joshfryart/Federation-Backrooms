@@ -26,7 +26,8 @@ export function rockShell(grid, at, ts = TS, wh = WH) {
 }
 export function caveSkin(world, pal) { return ownRandom(() => {
   for (const c of world.group.children) if (!c.userData.prop) c.traverse(o => { if (o.isMesh || o.isPoints || o.isSprite || o.isLine) o.layers.disableAll(); });   // off by layer: the lights stay, and code that shows or hides fittings keeps working
-  const { pos, kind } = rockShell(world.grid, (x, y) => world.center(x, y)), col = new Float32Array(pos.length), wall = new THREE.Color(pal.wall), floor = new THREE.Color(pal.floor), glow = new THREE.Color(pal.accent), c = new THREE.Color(); wall.offsetHSL(0, 0.16, -0.02); floor.offsetHSL(0, 0.14, -0.04); glow.offsetHSL(0, 0.15, 0.04);
+  const { pos, kind } = rockShell(world.grid, (x, y) => world.center(x, y)), col = new Float32Array(pos.length), wall = new THREE.Color(pal.wall), floor = new THREE.Color(pal.floor), glow = new THREE.Color(pal.accent), c = new THREE.Color(); const own = (k, sat, low) => { const t = k.getHSL({}, THREE.SRGBColorSpace); k.setHSL(t.h, Math.min(1, Math.max(t.s + 0.14, sat)), Math.max(t.l, low), THREE.SRGBColorSpace); };
+  own(wall, 0.34, 0.34); own(floor, 0.3, 0.27); own(glow, 0.6, 0.5);   // strong enough to stay their own colour under the look's blue shadows
   for (let t = 0; t < kind.length; t++) {
     const i = t * 9, y = (pos[i + 1] + pos[i + 4] + pos[i + 7]) / 3, x = (pos[i] + pos[i + 3] + pos[i + 6]) / 3, z = (pos[i + 2] + pos[i + 5] + pos[i + 8]) / 3;
     if (kind[t] === 1) c.copy(floor).multiplyScalar(noise(x * 0.5, 3, z * 0.5) > 0.12 ? 1.3 : 0.95);
