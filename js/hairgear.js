@@ -31,7 +31,7 @@ export function pressHair(geo, gears, toBone) {
   return (C[key] = g);
 }
 
-const SPRING = { k: 190, c: 6, max: 0.055, far: 0.5 };   // stiffness (about 2.2 swings a second), drag, how far the ends may go (m); a jump past `far` is a teleport
+const SPRING = { k: 190, c: 6, max: 0.045, show: 1.8, far: 0.5 };   // stiffness (about 2.2 swings a second), drag, how far the spring may go (m), drawn larger than life by `show`; a jump past `far` is a teleport
 const T = V(), D = V(), A = V(), sm = new THREE.Matrix4();
 /** the skeleton of a hairdo: the head bone, and a loose copy of it that lags behind and overshoots. at: the point (head bone space) whose movement drives it */
 export function swaySkeleton(head, inv, at) {
@@ -39,11 +39,11 @@ export function swaySkeleton(head, inv, at) {
   loose.name = 'HairSway'; loose.matrixAutoUpdate = false;
   sk.update = function () {
     const t = performance.now() / 1000, dt = t - t0; T.copy(at).applyMatrix4(head.matrixWorld);
-    if (dt > 0.4 || T.distanceTo(last) > SPRING.far) { x.copy(T); v.set(0, 0, 0); last.copy(T); t0 = t; }
+    if (dt < 0 || dt > 0.4 || T.distanceTo(last) > SPRING.far) { x.copy(T); v.set(0, 0, 0); last.copy(T); t0 = t; }
     else if (dt > 0.002) { D.copy(T).sub(last).divideScalar(dt); const n = Math.min(12, Math.ceil(dt * 120)), h = Math.min(dt, 0.1) / n;   // drag against the head's own speed: a steady walk leaves the hair where it is, only the bob, starts, stops and turns move it
       const off = x.sub(last); for (let i = 0; i < n; i++) { A.copy(v).sub(D).multiplyScalar(-SPRING.c).addScaledVector(off, -SPRING.k); v.addScaledVector(A, h); off.addScaledVector(v, h).addScaledVector(D, -h); }
       if (off.length() > SPRING.max) off.setLength(SPRING.max); x.add(T); last.copy(T); t0 = t; }
-    D.copy(x).sub(T); loose.matrixWorld.copy(head.matrixWorld).premultiply(sm.makeTranslation(D.x, D.y, D.z));
+    D.copy(x).sub(T).multiplyScalar(SPRING.show); loose.matrixWorld.copy(head.matrixWorld).premultiply(sm.makeTranslation(D.x, D.y, D.z));
     THREE.Skeleton.prototype.update.call(this);
   };
   return sk;

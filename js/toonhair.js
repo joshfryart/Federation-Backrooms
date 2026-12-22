@@ -188,13 +188,14 @@ export function hairCutOf(kind, seed = 0) {
 const DYES = [[0.62, 0.03, 0.3], [0.01, 0.36, 0.34], [0.26, 0.07, 0.62], [0.02, 0.17, 0.75], [0.8, 0.2, 0.01], [0.32, 0.6, 0.03]];   // magenta, teal, violet, electric blue, orange, lime
 const TIES = [[0.85, 0.04, 0.32], [0.02, 0.55, 0.6], [0.85, 0.55, 0.02], [0.35, 0.08, 0.8], [0.45, 0.75, 0.03]];   // scrunchies and headbands: hot pink, turquoise, yellow, purple, lime
 function dyeOf(rgb, cut) { const mx = Math.max(...rgb); if ((mx > 0.45 && mx - Math.min(...rgb) < 0.12) || (cut.dye & 255) >= 128) return null;
-  return { c: new THREE.Color(...DYES[(cut.dye >>> 8) % DYES.length]), all: (cut.dye >>> 16) % 5 < 2 && cut.look !== 'mohawk' }; }
+  return { c: new THREE.Color(...DYES[(cut.dye >>> 8) % DYES.length]), all: (cut.dye >>> 16) % 5 < 3 && cut.look !== 'mohawk' }; }
 // The hair paint: the roster's hair multiplier on the dark card texture's tint, then pushed away from the skin tone, so hair never reads as more skin.
 export function toonHairColour(rgb, skin) {
   const lum = (q) => 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b, mx = Math.max(...rgb), grey = mx > 0.7 && mx - Math.min(...rgb) < 0.12;
   const q = grey ? new THREE.Color(rgb[0] * 0.19, rgb[1] * 0.2, rgb[2] * 0.215) : new THREE.Color(rgb[0] * 0.3, rgb[1] * 0.2, rgb[2] * 0.13), blond = !grey && rgb[0] > 1.6 && rgb[1] > 1.2;
   if (blond) q.setRGB(0.56, 0.35, 0.07);
   if (skin && !grey) { const a = lum(q), b = lum(skin), k = a / b; if (blond) { if (k > 0.7 && k < 1.6) q.multiplyScalar(0.7 / k); } else if (k > 0.42 && k < 2) { q.multiplyScalar(0.42 / k); } }
+  { const want = Math.min(0.045, skin ? 0.42 * lum(skin) : 1), l = lum(q); if (!grey && l < want) q.multiplyScalar(want / Math.max(l, 1e-3)); }   // the darkest hair a step up from the ink, so its locks still show
   return q.setRGB(Math.min(1, q.r), Math.min(1, q.g), Math.min(1, q.b));
 }
 // per person: the shell in the hair colour, in flat tones with one hard shine across the crown; the cards hide while it shows
@@ -213,7 +214,8 @@ function hairShellLook(m, col, cut, streak = null) {
         if (vH.z > 9.0) {   // a lock: one or two strokes running to its tip (vH.y: 0 on top, 1 underneath), wraps round a bun
           float s = vH.z - 10.0, w = max(fwidth(vH.y), 1e-4), u = vHF.z > 0.5 ? s * 3.4 + vH.y : vH.y * 2.0 + 0.2 * vHF.y + 0.06 * sin(s * 6.0), wu = max(fwidth(u), 1e-4), g = abs(fract(u) - 0.5);
           float ed = abs(vH.y - 0.5), we = max(fwidth(vH.y), 1e-4);   // and one down each side, so neighbours of the same colour stay apart
-          L = vHF.z > 1.5 ? 0.0 : wu < 0.35 ? max((1.0 - smoothstep(0.0, wu, g - 0.03)), step(vHF.z, 0.5) * step(we, 0.3) * (1.0 - smoothstep(0.0, we, ed - 0.035))) * step(0.16 + 0.2 * vHF.y, s) * step(s, 0.88) : 0.0; }
+          L = vHF.z > 1.5 ? 0.0 : wu < 0.35 ? max((1.0 - smoothstep(0.0, wu, g - 0.03)), step(vHF.z, 0.5) * step(we, 0.3) * (1.0 - smoothstep(0.0, we, ed - 0.035))) * step(0.16 + 0.2 * vHF.y, s) * step(s, 0.88) : 0.0;
+          L *= 1.0 - 0.75 * smoothstep(0.005, 0.012, length(fwidth(vViewPosition.xy))); }   // fainter from a few metres away: a big hairdo reads by its shape there, the strokes only made it noisy
         else if (uCut.w < 0.5) {   // a few drawn strokes: up from the gaps between the fringe locks, and long ones down the sides
           float d = a - uCut.x, u = abs(d) * 3.3 + 0.12 - hIn * 5.0, g = abs(fract(u + 0.5) - 0.5) / 3.3 * 0.1;
           L = (1.0 - smoothstep(0.0, px, g - 0.0011 * (1.0 - hIn / 0.03))) * step(hIn, 0.03) * step(0.0, vHF.y) * step(b, 0.8);
@@ -236,5 +238,5 @@ function hairShellLook(m, col, cut, streak = null) {
         if (vH.z > 9.0) { float s = vH.z - 10.0, q = s + 0.07 * abs(fract(vH.y * 3.0 + vHF.y) - 0.5) * 2.0, ws = clamp(fwidth(q), 0.002, 0.05); float s0 = vHF.z < 0.5 ? 0.3 + vHF.z : 0.3; sb = smoothstep(s0 - ws, s0 + ws, q) * smoothstep(s0 + 0.13 + ws, s0 + 0.13 - ws, q - 0.1 * vH.y) * step(vH.y, 0.42) * smoothstep(0.2, 0.26, normal.z); }   // a block of shine a third of the way along each lock
         outgoingLight += (outgoingLight * 0.7 + 0.035) * sb * uLook; }   // the shine: one hard-edged zigzag band across the crown
     #include <opaque_fragment>`); };
-  m.customProgramCacheKey = () => 'hairshell7'; m.needsUpdate = true;
+  m.customProgramCacheKey = () => 'hairshell8'; m.needsUpdate = true;
 }
