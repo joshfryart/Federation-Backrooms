@@ -159,7 +159,7 @@ const INK_GLSL = `uniform float inkW;
     float shape = max(sh.x, sh.y);
     float paint = max(length(inkC(e) - inkC(w)), length(inkC(n) - inkC(s)));
     float far = smoothstep(3.9, 3.0, m.a);   // thins out down a long corridor instead of clotting
-    float k = smoothstep(0.05, 0.13, shape) * (0.35 + 0.65 * far);
+    float k = smoothstep(0.04, 0.2, shape) * (0.35 + 0.65 * far);
     // the outer part of an outline: a big jump that only the far taps see, and that is still there one tap further (nothing thin, no pinhole)
     vec2 o = min(abs(f.xz + f.yw - 2.0 * m.a), d2); bool ox = o.x > o.y; float ob = ox ? o.x : o.y;
     if (wt > 0.01 && ob > 0.1) {   // whole texels here: a tap mixed with a sliver of a person's tag would look like a jump
@@ -167,7 +167,7 @@ const INK_GLSL = `uniform float inkW;
       if (min(p, q) > 0.9) k = max(k, smoothstep(0.1, 0.2, min(ob, abs(p - q))) * min(1.0, wt * 1.45) * smoothstep(3.2, 2.35, min(lo, m.a)));
     }
     // a lip or groove about a pixel wide (a table rim, a seam round a tank): the pixel itself turns away from both sides, which agree. Without this it came out as dots
-    if (wt > 0.01) { vec2 l2 = min(abs(m.a - g.xz), abs(m.a - g.yw)); vec2 lp = l2 * step(d1, vec2(0.08)) * step(d2, vec2(0.16)); float lq = max(lp.x, lp.y); k = max(k, smoothstep(0.05, 0.11, lq) * (1.0 - smoothstep(0.45, 0.6, lq)) * 0.85 * far); }
+    if (wt > 0.01) { vec2 l2 = min(abs(m.a - g.xz), abs(m.a - g.yw)); vec2 lp = l2 * step(d1, vec2(0.08)) * step(d2, vec2(0.16)); float lq = max(lp.x, lp.y); k = max(k, smoothstep(0.03, 0.17, lq) * (1.0 - smoothstep(0.45, 0.6, lq)) * 0.8 * far); }
     return max(k, smoothstep(0.55, 1.0, paint) * 0.7);
   }
   vec3 inkOn(vec3 c, float k){ float l = dot(c, vec3(0.2126,0.7152,0.0722)); return mix(c, mix(vec3(l), c, 1.3) * 0.045 + vec3(0.006, 0.004, 0.012), k); }`;
