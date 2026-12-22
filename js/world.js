@@ -316,8 +316,15 @@ function screenTex(kind) {
     const v = g.createRadialGradient(s / 2, s / 2, s * 0.3, s / 2, s / 2, s * 0.75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.45)'); g.fillStyle = v; g.fillRect(0, 0, s, s);
   });
 }
+// cel look: furniture in show colours instead of five greys: navy consoles, pale blue panels, cool steel, orange and green crates. Checked on every use, so a deck built after a switch of look has the right set
+const PROP_CEL = { dark: 0x2c3a5a, panel: 0xc6d6ea, metal: 0x8ea2bc, fabric: 0xa8322c, crate: 0x4f7a4a, crate2: 0xc0702a, wood: 0x8a5228, pipe: 0x5f87a0, sheet: 0x86a8cc };
+let propCel = null; const propOwn = {};
+function propColors() {
+  const on = LOOK.value > 0 && !paintOff(); if (on === propCel) return; propCel = on;
+  for (const k in PROP_CEL) { propOwn[k] ??= M[k].color.getHex(); M[k].color.set(on ? PROP_CEL[k] : propOwn[k]); }
+}
 function mats() {
-  if (M.metal) return M;
+  if (M.metal) { propColors(); return M; }
   const T = textures(), w = T.d.wall, dk = T.d.deck, cp = T.d.carpet;
   const std = (o) => new THREE.MeshStandardMaterial(o);
   M.metal = std({ color: 0x8f959e, metalness: 0.85, roughness: 0.42, normalMap: dk.normal, normalScale: new THREE.Vector2(0.25, 0.25) });
@@ -345,8 +352,7 @@ function mats() {
   M.blinkR = new THREE.MeshBasicMaterial({ color: 0xff3020 });
   M.blinkG = new THREE.MeshBasicMaterial({ color: 0x30ff60 });
   M.pipe = std({ color: 0x70757d, metalness: 0.9, roughness: 0.35 });
-  // cel look: furniture in show colours instead of five greys: navy consoles, pale blue panels, cool steel, orange and lime crates
-  if (LOOK.value > 0 && !paintOff()) for (const [k, c] of [['dark', 0x2c3a5a], ['panel', 0xc6d6ea], ['metal', 0x8ea2bc], ['fabric', 0xa8322c], ['crate', 0x4f7a4a], ['crate2', 0xc0702a], ['wood', 0x8a5228], ['pipe', 0x5f87a0], ['sheet', 0x86a8cc]]) M[k].color.set(c);
+  propColors();
   // shared surface layer on the prop family (js/propart-*.js builds with these same materials): painted / bare metal chips on rounded edges, grime, close-up detail
   // the untextured ones also take detail_m as an ordinary uv normal map (faint): that moves them into the normal-mapped standard variant
   // M.metal / M.crate already use, so patching them replaces a program instead of forking the plain standard one other files still use
@@ -672,9 +678,9 @@ export function spaceMaterial(stars, speed = 1) {
         float n = 0.5 * n3(d * 3.6 + vec3(0.0, time * 0.003, 0.0)) + 0.32 * n3(d * 8.0 + 4.0) + 0.18 * n3(d * 19.0 + 9.0);
         n += 0.16 * (1.0 - abs(dot(d, vec3(0.301, 0.904, -0.301)) - 0.1) * 1.6);
         float w = fwidth(n) + 1e-4, still = 1.0 - warp;
-        vec3 c = mix(vec3(0.012, 0.016, 0.06), vec3(0.05, 0.03, 0.16), smoothstep(-w, w, n - 0.54));
-        c = mix(c, vec3(0.17, 0.05, 0.30), smoothstep(-w, w, n - 0.63)); c = mix(c, vec3(0.42, 0.10, 0.38), smoothstep(-w, w, n - 0.7)); c = mix(c, vec3(0.75, 0.28, 0.38), smoothstep(-w, w, n - 0.765));
-        c *= 0.17;   // the scene's exposure lifts it again
+        vec3 c = mix(vec3(0.012, 0.022, 0.09), vec3(0.03, 0.085, 0.27), smoothstep(-w, w, n - 0.54));
+        c = mix(c, vec3(0.13, 0.05, 0.31), smoothstep(-w, w, n - 0.63)); c = mix(c, vec3(0.27, 0.08, 0.38), smoothstep(-w, w, n - 0.7)); c = mix(c, vec3(0.52, 0.17, 0.48), smoothstep(-w, w, n - 0.765));
+        c *= 0.24;   // the scene's exposure lifts it again
         if (still > 0.02) { vec2 g = uv * vec2(1.0, 1.0); c += vec3(0.75, 0.88, 1.1) * still * (drawnStar(g * 60.0, 0.3, 0.2) + drawnStar(g * 30.0 + 7.3, 0.2, 0.3)) + vec3(1.2, 1.1, 0.8) * still * drawnStar(g * 14.0 + 3.1, 0.14, 0.36); }
         if (warp > 0.01) {   // warp: drawn speed lines running out of the bow
           float F = aft > 0.5 ? 1.0 : -1.0, a = atan(d0.y, d0.x) * 24.0, z = acos(clamp(d0.z * F, -1.0, 1.0)), i = floor(a), h = h3(vec3(i, 1.0, 2.0)), l = fract(z * (0.5 + h) - time * (0.6 + h) * F * -1.0 + h * 7.0);
