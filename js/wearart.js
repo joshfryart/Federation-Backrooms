@@ -337,21 +337,21 @@ export function wearOutfit(human, id, opts = {}) {
   if (!e) return null; const meshes = attachParts(human, e), hidden = [];
   if (!opts.keepGarment && ['coverall', 'scrubs', 'whites'].includes(id)) { const gm = garmentOf(human.userData.human.inner); if (gm) { gm.visible = false; hidden.push(gm); } }
   let helmet = null; if (id === 'suit') { helmet = meshes.find(m => m.material === MAT.glass()) || null; if (helmet) helmet.visible = !!opts.helmetShown; }
-  const hat = id === 'whites' && opts.cap !== false ? hatHair(human) : () => { }; hat(true);
+  const hat = id === 'whites' && opts.cap !== false ? hatHair(human, 'cap', e) : () => { }, bowl = helmet ? hatHair(human, 'helmet', e) : () => { }; hat(true); bowl(!!opts.helmetShown);
   const w = { id, meshes, hidden, tris: e.tris, helmet,
     setVisible(v) { hat(v); for (const m of meshes) if (m !== helmet) m.visible = v; for (const m of hidden) m.visible = !v; },
-    showHelmet(v) { if (helmet) helmet.visible = v; },
-    remove() { hat(false); detachParts(meshes); for (const m of hidden) m.visible = true; const l = human.userData.worn, i = l ? l.indexOf(w) : -1; if (i >= 0) l.splice(i, 1); } };
+    showHelmet(v) { bowl(v); if (helmet) helmet.visible = v; },
+    remove() { hat(false); bowl(false); detachParts(meshes); for (const m of hidden) m.visible = true; const l = human.userData.worn, i = l ? l.indexOf(w) : -1; if (i >= 0) l.splice(i, 1); } };
   (human.userData.worn || (human.userData.worn = [])).push(w); return w;
 }
-// headgear on: the toon hair (js/toonhair.js) swaps its spikes, puffs and rolls for the plain shell, so nothing pokes through
-function hatHair(human) { let on = false, sm = null; human.traverse(o => { if (o.userData.underHat) sm = o; }); return (v) => { if (v !== on && sm) { on = v; sm.userData.underHat(v); } }; }
+// headgear on: the toon hair (js/toonhair.js) is pressed under it (js/hairgear.js), so nothing pokes through
+function hatHair(human, id, e) { let sm = null; human.traverse(o => { if (o.userData.wearGear) sm = o; }); return (v) => { if (sm && e.head) sm.userData.wearGear(e.head[id] ||= { id, key: id, ...e.head.base }, v); }; }
 /** wearHeadgear(human, 'mask' | 'hood' | 'headset' | 'cap', opts) -> same handle as wearOutfit */
 export function wearHeadgear(human, id, opts = {}) {
   if (!head[id]) return null;
   const e = wornParts(human, `head:${id}:${JSON.stringify(opts)}`, (A) => { const B = new Build(A); head[id](B, A, opts); return B; }); if (!e) return null;
   const meshes = attachParts(human, e);
-  const hat = hatHair(human); hat(true);
+  const hat = hatHair(human, id, e); hat(true);
   const w = { id, meshes, hidden: [], tris: e.tris, setVisible(v) { hat(v); for (const m of meshes) m.visible = v; }, showHelmet() { },
     remove() { hat(false); detachParts(meshes); const l = human.userData.worn, i = l ? l.indexOf(w) : -1; if (i >= 0) l.splice(i, 1); } };
   (human.userData.worn || (human.userData.worn = [])).push(w); return w;
@@ -369,7 +369,7 @@ function wornParts(human, key, make) {
   if (B) {
     human.updateMatrixWorld(true); const toInner = new THREE.Matrix4().copy(H.inner.matrixWorld).invert().multiply(human.matrixWorld), back = toInner.clone().invert(), parts = [];
     for (const [list, mat] of [[clothFill(B.cloth), MAT.cloth()], [B.trim, MAT.trim()], [B.glass, MAT.glass()]]) if (list.length) { const g = mergeGeometries(list, false); g.applyMatrix4(toInner); g.computeBoundingSphere(); parts.push({ geo: g, mat }); }
-    if (parts.length) e = { parts, binv: A.binv.map(m => m.clone().multiply(back)), tris: parts.reduce((n, p) => n + (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count) / 3, 0) };
+    if (parts.length) e = { parts, binv: A.binv.map(m => m.clone().multiply(back)), tris: parts.reduce((n, p) => n + (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count) / 3, 0), head: { base: { M: A.binv[A.idx.get('Head')].clone().invert(), f: head.fit(A), u: A.u } } };
   }
   WEAR_CACHE.set(ck, e); return e;
 }

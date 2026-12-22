@@ -4,6 +4,7 @@
 // lift on the crown. On that shell sit the big 80s / 90s anime shapes (HAIRDOS below): solid cone locks, fins, rolls and puffs merged into the same mesh, or the shell itself
 // blown up into an afro, a flat top or a beehive. Every hairdo is built once per body kind on the bind pose, skinned to the head bone of the hair mesh, so every clone carries it. The cards stay for the classic look (LOOK.value 0); the shell shows in cel + TV set.
 import * as THREE from 'three';
+import { pressHair, swaySkeleton } from './hairgear.js';
 import { LOOK, lookPatch, HAIR_EDGE } from './look.js';
 import { giPatch } from './gi.js';
 import { requestLods } from './meshlod.js';
@@ -71,10 +72,17 @@ function buildHairShell(kind, root) {
   const RT = RE.slice();   // tied hair: on the drawn cheek itself, where the loose locks lie
   { const surf = ff && toonHeadOf(kind, root)?.userData.surf, f = new THREE.Vector3(); if (surf) for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const d = dirW(t, p), i = at(t, p); let lo = 0.02 * u, hi = 0.25 * u;
     for (let k = 0; k < 16; k++) { const m = (lo + hi) / 2; f.copy(c).addScaledVector(d, m).sub(ff.E).multiplyScalar(ff.k); if (surf(f) < 0) lo = m; else hi = m; } RE[i] = Math.min(RE[i] + 0.004 * u, lo); const thf = Math.min(t, NT - t) / NT * 2 * Math.PI; RT[i] = RE[i] + (lo + 0.009 * u - RE[i]) * (1 - ss(1.15, 1.35, thf)) * ss(0.055, 0.035, fyOf(t, p, lo)); } }
+  // the top of the shoulders under a point, so long locks lie on them (js/hairkit.js tube): a 1 cm grid of the clothed body below the neck, bind pose
+  function shoulders() { const S = 0.01 * u, n = 72, G = new Float32Array(n * n).fill(-1e9), low = nb.y + 0.015 * u, q = new THREE.Vector3(), x0 = c.x - n / 2 * S, z0 = c.z - n / 2 * S;
+    root.traverse(o => { if (!o.isSkinnedMesh || !/^(body|garment)/.test(o.material?.name || '')) return; const m = o.geometry.attributes.position.count;
+      for (let i = 0; i < m; i++) { o.getVertexPosition(i, q).applyMatrix4(o.matrixWorld); if (q.y > low || q.y < low - 0.3 * u) continue; const a = Math.round((q.x - x0) / S), b = Math.round((q.z - z0) / S);
+        for (let y = b - 3; y <= b + 3; y++) for (let x = a - 3; x <= a + 3; x++) if (x >= 0 && y >= 0 && x < n && y < n) G[y * n + x] = Math.max(G[y * n + x], q.y - 0.3 * S * Math.hypot(x - a, y - b)); } });
+    return (x, z) => { const a = Math.round((x - x0) / S), b = Math.round((z - z0) / S); return a >= 0 && b >= 0 && a < n && b < n ? G[b * n + a] + 0.008 * u : -1e9; }; }
   const HM = hair.matrixWorld.clone(), BM = hair.skeleton.bones.find(b => b.name === 'Head')?.matrixWorld.clone(); if (!BM) return null;   // the bind pose, kept: a hairdo is built when the first person wearing it appears
-  const out = {}; for (const k of [...Object.keys(hairdosOf(kind)), 'flat']) Object.defineProperty(out, k, { configurable: true, enumerable: true, get() { const g = ownRandom(() => shape(k)); Object.defineProperty(out, k, { value: g, enumerable: true });
-    if (g && k !== 'flat') queueHairLods(g, kind + ':hair:' + k, u); return g; } }); return out;
-  function shape(look) { const DO = HAIRDOS[look] || {}, style = look === 'flat' ? (/crew_m|crew_heavy/.test(kind) ? 1 : 5) : DO.w, puff = DO.field;   // flat: the plain shell, worn under headgear
+  const ground = shoulders();
+  const out = {}; for (const k of Object.keys(hairdosOf(kind))) Object.defineProperty(out, k, { configurable: true, enumerable: true, get() { const g = ownRandom(() => shape(k)); Object.defineProperty(out, k, { value: g, enumerable: true });
+    if (g) queueHairLods(g, kind + ':hair:' + k, u); return g; } }); return out;
+  function shape(look) { const DO = HAIRDOS[look] || {}, style = DO.w, puff = DO.field;
    const RS = style > 4 ? RT : style > 0 ? RE : RS0;   // one hairdo, on one of the cuts (style numbers: js/look.js HAIR_EDGE); everything above is shared by the cuts of a body kind
   const male = style > 0, R = new Float32Array(F), SM = new Float32Array(F);   // male: any short cut
   // HL: the hairline the shape follows; HG: how far down the shell itself reaches. It goes past the hairline, and the shader cuts the locks out of it (js/look.js HAIR_EDGE).
@@ -110,7 +118,7 @@ function buildHairShell(kind, root) {
   const bi = hair.skeleton.bones.findIndex(b => b.name === 'Head'); if (bi < 0) return null;
   const Mw = new THREE.Matrix4().multiplyMatrices(HM, hair.bindMatrixInverse).multiply(BM).multiply(hair.skeleton.boneInverses[bi]).multiply(hair.bindMatrix), Mi = Mw.clone().invert();
   const NX = male ? 0 : look === 'mane' ? 4 : 9, NR = NP + NX, bun = look === 'bun' || look === 'tail' ? { a: 14, b: style === 5 ? 10 : 18 } : null, drop = 0.026 * u * 9 / Math.max(1, NX);   // women: extra rings below the shell, hanging straight down to the shoulders
-  const extra = DO.locks ? sculpt(DO.locks, { c, u, R, at, fyOf }) : null, nb0 = extra ? extra.P.length / 3 : 0;
+  const extra = DO.locks ? sculpt(DO.locks, { c, u, R, at, fyOf, ground }) : null, nb0 = extra ? extra.P.length / 3 : 0;
   const n0v = 1 + NR * NT, nLocks = n0v + (bun ? (bun.a + 1) * (bun.b + 1) : 0), nv = nLocks + nb0, P = new Float32Array(nv * 3), FP = new Float32Array(nv * 3), toFace = (w, i) => { if (ff) v.copy(w).sub(ff.E).multiplyScalar(ff.k).toArray(FP, i * 3); }, dir = (t, p) => { const th = t / NT * 2 * Math.PI, ph = rowPh(t, p); return new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); };
   let r0 = 0; for (let t = 0; t < NT; t++) r0 += R[at(t, 0)]; r0 /= NT;
   { const w = c.clone().addScaledVector(new THREE.Vector3(0, 1, 0), r0); toFace(w, 0); w.applyMatrix4(Mi).toArray(P, 0); }
@@ -138,7 +146,8 @@ function buildHairShell(kind, root) {
   g.computeVertexNormals(); { const n0 = new THREE.Vector3().fromBufferAttribute(g.attributes.normal, ring(NP >> 2, NT >> 1)), p0 = new THREE.Vector3().fromBufferAttribute(g.attributes.position, ring(NP >> 2, NT >> 1)).applyMatrix4(Mw), q0 = p0.clone().add(n0.clone().transformDirection(Mw));
     if (q0.distanceTo(c) < p0.distanceTo(c)) { for (let i = 0; i < idx.length; i += 3) { const x = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = x; } g.setIndex(idx); g.computeVertexNormals(); } }
   if (male) { const N = g.attributes.normal, cm = c.clone().applyMatrix4(Mi), a = new THREE.Vector3(), b = new THREE.Vector3(), k = puff?.edge ? 0.12 : puff ? 0.55 : style === 3 ? 0.72 : 0.4; for (let i = 0; i < n0v; i++) { a.fromBufferAttribute(N, i); b.fromArray(P, i * 3).sub(cm).normalize(); a.lerp(b, k).normalize(); N.setXYZ(i, a.x, a.y, a.z); } }   // short cuts are shaded nearly as a ball: one shadow edge, no dark specks between the curls
-  const SI = new Uint16Array(nv * 4), SW = new Float32Array(nv * 4); for (let i = 0; i < nv; i++) { SI[i * 4] = bi; SW[i * 4] = 1; }
+  // two bones (js/hairgear.js swaySkeleton): the head, and a loose one the ends hang on, more the further they stand off
+  const SI = new Uint16Array(nv * 4), SW = new Float32Array(nv * 4); for (let i = 0; i < nv; i++) { const w = Math.pow(Math.min(1, Math.max(0, v.fromArray(P, i * 3).applyMatrix4(Mw).distanceTo(c) / u - 0.13) / 0.17), 1.3); SI[i * 4 + 1] = 1; SW[i * 4] = 1 - w; SW[i * 4 + 1] = w; }
   g.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4));
   return g;
   }
@@ -154,13 +163,15 @@ const shells = {};
 export function hairShellOf(kind, root) { if (!(kind in shells)) shells[kind] = ownRandom(() => buildHairShell(kind, root)); return shells[kind]; }
 // per person: a skinned shell on the clone's hair skeleton, in the hair colour; the cards hide while it shows (cel + TV set), and the other way round
 export function attachHairShell(inner, geo, rgb, cut, skin = null) {
-  const flat = geo?.flat; geo = geo?.[cut.look]; if (!geo) return null; let hair = null; inner.traverse(o => { if (o.isSkinnedMesh && o.material?.name === 'hair') hair = o; }); if (!hair) return null;
+  geo = geo?.[cut.look]; if (!geo) return null; let hair = null; inner.traverse(o => { if (o.isSkinnedMesh && o.material?.name === 'hair') hair = o; }); if (!hair) return null;
   return ownRandom(() => {
     const m = new THREE.MeshStandardMaterial({ name: 'hairshell', roughness: 0.45, metalness: 0 }); { const own = toonHairColour(rgb, skin), d = dyeOf(rgb, cut); hairShellLook(m, d?.all ? d.c : own, cut, d && !d.all ? d.c : null); }
     Object.defineProperty(hair.material, 'visible', { get: () => LOOK.value <= 0.5, set() {}, configurable: true });
     const sm = new THREE.SkinnedMesh(geo, m); sm.name = 'hairshell'; sm.position.copy(hair.position); sm.quaternion.copy(hair.quaternion); sm.scale.copy(hair.scale);
-    sm.bindMode = hair.bindMode; hair.parent.add(sm); sm.bind(hair.skeleton, hair.bindMatrix); sm.frustumCulled = false; sm.castShadow = hair.castShadow;
-    const w0 = cut.w; let hats = 0; sm.userData.underHat = (on) => { hats = Math.max(0, hats + (on ? 1 : -1)); sm.geometry = hats ? flat : geo; cut.w = hats ? flat.userData.w : w0; };   // headgear (js/wearart.js): the big shapes go in under it
+    const bi = hair.skeleton.bones.findIndex(b => b.name === 'Head'), toBone = new THREE.Matrix4().multiplyMatrices(hair.skeleton.boneInverses[bi], hair.bindMatrix), q = geo.attributes.position;
+    const at = new THREE.Vector3().fromBufferAttribute(q, 0).add(new THREE.Vector3().fromBufferAttribute(q, 1 + 14 * NT + NT / 2)).multiplyScalar(0.5).applyMatrix4(toBone);   // between the top and the back of the head: it moves with a nod, a turn and a step
+    sm.bindMode = hair.bindMode; hair.parent.add(sm); sm.bind(swaySkeleton(hair.skeleton.bones[bi], hair.skeleton.boneInverses[bi].clone(), at), hair.bindMatrix); sm.frustumCulled = false; sm.castShadow = hair.castShadow;
+    const gears = []; sm.userData.wearGear = (gear, on) => { const i = gears.indexOf(gear); if (on && i < 0) gears.push(gear); else if (!on && i >= 0) gears.splice(i, 1); sm.geometry = gears.length ? ownRandom(() => pressHair(geo, gears, toBone)) : geo; };   // headgear (js/wearart.js) presses the hair
     return sm;
   });
 }
