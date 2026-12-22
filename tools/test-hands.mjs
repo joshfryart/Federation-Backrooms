@@ -11,10 +11,37 @@ export function handsTests(fail = (m) => { console.log('FAIL', m); process.exitC
   }
   return { n, times };
 }
+// ---- browser: a desk job and a room job done by hand in the real game: finger, keys, Back, both modes
+export async function handsBrowser(page, fail) {
+  const { installHelpers } = await import('./test-helpers.mjs'); await installHelpers(page);
+  await page.evaluate(() => { document.exitPointerLock?.(); window.__jmLock = __game.G.menus.lock; __game.G.menus.lock = () => null; });
+  const R = await page.evaluate(async () => {
+    const { autoStep } = await import('/js/hands/acts.js'), g = __game, G = g.G, H = G.hands, P = g.P, out = {}, hide = () => document.querySelectorAll('.screen').forEach(s => s.classList.remove('show'));
+    g.newRun(); hide(); g.setQuality('low'); G.phase = 'play'; G.hp = G.maxHp = 1e6; g.CFG.calm = false; const restore = __T.quiet();
+    const D = g.duty, deck = G.shipDeck + 1, l = D.loops[0]; let t = 0; const step = (n = 1) => { for (let i = 0; i < n; i++) { t += 1 / 30; g.step(1 / 30, t); } };
+    const set = (billet, jtype, label, room = l.room) => { if (D.busy) D.busy = null; Object.assign(l, { billet, jtype, label, room, spot: 'console', sys: '', state: 'due', dueAt: D.t }); D.setPlace(deck, room); };
+    const ptr = (type, x, y, pt) => { const [a, b] = H.K.toScreen(x, y); H.el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: pt, button: 0, clientX: (a + 1) / 2 * innerWidth, clientY: (1 - b) / 2 * innerHeight })); };
+    const key = (code, dn) => dispatchEvent(new KeyboardEvent(dn ? 'keydown' : 'keyup', { code, key: code, bubbles: true, cancelable: true }));
+    const byFinger = (o) => { const h = { x: 0, y: -0.25, down: false }; let dn = false, act = null, f = 0; for (; f < 30 * 120 && H.open; f++) { if (H.act !== act) { act = H.act; h.x = 0; h.y = -0.25; h.down = false; } if (act && !act.done) { autoStep(act, h, 1 / 30); if (h.down !== dn) ptr(h.down ? 'pointerdown' : 'pointerup', h.x, h.y, 'touch'); else if (dn) ptr('pointermove', h.x, h.y, 'touch'); dn = h.down; } else if (dn) { ptr('pointerup', h.x, h.y, 'touch'); dn = false; } step(1); } o.sec = +(f / 30).toFixed(1); };
+    // a desk job by finger, start to end
+    let o = out.desk = {}; set('co', 'loop', 'Department status review'); const x0 = P.x, z0 = P.z; const r = g.startJob(l); o.ok = r.ok && r.hands; o.open = H.open; o.layer = G.ui.has('hands'); o.faultsRef = H.bench; byFinger(o); o.faults = o.faultsRef.faults; o.why = o.faultsRef.events.filter(e => e.type === 'fault').map(e => e.why).join('|'); delete o.faultsRef; o.closed = !H.open && !G.ui.has('hands') && !document.body.classList.contains('hands-on'); o.q = D.busy?.q; o.stood = Math.hypot(P.x - x0, P.z - z0) < 0.05;
+    // keys move the hand and do not walk; the second job is refused; Esc leaves it due
+    o = out.keys = {}; set('co', 'loop', 'Department status review'); g.startJob(l); step(2); const q0 = H.q.x; key('ArrowRight', true); step(8); key('ArrowRight', false); o.moved = H.q.x - q0; key('KeyE', true); step(2); o.grip = H.q.down; key('KeyE', false); step(1); o.let = !H.q.down; o.second = g.startJob(l).ok; key('Escape', true); key('Escape', false); step(2); o.left = !H.open && l.state === 'due' && !D.busy;
+    // three mistakes: still done, logged as rushed
+    o = out.rush = {}; set('co', 'loop', 'Department status review'); g.startJob(l); const b = H.bench; for (let i = 0; i < 3; i++) { H.act.fault('Test.'); step(1); } byFinger(o); o.state = b.state; o.q = D.busy?.q; if (D.busy) D.busy = null;
+    // the shift ends / you are called away in the middle: the layer never stays up
+    o = out.phase = {}; set('co', 'loop', 'Department status review'); g.startJob(l); G.phase = 'paused'; H.tick(1 / 30); o.closed = !H.open; G.phase = 'play';
+    restore(); if (D.busy) D.busy = null; return out;
+  });
+  await page.evaluate(() => { __game.G.menus.lock = window.__jmLock; }); console.log('hands:', JSON.stringify(R));
+  const chk = (c, m) => { if (!c) fail('hands-on: ' + m + ' ' + JSON.stringify(R)); };
+  chk(R.desk.ok && R.desk.open && R.desk.layer, 'a desk job opens the close-up straight away'); chk(R.desk.closed && !R.desk.faults && R.desk.q === 'proper' && R.desk.stood, 'played by finger to a proper result, standing still');
+  chk(R.keys.moved > 0.08 && R.keys.grip && R.keys.let && !R.keys.second && R.keys.left, 'arrow keys move the hand, E grips, Esc steps away and the job stays due'); chk(R.rush.state === 'fail' && R.rush.q === 'rushed', 'three mistakes: done but rushed'); chk(R.phase.closed, 'a phase change closes it');
+}
 if (process.argv[1]?.endsWith('test-hands.mjs')) { const r = handsTests(); console.log(r.n, 'plays'); for (const k in r.times) console.log(k.padEnd(8), (r.times[k].reduce((a, b) => a + b) / r.times[k].length).toFixed(1), 's'); }
 export async function planTests(fail) {
   const { PLAN, R, stepsFor } = await import('../js/hands/plan.js'), { handsRun } = await import('../js/hands/run.js'), { JOBS } = await import('../js/jobs/index.js').catch(() => ({})); const used = new Set(); let jobs = 0;
-  const mods = Object.values(JOBS || {}); void mods;
+  const ids = Object.values(JOBS || {}).map(m => m.id); if (ids.length < 700) fail('hands: job list not read (' + ids.length + ')'); for (const id of ids) if (!PLAN[id]) fail(`hands: job ${id} has no hands-on steps (js/hands/plan.js, plan-desk.js)`);
   for (const id in PLAN) { let S; try { S = stepsFor(id); } catch (e) { fail('hands: ' + e.message); continue; } jobs++; S.flat().forEach(s => used.add(s.key));
     for (const how of ['win', 'bad']) { const n = S.length === 1 ? 3 : S.length, run = handsRun({ id, title: id, dept: 'ops' }, Array.from({ length: n }, () => ({ act: 'job' })), S, 5); let f = 0; for (; f < 30 * 600 && run.state === 'work'; f++) run.step(1 / 30, how === 'win' ? run.hint(run.next, f) : run.bad(run.next, f)); if (run.state !== (how === 'win' ? 'win' : 'fail')) fail(`hands: ${id} ${how}: ends ${run.state}, faults ${run.faults} at ${run.next}/${run.cur}`); if (how === 'win' && !run.outcome()?.perfect) fail(`hands: ${id} clean play has faults`); } }
   const idle = Object.keys(R).filter(k => !used.has(k)); return { jobs, recipes: used.size, idle };

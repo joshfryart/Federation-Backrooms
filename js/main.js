@@ -43,6 +43,7 @@ import { JobGameUI } from './jobgame-ui.js';
 import { jobFor, siteRushNote } from './worksites.js';   // physical jobs: work sites in the room (beds, shelves, grime patches, straps…) with the item in hand
 import { WorkSites } from './worksite-ui.js';
 import { Hands } from './hands/ui.js';
+import { stepsFor } from './hands/plan.js';
 import { liftLine, loadPersonas, bark as voiceBark, habitCue, TAG_EFFECTS } from './voice.js';
 import { speak, cue as voiceCue, attach as attachSpeech, getMode as voiceMode, setMode as setVoiceMode } from './speech.js';
 import { movePlayer, resetMover, startGrapple, MOVE } from './move.js';
@@ -565,9 +566,8 @@ G.jobgame = new JobGameUI({ G, CFG, sound, caption: (t) => caption(t), store: le
 // instruction card for that tool; the result sets the job's quality and time (win: proper and faster; fail: rushed, still done). Esc cancels:
 // nothing happens and the job stays due. No tool at the spot, no UI (headless node), or the job cannot start here: the old direct path.
 G.jobSeq = 0;
-G.sites = new WorkSites({ THREE, G, P, keys, scene, getWorld: () => world, CFG, sound, paint: roomPaint });
+G.sites = new WorkSites({ THREE, G, P, keys, scene, getWorld: () => world, CFG, sound, paint: roomPaint });   // js/worksite-ui.js: in-room work sites (markers, checklist, item in hand)
 G.hands = new Hands({ G, CFG, sound, caption: (t) => caption(t) });   // the hands-on close-up at a work site (js/hands/ui.js, docs/hands.md)
-//   // js/worksite-ui.js: in-room work sites (markers, checklist, item in hand)
 // opts.console: play the station's console game even when the job is physical (tests / debugging)
 const resultCard = (res, label) => { if (res.quality === 'proper') { G.sites?.card?.(`${String(res.label || 'Done').toUpperCase()} — ${label}`, ''); return; } const ok = res.why === 'time' ? 'OUT OF TIME' : res.label.startsWith('Ran') ? 'OUT OF TIME' : 'FUMBLED'; G.sites?.card?.(`${ok} — ${label}. Logged as RUSHED, duty score down.`, 'bad'); };   // one full-width card for every job end (games, console jobs, work sites)
 const stillThere = (label) => G.duty?.roam ? `Stopped: ${label}. [E] at the station starts it again.` : `Stopped — ${label} is still due.`;
@@ -576,11 +576,14 @@ function startJob(it, opts = {}) {
   const run = (q, o) => it.task ? D.doTask(it.id, q) : D.perform(it.id, q, o), label = it.label || it.task;
   const job = jobFor({ ...it, label }), c = D.check(it.id); if (!c.ok) return c;
   if (G.sites?.active) return { ok: false, why: `Finish ${G.sites.run.def.name.toLowerCase()} first ([J] stop working)` };
+  if (G.hands?.open) return { ok: false, why: 'Finish what you are doing first' };
   if (job?.type === 'job' && !opts.console && G.ui) {   // the job's own mechanic (js/jobs/<billet>__<slug>.js): in the room (work-site host) or on the console overlay
     const mod = job.mod, seed = hash('job', G.runSeed || 1, it.id, G.jobSeq++);
     const apply = (res) => { resultCard(res, label); const rr = run(res.quality, { timeMul: res.timeMul, game: res }); if (!rr.ok) { G.say(rr.why, 'warn'); return; } G.say(`${res.label}: ${label}${rr.secs > 4 ? ` — logging it, ~${Math.round(rr.secs)} s` : ''}`, res.quality === 'proper' ? 'good' : 'warn'); };
     const cancelled = () => G.say(stillThere(label));
     if (mod.host === 'room' && world) { const r = G.sites.start(it, null, { seed, mod, apply, cancelled }); return r.ok ? { ok: true, sites: true, job: mod.id } : r; }
+    const steps = !opts.classic && stepsFor(mod.id);   // done by hand in the close-up (docs/hands.md); opts.classic: the job's older console game (tests)
+    if (mod.host === 'console' && steps && G.hands) { G.hands.desk(mod, steps, { seed, apply, cancelled, paint: roomPaint(it.room), fault: (why) => G.sites?.note?.('fault ' + why) }); return { ok: true, hands: true, job: mod.id }; }
     if (mod.host === 'console' && G.jobgame && !G.jobgame.active) { G.jobgame.start({ tool: { id: 'job:' + mod.id, name: mod.tool || mod.title, kind: 'job', how: mod.how, keys: mod.keys, mech: mod }, seed, label, station: stationName(it), apply, cancelled }); return { ok: true, game: true, job: mod.id }; }
   }
   if (job?.type === 'sites' && !opts.console && world && G.ui) {
@@ -628,7 +631,7 @@ function goJob(it) {
 }
 function clearJobGo() { if (!G.jobGo) return; G.jobGo = null; const N = G.nav; if (N?.pin?.kind === 'job') { N.setPin(null, false); N.pins.cleared = false; } }
 function jobGoTick() {
-  const g = G.jobGo; if (!g || G.phase !== 'play' || G.jobgame?.active || G.sites?.active) return; const it = findJob(g);
+  const g = G.jobGo; if (!g || G.phase !== 'play' || G.hands?.open || G.jobgame?.active || G.sites?.active) return; const it = findJob(g);
   if (!it || (g.task ? it.state !== 'active' : !['due', 'idle'].includes(it.state))) { clearJobGo(); return; }
   if (atJob(it)) { clearJobGo(); const r = startJob(it); if (!r.ok) G.say(r.why, 'warn'); }
 }
@@ -808,7 +811,7 @@ function nomTick(dt) {
   G.sim.tick(dt); if (!G.away) { alertStations(dt); evacuationStep(dt); simBodies(dt); G.haul?.tick(dt); } G.repair?.tick(dt); if (!G.away) repairBodies(dt);   // on an away site the ship runs on without you: no crew bodies, no alerts here
   const D = G.duty; if (!D) return;
   const d = !G.away && world?.d; if (d) { const tx = Math.floor(P.x / TS), ty = Math.floor(P.z / TS); D.setPlace(G.shipDeck + 1, d.room?.[ty]?.[tx] || 'corridor'); }
-  if (D.roam) D.phaseIndex = G.phases?.index || 0; D.tick(dt); G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
+  if (D.roam) D.phaseIndex = G.phases?.index || 0; D.tick(dt); G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); if (G.hands?.bench) G.hands.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
   if (G.phases && !G.away) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * dt; $('danger').style.opacity = 0.5; if (!G.hazT || G.hazT < G.time - 8) { G.hazT = G.time; G.say(`Warning: ${hz.cause}. Get out!`, 'warn'); } if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
   if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? G.sites.hint() : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo ? `✦ ${G.jobGo.label}: go to the ${G.jobGo.where} — it starts when you get there · [G] guide` : D.roam ? roamHint() : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : (dutyHere() ? `[E] ${(dutyHere().label || dutyHere().task)}   ·   [J] rush / skip…` : '')); }
 }

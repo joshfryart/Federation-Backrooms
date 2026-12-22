@@ -2,6 +2,7 @@
 // words the player reads. PLAN = one line per job module id (js/jobs/, tools/job-human.json has the real steps they come from):
 //   id  steps at site 1 ; steps at site 2 ; ...      a + b = one after the other at that site. One group only = the same at every site.
 //   stepsFor(jobId) -> [[{ act, p, name }]] per site | null (no plan: the job keeps its own mechanic)
+import { DESK, DESK_TEXT } from './plan-desk.js';   // the console and desk jobs
 const r = (act, name, p = {}) => ({ act, name, p });
 export const R = {
   // floor
@@ -33,6 +34,7 @@ export const R = {
   // people and paper
   waveon: r('wave', 'Direct the traffic', {}), wavecrowd: r('wave', 'Settle the crowd', { left: 'Sit here', right: 'This way' }), triage: r('wave', 'Sort by triage tag', { left: 'Treat now', right: 'Can wait', note: 'Red tag: treat now. Green tag: can wait' }), log: r('tick', 'Fill in the log', { name: 'Watch log', rows: ['Readings taken', 'Faults noted', 'Area clear'] }), sheet: r('tick', 'Sign the sheet', { name: 'Check sheet', rows: ['Counted', 'Checked', 'Secured'] }), chart: r('tick', 'Update the chart', { name: 'Patient chart', rows: ['Pulse', 'Breathing', 'Comfortable'] }), roster: r('tick', 'Check the department', { name: 'Departments', rows: ['Watch officer here', 'Fully staffed', 'No open faults'] }), notes: r('tick', 'Note how they are doing', { name: 'Private note', rows: ['Sleeping', 'Eating', 'Knows who to call'] }), manifest: r('tick', 'Tick off the manifest', { name: 'Manifest', rows: ['Numbers match', 'Seals whole', 'Weights right', 'Stowed'] }), orders: r('tick', 'Take the requests down', { name: 'Requests', rows: ['Asked what they need', 'Read it back', 'Passed it on'] }), course: r('tick', 'Go through it with them', { name: 'Handover', rows: ['Hazards pointed out', 'Questions answered', 'They have it'] }), idcheck: r('wave', 'Check the badges', { left: 'Not cleared', right: 'Cleared', note: 'Look at each badge and send them the right way' }), handshake: r('place', 'Shake hands and hand over a cup', { what: 'mug', n: 1, size: 0.17, note: 'Say hello and set a cup down for them' }),
 };
+Object.assign(R, DESK);
 export const PLAN_TEXT = `
 j2061592e breakers + dialv ; dialo2
 j0dcf7e99 torchduct + slides ; feelair + bolts2 ; meterp + log
@@ -297,7 +299,7 @@ j152e523d folders ; manifest ; folders ; manifest
 j6bd80bf2 orders ; padd ; course
 j28598a0f handshake ; roster ; notes ; roster
 `;
-export const PLAN = Object.fromEntries(PLAN_TEXT.trim().split('\n').map(l => { const i = l.indexOf(' '); return [l.slice(0, i), l.slice(i + 1).split(';').map(s => s.trim().split(/\s*\+\s*/))]; }));
+export const PLAN = Object.fromEntries((PLAN_TEXT.trim() + '\n' + DESK_TEXT.trim()).split('\n').map(l => { const i = l.indexOf(' '); return [l.slice(0, i), l.slice(i + 1).split(';').map(s => s.trim().split(/\s*\+\s*/))]; }));
 /** the steps at each site of a job, or null when it has no plan */
 export function stepsFor(id) { const P = PLAN[id]; if (!P) return null; return P.map((g, i) => g.map(k => { const q = R[k]; if (!q) throw new Error(`plan ${id}: no recipe ${k}`); return { act: q.act, name: q.name, key: k, p: { who: i % 4, ...q.p } }; })); }
 /** every step of the jobs whose id contains q ('' = one of every recipe): the gallery (viewer-hands.html ?job=) */

@@ -51,6 +51,7 @@ import { talkTests, talkBrowser } from './test-talk.mjs';   // conversation clos
 import { combatTests, combatBrowser } from './test-combat.mjs';   // grapple + melee rules / bodies / security (tools/test-combat.mjs)
 import { wiringTests, wiringBrowser } from './test-wiring.mjs';   // art wiring pass: system hosts, art carts, wear glue, animations, stretcher, icons (tools/test-wiring.mjs)
 import { padBrowser } from './test-gamepad.mjs';   // gamepad: mocked navigator.getGamepads (tools/test-gamepad.mjs)
+import { handsTests, planTests, handsBrowser } from './test-hands.mjs';   // jobs done by hand in the close-up (docs/hands.md)
 import { jobgameTests, jobgameBrowser, jobsiteBrowser, jobmoduleBrowser } from './test-jobgames.mjs';   // job mini-games + first-use tool instructions (tools/test-jobgames.mjs)
 import { saveTests, saveBrowser } from './test-save.mjs';   // versioned save, boards, export/import/reset (tools/test-save.mjs)
 import { conduitTests } from './test-conduit.mjs';   // the console look: room colours, key names on a phone, duty stops, list form of the talk choices
@@ -64,7 +65,7 @@ import { soundTests } from './test-sound.mjs';   // music bars, mixer settings (
 import { researchTests } from './test-research.mjs';   // research missions + the mission board (js/research.js, tools/test-research.mjs)   // crowd LOD simplifier + distance hysteresis (js/meshlod.js, tools/test-lod.mjs)
 import { installHelpers } from './test-helpers.mjs';   // in-page __T helpers: standNear / openSideOf / nearestProp / farFrom / clearSite / quiet / arena (tools/test-helpers.mjs)
 for (const [n, f] of [['comms', commsUnit], ['sim', simTests], ['walk-unit', walkTests], ['duty', dutyTests], ['social', socialTests], ['gait', gaitTests], ['movement', movementTests],
-  ['equipment-unit', equipmentTests], ['repair-unit', repairTests], ['roam-unit', roamTests], ['role', roleTests], ['handhelds-unit', handheldTests], ['nav-unit', navTests], ['ui-unit', uiTests], ['conduit-unit', conduitTests], ['talk-unit', talkTests], ['combat-unit', combatTests], ['wiring-unit', wiringTests], ['jobgames-unit', jobgameTests], ['save-unit', saveTests], ['touch-unit', touchTests], ['crowd-lod', lodTests], ['research', researchTests], ['events', eventsTests], ['away', awayTests], ['voyage', voyageTests], ['sound', soundTests], ['traffic', trafficTests]]) S(n, null, () => f(fail));
+  ['hands-unit', async (f) => { handsTests(f); await planTests(f); }], ['equipment-unit', equipmentTests], ['repair-unit', repairTests], ['roam-unit', roamTests], ['role', roleTests], ['handhelds-unit', handheldTests], ['nav-unit', navTests], ['ui-unit', uiTests], ['conduit-unit', conduitTests], ['talk-unit', talkTests], ['combat-unit', combatTests], ['wiring-unit', wiringTests], ['jobgames-unit', jobgameTests], ['save-unit', saveTests], ['touch-unit', touchTests], ['crowd-lod', lodTests], ['research', researchTests], ['events', eventsTests], ['away', awayTests], ['voyage', voyageTests], ['sound', soundTests], ['traffic', trafficTests]]) S(n, null, () => f(fail));
 
 // room layouts with the art-batch props (js/gen.js, docs/propart-integration.md): each room type gets its new furniture often enough, props stay reachable
 S('room-props', null, async () => {
@@ -1554,6 +1555,7 @@ S('wiring', 'nominal3', (p) => wiringBrowser(p, fail));
 S('save', 'nominal3', (p) => saveBrowser(p, fail));
 S('jobgames', 'nominal3', (p) => jobgameBrowser(p, fail));
 S('jobsites', 'nominal3', (p) => jobsiteBrowser(p, fail));
+S('hands', 'nominal3', (p) => handsBrowser(p, fail));   // the hands-on close-up in the real game: a desk job by finger, keys, Esc, mistakes (tools/test-hands.mjs)
 S('jobmodules', 'nominal3', (p) => jobmoduleBrowser(p, fail));   // three jobs with their own mechanic module (js/jobs/) through startJob: two console overlays, one in-room (tools/test-jobgames.mjs)   // J board / J menu route to the job and start it on arrival; a work-site job end to end (tools/test-jobgames.mjs)   // job mini-games: instruction card once per tool (fb_cfg), win / fail -> quality + time, Esc cancels, no soft-lock (tools/test-jobgames.mjs)   // clothes cache, repair points, breathers, sleepers, pod / field / sight animation, stretcher bracket, art carts, handheld icons (tools/test-wiring.mjs)
 S('pace-repair', 'nominal3', async (page3) => {   // pace wiring (title control, standard newRun), crew repair response, world pause, shift-end tasks (the preset maths is the node section pace-presets)
 const rep = await page3.evaluate(async () => {

@@ -38,7 +38,7 @@ export async function openShift(browser, port, { role, mission, seed = 1, ship =
       await page.goto(`http://localhost:${port}/index.html?test=1&brief=0&billet=${role}&role=${role}&mission=${mission}`);
       await page.evaluate(async ({ ship }) => { await __game.ready; await __game.warmed; __game.setQuality('low'); __game.G.manual = true; if (ship != null) Object.defineProperty(__game.G, 'forceShip', { get: () => ship, set: () => { }, configurable: true }); }, { ship });
       const { installHelpers } = await import('./test-helpers.mjs'); await installHelpers(page);
-      await page.evaluate(installBot);
+      await page.evaluate(async () => { window.__autoStep = (await import('/js/hands/acts.js')).autoStep; }); await page.evaluate(installBot);
       return { page, errs };
     } catch (e) { await page.close().catch(() => { }); if (attempt >= 2) throw e; }
   }
@@ -95,16 +95,18 @@ function installBot() {
     const gj = g.goJob(x); r.routed = !!gj.routed; r.goJob = gj.ok ? (gj.routed ? 'routed' : 'started') : (gj.why || 'refused');
     const tp = teleport(it.room, it.spot); if (!tp.ok) return { ...r, error: tp.why };
     r.deck = tp.deck; step(3);
-    const up = () => !!(J.active || sitesUp()); r.started = up();
+    const up = () => !!(J.active || sitesUp() || G.hands?.bench); r.started = up();
     if (!r.started) { const sj = g.startJob(x, {}); r.notes.push('arrival did not start it; startJob: ' + JSON.stringify({ ok: sj.ok, why: sj.why })); step(2); r.started = up(); r.startedBy = 'startJob'; } else r.startedBy = 'arrival';
-    r.host = J.active ? 'console' : sitesUp() ? 'room' : r.host; r.phase = J.phase || null;
+    r.host = J.active || G.hands?.bench ? 'console' : sitesUp() ? 'room' : r.host; r.phase = J.phase || null;
     if (J.active && J.phase === 'intro') { J.key('Enter'); r.notes.push('card'); }
-    r.game = J.game ? { id: J.game.id, limit: J.game.limit ?? null } : S.run ? { id: S.run.def?.id, n: S.run.sites?.length } : null; B.t0 = Date.now(); B.fr0 = t; return r;
+    r.game = G.hands?.bench ? { id: G.hands.bench.def.id, n: 1 } : J.game ? { id: J.game.id, limit: J.game.limit ?? null } : S.run ? { id: S.run.def?.id, n: S.run.sites?.length } : null; B.t0 = Date.now(); B.fr0 = t; return r;
   };
   // play to the end. Console: gm.hint() -> J.key. Room: run.hint -> S.inputOverride. Returns false when the cap hit.
   B.play = (o) => {
     const dl = Date.now() + o.capMs; let tout = false;
     if (J.active && J.game) { const gm = J.game; for (let i = 0; i < 4000 && gm.state === 'play'; i++) { for (const [c, dn] of gm.hint()) J.key(c, dn); J.tick(1 / 30); if ((i & 31) === 0 && Date.now() > dl) { tout = true; break; } } if (gm.state === 'play') tout = true; B.endState = gm.state; B.faults = gm.strikes ?? gm.faults ?? null; B.gameSec = gm.t ?? null; }
+    else if (G.hands?.bench) { const H = G.hands, run = H.bench, h = { x: 0, y: -0.25, down: false }; let f = 0;   // done by hand in the close-up: the same motion a good worker makes, through the layer's own hand
+      for (; f < 30 * 300 && H.bench === run; f++) { if (H.act && !H.act.done) { window.__autoStep(H.act, h, 1 / 30); H.target = { x: h.x, y: h.y }; H.want = h.down; } H.tick(1 / 30); if ((f & 15) === 0 && Date.now() > dl) { tout = true; break; } } B.faults = run.faults; B.gameSec = +(f / 30).toFixed(1); B.endState = H.bench === run ? 'play' : run.state; if (H.bench === run) tout = true; }
     else if (S.run) { const run = S.run; let f = 0; for (; f < 30 * 600 && S.run; f++) { const h = run.hint(run.next, f), nx = run.sites[run.next]; S.inputOverride = (!S.hasItem() && nx && nx.act !== 'fetch' && !run.carrying) ? { at: run.next, press: (f & 1) === 0, hold: true } : { ...h, hasItem: undefined }; step(1); if ((f & 15) === 0 && Date.now() > dl) { tout = true; break; } } S.inputOverride = null; B.faults = run.faults ?? null; B.gameSec = +(f / 30).toFixed(1); B.endState = S.run ? 'play' : (B.cap?.q === 'proper' ? 'win' : 'done'); }
     else { B.endState = 'none'; }
     return !tout;
@@ -113,7 +115,7 @@ function installBot() {
     const d = D(); if (J.active && J.phase === 'done') J.tick(1); else if (J.active) { J.cancel(); } S.inputOverride = null; step(2);
     const x = find(it), o = { wallMs: Date.now() - (B.t0 || Date.now()), endState: B.endState, faults: B.faults, gameSec: B.gameSec, timeMul: B.cap?.timeMul ?? null, performed: B.cap?.fn || null };
     o.quality = it.kind === 'task' ? (x.state === 'done' ? x.by : null) : (d.busy?.loop === x ? d.busy.q : null) ?? (B.cap?.q || null); o.cap = B.cap?.q || null;
-    o.layerClosed = !J.active && !G.ui.has('jobgame') && !sitesUp(); o.dutyState = x.state; o.busy = d.busy?.loop === x;
+    if (G.hands?.open) G.hands.close(); o.layerClosed = !J.active && !G.ui.has('hands') && !G.ui.has('jobgame') && !sitesUp(); o.dutyState = x.state; o.busy = d.busy?.loop === x;
     o.advanced = it.kind === 'task' ? x.state === 'done' : (x.state !== 'due' && x.state !== 'idle-never' && (d.busy?.loop === x || x.state === 'idle' && x.last != null || x.state === 'doing'));
     if (d.busy) d.busy = null; if (it.kind === 'loop' && x.state === 'doing') x.state = 'idle'; if (S.active) S.cancel?.('bot'); if (J.active) J.cancel(); G.jobGo = null;
     o.errors = []; return o;

@@ -6,10 +6,11 @@
 import { autoStep } from './acts.js';
 import { Stage } from './stage.js';
 import { show } from './views.js';
+import { handsRun } from './run.js';
 import { setInkHeight } from '../ink.js';
 
 const CSS = `#hands{position:fixed;inset:0;z-index:19;display:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:none;color:#fff;font:600 1rem/1.25 var(--f-d,Arial,sans-serif)}#hands.on{display:block}
-body.hands-on>:not(#view):not(#hands):not(#tc):not(.screen):not(#fade):not(#danger):not(#caps):not(#ws-result):not(script):not(style){visibility:hidden!important}body.hands-on #caps{z-index:20;bottom:6%!important}
+body.hands-on>:not(#view):not(#hands):not(#tc):not(.screen):not(#fade):not(#danger):not(#caps):not(#ws-result):not(#padhint):not(script):not(style){visibility:hidden!important}body.hands-on #caps{z-index:20;bottom:6%!important}
 #hands .hw-top{position:absolute;left:50%;top:calc(.7rem + env(safe-area-inset-top));transform:translateX(-50%);width:min(34rem,calc(100vw - 1.4rem));box-sizing:border-box;padding:.55rem 1.1rem .6rem;text-align:center;pointer-events:none;color:var(--cink,#1a1420);background:#f6e9cb;border:3px solid #120a18;border-radius:.9rem}
 #hands .hw-n{font:800 1rem/1 var(--f-t,Impact);letter-spacing:.05em;text-transform:uppercase;color:#a8481a;display:flex;gap:.5rem;justify-content:center;align-items:center}
 #hands .hw-n i{width:.62rem;height:.62rem;border-radius:50%;border:2px solid #120a18;box-sizing:border-box;background:#fff}#hands .hw-n i.d{background:#2fa85a}#hands .hw-n i.c{background:#ffd43a;width:1.5rem;border-radius:.4rem}
@@ -45,6 +46,13 @@ export class Hands {
     this.G.menus?.UI.open('hands', { live: true, close: () => this.close(), key: (e) => { if (KEYS[e.code] || GRIP.includes(e.code)) { this.keys.add(e.code); this.byKeys = true; } } });
     document.body.classList.add('hands-on'); this.el.classList.add('on'); this.el.classList.toggle('tch', !!document.querySelector('#tc[data-mode=play],#tc[data-mode=menu]')); this.next(); return true;
   }
+  // a desk or console job: no sites to walk between, the close-up opens where the station is and the job ends when its steps are done
+  //   H.desk(mod, steps, { seed, paint, fault, apply(outcome), cancelled() })
+  desk(mod, steps, o = {}) {
+    if (this.run) return false; const run = this.bench = handsRun(mod, [{ act: 'job' }], steps, o.seed, { calm: !!this.CFG?.calm });
+    return this.start(run, 0, { paint: o.paint, fault: o.fault, closed: () => { this.bench = null; run.cancel(); o.cancelled?.(); }, done: () => { this.bench = null; try { o.apply?.(run.outcome(), run.result()); } catch (e) { console.warn(e); } } });
+  }
+  cancel() { this.close(); }
   next() {   // the next step at this site: a fresh view
     const r = this.run, i = this.site, s = r.stepAt(i); this.step = s; this.act = r.act(i); this.room = this.o.paint || {}; this.draw = show(this.K, this.act, s.p, this.room); this.q = { x: 0, y: -0.25, down: false }; this.target = null; this.okT = 0; this.idle = 0; this.prog0 = this.act.prog; this.ghost = null; this.size = '';
     const S = r.steps(i); this.$.n.innerHTML = (S.length > 1 ? S.map((_, k) => `<i class="${k < r.cur[i] ? 'd' : k === r.cur[i] ? 'c' : ''}"></i>`).join('') : '') + `<span></span>`; this.$.n.lastChild.textContent = s.name; this.$.ok.classList.remove('on'); this.$.w.classList.add('on'); requestAnimationFrame(() => this.$?.w.classList.remove('on')); this.text = ''; this.say(); this.showGhost = true; this.log.push(s.act);
@@ -57,7 +65,7 @@ export class Hands {
     if (this.faultT > 0 && (this.faultT -= dt) <= 0) this.$.f.classList.remove('on');
     if (this.okT > 0) { this.okT -= dt; this.draw(dt); if (this.okT <= 0) { const i = this.site, r = this.run; if (r.stepDone(i)) { const o = this.o; this.close(true); o.done?.(); } else this.next(); } return; }
     // the hand: finger / mouse, or the keys
-    const q = this.q; let mx = 0, my = 0, grip = false; for (const k of this.keys) { if (KEYS[k]) { mx += KEYS[k][0]; my += KEYS[k][1]; } if (GRIP.includes(k)) grip = true; }
+    const q = this.q; const J = this.stick; let mx = J?.x || 0, my = J?.y || 0, grip = !!J?.down; if (mx || my || grip) this.byKeys = true; for (const k of this.keys) { if (KEYS[k]) { mx += KEYS[k][0]; my += KEYS[k][1]; } if (GRIP.includes(k)) grip = true; }
     let tx = this.target?.x ?? q.x, ty = this.target?.y ?? q.y, down = !!this.want; if (this.byKeys) { const v = this.keys.has('ShiftLeft') ? 0.35 : 0.85; tx = q.x + mx * v * dt; ty = q.y + my * v * dt; const w = a.w / 2 + 0.06, h = a.h / 2 + 0.06; tx = Math.max(-w, Math.min(w, tx)); ty = Math.max(-h, Math.min(h, ty)); this.target = { x: tx, y: ty }; down = grip; }
     const d = Math.hypot(tx - q.x, ty - q.y), n = Math.max(1, Math.min(12, Math.ceil(d / 0.035))), x0 = q.x, y0 = q.y, f0 = a.faults;
     for (let i = 1; i <= n && !a.done; i++) { q.x = x0 + (tx - x0) * i / n; q.y = y0 + (ty - y0) * i / n; q.down = down; a.tick(dt / n, q); }

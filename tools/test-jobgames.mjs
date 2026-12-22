@@ -403,11 +403,11 @@ export async function jobmoduleBrowser(page, fail) {
     const play = (how) => { const gm = J.game; for (let i = 0; i < 3000 && gm.state === 'play'; i++) { if (how === 'win') { for (const [c, dn] of gm.hint()) J.key(c, dn); } else { const b = gm.bad(); if (Array.isArray(b)) J.key(b[0], b[1]); else if (b) J.key(b, true); } J.tick(1 / 30); } J.tick(1); return gm.result(); };
     for (const [key, billet, jtype, label] of [['status', 'co', 'loop', 'Department status review'], ['core', 'reactor', 'task:medical_relief', 'Watch core temps at high output']]) {
       const o = out[key] = {}; set(billet, jtype, label); const j = g.jobFor(l); o.type = j?.type; o.host = j?.host;
-      const r = g.startJob(l); o.start = r.ok && !!r.job; o.card = J.phase === 'intro' && /New tool/.test(document.getElementById('jobgame')?.textContent || '') && (document.getElementById('jobgame')?.textContent || '').includes(j.mod.fingerprint.rule.slice(0, 30));
+      const r = g.startJob(l, { classic: true }); o.start = r.ok && !!r.job; o.card = J.phase === 'intro' && /New tool/.test(document.getElementById('jobgame')?.textContent || '') && (document.getElementById('jobgame')?.textContent || '').includes(j.mod.fingerprint.rule.slice(0, 30));
       J.key('Enter'); o.own = J.game?.id === j.mod.id; o.canvas = !!document.querySelector('#jobgame canvas'); o.btns = document.querySelectorAll('#jobgame [data-k]').length;
       const w1 = play('win'); o.win = w1.state; o.q = D.busy?.q; o.closed = !J.active && !G.ui.has('jobgame');
-      set(billet, jtype, label); g.startJob(l); o.again = J.phase; const f = play('bad'); o.fail = f.state; o.fq = D.busy?.q; o.caption = [...document.querySelectorAll('#caps div')].map(x => x.textContent).join('|');
-      set(billet, jtype, label); g.startJob(l); J.cancel(); o.cancel = { state: l.state, busy: !!D.busy, layer: G.ui.has('jobgame') };
+      set(billet, jtype, label); g.startJob(l, { classic: true }); o.again = J.phase; const f = play('bad'); o.fail = f.state; o.fq = D.busy?.q; o.caption = [...document.querySelectorAll('#caps div')].map(x => x.textContent).join('|');
+      set(billet, jtype, label); g.startJob(l, { classic: true }); J.cancel(); o.cancel = { state: l.state, busy: !!D.busy, layer: G.ui.has('jobgame') };
       if (D.busy) D.busy = null;
     }
     // in-room module: the cook's one-way scrub, mop off the belt -> a supply point first
