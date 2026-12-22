@@ -12,6 +12,7 @@ import { setInkHeight } from '../ink.js';
 const CSS = `#hands{position:fixed;inset:0;z-index:19;display:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:none;color:#fff;font:600 1rem/1.25 var(--f-d,Arial,sans-serif)}#hands.on{display:block}
 body.hands-on>:not(#view):not(#hands):not(#tc):not(.screen):not(#fade):not(#danger):not(#caps):not(#ws-result):not(#padhint):not(script):not(style){visibility:hidden!important}body.hands-on #caps{z-index:20;bottom:6%!important}
 #hands .hw-top{position:absolute;left:50%;top:calc(.7rem + env(safe-area-inset-top));transform:translateX(-50%);width:min(34rem,calc(100vw - 1.4rem));box-sizing:border-box;padding:.55rem 1.1rem .6rem;text-align:center;pointer-events:none;color:var(--cink,#1a1420);background:#f6e9cb;border:3px solid #120a18;border-radius:.9rem}
+#hands .hw-j{font:700 .92rem/1.1 var(--f-d,Arial);opacity:.75;margin-bottom:.22rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#hands .hw-j:empty{display:none}
 #hands .hw-n{font:800 1rem/1 var(--f-t,Impact);letter-spacing:.05em;text-transform:uppercase;color:#a8481a;display:flex;gap:.5rem;justify-content:center;align-items:center}
 #hands .hw-n i{width:.62rem;height:.62rem;border-radius:50%;border:2px solid #120a18;box-sizing:border-box;background:#fff}#hands .hw-n i.d{background:#2fa85a}#hands .hw-n i.c{background:#ffd43a;width:1.5rem;border-radius:.4rem}
 #hands .hw-s{font:700 1.3rem/1.15 var(--f-d,Arial);margin-top:.25rem;min-height:1.15em}
@@ -31,8 +32,8 @@ export class Hands {
   get open() { return !!this.run; }
   mount() {
     if (this.el) return; const st = document.createElement('style'); st.id = 'hands-css'; st.textContent = CSS; document.head.appendChild(st);
-    const el = this.el = document.createElement('div'); el.id = 'hands'; el.className = 'ui-layer'; el.innerHTML = '<div class="hw-w"></div><div class="hw-g"></div><div class="hw-top"><div class="hw-n"></div><div class="hw-s" aria-live="polite"></div><div class="hw-b"><b></b></div></div><div class="hw-ok">Done</div><div class="hw-f" role="status"></div><button type="button" class="hw-x">Step away</button>'; document.body.appendChild(el);
-    const $ = (c) => el.querySelector('.' + c); this.$ = { w: $('hw-w'), g: $('hw-g'), top: $('hw-top'), n: $('hw-n'), s: $('hw-s'), b: el.querySelector('.hw-b b'), ok: $('hw-ok'), f: $('hw-f'), x: $('hw-x') };
+    const el = this.el = document.createElement('div'); el.id = 'hands'; el.className = 'ui-layer'; el.innerHTML = '<div class="hw-w"></div><div class="hw-g"></div><div class="hw-top"><div class="hw-j"></div><div class="hw-n"></div><div class="hw-s" aria-live="polite"></div><div class="hw-b"><b></b></div></div><div class="hw-ok">Done</div><div class="hw-f" role="status"></div><button type="button" class="hw-x">Step away</button>'; document.body.appendChild(el);
+    const $ = (c) => el.querySelector('.' + c); this.$ = { w: $('hw-w'), g: $('hw-g'), top: $('hw-top'), n: $('hw-n'), j: $('hw-j'), s: $('hw-s'), b: el.querySelector('.hw-b b'), ok: $('hw-ok'), f: $('hw-f'), x: $('hw-x') };
     const at = (e, down) => { const p = this.K?.toPlane(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); if (p) this.target = { x: Math.max(-0.75, Math.min(0.75, p.x)), y: Math.max(-0.75, Math.min(0.75, p.y)) }; if (down != null) this.want = down; this.byKeys = false; };
     el.addEventListener('pointerdown', (e) => { if (e.target === this.$.x || this.pid != null || e.button > 0) return; e.preventDefault(); this.pid = e.pointerId; try { el.setPointerCapture(e.pointerId); } catch { } at(e, true); this.q.x = this.target?.x ?? this.q.x; this.q.y = this.target?.y ?? this.q.y; });
     el.addEventListener('pointermove', (e) => { if (this.pid == null ? e.pointerType === 'mouse' : e.pointerId === this.pid) { e.preventDefault(); at(e); } });
@@ -50,12 +51,12 @@ export class Hands {
   //   H.desk(mod, steps, { seed, paint, fault, apply(outcome), cancelled() })
   desk(mod, steps, o = {}) {
     if (this.run) return false; const run = this.bench = handsRun(mod, [{ act: 'job' }], steps, o.seed, { calm: !!this.CFG?.calm });
-    return this.start(run, 0, { paint: o.paint, fault: o.fault, closed: () => { this.bench = null; run.cancel(); o.cancelled?.(); }, done: () => { this.bench = null; try { o.apply?.(run.outcome(), run.result()); } catch (e) { console.warn(e); } } });
+    if (o.label) run.def.name = o.label; return this.start(run, 0, { paint: o.paint, fault: o.fault, closed: () => { this.bench = null; run.cancel(); o.cancelled?.(); }, done: () => { this.bench = null; try { o.apply?.(run.outcome(), run.result()); } catch (e) { console.warn(e); } } });
   }
   cancel() { this.close(); }
   next() {   // the next step at this site: a fresh view
     const r = this.run, i = this.site, s = r.stepAt(i); this.step = s; this.act = r.act(i); this.room = { ...this.o.paint, sleeve: this.sleeve?.() }; this.draw = show(this.K, this.act, s.p, this.room); this.q = { x: 0, y: -0.25, down: false }; this.target = null; this.okT = 0; this.idle = 0; this.prog0 = this.act.prog; this.ghost = null; this.size = '';
-    const S = r.steps(i); this.$.n.innerHTML = (S.length > 1 ? S.map((_, k) => `<i class="${k < r.cur[i] ? 'd' : k === r.cur[i] ? 'c' : ''}"></i>`).join('') : '') + `<span></span>`; this.$.n.lastChild.textContent = s.name; this.$.ok.classList.remove('on'); this.$.w.classList.add('on'); requestAnimationFrame(() => this.$?.w.classList.remove('on')); this.text = ''; this.say(); this.showGhost = true; this.log.push(s.act);
+    this.$.j.textContent = r.def?.name || ''; const S = r.steps(i); this.$.n.innerHTML = (S.length > 1 ? S.map((_, k) => `<i class="${k < r.cur[i] ? 'd' : k === r.cur[i] ? 'c' : ''}"></i>`).join('') : '') + `<span></span>`; this.$.n.lastChild.textContent = s.name; this.$.ok.classList.remove('on'); this.$.w.classList.add('on'); requestAnimationFrame(() => this.$?.w.classList.remove('on')); this.text = ''; this.say(); this.showGhost = true; this.log.push(s.act);
   }
   close(silent) { if (!this.run) return; const o = this.o; this.run = null; this.act = null; this.draw = null; this.K.clear(); this.el.classList.remove('on'); this.$.g.classList.remove('on'); this.$.f.classList.remove('on'); document.body.classList.remove('hands-on'); this.keys.clear(); this.G.menus?.UI.closed('hands'); if (!silent) o.closed?.(); }
   say() { const a = this.act, t = this.step.p.note || a.note, u = a.note && a.note !== t && a.prog > 0 ? a.note : a.said && !a.prog ? a.said : a.note || t; if (u !== this.text) { this.text = u; this.$.s.textContent = u; } }
