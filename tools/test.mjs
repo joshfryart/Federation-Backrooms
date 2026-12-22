@@ -513,6 +513,41 @@ S('galaxy', null, async () => {   // the bigger galaxy (js/galaxy.js + js/space.
   }
   console.log(`galaxy: ${bad.length} problems`); if (bad.length) fail('galaxy: ' + bad.slice(0, 6).join('; '));
 });
+S('release-polish', null, async () => {   // step 11 release polish: tutorial voyage (js/voyagecoach.js), text size / reduce motion (js/a11y.js), options + share + credits markup
+  const VC = await imp('js/voyagecoach.js'), A = await imp('js/a11y.js'), { createSave } = await imp('js/save.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
+  // tutorial voyage: silent until seated at nav / helm, then pick -> jump -> arrive; a lost jump goes back to "engage"
+  { const v = new VC.VoyageCoach(false), q = { space: true, seat: null, pick: 's0', cur: 's0', jumping: false }, run = (n = 2) => { let r = null; for (let i = 0; i < n * 10; i++) r = v.tick(0.1, q) || r; return r; };
+    run(); ck(!v.active && !v.view(q), 'voyage coach waits off the console');
+    q.seat = 'ops'; run(); ck(!v.active, 'voyage coach ignores other stations');
+    q.seat = 'nav'; run(); ck(v.active && v.step === 0 && /Warp to system/.test(v.view(q).s), 'starts at nav on the pick step');
+    q.pick = 's3'; run(); ck(v.step === 1 && v.view(q).t === VC.VOYAGE_STEPS[1].t, 'pick done -> engage');
+    q.jumping = true; run(); ck(v.step === 2, 'jump started -> arrive');
+    q.jumping = false; run(); ck(v.step === 1, 'jump lost -> engage again');
+    q.jumping = true; run(); q.jumping = false; q.cur = 's3'; const r = run(); ck(r === 'finished' && !v.active && v.view(q)?.end, `arrival finishes (${r}, step ${v.step})`);
+    run(10); ck(!v.view(q), 'finish card times out');
+    const d = new VC.VoyageCoach(true); q.cur = 's0'; for (let i = 0; i < 5; i++) d.tick(0.1, q); ck(!d.active && !d.view(q), 'done coach stays quiet');
+    const s = new VC.VoyageCoach(false); q.seat = 'helm'; q.pick = null; s.tick(0.1, q); ck(s.active && /Navigation/.test(s.view(q).s), 'helm points to navigation'); ck(s.skip() && !s.active, 'Y skips');
+    const ns = new VC.VoyageCoach(false); ns.tick(0.1, { space: false, seat: 'nav' }); ck(!ns.active, 'no galaxy, no voyage training'); }
+  // accessibility helpers
+  ck(A.textScale(1.16) === 1.15 && A.textScale('1.5') === 1.5 && A.textScale('x') === 1 && A.textScale(9) === 1.5, 'text size snaps to the steps');
+  ck(A.reduceMotion({}, true) && !A.reduceMotion({ rm: false }, true) && A.reduceMotion({ rm: true }, false) && !A.reduceMotion({}, false), 'reduce motion follows the system until chosen');
+  { const cls = new Set(), vars = {}, doc = { body: { classList: { toggle: (c, on) => on ? cls.add(c) : cls.delete(c) } }, documentElement: { style: { setProperty: (k, v) => { vars[k] = v; } } } };
+    let r = A.applyA11y(doc, { ts: 1.3, rm: true }); ck(r.ts === 1.3 && r.rm && cls.has('ts-on') && cls.has('rm') && vars['--ui-text'] === '1.3', 'applyA11y sets classes and scale');
+    r = A.applyA11y(doc, { ts: 1 }, false); ck(!cls.has('ts-on') && !cls.has('rm') && vars['--ui-text'] === '1', 'applyA11y clears them'); }
+  // the save keeps text size and reduce motion clean
+  { const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) }, S = createSave(st);
+    S.setCfg({ ...S.cfg(), ts: 1.3, rm: true }); const c = createSave(st).cfg(); ck(c.ts === 1.3 && c.rm === true, `cfg keeps ts / rm (${c.ts}, ${c.rm})`);
+    S.setCfg({ ...S.cfg(), ts: 'huge', rm: 'yes' }); const c2 = createSave(st).cfg(); ck(c2.ts === 1 && c2.rm === undefined, `cfg cleans bad ts / rm (${c2.ts}, ${c2.rm})`); }
+  // markup: options screen, a11y controls, share button, link preview tags, credits
+  const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  for (const id of ['optbtn', 'options', 'optslot', 'optback', 'sharebtn', 'sharemsg', 'tssel', 'rmon', 'coachreset']) ck(html.includes(`id="${id}"`), 'index.html has #' + id);
+  for (const m of ['og:title', 'og:description', 'og:image', 'og:url', 'twitter:card', 'name="description"']) ck(html.includes(m), 'link preview tag ' + m);
+  const img = html.match(/og:image" content="[^"]*\/(assets\/[^"]+)"/)?.[1]; let buf = null; try { buf = img && readFileSync(join(ROOT, img)); } catch { /* missing */ }
+  ck(buf && buf[0] === 0xff && buf[1] === 0xd8 && buf.length < 400e3, `share image ${img} is a small jpeg`);
+  ck(/Ships &amp; galaxy/.test(html) && /<b>Sound:<\/b>/.test(html), 'credits name ships, galaxy and sound');
+  ck(readFileSync(join(ROOT, 'js/coach.js'), 'utf8').includes("from './voyagecoach.js'"), 'coach draws the voyage training');
+  console.log(`release-polish: ${bad.length} problems`); if (bad.length) fail('release-polish: ' + bad.slice(0, 6).join('; '));
+});
 S('panels', null, async () => {   // station panels (js/panels.js): every control does what it says, and the save keeps the ship slot clean
   const SP = await imp('js/space.js'), PN = await imp('js/panels.js'), { ShipCore, MAX_WARP } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { createSave, cleanShip } = await imp('js/save.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
   const fresh = () => { const ss = new ShipState(SHIPSM.SAINT_JOHN, 5); for (const s of SYSTEMS) ss.repair(s.id); return new ShipCore({ shipState: ss, mission: 'quiet_watch' }); };
@@ -1046,6 +1081,22 @@ const v = await page.evaluate(async () => {
 console.log('second ship:', JSON.stringify(v));
 const vbad = v.buttons !== 'saintjohn,fredericton' ? 'title buttons ' + v.buttons : v.picked !== 'fredericton' || v.stored !== 'fredericton' ? 'pick not kept' : !/Fredericton Class scout/.test(v.sum) ? 'no summary' : v.name !== 'USF Fredericton' || v.decks !== 3 ? `boarded ${v.name} (${v.decks} decks)` : v.hail !== 'Fredericton' ? 'other ships call her ' + v.hail : !v.loaded.every(Boolean) ? 'a deck did not load ' + v.loaded : v.back !== 'USF Saint John:5' ? 'could not go back to the Saint John: ' + v.back : null;
 if (vbad) fail('second ship: ' + vbad);
+});
+S('release-polish-browser', 'nominal', async (page) => {   // step 11: title Options borrows the settings block, text size / reduce motion switch the page, link preview tags load
+const v = await page.evaluate(async () => {
+  const $ = (id) => document.getElementById(id), o = {}, set = document.querySelector('.settings');
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('show', s.id === 'title'));
+  $('optbtn').click(); o.shown = $('options').classList.contains('show'); o.moved = $('optslot').contains(set);
+  const ts = $('tssel'); ts.value = '1.3'; ts.dispatchEvent(new Event('change')); o.tsOn = document.body.classList.contains('ts-on'); o.scale = getComputedStyle(document.documentElement).getPropertyValue('--ui-text').trim();
+  const rm = $('rmon'); rm.checked = true; rm.dispatchEvent(new Event('change')); o.rm = document.body.classList.contains('rm');
+  ts.value = '1'; ts.dispatchEvent(new Event('change')); rm.checked = false; rm.dispatchEvent(new Event('change')); o.cleared = !document.body.classList.contains('ts-on') && !document.body.classList.contains('rm');
+  $('optback').click(); o.back = document.querySelector('#pause .settings') === set && $('title').classList.contains('show');
+  o.og = document.querySelector('meta[property="og:image"]')?.content || ''; o.cred = /Ships/.test($('credits').textContent);
+  return o;
+});
+console.log('release-polish:', JSON.stringify(v));
+const bad = !v.shown || !v.moved ? 'options screen did not take the settings' : !v.tsOn || v.scale !== '1.3' ? `text size did not apply (${v.scale})` : !v.rm ? 'reduce motion did not apply' : !v.cleared ? 'options did not clear' : !v.back ? 'settings did not go back to pause' : !v.og.endsWith('assets/share.jpg') || !v.cred ? 'share tags / credits missing' : '';
+if (bad) fail('release polish browser: ' + bad);
 });
 S('galaxy-browser', 'nominal', async (page) => {   // step 10: the Navigation panel shows the star chart; a warp jump takes the ship to the next system and the save keeps it
 const v = await page.evaluate(async () => {

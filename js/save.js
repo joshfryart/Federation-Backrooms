@@ -15,9 +15,10 @@ import { ShipEvents } from './events.js';
 import { AwayTeam } from './away.js';   // the away team slot (trips, finds, what the tractor beam towed in)
 import { Traffic } from './traffic.js';
 import { Voyage } from './voyage.js';   // the voyage slot (watches, career, captain's log)
+import { textScale } from './a11y.js';   // text size steps
 export const SAVE_KEY = 'fb_save', SAVE_VERSION = 1, BOARD_SIZE = 10, RUN_HISTORY = 40, MODES = ['nominal', 'madness'];
 const EXTRA_KEYS = ['fb_pace', 'fb_voicemode', 'fb_navtour', 'fb_ship'];
-const DEF_CFG = { sens: 1, vol: 0.8, mixSfx: 1, mixAmb: 1, mixMusic: 0.6, mixVoice: 1, quality: 'high', calm: false, caps: false, cb: false, ao: false, look: 'celtv' };
+const DEF_CFG = { sens: 1, vol: 0.8, mixSfx: 1, mixAmb: 1, mixMusic: 0.6, mixVoice: 1, quality: 'high', calm: false, caps: false, cb: false, ao: false, look: 'celtv', ts: 1 };
 const DEF_META = { runs: 0, bestDeck: 0, kills: 0, wins: 0 };
 
 const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
@@ -94,6 +95,7 @@ function clean(d) {   // coerce whatever was parsed into a well-formed blob
   const o = { v: SAVE_VERSION, ship: cleanShip(d?.ship), cfg: Object.assign({}, DEF_CFG, isObj(d?.cfg) ? d.cfg : {}), meta: Object.assign({}, DEF_META), best: num(d?.best, 0, 0, 999) | 0, board: { nominal: [], madness: [] }, runs: [], extra: {} };
   if (isObj(d?.meta)) for (const k of Object.keys(DEF_META)) o.meta[k] = num(d.meta[k], 0, 0, 1e9) | 0;
   for (const k of ['mixSfx', 'mixAmb', 'mixMusic', 'mixVoice']) o.cfg[k] = num(o.cfg[k], DEF_CFG[k], 0, 1);   // the sound mixer
+  o.cfg.ts = textScale(o.cfg.ts); if (o.cfg.rm !== undefined && typeof o.cfg.rm !== 'boolean') delete o.cfg.rm;   // text size, reduce motion (js/a11y.js)
   if (o.cfg.learned !== undefined && !Array.isArray(o.cfg.learned) && !isObj(o.cfg.learned)) delete o.cfg.learned;
   for (const m of MODES) o.board[m] = sortBoard(m, (Array.isArray(d?.board?.[m]) ? d.board[m] : []).map(cleanRun).filter((r) => r && r.mode === m));
   o.runs = (Array.isArray(d?.runs) ? d.runs : []).map(cleanRun).filter(Boolean).slice(-RUN_HISTORY);

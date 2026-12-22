@@ -8,7 +8,7 @@
 
 <p align="center">
   <b><a href="https://joshfryart.github.io/Federation-Backrooms/">Play in your browser: joshfryart.github.io/Federation-Backrooms</a></b><br>
-  <sub>Free, no install. Desktop browser with a mouse and keyboard recommended. The roguelike: <a href="https://joshfryart.github.io/Federation-Backrooms/?mode=madness">add <code>?mode=madness</code></a>.</sub>
+  <sub><a href="docs/press-kit.md">Share kit</a> · Free, no install. Desktop browser with a mouse and keyboard recommended. The roguelike: <a href="https://joshfryart.github.io/Federation-Backrooms/?mode=madness">add <code>?mode=madness</code></a>.</sub>
 </p>
 
 <p align="center">

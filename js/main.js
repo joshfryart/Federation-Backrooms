@@ -50,6 +50,7 @@ import { CrewSim } from './sim.js';
 import { generateSocial } from './social.js';
 import { Duty, pickBillet, pickMission, briefing as makeBriefing, Q_LABEL, QUALITIES, JOB_WAIT } from './duty.js';
 import { DutyHUD } from './hud-duty.js';
+import { applyA11y, textScale, reduceMotion } from './a11y.js';   // text size, reduce motion (Options)
 import { Coach } from './coach.js';   // first-shift guided steps + controls card (Systems Nominal)
 import { Phases, PHASES, FAILURE_MODES } from './phases.js';
 import { createSave } from './save.js';   // versioned local save: settings, meta, best deck, run stats, top-10 boards (js/save.js; UI in js/save-ui.js)
@@ -1462,6 +1463,19 @@ post.setCalm(CFG.calm); post.setAO(CFG.ao); post.setLook(CFG.look); document.bod
 { const lk = $('looksel'); if (lk) { lk.value = CFG.look === 'classic' ? 'classic' : 'celtv'; lk.onchange = (e) => { CFG.look = e.target.value; post.setLook(CFG.look); document.body.classList.toggle('lc-refined', CFG.look !== 'classic'); saveCfg(); }; } }   // art style (js/fx.js FinalPass look)
 { const jr = $('jgreset'); if (jr) jr.onclick = () => { G.jobgame?.store.reset(); jr.textContent = 'Tool instructions will show again'; }; }   // js/jobgame-ui.js: forget which tools were explained (CFG.learned)
 { const ao = $('aoon'); if (ao) { ao.checked = !!CFG.ao; ao.onchange = (e) => { CFG.ao = e.target.checked; post.setAO(CFG.ao); saveCfg(); }; } }   // optional GTAO (High only, ladder rung 0: js/fx.js, js/perfgov.js)
+const SHARE_URL = 'https://joshfryart.github.io/Federation-Backrooms/';
+const sysRM = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+function a11y() { const r = applyA11y(document, CFG, sysRM()); G.reduceMotion = r.rm; if ($('tssel')) $('tssel').value = String(r.ts); if ($('rmon')) $('rmon').checked = r.rm; return r; }
+{ a11y(); const ts = $('tssel'), rm = $('rmon'), cr = $('coachreset');
+  if (ts) ts.onchange = (e) => { CFG.ts = textScale(e.target.value); a11y(); saveCfg(); };
+  if (rm) rm.onchange = (e) => { CFG.rm = e.target.checked; a11y(); saveCfg(); };
+  if (cr) cr.onclick = () => { try { localStorage.removeItem('fb_coach'); localStorage.removeItem('fb_vcoach'); } catch { /* private window */ } cr.textContent = 'Training plays next shift'; }; }
+{ const set = document.querySelector('#pause .settings'), home = set?.parentNode;   // one settings block: the title's Options screen borrows it from the pause menu
+  $('optbtn').onclick = () => { if (set) $('optslot').appendChild(set); showScreen('options'); $('optback').focus(); };
+  $('optback').onclick = () => { if (set && home) home.appendChild(set); showScreen('title'); $('optbtn').focus(); }; }
+$('sharebtn').onclick = async () => { const m = $('sharemsg'), data = { title: 'Starfarers: The Backdecks', text: 'A free starship ship-life sim in your browser.', url: SHARE_URL };
+  try { if (navigator.share) { await navigator.share(data); m.textContent = ''; } else { await navigator.clipboard.writeText(SHARE_URL); m.textContent = 'Link copied: ' + SHARE_URL; } }
+  catch { m.textContent = 'Link: ' + SHARE_URL; } };
 { const cl = $('calm'); if (cl) { cl.checked = !!CFG.calm; cl.onchange = (e) => { CFG.calm = e.target.checked; post.setCalm?.(CFG.calm); saveCfg(); }; } }
 $('vsel').onchange = (e) => { setVoiceMode(e.target.value); if (G.player) speak(G.player, 'Crew voice check.'); };
 $('vsel').value = voiceMode(); $('sens').value = CFG.sens; $('vol').value = CFG.vol; $('qsel').value = CFG.quality;
@@ -1981,7 +1995,7 @@ function step(dt, t) {
     gunVM.visible = G.phase === 'play' && !NOM() && !(handMode && P.mode !== 'grapple'); }
   // camera
   sound.setMuffle?.(world.isTube(...world.tile(P.x, P.z))); loopStep();
-  P.shake = Math.max(0, P.shake - dt * 1.5); const shakeK = CFG.calm ? 0.2 : 1;
+  P.shake = Math.max(0, P.shake - dt * 1.5); const shakeK = CFG.calm || G.reduceMotion ? 0.2 : 1;
   const onFoot = P.grounded && P.mode !== 'slide';
   const bobY = onFoot ? Math.sin(P.bob * 2.2) * (0.04 + P.flow * 0.02) * Math.min(1, speedNow / 3) : 0;
   const dip = Math.sin(Math.min(1, P.land) * Math.PI) * 0.14 * Math.min(1, P.land * 2);
@@ -2777,5 +2791,5 @@ Object.defineProperty(window.__game, 'away', { get: () => G.away }); Object.defi
 Object.defineProperty(window.__game, 'talk', { get: () => G.talk }); window.__game.interact = interact; window.__game.deckPrograms = deckPrograms; window.__game.warmDraws = warmDraws;   // conversation close-up (js/talk.js)
 window.__game.preDeckInfo = () => preDeck && { to: G.shipDecks?.findIndex(s => s.data === preDeck.data), built: preDeck.world.built, gi: !!preDeck.world.gi, warmed: preDeck.warmed, extras: preDeck.extras && { left: preDeck.extras.todo.length, built: preDeck.extras.group.children.length } };   // tools/decktime.mjs: how far the next deck got during the ride   // conversation close-up (js/talk.js)
 titleBoard();
-mountSaveControls(document, SAVE, { onChange: () => { Object.assign(CFG, SAVE.cfg()); G.best = SAVE.best(); sound.vol = CFG.vol; sound.setVolume?.(CFG.vol); $('sens').value = CFG.sens; $('vol').value = CFG.vol; $('qsel').value = CFG.quality; $('calm').checked = !!CFG.calm; if ($('aoon')) $('aoon').checked = !!CFG.ao; post.setAO?.(CFG.ao); if ($('looksel')) $('looksel').value = CFG.look === 'classic' ? 'classic' : 'celtv'; post.setLook?.(CFG.look); document.body.classList.toggle('lc-refined', CFG.look !== 'classic'); $('capson').checked = !!CFG.caps; $('cbmode').checked = !!CFG.cb; document.body.classList.toggle('cb', !!CFG.cb); document.body.classList.toggle('lc-calm', !!CFG.calm); post.setCalm?.(CFG.calm); titleBoard(); } });   // pause menu: export / import / reset save (js/save-ui.js)
+mountSaveControls(document, SAVE, { onChange: () => { Object.assign(CFG, SAVE.cfg()); G.best = SAVE.best(); sound.vol = CFG.vol; sound.setVolume?.(CFG.vol); $('sens').value = CFG.sens; $('vol').value = CFG.vol; $('qsel').value = CFG.quality; $('calm').checked = !!CFG.calm; if ($('aoon')) $('aoon').checked = !!CFG.ao; post.setAO?.(CFG.ao); if ($('looksel')) $('looksel').value = CFG.look === 'classic' ? 'classic' : 'celtv'; post.setLook?.(CFG.look); document.body.classList.toggle('lc-refined', CFG.look !== 'classic'); $('capson').checked = !!CFG.caps; $('cbmode').checked = !!CFG.cb; document.body.classList.toggle('cb', !!CFG.cb); document.body.classList.toggle('lc-calm', !!CFG.calm); post.setCalm?.(CFG.calm); a11y(); titleBoard(); } });   // pause menu: export / import / reset save (js/save-ui.js)
 frame();
