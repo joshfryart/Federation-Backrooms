@@ -27,7 +27,7 @@ export function gripHand(g, { sleeve = 0xa3231c, skin = 0xd9a47c } = {}) {
     for (let i = 0; i < 4; i++) { limb(h, sk, V(x + 0.012, y - 0.022 + i * 0.021, zb - 0.014), V(x - Math.min(0.06, s.x * 0.7), y - 0.018 + i * 0.022, zb - 0.013), r); }
     const p = limb(h, sk, V(x + 0.018, y + 0.022, zb - 0.004), V(x + 0.03, y - 0.05, zb + 0.008), 0.026, 0.023); p.scale.z = 0.8; wrist = V(x + 0.036, y - 0.066, zb + 0.012); }
   else {   // a handle: a fist round it, near the end that points at the player
-    const R = Math.min(0.03, Math.max(0.012, (along === 'z' ? Math.min(s.x, s.y) : Math.min(s.x, s.z)) / 2)), at = along === 'z' ? V(c.x, c.y, Math.min(0.05, box.max.z - Math.min(0.075, s.z * 0.3))) : V(c.x, s.y > 0.5 ? 0.03 : s.x > 0.1 ? Math.min(0.03, box.max.y - 0.05) : box.min.y + Math.min(0.09, s.y * 0.3), c.z);
+    const R = Math.min(0.03, Math.max(0.012, (along === 'z' ? Math.min(s.x, s.y) : Math.min(s.x, s.z)) / 2)), at = along === 'z' ? V(c.x, c.y, Math.min(s.z > 0.3 ? -0.05 : 0.05, box.max.z - Math.min(0.075, s.z * 0.3))) : V(c.x, s.y > 0.5 ? 0.03 : s.x > 0.1 ? Math.min(0.03, box.max.y - 0.05) : box.min.y + Math.min(0.09, s.y * 0.3), c.z);
     const P = (a, q, t) => along === 'z' ? V(at.x + Math.cos(a) * q, at.y + Math.sin(a) * q, at.z + t) : V(at.x + Math.cos(a) * q, at.y + t, at.z - Math.sin(a) * q);   // round the handle: 0 = the right side, 90 deg = the top (or the far side)
     const q = R + r * 0.75;
     for (let i = 0; i < 4; i++) { const t = -0.034 + i * 0.0225, k = [0.0128, 0.0132, 0.0128, 0.0112][i], u = along === 'z' ? -1 : 1; limb(h, sk, P(0.35 * u, q + 0.004, t), P(1.5 * u, q, t), k); limb(h, sk, P(1.5 * u, q, t), P(2.7 * u, q, t), k * 0.97); limb(h, sk, P(2.7 * u, q, t), P(3.7 * u, q, t), k * 0.9); }

@@ -441,7 +441,9 @@ S('toon-body', 'nominal', async (page) => {   // round 3 crew build (js/toonbody
     const before = P.map(p => p.slice()); const n = TB.toonBody(mesh, { ...TB.TOON, bulk: null, muscle: 0 }); const at = (i) => [g.attributes.position.getX(i), g.attributes.position.getY(i), g.attributes.position.getZ(i)];
     const hy = (i) => at(i)[1] - 1.7, by = (i) => before[i][1] - 1.7;   // above the Head bone (bind y 1.7)
     ck(n === 6, `moved the shaped vertices (${n})`);
-    ck(Math.abs(hy(2) / by(2) - TB.TOON.head) < 1e-4 && Math.abs(hy(3) / by(3) - TB.TOON.head) < 1e-4, 'head scales about the neck');
+    const lift = 0.1 * TB.TOON.neck;   // the neck (neck_01 to Head) is 0.1 long here
+    ck(Math.abs((hy(2) - lift) / by(2) - TB.TOON.head) < 1e-4 && Math.abs((hy(3) - lift) / by(3) - TB.TOON.head) < 1e-4, 'head scales about the neck and rises by its share of the neck');
+    ck(Math.abs(at(5)[1] - (1.7 + 0.02 * (1 + (TB.TOON.head - 1) * 0.5) + lift * 0.5)) < 1e-4, 'a half head / half neck vertex rises half as far');
     ck(Math.abs(at(4)[0] - 0.2 * (1 + TB.TOON.shoulder)) < 1e-4, 'shoulder moves out');
     ck(Math.abs(at(1)[0] - 0.14 * (1 - TB.TOON.waist)) < 1e-4 && Math.abs(at(0)[0] - 0.15 * (1 - TB.TOON.waist / 2)) < 1e-4, 'waist (spine_01) pulls in, pelvis half');
     ck(Math.abs((at(5)[2] - 0) / 0.05 - (1 + (TB.TOON.head - 1) * 0.5)) < 1e-4, 'a half head / half neck vertex blends');
