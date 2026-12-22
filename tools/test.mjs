@@ -1101,6 +1101,7 @@ if (bad) fail('release polish browser: ' + bad);
 S('panel-sweep', 'nominal', async (page) => {   // step 12 fixes: on both ships open every station panel, press every button and pick in every list; no throw, no NaN / undefined on screen
 const v = await page.evaluate(async () => {
   const g = __game, G = g.G, { PANELS } = await import('./js/panels.js'), out = { ships: [], thrown: [], bad: [], pressed: 0, panels: 0 };
+  const keep = { ...localStorage };   // the sweep flips breakers and systems; the ship slot is saved, so put the save back afterwards
   G.forceSeed = 4242; g.setQuality('low'); const box = document.getElementById('shipsel'), wait = (ms) => new Promise(r => setTimeout(r, ms));
   for (const ship of ['saintjohn', 'fredericton']) {
     box.querySelector(`button[data-ship="${ship}"]`)?.click(); G.forceShip = null; document.querySelectorAll('.screen').forEach(s => s.classList.remove('show'));
@@ -1117,7 +1118,7 @@ const v = await page.evaluate(async () => {
       try { G.panels.hide(); } catch (e) { out.thrown.push(`${ship}/${pid} hide: ${e.message}`); }
     }
   }
-  box.querySelector('button[data-ship="saintjohn"]')?.click(); return out;
+  box.querySelector('button[data-ship="saintjohn"]')?.click(); localStorage.clear(); for (const [k, x] of Object.entries(keep)) localStorage.setItem(k, x); G.forceShip = null; g.newRun(); await wait(300); return out;
 });
 console.log('panel sweep:', JSON.stringify({ ships: v.ships, panels: v.panels, pressed: v.pressed, thrown: v.thrown.length, bad: v.bad.length }));
 for (const t of [...v.thrown, ...v.bad].slice(0, 20)) console.log('  sweep: ' + t);
