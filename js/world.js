@@ -211,7 +211,8 @@ function envCompile(sh) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEnvW;\nvarying vec3 vEnvN;\nuniform sampler2D uEnvDetail;\nuniform sampler2D uEnvWear;\nuniform vec4 uEnvP;')
     .replace('#include <map_fragment>', PAINT_FRAG)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-roughnessFactor = mix( roughnessFactor, 0.62, 0.9 * uCel ); normal = normalize( mix( normal, nonPerturbedNormal, uCel ) );   // cel look: flat planes, so the light bands have clean edges; seams come from the paint and the crease shading below
+roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor *= 1.0 - 0.9 * uCel;   // cel look: painted, not metal: one even sheen instead of the photo's blotches
+ normal = normalize( mix( normal, nonPerturbedNormal, uCel ) );   // cel look: flat planes, so the light bands have clean edges; seams come from the paint and the crease shading below
 {
   vec3 eA = abs( vEnvN ); bool eX = eA.x > eA.y && eA.x > eA.z, eY = !eX && eA.y > eA.z;
   vec2 eUV = eX ? vEnvW.zy : eY ? vEnvW.xz : vEnvW.xy;

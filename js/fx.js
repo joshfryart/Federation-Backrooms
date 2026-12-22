@@ -42,7 +42,7 @@ export const GRADES = {
     engineering: { lift: [0.95, 0.99, 1.06], gain: [1.05, 1.0, 0.93], contrast: 0.06, sat: 1.04 },   // warm highlights over cool shadows: the darkest, warmest working room
     plant: { lift: [0.96, 1.0, 1.05], gain: [1.05, 1.0, 0.93], contrast: 0.06 },
     workshop: { gain: [1.03, 1.0, 0.95], contrast: 0.03 },
-    sickbay: { lift: [0.98, 1.01, 1.03], gain: [0.98, 1.01, 1.03], sat: 0.93, expo: 1.02 },          // clean, cool, the brightest room
+    sickbay: { lift: [0.98, 1.01, 1.03], gain: [0.98, 1.01, 1.03], sat: 0.98, expo: 1.05 },          // clean, cool, the brightest room
     morgue: { lift: [0.96, 1.0, 1.06], gain: [0.97, 1.0, 1.04], sat: 0.9, contrast: 0.02 },          // cold but not drained (was sat 0.75: alert lamps went brown)
     lab: { lift: [0.98, 1.0, 1.03], gain: [0.99, 1.01, 1.02], sat: 0.95 },
     arboretum: { lift: [0.98, 1.03, 0.98], gain: [1.02, 1.03, 0.95], sat: 1.08 },

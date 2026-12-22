@@ -118,6 +118,7 @@ if ( uCel > 0.001 ) {
   if ( celE > 1e-4 ) {
     float celL = log2( celE ) * ${CEL_STEPS.toFixed(2)};
     float celQ = exp2( ( floor( celL ) + smoothstep( 0.46, 0.54, fract( celL ) ) ) / ${CEL_STEPS.toFixed(2)} );
+    celQ = min( celQ, 1.3 );   // the brightest band is full paint colour: a lit wall never burns out to white or blooms, only lamps do
     float celS = mix( 1.0, celQ / celE, ${(1 - CEL_KEEP).toFixed(2)} * uCel );
     vec3 celT2 = mix( vec3( 1.0 ), mix( vec3( ${CEL_SHADE.join(', ')} ), vec3( ${CEL_LIT.map(v => v.toFixed(2)).join(', ')} ), smoothstep( -2.5, 1.0, log2( celE * celS ) ) ), uCel );
     reflectedLight.directDiffuse *= celS * celT2; reflectedLight.indirectDiffuse *= celS * celT2;
