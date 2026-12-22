@@ -1098,6 +1098,37 @@ console.log('release-polish:', JSON.stringify(v));
 const bad = !v.shown || !v.moved ? 'options screen did not take the settings' : !v.tsOn || v.scale !== '1.3' ? `text size did not apply (${v.scale})` : !v.rm ? 'reduce motion did not apply' : !v.cleared ? 'options did not clear' : !v.back ? 'settings did not go back to pause' : !v.og.endsWith('assets/share.jpg') || !v.cred ? 'share tags / credits missing' : '';
 if (bad) fail('release polish browser: ' + bad);
 });
+S('panel-sweep', 'nominal', async (page) => {   // step 12 fixes: on both ships open every station panel, press every button and pick in every list; no throw, no NaN / undefined on screen
+const v = await page.evaluate(async () => {
+  const g = __game, G = g.G, { PANELS } = await import('./js/panels.js'), out = { ships: [], thrown: [], bad: [], pressed: 0, panels: 0 };
+  const keep = { ...localStorage };   // the sweep flips breakers and systems; the ship slot is saved, so put the save back afterwards
+  G.forceSeed = 4242; g.setQuality('low'); const box = document.getElementById('shipsel'), wait = (ms) => new Promise(r => setTimeout(r, ms));
+  for (const ship of ['saintjohn', 'fredericton']) {
+    box.querySelector(`button[data-ship="${ship}"]`)?.click(); G.forceShip = null; document.querySelectorAll('.screen').forEach(s => s.classList.remove('show'));
+    g.newRun(); await wait(300); out.ships.push(G.ship.name); const el = document.getElementById('sn-panel');
+    for (const pid of Object.keys(PANELS)) {
+      try { G.panels.show(pid); } catch (e) { out.thrown.push(`${ship}/${pid} show: ${e.message}`); continue; } out.panels++; await wait(20);
+      const look = (when) => { const t = el.innerText; if (/\bNaN\b|\bundefined\b|\[object /.test(t)) out.bad.push(`${ship}/${pid} ${when}: ${(t.match(/.{0,40}(NaN|undefined|\[object).{0,20}/) || [''])[0].replace(/\s+/g, ' ')}`); };
+      look('open');
+      for (const row of [...el.querySelectorAll('[data-row]')]) { const b = row.querySelector('button[data-sel], [data-row] button'); if (b && !b.dataset.btn) { try { b.click(); out.pressed++; } catch (e) { out.thrown.push(`${ship}/${pid}/${row.dataset.row}: ${e.message}`); } } }
+      for (const t of [...el.querySelectorAll('[data-tog]')]) { try { t.click(); out.pressed++; } catch (e) { out.thrown.push(`${ship}/${pid}/${t.dataset.tog}: ${e.message}`); } }
+      for (const id of [...el.querySelectorAll('[data-btn]')].map(b => b.dataset.btn)) { const b = el.querySelector(`[data-btn="${id}"]`); if (!b || /abandon|scram|self|destruct|eject|pilot_view/i.test(id)) continue; try { b.click(); out.pressed++; } catch (e) { out.thrown.push(`${ship}/${pid}/${id}: ${e.message}`); } }
+      await wait(20); try { for (let i = 0; i < 8; i++) G.shipCore.tick?.(0.25); } catch (e) { out.thrown.push(`${ship}/${pid} tick: ${e.message}`); }
+      try { G.panels.render?.(); } catch (e) { out.thrown.push(`${ship}/${pid} render: ${e.message}`); } look('after');
+      try { G.panels.hide(); } catch (e) { out.thrown.push(`${ship}/${pid} hide: ${e.message}`); }
+    }
+  }
+  box.querySelector('button[data-ship="saintjohn"]')?.click(); localStorage.clear(); for (const [k, x] of Object.entries(keep)) localStorage.setItem(k, x); G.forceShip = null; g.newRun(); await wait(300);
+  out.after = { away: !!G.away, awayKind: G.away?.kind || G.away?.site?.kind || null, alerts: G.comms?.alerts?.active?.().map(a => a.def.id) || [], rooms: g.world?.d?.rooms?.length, seat: G.seat?.pid || null, pilot: !!G.pilot?.active, panel: !!G.panels?.open, phase: G.phase, deck: G.shipDeck, ui: G.ui?.top?.() || null, sites: !!G.sites?.active };
+  return out;
+});
+console.log('panel sweep:', JSON.stringify({ ships: v.ships, panels: v.panels, pressed: v.pressed, thrown: v.thrown.length, bad: v.bad.length, after: v.after }));
+for (const t of [...v.thrown, ...v.bad].slice(0, 20)) console.log('  sweep: ' + t);
+if (v.ships.join() !== 'USF Saint John,USF Fredericton' || v.panels < 20) fail('panel sweep: did not open the panels on both ships ' + v.ships + ' ' + v.panels);
+if (v.after?.ui || v.after?.panel || v.after?.seat || v.after?.away) fail('panel sweep: a new run kept something open from the last one ' + JSON.stringify(v.after));
+if (v.thrown.length) fail('panel sweep threw: ' + v.thrown.slice(0, 4).join('; '));
+if (v.bad.length) fail('panel sweep shows bad text: ' + v.bad.slice(0, 4).join('; '));
+});
 S('galaxy-browser', 'nominal', async (page) => {   // step 10: the Navigation panel shows the star chart; a warp jump takes the ship to the next system and the save keeps it
 const v = await page.evaluate(async () => {
   const g = __game, G = g.G, o = {}; G.forceShip = null; G.forceSeed = 4242; g.setQuality('low'); document.querySelectorAll('.screen').forEach(s => s.classList.remove('show'));
@@ -1260,7 +1291,7 @@ await installHelpers(page);
 const r = await page.evaluate(async () => {
   const g = __game, G = g.G, P = g.P; g.G.forceShip = 0; g.newRun(); g.setQuality('low'); g.CFG.caps = true; document.querySelectorAll('.screen').forEach(s => s.classList.remove('show')); await new Promise(r => setTimeout(r, 300)); G.phase = 'play';
   const A = G.comms.alerts, a = A.raise('fire', { scope: 'deck', deck: G.shipDeck }); for (let i = 0; i < 3; i++) { G.phase = 'play'; g.step(0.05, i * 0.05); }
-  const S = G.smoke, src = S.srcs[0]; if (!src) return { src: null };
+  const S = G.smoke, src = S.srcs[0]; if (!src) return { src: null, raised: !!a, al: A.active().map(x => `${x.def.id}@${x.deck}`), deck: G.shipDeck, away: !!G.away, mode: G.mode, phase: G.phase, world: !!g.world };
   A.t += 40;   // let the smoke build and spread
   const w = g.world, R = src.room; let spot = null; for (let y = R.y; y < R.y + R.h && !spot; y++) for (let x = R.x; x < R.x + R.w; x++) { const [cx, cz] = w.center(x, y); if (!w.solidAt(cx, cz)) { spot = [cx, cz]; break; } }
   if (!spot) return { src: true, spot: null };
