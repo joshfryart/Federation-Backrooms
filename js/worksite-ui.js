@@ -28,7 +28,11 @@ const CSS = `#wsite{position:fixed;left:.875rem;top:30%;z-index:14;width:15.5rem
 #wsite .ws-bar u{position:absolute;top:-2px;bottom:-2px;width:3px;background:#fff;z-index:2}#wsite .ws-pips{display:flex;gap:.25rem;margin-top:.2rem}#wsite .ws-pips span{width:.9rem;height:.9rem;border-radius:.2rem;border:2px solid var(--k-gold,#f4c25b)}#wsite .ws-pips span.on{background:var(--k-gold,#f4c25b)}
 #wsite .ws-f{display:flex;justify-content:space-between;margin-top:.35rem;font:800 .6rem var(--f-d,Arial);letter-spacing:.14em;text-transform:uppercase;color:var(--k-dim,#a8a6b9)}#wsite .ws-f .bad{color:var(--m-warn,#ffb347)}
 #wsite .ws-how{margin:.3rem 0 .35rem;padding:.3rem .45rem;border-radius:.3rem;background:rgba(143,216,255,.1);font-size:.74rem;line-height:1.3;color:#e8f2ff}#wsite .ws-how b{color:var(--m-info,#8fd8ff)}
-body.cb #wsite{--ok:#4f9dff}`;
+body.cb #wsite{--ok:#4f9dff}
+#wsite.hx{left:calc(.875rem + env(safe-area-inset-left));top:6.5rem;width:auto;max-width:17rem;padding:.55rem .95rem .65rem;color:#1a1420;background:#f6e9cb;border:3px solid #120a18;border-radius:.9rem;box-shadow:0 0 0 3px #e8a01c,0 0 0 5px #120a18}
+#wsite.hx .hx-t{font:700 1rem/1.15 var(--f-d,Arial)}#wsite.hx .hx-n{font:800 1.25rem/1.15 var(--f-d,Arial);margin-top:.2rem;color:#a8481a}#wsite.hx .hx-d{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.4rem;align-items:center;font:700 .95rem/1 var(--f-d,Arial)}
+#wsite.hx .hx-d i{width:.85rem;height:.85rem;border-radius:50%;border:2.5px solid #120a18;box-sizing:border-box;background:#fff}#wsite.hx .hx-d i.d{background:#2fa85a}#wsite.hx .hx-d i.c{background:#ffd43a;width:1.7rem;border-radius:.5rem}#wsite.hx .hx-d b{margin-left:.3rem;color:#c02818}
+body.at-job #bd-board{visibility:hidden}@media (max-width:480px){#wsite.hx{top:calc(9.8rem + env(safe-area-inset-top))!important}}@media (max-width:480px),(max-height:480px){#wsite.hx{top:calc(5.5rem + env(safe-area-inset-top));max-width:13rem;padding:.4rem .75rem .5rem}#wsite.hx .hx-t{font-size:.9rem}#wsite.hx .hx-n{font-size:1.1rem}}`;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const REACH = 2.35;
@@ -93,7 +97,7 @@ export class WorkSites {
   cleanup() {
     for (const m of this.marks) { this.scene.remove(m.g); m.g.traverse(o => { o.geometry?.dispose?.(); if (o.material) { o.material.map?.dispose?.(); o.material.dispose?.(); } }); }
     if (this.fan) { this.scene.remove(this.fan); this.fan.geometry.dispose(); this.fan.material.dispose(); this.fan = null; }
-    this.marks = []; this.el?.classList.remove('on'); if (this.el) this.el.innerHTML = '';
+    this.marks = []; this.el?.classList.remove('on'); if (this.el) this.el.innerHTML = ''; this._hx = ''; document.body.classList.remove('at-job');
     const N = this.G.nav; if (N?.pin?.kind === 'site') { N.setPin(null, false); N.pins.cleared = false; }
     this.run = null; this.job = null; this.at = -1;
   }
@@ -219,8 +223,12 @@ export class WorkSites {
   }
 
   // ---- LCARS checklist (left edge)
+  handsCard(el, r) {   // a job done by hand: its name, where to go next, a dot for each place
+    const need = r.def.item.length && !this.hasItem(), next = r.sites[r.next], h = `<div class="hx-t">${esc(r.def.name)}</div><div class="hx-n">${next ? (next.act === 'fetch' ? `Pick up the ${esc(this.itemName(r.def))}` : need && this.onBelt(r.def) < 0 ? `You need the ${esc(this.itemName(r.def))}` : esc(next.name)) : 'Done'}</div><div class="hx-d">${r.sites.map((x, i) => `<i class="${x.done ? 'd' : i === r.next ? 'c' : ''}"></i>`).join('')}${r.faults ? `<b>${r.faults} ${r.faults === 1 ? 'mistake' : 'mistakes'}</b>` : ''}</div>`;
+    if (h !== this._hx) { this._hx = h; el.innerHTML = h; }
+  }
   render(full = false) {
-    const el = this.el, r = this.run; if (!el || !r) return; const def = r.def, s = r.sites[this.at] || null, cur = s && !s.done ? s : null;
+    const el = this.el, r = this.run; if (!el || !r) return; el.classList.toggle('hx', !!r.hands); document.body.classList.toggle('at-job', !!r.hands); if (r.hands) return this.handsCard(el, r); const def = r.def, s = r.sites[this.at] || null, cur = s && !s.done ? s : null;
     el.style.setProperty('--kc', this.colour());
     const key = r.sites.map(x => x.done ? 1 : 0).join('') + '|' + r.next + '|' + this.hasItem() + '|' + this.at;
     if (full || key + '|' + r.carrying !== this._key) {
