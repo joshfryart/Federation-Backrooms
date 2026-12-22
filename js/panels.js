@@ -3,6 +3,7 @@
 //   button   a push button (all stop, scram)                 toggle   a breaker or switch (on / off)
 //   lever    a slide lever with a range (impulse, warp)      valve    a turn valve 0..100 % (drag or scroll it)
 //   select   a row of lit keys, one is on (alert level)      readout  a live number or bar, no input
+//   chart    a drawing, no input (the star chart)
 //
 // Two halves:
 //   * the logic (PANELS, stationFor, controlValue, setControl, panelModel) is plain data, no DOM, so tools/test.mjs
@@ -13,6 +14,7 @@
 // calls core.persist() after a change and core.loadPersist() when a shift starts).
 import { POWER_GROUPS, ALERT_LEVELS, MAX_WARP, REACTOR_MW, SENSOR_MODES, VIEWSCREEN_MODES, SCRUBBER_MODES, HOLO_PROGRAMS, AIRLOCK } from './shipcore.js';
 import { fmtKm, KIND_NAME, SCAN_MODES } from './space.js';
+import { chartSVG, jumpSecs } from './galaxy.js';
 
 const pct = (x) => `${Math.round(x * 100)} %`;
 const breakerRow = (g) => ({ id: 'brk_' + g.id, type: 'toggle', label: g.name, on: 'Closed', off: 'Open',
@@ -46,6 +48,17 @@ const SPACE = {
   beam: { id: 'beam_find', type: 'button', label: 'Beam a find aboard', confirm: true, run: (c, ctx) => { const S = SP(c); if (!S) return ctx?.say?.('Transporter: no target.', 'warn'); const r = S.beam(S.focus, c); ctx?.say?.(r.ok ? `Transporter: ${r.item.name} aboard, on the pad.` : `Transporter: ${r.why}`, r.ok ? 'good' : 'warn'); } },
   ro_pad: { id: 'ro_pad', type: 'readout', label: 'On the pad', get: (c) => { const h = SP(c)?.hold || []; return h.length ? h.map(x => x.name).join(', ') : 'empty'; } },
   take: { id: 'take_pad', type: 'button', label: 'Take one off the pad', run: (c, ctx) => { const S = SP(c), it = S?.hold[0]; if (!it) return ctx?.say?.('The pad is empty.', 'warn'); if (ctx?.takeFind && !ctx.takeFind(it)) return; S.takeFromPad(); if (!ctx?.takeFind) ctx?.say?.(`You take: ${it.name}.`, 'good'); } },
+};
+// ---- the star chart (js/galaxy.js, on core.space.galaxy): systems, lanes, warp jumps to the next system
+const GX = (c) => c.space?.galaxy || null;
+const CHART = {
+  chart: { id: 'star_chart', type: 'chart', label: 'Star chart', svg: (c) => { const g = GX(c); return g ? chartSVG(g, { jump: c.space.jump }) : ''; }, get: (c) => GX(c)?.cur ?? null },
+  ro_sys: { id: 'ro_system', type: 'readout', label: 'System', get: (c) => { const g = GX(c); if (!g) return 'no chart'; const s = g.current(); return `${s.name}: ${g.describe(s)}`; } },
+  dest: { id: 'jump_dest', type: 'select', label: 'Warp to system', opts: (c) => { const g = GX(c); return g ? g.neighbours().map(s => [s.id, `${g.label(s)} · ${g.ly(s).toFixed(1)} ly`]) : []; },
+    get: (c) => GX(c)?.pick ?? null, set: (c, v) => { const g = GX(c); if (!g) return { ok: false, why: 'no chart' }; g.pick = v; } },
+  ro_dest: { id: 'ro_jump_dest', type: 'readout', label: 'Destination', get: (c) => { const g = GX(c), s = g?.sys(g.pick); return s ? `${g.label(s)}: ${g.describe(s)}, ${g.ly(s).toFixed(1)} ly, ${jumpSecs(g.ly(s))} s at warp` : 'pick a system one lane away'; } },
+  jump: { id: 'jump_go', type: 'button', label: 'Engage warp jump', run: (c, ctx) => { const S = SP(c), g = GX(c); if (!S || !g) return ctx?.say?.('Helm: no star chart.', 'warn'); const r = S.jumpTo(g.pick, c); ctx?.say?.(r.ok ? `Helm: course laid in for ${r.name}, ${r.ly.toFixed(1)} light years. Engage.` : `Helm: ${r.why}`, r.ok ? 'comp' : 'warn'); } },
+  ro_jump: { id: 'ro_jump', type: 'readout', label: 'Warp jump', get: (c) => { const S = SP(c), J = S?.jump; return J ? `to ${S.galaxy.label(J.to)}, ${Math.round(S.jumpLeft())} s left` : 'none'; }, bar: (c) => { const J = SP(c)?.jump; return J ? J.t / J.secs : 0; } },
 };
 // ---- away teams and the tractor beam (js/away.js, on core.away in the game)
 const AW = (c) => c.away || null;
@@ -134,7 +147,7 @@ export const PANELS = {
       { id: 'warp', type: 'lever', label: 'Warp factor', min: 0, max: MAX_WARP, step: 0.5, fmt: (v) => v < 1 ? 'off' : `warp ${(+v).toFixed(1)}`, get: (c) => c.helm.warp, set: (c, v) => c.setWarp(v), note: (c) => c.warpCap() < 1 ? 'no warp' : c.warpCap() < MAX_WARP ? `max warp ${c.warpCap().toFixed(1)}` : '', warn: (c) => c.helm.warp > 0 && c.warpCap() < 1 },
       { id: 'allstop', type: 'button', label: 'All stop', danger: true, run: (c) => c.allStop() },
     ] },
-    { title: 'Plotted course', controls: [SPACE.ro_dest, SPACE.engage, SPACE.clear, { id: 'pilot_view', type: 'button', label: 'Outside view [V]', run: (c, ctx) => ctx?.pilotView?.() }] },
+    { title: 'Plotted course', controls: [SPACE.ro_dest, CHART.ro_jump, SPACE.engage, SPACE.clear, { id: 'pilot_view', type: 'button', label: 'Outside view [V]', run: (c, ctx) => ctx?.pilotView?.() }] },
     { title: 'Docking', controls: [SPACE.contact, DOCK.ro_dock, DOCK.go, DOCK.undock] },
   ] },
   ops: { title: 'Operations', sub: 'Power and condition', seat: true, groups: [
@@ -156,6 +169,7 @@ export const PANELS = {
       R.speed,
     ] },
     { title: 'Sector', controls: [SPACE.dest, SPACE.ro_dest, SPACE.engage, SPACE.clear] },
+    { title: 'Star chart', controls: [CHART.chart, CHART.ro_sys, CHART.dest, CHART.ro_dest, CHART.jump, CHART.ro_jump] },
     { title: 'Tractor beam', controls: [SPACE.contact, AWAY.ro_tow, AWAY.lock, AWAY.release] },
   ] },
   command: { title: 'Command chair', sub: 'Captain\'s arm panel', seat: true, groups: [
@@ -192,7 +206,7 @@ export const PANELS = {
     ] },
     { title: 'Scans', controls: [
       { id: 'scan_internal', type: 'button', label: 'Internal scan', run: (c, ctx) => ctx?.internalScan?.(c.sat('sensors') < 0.6 || c.sensors.mode === 'passive' ? 'coarse' : 'fine') },
-      { id: 'scan_long', type: 'button', label: 'Long-range scan', run: (c, ctx) => { const S = SP(c), n = S ? S.sector.pois.filter(p => S.dist(p) < 20 * 1.496e8).length : 0; ctx?.say?.(c.sat('sensors') < 0.6 ? 'Science: not enough power to the sensors for a long-range scan.' : n ? `Science: long-range scan complete. ${n} contacts within 20 AU${S.sector ? `, ${S.sector.name}` : ''}.` : 'Science: long-range scan complete. No contacts in range.', 'comp'); } },
+      { id: 'scan_long', type: 'button', label: 'Long-range scan', run: (c, ctx) => { const S = SP(c), n = S ? S.sector.pois.filter(p => S.dist(p) < 20 * 1.496e8).length : 0; if (c.sat('sensors') < 0.6) return ctx?.say?.('Science: not enough power to the sensors for a long-range scan.', 'comp'); const ch = S?.galaxy ? S.galaxy.longRange() : 0; ctx?.say?.((n ? `Science: long-range scan complete. ${n} contacts within 20 AU${S.sector ? `, ${S.sector.name}` : ''}.` : 'Science: long-range scan complete. No contacts in range.') + (ch ? ` ${ch} new star system${ch > 1 ? 's' : ''} charted.` : ''), 'comp'); } },
     ] },
     { title: 'Contacts', controls: [SPACE.contact, SPACE.ro_contact, SPACE.scan, SPACE.ro_scan, SPACE.ro_finds] },
   ] },
@@ -354,8 +368,8 @@ export function panelModel(core, pid, ctx = null) {
   const p = PANELS[pid]; if (!p) return null;
   return { id: pid, title: p.title, sub: p.sub, seat: p.seat, groups: p.groups.map(g => ({ title: g.title, controls: g.controls.map(c => {
     const v = c.get ? c.get(core, ctx) : null, opts = c.type === 'select' ? optsOf(c, core, ctx) : undefined;
-    return { id: c.id, type: c.type, label: c.label, value: v, text: c.type === 'toggle' ? (v ? c.on : c.off) : c.type === 'select' ? opts.find(o => o[0] === v)?.[1] ?? 'none' : c.fmt ? c.fmt(v) : c.type === 'readout' ? v : `${Math.round(v)}${c.unit || ''}`,
-      min: c.min, max: c.max, step: c.step, opts, danger: !!c.danger, confirm: !!c.confirm, note: c.note?.(core, ctx) || '', warn: !!c.warn?.(core, ctx), bar: c.bar?.(core, ctx) };
+    return { id: c.id, type: c.type, label: c.label, value: v, text: c.type === 'chart' ? c.label : c.type === 'toggle' ? (v ? c.on : c.off) : c.type === 'select' ? opts.find(o => o[0] === v)?.[1] ?? 'none' : c.fmt ? c.fmt(v) : c.type === 'readout' ? v : `${Math.round(v)}${c.unit || ''}`,
+      svg: c.type === 'chart' ? c.svg(core, ctx) : undefined, min: c.min, max: c.max, step: c.step, opts, danger: !!c.danger, confirm: !!c.confirm, note: c.note?.(core, ctx) || '', warn: !!c.warn?.(core, ctx), bar: c.bar?.(core, ctx) };
   }) })) };
 }
 
@@ -386,6 +400,7 @@ const CSS = `
 #sn-panel .warn .bar i{background:#ff6a4d}
 #sn-panel .valve{width:46px;height:46px;border-radius:50%;border:3px solid #f7a541;position:relative;cursor:grab;flex:0 0 46px;background:radial-gradient(#2a2f40,#11131b)}
 #sn-panel .valve i{position:absolute;left:50%;top:4px;width:3px;height:19px;margin-left:-1.5px;background:#ffd08a;transform-origin:50% 19px;border-radius:2px}
+#sn-panel .chart .svg{width:100%;max-width:340px}#sn-panel .chart svg{width:100%;height:auto;display:block}
 #sn-panel .foot{margin-top:8px;color:#7d86a0;font-size:12px}
 #sn-panel .x{position:absolute;right:14px;top:12px}
 `;
@@ -434,6 +449,7 @@ export class PanelUI {
         else if (c.type === 'toggle') mid = `<button data-tog="${c.id}"></button><span style="flex:1"></span>`;
         else if (c.type === 'select') mid = `<span class="seg">${c.opts.map(([k, l]) => `<button data-sel="${c.id}" data-v="${k}">${esc(l)}</button>`).join('')}</span><span style="flex:1"></span>`;
         else if (c.type === 'lever') mid = `<input type="range" data-ctl="${c.id}" min="${c.min}" max="${c.max}" step="${c.step}" aria-label="${esc(c.label)}">`;
+        else if (c.type === 'chart') return `<div class="row chart" data-row="${c.id}"><div class="svg" aria-label="${esc(c.label)}"></div></div>`;
         else if (c.type === 'valve') mid = `<span class="valve" data-turn="${c.id}" title="Drag up or down, or scroll"><i></i></span><span style="flex:1"></span>`;
         return `<div class="row" data-row="${c.id}"><span class="lab">${c.type === 'button' ? '' : esc(c.label)}</span>${mid}<span class="val"></span><span class="note"></span></div>`;
       };
@@ -456,6 +472,7 @@ export class PanelUI {
         for (const b of r.querySelectorAll('button')) b.classList.toggle('sel', b.dataset.v === c.value);
       }
       if (c.type === 'lever') { const i = r.querySelector('input'); if (document.activeElement !== i && !this.drag) i.value = c.value; }
+      if (c.type === 'chart') { const box = r.querySelector('.svg'); if (box && box.dataset.s !== c.svg) { box.innerHTML = c.svg; box.dataset.s = c.svg; } }
       if (c.type === 'valve') r.querySelector('.valve i').style.transform = `rotate(${(c.value - c.min) / (c.max - c.min) * 270 - 135}deg)`;
       if (c.type === 'button') { const b = r.querySelector('button'); b.textContent = this.armed === c.id ? `${c.label}: click again` : c.label; }
     }

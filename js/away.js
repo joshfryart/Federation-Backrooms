@@ -39,6 +39,21 @@ export const SITES = {
     pal: { wall: 0x9aa6b8, floor: 0x4a5260, light: 0xd8e8ff, accent: 0x3aa0d8, fog: 0x0d1620, fogD: 0.035 },
     extra: ['Relay logs', 'Isolinear chip', 'Station duty roster'], hush: false },
 };
+// the bigger galaxy (js/galaxy.js) gives planets and moons a kind of world: their caves look and hold different things.
+// Wrecks in a wreck field are burned-out hulks. Everything else keeps its site's own look.
+export const WORLD_SITES = {
+  ice: { label: 'ice caves', pal: { wall: 0xa8c4d8, floor: 0x7896ac, light: 0xd8f0ff, accent: 0x6ac0e8, fog: 0x1a2a36, fogD: 0.05 }, extra: ['Frozen microbe colony', 'Ice-locked meteorite', 'Glacier core sample'] },
+  desert: { label: 'sand caves', pal: { wall: 0xc09a68, floor: 0x9a7a50, light: 0xffe0a8, accent: 0xe0a050, fog: 0x3a2a18, fogD: 0.045 }, extra: ['Wind-cut glass nodule', 'Dry riverbed fossil', 'Buried survey probe'] },
+  volcanic: { label: 'lava tubes', pal: { wall: 0x3a2a26, floor: 0x2a1c18, light: 0xff8a50, accent: 0xff5a20, fog: 0x1a0a06, fogD: 0.07 }, extra: ['Obsidian shard', 'Sulphur crystal', 'Thermal vent sample'] },
+  ocean: { label: 'sea caves', pal: { wall: 0x3a6a78, floor: 0x2a4a56, light: 0x9ae8f0, accent: 0x40c0c0, fog: 0x0a2028, fogD: 0.06 }, extra: ['Bioluminescent algae', 'Tide pool shell', 'Pressure-sealed spore pod'] },
+  jungle: { label: 'overgrown caves', pal: { wall: 0x4a5a3a, floor: 0x34402a, light: 0xd8f0a0, accent: 0x7ac040, fog: 0x101a0a, fogD: 0.065 }, extra: ['Carnivorous vine cutting', 'Giant seed pod', 'Root-wrapped ruin tile'] },
+};
+const HULK = { label: 'burned-out hulk', pal: { wall: 0x3a3430, floor: 0x241e1a, light: 0x8a5a3a, accent: 0xd86a2a, fog: 0x0a0604, fogD: 0.09 }, extra: ['Melted command console', 'Scorched flight recorder', 'Sealed cargo manifest'] };
+export function siteLook(p, kind = siteKind(p)) {
+  const S = SITES[kind]; if (!S) return null;
+  const v = kind === 'caves' ? WORLD_SITES[p?.world] : kind === 'derelict' && /\(wreck \d\)/.test(p?.name || '') ? HULK : null;
+  return v ? { label: v.label, pal: { ...S.pal, ...v.pal }, extra: v.extra } : { label: null, pal: S.pal, extra: S.extra };
+}
 // the one thing a contact holds that is too big to beam: tractor it into the shuttle bay
 export const TOW = { derelict: 'Escape pod', station: 'Drifting cargo container', asteroids: 'Dilithium-bearing boulder', comet: 'Comet ice block' };
 // who goes: one from each, in this order, up to three
@@ -76,7 +91,8 @@ export function siteData(p, kind = siteKind(p)) {
   const W = d.W, dist = new Int32Array(W * d.H).fill(-1), q = [d.start]; dist[d.start[0] + d.start[1] * W] = 0; let maxD = 0;
   while (q.length) { const [x, y] = q.shift(), k = dist[x + y * W]; maxD = Math.max(maxD, k); for (const [dx, dy] of DIRS) { const nx = x + dx, ny = y + dy; if (d.grid[ny]?.[nx] === 0 && dist[nx + ny * W] < 0) { dist[nx + ny * W] = k + 1; q.push([nx, ny]); } } }
   d.dist = dist; d.maxD = maxD; d.openTiles = d.openTiles.filter(([x, y]) => d.grid[y][x] === 0 && dist[x + y * W] >= 0);
-  d.site = kind; d.siteName = `${S.name}: ${p.name}`; d.chips = []; d.tubes = [];
+  const look = siteLook(p, kind); d.pal = look.pal; d.look = look.label;
+  d.site = kind; d.siteName = `${look.label ? look.label[0].toUpperCase() + look.label.slice(1) : S.name}: ${p.name}`; d.chips = []; d.tubes = [];
   return d;
 }
 // tiles for n finds: reachable, spread out, away from the landing spot
@@ -126,7 +142,7 @@ export class AwayTeam {
     const c = this.canGo(id, space, core, by); if (!c.ok) return c;
     const p = space.poi(id), S = SITES[c.kind], r = rng(hash(`${id}|${this.trips}|${this.seed}`));
     const known = space.findsAt(id).filter(x => x.beam && !x.taken).map(x => ({ name: x.name, poi: true }));
-    const extra = S.extra.slice().sort(() => r() - 0.5).slice(0, 2).filter(n => !this.log.some(l => l.poi === id && l.items.includes(n))).map(name => ({ name, poi: false }));
+    const extra = siteLook(p, c.kind).extra.slice().sort(() => r() - 0.5).slice(0, 2).filter(n => !this.log.some(l => l.poi === id && l.items.includes(n))).map(name => ({ name, poi: false }));
     this.trip = { poi: id, name: p.name, kind: c.kind, by, t0: t, team: (team || []).map(m => ({ ...m })), finds: [...known, ...extra].map(f => ({ ...f, got: false, tile: null })), power: S.power, calls: {}, aboard: false };
     this.trips++;
     return { ok: true, trip: this.trip, secs: c.secs };

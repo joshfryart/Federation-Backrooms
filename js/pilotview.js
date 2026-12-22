@@ -208,7 +208,7 @@ export class PilotView {
       let m = this.bodies.get(key);
       if (!m) {
         const glow = p.kind === 'star' || p.kind === 'anomaly', trans = p.kind === 'nebula' || p.kind === 'asteroids', ship = p.kind === 'ship';
-        const mat = glow ? new THREE.MeshBasicMaterial({ color: KIND_COLOR[p.kind] }) : trans ? new THREE.MeshBasicMaterial({ color: KIND_COLOR[p.kind], transparent: true, opacity: 0.18, depthWrite: false }) : new THREE.MeshToonMaterial({ color: p.ship?.type === 'raider' ? 0x9a5a4a : KIND_COLOR[p.kind], gradientMap: toonRamp() });
+        const mat = glow ? new THREE.MeshBasicMaterial({ color: p.color ?? KIND_COLOR[p.kind] }) : trans ? new THREE.MeshBasicMaterial({ color: KIND_COLOR[p.kind], transparent: true, opacity: 0.18, depthWrite: false }) : new THREE.MeshToonMaterial({ color: p.ship?.type === 'raider' ? 0x9a5a4a : p.color ?? KIND_COLOR[p.kind], gradientMap: toonRamp() });
         m = new THREE.Mesh(ship ? new THREE.ConeGeometry(0.5, 1.6, 6) : new THREE.SphereGeometry(1, 28, 16), mat); m.renderOrder = -1; if (ship) m.rotation.set(Math.PI / 2, 0, 0); this.contactGroup.add(m); this.bodies.set(key, m);
       }
       const rel = p.pos.map((x, i) => x - S.pos[i]), dist = Math.hypot(...rel) || 1, ang = Math.atan(p.r / dist);
