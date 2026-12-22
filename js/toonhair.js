@@ -146,7 +146,7 @@ const ball = (rad, oy, oz) => (d) => { const b = d.y * oy + d.z * oz; return b +
 const cloud = (rad, lobe, n, oy, oz) => { const C = []; for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) / n * 1.75, q = Math.sqrt(1 - y * y), a = i * 2.39996; C.push([Math.sin(a) * q * rad, y * rad + oy, Math.cos(a) * q * rad + oz]); }
   const core = ball(rad + lobe * 0.4, oy, oz); return (d) => { let r = core(d); for (const [x, y, z] of C) { const b = d.x * x + d.y * y + d.z * z, k = b * b - x * x - y * y - z * z + lobe * lobe; if (b > 0 && k > 0) r = Math.max(r, b + Math.sqrt(k)); } return r * (1 - 1.3 * Math.max(0, -d.y - 0.36)); }; };
 // the flat top: walls straight up from the temples, a little wider at the top, cut off level
-const FT = { a: 0.078, b: 0.098, h: 0.165, k0: 0.95, k1: 0.9 }, ftPlan = (th) => Math.pow(Math.pow(Math.abs(Math.sin(th)) / FT.a, 3) + Math.pow(Math.abs(Math.cos(th)) / FT.b, 3), -1 / 3);
+const FT = { a: 0.078, b: 0.098, h: 0.132, k0: 0.92, k1: 1.15 }, ftPlan = (th) => Math.pow(Math.pow(Math.abs(Math.sin(th)) / FT.a, 3) + Math.pow(Math.abs(Math.cos(th)) / FT.b, 3), -1 / 3);
 const ftR = (d) => { const s = Math.hypot(d.x, d.z), p = ftPlan(Math.atan2(d.x, d.z)), k = s - p * FT.k1 * d.y; return Math.min(k > 1e-3 ? p * FT.k0 / k : 1, d.y > 1e-3 ? FT.h / d.y : 1); };
 const jit = (a) => (Math.random() - 0.5) * a;
 const curlBump = (th, ph) => 0.009 * Math.sin(th * 9 + (Math.floor(ph / 0.32) % 2) * Math.PI) * Math.abs(Math.sin(ph / 0.32 * Math.PI)) * Math.min(1, Math.sin(ph) * 1.6);
