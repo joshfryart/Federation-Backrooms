@@ -17,6 +17,7 @@ function ctex(w, h, draw, repeat) {
 const rr = (g, x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
 const scan = (g, w, h, a = 0.2) => { g.fillStyle = `rgba(0,0,0,${a})`; for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1); };
 import { buildChair } from './propart-stations1.js';
+import { celProps } from './celprops.js';
 
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
 const geoCache = {};
@@ -100,7 +101,7 @@ let MT = null;
 function mats() {
   if (MT) return MT;
   const std = (c, m = 0.3, r = 0.5, o = {}) => new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r, ...o }), bas = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
-  return MT = {
+  return MT = celProps({
     white: std(0xe6ecef, 0.05, 0.35), cream: std(0xd8d4c4, 0.1, 0.5), steel: std(0x9aa0a8, 0.85, 0.38), dark: std(0x1d2026, 0.55, 0.5), rubber: std(0x0f1012, 0, 0.85), grey: std(0x6a707a, 0.5, 0.5),
     frame: std(0xb9c0c8, 0.7, 0.4), tray: std(0xdfe5e8, 0.1, 0.45), pipe: std(0x4a78a8, 0.4, 0.45), pipeG: std(0x5a6068, 0.6, 0.45), cab: std(0x4d5e6e, 0.3, 0.5), cabLt: std(0x8fa0ae, 0.3, 0.5),
     body: std(0x233c3e, 0.5, 0.5), top: std(0x16262a, 0.4, 0.45), seat: std(0x2d5658, 0, 0.92), yellow: std(0xe0b020, 0.2, 0.55), red: std(0xc02820, 0.3, 0.5), green: std(0x2f8a48, 0.3, 0.55), blue: std(0x2a6ab0, 0.4, 0.5), orange: std(0xe0661e, 0.2, 0.6),
@@ -110,7 +111,7 @@ function mats() {
     dome: std(0x7ad8ff, 0, 0.1, { transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }), vialA: std(0xe8c070, 0, 0.3), vialB: std(0xa8d0e8, 0, 0.3), vialC: std(0xd86060, 0, 0.3), vialD: std(0x70c890, 0, 0.3),
     work: std(0x2a3036, 0.1, 0.4, { emissive: 0x6a7e8c, emissiveIntensity: 0.55 }), slot: bas(0x050607),
     led: bas(0xffb0f0), glowW: bas(0xe8f0f6), glowC: bas(0x58f0ff), glowA: bas(0xffb030), glowG: bas(0x40ff70), glowR: bas(0xff3a2a), glowT: bas(0x2fe0c8),
-  };
+  }, { steel: 0x8ea8c0, dark: 0x2c3a5a, grey: 0x5c7c9c, frame: 0x94b0cc, cab: 0x44688c, cabLt: 0x84acc8 });
 }
 function finish(g, name, extra = {}) {
   g.name = name; let tris = 0; g.traverse(o => { if (o.isMesh) tris += o.geometry.attributes.position.count / 3; });

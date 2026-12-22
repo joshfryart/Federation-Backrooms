@@ -1,7 +1,10 @@
 import * as THREE from 'three';
-import { giPatch } from './gi.js';
+import { setCelProps } from './celprops.js';
+import { giPatch, CEL_ART } from './gi.js';
 import { LOOK } from './look.js';
-import { roomPaint, deckMarks, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
+import { lampArt } from './lampart.js';   // the cel look's lamp reflections and halos
+import { doorArt, crateMat } from './doorart.js';   // the cel look's drawn sliding doors
+import { roomPaint, deckMarks, wainscot, stripeMat, holoGrid, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
 import { SEARCHABLE, clutterFor } from './items.js';
 import { buildInstanced, kindForName } from './itemart.js';
 import { ROOMS, mulberry32 } from './data.js';
@@ -212,9 +215,20 @@ function envCompile(sh) {
   envP = instanceMatrix * envP; envNo = mat3( instanceMatrix ) * envNo;
 #endif
   envP = modelMatrix * envP; vEnvW = envP.xyz; vEnvN = normalize( mat3( modelMatrix ) * envNo ); }`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEnvW;\nvarying vec3 vEnvN;\nuniform sampler2D uEnvDetail;\nuniform sampler2D uEnvWear;\nuniform vec4 uEnvP;')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEnvW;\nvarying vec3 vEnvN;\nuniform sampler2D uEnvDetail;\nuniform sampler2D uEnvWear;\nuniform vec4 uEnvP;\nuniform vec4 uDado;')
     .replace('#include <map_fragment>', PAINT_FRAG)
-    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    // the cel look overwrites roughness, metalness and the bumps just below, so it does not read those photo maps at all (uCel is uniform: a phone skips the fetches)
+    .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness;
+#ifdef USE_ROUGHNESSMAP
+  if ( uCel < 0.999 ) roughnessFactor *= texture2D( roughnessMap, vRoughnessMapUv ).g;
+#endif`)
+    .replace('#include <metalnessmap_fragment>', `float metalnessFactor = metalness;
+#ifdef USE_METALNESSMAP
+  if ( uCel < 0.999 ) metalnessFactor *= texture2D( metalnessMap, vMetalnessMapUv ).b;
+#endif`)
+    .replace('#include <normal_fragment_maps>', `if ( uCel < 0.999 ) {
+#include <normal_fragment_maps>
+}
 roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( metalnessFactor, 0.05, uCel );   // cel look: painted, not metal: one even sheen instead of the photo's blotches
  normal = normalize( mix( normal, nonPerturbedNormal, uCel ) );   // cel look: flat planes, so the light bands have clean edges; seams come from the paint and the crease shading below
 {
@@ -222,7 +236,7 @@ roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( meta
   vec2 eUV = eX ? vEnvW.zy : eY ? vEnvW.xz : vEnvW.xy;
   float eDist = length( vViewPosition );
   // grime: dirt blotches + streaks, more toward the deck on walls (a soft 0.9 m ramp broken up by the blotch mask, so it never reads as a band)
-  vec3 eW = texture2D( uEnvWear, eUV * 0.3125 ).rgb;
+  vec3 eW = vec3( 0.5 ); ${paintOff() ? '' : 'if ( uCel < 0.999 ) '}eW = texture2D( uEnvWear, eUV * 0.3125 ).rgb;
   float eLow = ( 1.0 - eA.y ) * ( 1.0 - smoothstep( 0.0, 0.9, vEnvW.y ) ); eLow *= eLow;
   float eDirt = clamp( uEnvP.y * ( eW.r * 0.8 + eLow * 0.45 * eW.r ), 0.0, 1.0 );
   eDirt *= 1.0 - uCel * ${paintOff() ? '0.0' : '1.0'};   // cel look: painted surfaces, next to no grime (Madness keeps its dirt)
@@ -235,6 +249,16 @@ roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( meta
   float eEdge = uEnvP.z * smoothstep( 0.15, 0.3, metalnessFactor ) * smoothstep( 45.0, 90.0, eCurv ) * smoothstep( 0.38, 0.62, eW.b ) * ( 1.0 - smoothstep( 0.006, 0.012, eFoot ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.58, 0.59, 0.6 ), eEdge * 0.8 );
   roughnessFactor = mix( roughnessFactor, 0.3, eEdge ); metalnessFactor = mix( metalnessFactor, 1.0, eEdge );
+  // cel look, painted metal furniture: a thin light line drawn along every rounded edge, and the slanted shine (js/gi.js) on its upright faces
+  if ( uCel > 0.5 && uEnvP.z > 0.0 ) { float eL2 = smoothstep( 20.0, 32.0, eCurv ) * ( 1.0 - smoothstep( 0.008, 0.016, eFoot ) ); diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.9 + 0.05, eL2 ); celShine = 0.8;
+    if ( abs( vEnvN.y ) < 0.5 ) diffuseColor.rgb *= vEnvW.y < 0.085 ? vec3( 0.28, 0.28, 0.36 ) : ( vEnvW.y < 0.46 && min( diffuseColor.r, diffuseColor.b ) > 0.4 ) ? vec3( 0.42, 0.56, 0.74 ) : vec3( 1.0 ); }   // and a dark plinth where it meets the floor; pale units are two-tone, blue-grey below knee height
+  // tall cabinets: a drawn seam at shoulder height with a paler door above it, so a plain back is not one blank sheet
+  if ( uCel > 0.5 && uEnvP.z > 0.0 && abs( vEnvN.y ) < 0.3 && vEnvW.y > 1.22 ) { float eS = max( fwidth( vEnvW.y ), 0.001 ); diffuseColor.rgb *= mix( 0.3, 1.16, smoothstep( 1.236, 1.236 + eS, vEnvW.y ) ); }
+  // uDado: the painted lower wall (js/roompaint.js wainscot) on a wall that is one big shell, such as a crawlway's housing: plinth, skirt, ink line, stripe
+  if ( uCel > 0.5 && uDado.a > 0.5 && abs( vEnvN.y ) < 0.5 && vEnvW.y < 1.12 ) {
+    bool eIn = abs( fract( ( eX ? vEnvW.x : vEnvW.z ) / ${TS.toFixed(3)} ) - 0.5 ) < 0.46;   // a face inside the tile, not on its border: the crawlway's own side, a steel duct with an amber line
+    diffuseColor.rgb = vEnvW.y < 0.12 ? vec3( 0.03, 0.035, 0.06 ) : vEnvW.y < 0.96 ? ( eIn ? vec3( 0.13, 0.15, 0.2 ) : uDado.rgb * 0.8 ) : vEnvW.y < 0.99 ? vec3( 0.02, 0.02, 0.04 ) : eIn ? vec3( 0.8, 0.36, 0.04 ) : uDado.rgb * 1.3;
+  }
   // albedo floor (uEnvP.w, linear luminance): after grime and wear; soft knee from 0 -> w up to 2w -> 2w, hue kept
   float eL = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
   if ( eL < 2.0 * uEnvP.w ) diffuseColor.rgb = eL > 1e-4 ? diffuseColor.rgb * ( ( uEnvP.w + eL * eL / ( 4.0 * uEnvP.w ) ) / eL ) : vec3( uEnvP.w );
@@ -254,7 +278,7 @@ roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( meta
 function envSurface(mat, { detail = 0.5, grime = 0.5, wear = 0, floor = 0.04 } = {}) {
   const dt = surfaceMap('detail'), wt = surfaceMap('wear'); if (!dt || !wt || !mat?.isMeshStandardMaterial || mat.userData.envU) return mat;
   if (mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return mat;   // someone else patches this one
-  mat.userData.envU = { uEnvDetail: { value: dt }, uEnvWear: { value: wt }, uEnvP: { value: new THREE.Vector4(detail, grime, wear, floor) } };
+  mat.userData.envU = { uEnvDetail: { value: dt }, uEnvWear: { value: wt }, uEnvP: { value: new THREE.Vector4(detail, grime, wear, floor) }, uDado: { value: new THREE.Vector4(0, 0, 0, 0) } };
   mat.onBeforeCompile = envCompile; mat.customProgramCacheKey = () => ENV_KEY;
   return mat;
 }
@@ -311,8 +335,15 @@ function screenTex(kind) {
     const v = g.createRadialGradient(s / 2, s / 2, s * 0.3, s / 2, s / 2, s * 0.75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.45)'); g.fillStyle = v; g.fillRect(0, 0, s, s);
   });
 }
+// cel look: furniture in show colours instead of five greys: navy consoles, pale blue panels, cool steel, orange and green crates. Checked on every use, so a deck built after a switch of look has the right set
+const PROP_CEL = { dark: 0x2c3a5a, panel: 0xc6d6ea, metal: 0x8ea2bc, fabric: 0xa8322c, crate: 0x4f7a4a, crate2: 0xc0702a, wood: 0x8a5228, pipe: 0x5f87a0, sheet: 0x86a8cc };
+let propCel = null; const propOwn = {};
+function propColors() {
+  const on = LOOK.value > 0 && !paintOff(); if (on === propCel) return; propCel = on; setCelProps(on);
+  for (const k in PROP_CEL) { propOwn[k] ??= M[k].color.getHex(); M[k].color.set(on ? PROP_CEL[k] : propOwn[k]); }
+}
 function mats() {
-  if (M.metal) return M;
+  if (M.metal) { propColors(); return M; }
   const T = textures(), w = T.d.wall, dk = T.d.deck, cp = T.d.carpet;
   const std = (o) => new THREE.MeshStandardMaterial(o);
   M.metal = std({ color: 0x8f959e, metalness: 0.85, roughness: 0.42, normalMap: dk.normal, normalScale: new THREE.Vector2(0.25, 0.25) });
@@ -340,6 +371,7 @@ function mats() {
   M.blinkR = new THREE.MeshBasicMaterial({ color: 0xff3020 });
   M.blinkG = new THREE.MeshBasicMaterial({ color: 0x30ff60 });
   M.pipe = std({ color: 0x70757d, metalness: 0.9, roughness: 0.35 });
+  propColors();
   // shared surface layer on the prop family (js/propart-*.js builds with these same materials): painted / bare metal chips on rounded edges, grime, close-up detail
   // the untextured ones also take detail_m as an ordinary uv normal map (faint): that moves them into the normal-mapped standard variant
   // M.metal / M.crate already use, so patching them replaces a program instead of forking the plain standard one other files still use
@@ -349,8 +381,9 @@ function mats() {
 }
 // wear only on painted / coated metal (panel, dark, crates, hazard); bare metal (metal, pipe) has nothing to chip to, and plastics, wood,
 // fabric, sheet and rubber never chip (the shader also gates wear on metalness, so a soft finish cannot pick it up by accident)
-const PROP_ENV = { metal: { detail: 0.45, grime: 0.35, wear: 0 }, panel: { detail: 0.4, grime: 0.35, wear: 0.7 }, dark: { detail: 0.35, grime: 0.3, wear: 0.6 }, crate: { detail: 0.4, grime: 0.5, wear: 0.8 }, crate2: { detail: 0.4, grime: 0.5, wear: 0.8 },
-  pipe: { detail: 0.35, grime: 0.4, wear: 0 }, white: { detail: 0.25, grime: 0.25, wear: 0 }, hazard: { detail: 0.4, grime: 0.55, wear: 0.9 }, wood: { detail: 0.3, grime: 0.3, wear: 0 }, fabric: { detail: 0.2, grime: 0.35, wear: 0 }, sheet: { detail: 0.15, grime: 0.2, wear: 0 }, rubber: { detail: 0.3, grime: 0.3, wear: 0 } };
+// (0.01: no chips to speak of, but the cel look draws its edge lines, shine and plinth on it)
+const PROP_ENV = { metal: { detail: 0.45, grime: 0.35, wear: 0.01 }, panel: { detail: 0.4, grime: 0.35, wear: 0.7 }, dark: { detail: 0.35, grime: 0.3, wear: 0.6 }, crate: { detail: 0.4, grime: 0.5, wear: 0.8 }, crate2: { detail: 0.4, grime: 0.5, wear: 0.8 },
+  pipe: { detail: 0.35, grime: 0.4, wear: 0 }, white: { detail: 0.25, grime: 0.25, wear: 0.01 }, hazard: { detail: 0.4, grime: 0.55, wear: 0.9 }, wood: { detail: 0.3, grime: 0.3, wear: 0.01 }, fabric: { detail: 0.2, grime: 0.35, wear: 0 }, sheet: { detail: 0.15, grime: 0.2, wear: 0 }, rubber: { detail: 0.3, grime: 0.3, wear: 0 } };
 const geoCache = {};
 function rbox(w, h, d, mat, x = 0, y = 0, z = 0, r = 0.04) {
   const k = `${w},${h},${d},${r}`; const geo = geoCache[k] || (geoCache[k] = new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.01, h / 2.01, d / 2.01)));
@@ -363,7 +396,7 @@ function cyl(rt, rb, h, mat, x = 0, y = 0, z = 0, seg = 16) { const m = new THRE
 // CC0 scanned prop (Poly Haven) scaled to `height`; null if the file did not load
 function model(name, height, x = 0, z = 0, ry = 0, y = 0) {
   if (!hasModel(name)) return null; const i = instance(name, { height }); i.root.position.set(x, y, z); i.root.rotation.y = ry;
-  i.root.traverse(o => { if (o.isMesh) { o.frustumCulled = true; o.material.envMapIntensity = 0.6; } }); return i.root;
+  i.root.traverse(o => { if (o.isMesh) { o.frustumCulled = true; o.material.envMapIntensity = 0.6; if (name === 'ph_utilbox' || name === 'ph_barrel') envSurface(o.material, { detail: 0, grime: 0, floor: 0 }); } }); return i.root;   // the scans' rust and scratches become flat paint in the drawn look
 }
 // the bridge viewscreen's modes (js/panels.js command chair): forward / aft / status (a canvas the game draws) / off
 let VSTAT = null;
@@ -446,7 +479,7 @@ export function buildProp(kind) {
         for (const [x, z] of [[-0.4, -0.35], [0.42, -0.3], [0.0, 0.42]]) if (R() < 0.85) g.add(model('ph_barrel', 0.95, x, z, R() * 6));
         g.add(box(1.7, 0.08, 1.7, m.crate2, 0, -0.02, 0)); g.userData.top = 0.95;
       } else {
-        const mt = R() < 0.5 ? m.crate : m.crate2; const h = 0.8 + R() * 0.9;
+        const lime = R() < 0.5, mt = LOOK.value > 0 && !paintOff() ? crateMat(lime ? 0x4f7a4a : 0xb8642a, lime ? 0 : 1) : lime ? m.crate : m.crate2; const h = 0.8 + R() * 0.9;
         g.userData.top = h; g.add(rbox(1.5, h, 1.5, mt, 0, 0, 0, 0.05)); if (R() < 0.5) g.add(rbox(0.8, 0.6, 0.8, m.crate2, 0.1, h, 0.1, 0.04));
         g.add(box(1.53, 0.1, 1.53, m.dark, 0, h * 0.5, 0)); g.add(box(0.5, 0.2, 0.02, m.hazard, 0, h * 0.7, 0.756));
       }
@@ -638,9 +671,9 @@ export const doorMaterial = (room) => HEAVY_DOOR.has(room) ? 'heavy' : LIGHT_DOO
 export function spaceMaterial(stars, speed = 1) {
   stars.wrapS = stars.wrapT = THREE.RepeatWrapping;
   return new THREE.ShaderMaterial({
-    uniforms: { stars: { value: stars }, time: SPACE_T, speed: { value: speed }, yaw: SPACE_F.yaw, warp: SPACE_F.warp, drift: SPACE_F.drift, aft: { value: 0 } },
+    uniforms: { stars: { value: stars }, time: SPACE_T, speed: { value: speed }, yaw: SPACE_F.yaw, warp: SPACE_F.warp, drift: SPACE_F.drift, aft: { value: 0 }, uCel: LOOK },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * ' + '\n#ifdef USE_INSTANCING\n instanceMatrix * \n#endif\n vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform sampler2D stars; uniform float time, speed, yaw, warp, drift, aft; varying vec3 vW;
+    fragmentShader: `uniform sampler2D stars; uniform float time, speed, yaw, warp, drift, aft, uCel; varying vec3 vW;
       float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
@@ -656,11 +689,42 @@ export function spaceMaterial(stars, speed = 1) {
         return m; }
       vec3 rotY(vec3 d, float a){ float ca = cos(a), sa = sin(a); return vec3(ca * d.x - sa * d.z, d.y, sa * d.x + ca * d.z); }
       vec2 skyUv(vec3 d){ d = rotY(d, time * 0.004 * speed * drift); return vec2(atan(d.z, d.x) / 6.2832 * 3.0, asin(clamp(d.y, -1.0, 1.0)) / 3.1416 * 1.5 + 0.5); }
+      // the cel look's sky: flat clouds in four paints, sharp stars, a few four-pointed ones, and a ringed planet in three tones. One noise lookup of three octaves (the photo sky takes eight)
+      float drawnStar(vec2 g, float dens, float r){ vec2 i = floor(g), f = fract(g) - 0.5; float h = h3(vec3(i, 3.7)); if (h > dens) return 0.0;
+        vec2 q = abs(f - 0.3 * vec2(h3(vec3(i, 9.1)) - 0.5, h3(vec3(i, 5.3)) - 0.5)); float tw = r * (0.75 + 0.25 * sin(time * 1.3 + h * 900.0)), w = min(fwidth(g.x), 0.06) + 1e-4;
+        return smoothstep(w, -w, q.x + q.y + 7.0 * sqrt(q.x * q.y + 1e-6) - tw); }
+      vec3 drawnSky(vec3 d, vec3 d0, vec2 uv){
+        float n = 0.5 * n3(d * 3.6 + vec3(0.0, time * 0.003, 0.0)) + 0.32 * n3(d * 8.0 + 4.0) + 0.18 * n3(d * 19.0 + 9.0);
+        n += 0.16 * (1.0 - abs(dot(d, vec3(0.301, 0.904, -0.301)) - 0.1) * 1.6);
+        float w = fwidth(n) + 1e-4, still = 1.0 - warp;
+        vec3 c = mix(vec3(0.012, 0.022, 0.09), vec3(0.03, 0.085, 0.27), smoothstep(-w, w, n - 0.54));
+        c = mix(c, vec3(0.13, 0.05, 0.31), smoothstep(-w, w, n - 0.63)); c = mix(c, vec3(0.27, 0.08, 0.38), smoothstep(-w, w, n - 0.7)); c = mix(c, vec3(0.52, 0.17, 0.48), smoothstep(-w, w, n - 0.765));
+        c *= 0.24;   // the scene's exposure lifts it again
+        if (still > 0.02) { vec2 g = uv * vec2(1.0, 1.0); c += vec3(0.75, 0.88, 1.1) * still * (drawnStar(g * 60.0, 0.3, 0.2) + drawnStar(g * 30.0 + 7.3, 0.2, 0.3)) + vec3(1.2, 1.1, 0.8) * still * drawnStar(g * 14.0 + 3.1, 0.14, 0.36); }
+        if (warp > 0.01) {   // warp: drawn speed lines running out of the bow
+          float F = aft > 0.5 ? 1.0 : -1.0, a = atan(d0.y, d0.x) * 24.0, z = acos(clamp(d0.z * F, -1.0, 1.0)), i = floor(a), h = h3(vec3(i, 1.0, 2.0)), l = fract(z * (0.5 + h) - time * (0.6 + h) * F * -1.0 + h * 7.0);
+          c += mix(vec3(0.5, 0.8, 1.4), vec3(1.3), h) * warp * smoothstep(0.42, 0.3, abs(fract(a) - 0.5) + 0.35 * (1.0 - l)) * step(0.45, l) * step(0.35, h) * smoothstep(0.03, 0.2, z); }
+        vec3 pc = normalize(vec3(0.24, -0.02, -0.97)); float pd = dot(d, pc) - warp * 0.2;
+        if (pd > 0.7) {
+          vec3 t1 = normalize(cross(vec3(0.15, 1.0, 0.1), pc)), t2 = cross(pc, t1); vec2 q = vec2(dot(d, t1), dot(d, t2)) / (0.15 * max(still, 0.01)); float r = length(q), e = fwidth(r) + 1e-4;
+          vec2 rq = mat2(0.94, 0.34, -0.34, 0.94) * q; float rr = length(rq * vec2(1.0, 3.6)), re = fwidth(rr) + 1e-4, front = step(rq.y, 0.0);
+          float ring = smoothstep(-re, re, rr - 1.25) * smoothstep(re, -re, rr - 1.8) * (1.0 - 0.75 * smoothstep(-re, re, rr - 1.5) * smoothstep(re, -re, rr - 1.56));
+          vec3 rc = mix(vec3(0.7, 0.5, 0.26), vec3(0.4, 0.22, 0.27), smoothstep(-re, re, rr - 1.56));
+          c = mix(c, rc, ring * (1.0 - front));
+          vec3 N = vec3(q, sqrt(max(1.0 - r * r, 0.0))); float L = dot(N, vec3(-0.55, 0.62, 0.56)), b = q.y * 2.6 + q.x * 0.5 + 0.5 * n3(vec3(q * vec2(2.0, 6.0), 1.0));
+          vec3 pl = mix(vec3(0.16, 0.45, 0.62), vec3(0.3, 0.66, 0.68), smoothstep(-0.03, 0.03, sin(b * 3.4))); pl = mix(pl, vec3(0.85, 0.86, 0.72), smoothstep(-0.03, 0.03, sin(b * 3.4 + 1.2) - 0.8));
+          pl *= mix(vec3(0.16, 0.14, 0.36), vec3(1.0), 0.5 * smoothstep(-0.02, 0.02, L - 0.02) + 0.5 * smoothstep(-0.02, 0.02, L - 0.34));
+          pl = mix(pl, vec3(0.7, 0.95, 1.1), smoothstep(0.93 - e, 0.93 + e, r) * step(0.02, L));
+          c = mix(c, vec3(0.004, 0.004, 0.015), smoothstep(1.035 + e, 1.035 - e, r)); c = mix(c, pl * 0.7, smoothstep(1.0 + e, 1.0 - e, r));
+          c = mix(c, rc, ring * front); }
+        return c;
+      }
       void main(){
         vec3 d0 = normalize(vW - cameraPosition);
         vec3 d = rotY(d0, yaw + aft * 3.14159);   // the deck's -z is the bow: the sky turns with the ship's heading
-        vec2 uv = skyUv(d);
-        vec3 c = texture2D(stars, uv).rgb;
+        vec2 uv = skyUv(d); vec3 c;
+        if (uCel > 0.5) c = drawnSky(d, d0, uv); else {
+        c = texture2D(stars, uv).rgb;
         c += texture2D(stars, uv * 2.7 + 0.31).rgb * 0.35;
         // warp: stars stretch into streaks pulled away from the bow (aft view: toward the stern)
         if (warp > 0.01) { vec3 F = vec3(0.0, 0.0, aft > 0.5 ? 1.0 : -1.0); vec3 sc = vec3(0.0);
@@ -676,6 +740,7 @@ export function spaceMaterial(stars, speed = 1) {
         pd -= warp * 0.2;   // at warp the planet is gone
         if (pd > 0.9) { float k = smoothstep(0.9, 0.903, pd); float lit = clamp(dot(normalize(d - pc * pd), normalize(vec3(-0.6, 0.7, 0.2))) * 0.5 + 0.55, 0.15, 1.0); vec3 pl = mix(vec3(0.10, 0.22, 0.42), vec3(0.45, 0.62, 0.78), lit) * (0.35 + 0.65 * lit); c = mix(c, pl, k); }
         else if (pd > 0.88) c += vec3(0.1, 0.25, 0.5) * smoothstep(0.88, 0.9, pd) * 0.6;
+        }
         // the escort ship: holds station off the bow, bobbing slowly; dark hull with a lit upper rim, running lights and blue nacelle glow
         float sb = time * 0.01;
         vec3 sd = normalize(vec3(-0.78, 0.16 + 0.02 * sin(sb), -0.6 + 0.03 * sin(sb * 0.7)));
@@ -690,6 +755,7 @@ export function spaceMaterial(stars, speed = 1) {
             float nac = step(abs(q.x - 0.86), 0.36) * step(abs(q.y - 0.2), 0.045);
             hc = mix(hc, vec3(0.25, 0.55, 1.2), nac * step(abs(q.y - 0.2), 0.018));
             hc += vec3(0.9, 0.85, 0.6) * step(fract(q.x * 9.0), 0.18) * step(abs(q.y - 0.02), 0.012) * step(abs(q.x), 0.45);
+            if (uCel > 0.5) hc = mix(vec3(0.16, 0.2, 0.32), vec3(0.75, 0.8, 0.86), step(0.0, q.y - 0.05 * abs(q.x))) * (1.0 - 0.5 * nac) + vec3(0.2, 0.6, 1.4) * nac + vec3(1.0, 0.85, 0.4) * step(fract(q.x * 9.0), 0.3) * step(abs(q.y - 0.02), 0.015) * step(abs(q.x), 0.45);
             c = hc;
           }
           float blink = step(0.5, fract(time * 0.8));
@@ -981,7 +1047,7 @@ export class World {
       });
       im.receiveShadow = true; g.add(im);
     }
-    { const marks = deckMarks(d.rooms, TS, (x, y) => this.grid[y]?.[x] !== undefined && this.grid[y][x] !== 1); if (marks) g.add(marks); }
+    { const marks = deckMarks(d.rooms, TS, (x, y) => this.grid[y]?.[x] !== undefined && this.grid[y][x] !== 1, open.filter(t => !d.room[t[1]][t[0]]), ship.accent); if (marks) g.add(marks); }
     dummy.rotation.set(0, 0, 0);
     yield;
     // ceiling: per-room variants (acoustic tile, riveted metal, slatted baffle, clinical light panel, felt coffers); corridors follow the hull class
@@ -1011,7 +1077,7 @@ export class World {
       const m = mats();
       const shell = new THREE.MeshStandardMaterial({ map: T.wall, normalMap: T.d.wall.normal, roughness: 0.8, metalness: 0.3, color: wallCol.clone().multiplyScalar(0.8) });
       const inner = new THREE.MeshStandardMaterial({ color: 0x4a4f57, metalness: 0.7, roughness: 0.5, normalMap: T.d.deck.normal, normalScale: new THREE.Vector2(0.4, 0.4) });
-      envSurface(shell, { detail: 0.35, grime: 0.6 }); envSurface(inner, { detail: 0.35, grime: 0.4, wear: 0.4 });
+      envSurface(shell, { detail: 0.35, grime: 0.6 }); if (shell.userData.envU && !paintOff()) { const c = new THREE.Color(ship.accent).lerp(new THREE.Color(0x4a5568), 0.5); shell.userData.envU.uDado.value.set(c.r, c.g, c.b, 1); } envSurface(inner, { detail: 0.35, grime: 0.4, wear: 0.4 });
       const amber = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.75, 0.2) });
       const red = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 0.2, 0.12) });
       const grilleMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 0.95, 0.7) });   // the lit room glowing through a tube-wall vent
@@ -1105,6 +1171,12 @@ export class World {
         if (roll < 0.06) continue; // dead panel
         (roll < 0.14 ? flick : steady).push([x, y]);
       }
+      const lamps = [];   // for js/lampart.js: each lamp with the walls its reflection stops at (its room, or the straight run of corridor it hangs in)
+      const lampRect = (x, y) => {
+        const q = d.rooms.find(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h); if (q) return [q.x * TS, q.y * TS, (q.x + q.w) * TS, (q.y + q.h) * TS];
+        const go = (dx, dy) => { let n = 0; while (n < 12 && d.grid[y + dy * (n + 1)]?.[x + dx * (n + 1)] === 0) n++; return n; }, l = go(-1, 0), r = go(1, 0), u = go(0, -1), b = go(0, 1);
+        return l + r >= u + b ? [(x - l) * TS, y * TS, (x + r + 1) * TS, (y + 1) * TS] : [x * TS, (y - u) * TS, (x + 1) * TS, (y + b + 1) * TS];
+      };
       const mkPanels = (list, name) => {
         if (!list.length) return null;
         const mat = new THREE.MeshBasicMaterial({ color: lightCol.clone(), map: T.lens || null });
@@ -1114,13 +1186,14 @@ export class World {
           // room-specific light colour; corridor tubes vary a little in age (some yellowed, some dim)
           const r = d.room[y][x], col = new THREE.Color(ROOM_LIGHT[r] || 0xffffff); if (!r) col.lerp(new THREE.Color(0xffdfae), rndv() * 0.55).multiplyScalar(0.78 + rndv() * 0.22);
           const tall = this.isTall(x, y);   // high-bay panel: the pooled light hangs lower with a longer range and more intensity, so the floor 5.6 m down is lit like a normal room's (js/rooms/_tall.js TALL_LIGHT)
-          im.setColorAt(i, col); this.panels.push({ x: (x + 0.5) * TS, y: tall ? TALL_LIGHT.y : ch - 0.3, z: (y + 0.5) * TS, flick: name === 'flick', col, room: r, ...(tall ? { dist: TALL_LIGHT.dist, mul: TALL_MUL } : {}) });
+          im.setColorAt(i, col); lamps.push({ x: (x + 0.5) * TS, y: ch, z: (y + 0.5) * TS, col, flick: name === 'flick', room: r, rect: lampRect(x, y) }); this.panels.push({ x: (x + 0.5) * TS, y: tall ? TALL_LIGHT.y : ch - 0.3, z: (y + 0.5) * TS, flick: name === 'flick', col, room: r, ...(tall ? { dist: TALL_LIGHT.dist, mul: TALL_MUL } : {}) });
         });
         g.add(im); return mat;
       };
       this.steadyMat = mkPanels(steady, 'steady'); this.alertCol = new THREE.Color(0xff1808);
       const fm = mkPanels(flick, 'flick');
       if (fm) this.flickMat = fm;
+      { const art = ownRandom(() => lampArt(lamps.filter(l => l.room !== 'holodeck'), this.steadyMat?.color, fm?.color)); if (art) g.add(art); }
       this.lightCol = lightCol;
     }
     yield;
@@ -1197,9 +1270,11 @@ export class World {
         for (const f of res) { f.deco = true; f.win = false; delete f.lc; }
       }
       const sg = new THREE.PlaneGeometry(TS, 0.14);
-      const sm = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial({ color: 0xffffff }), stripes.length || 1);
+      const sm = new THREE.InstancedMesh(sg, this.stripeMat = stripeMat(TS), stripes.length || 1);
       stripes.forEach((s, i) => { dummy.position.set(s.px, 1.05, s.pz); dummy.rotation.set(0, s.ry, 0); dummy.updateMatrix(); sm.setMatrixAt(i, dummy.matrix); sm.setColorAt(i, new THREE.Color(roomPaint(s.room)?.stripe ?? ship.accent).multiplyScalar(0.55)); });
       sm.count = stripes.length; g.add(sm);
+      { const wc = wainscot(stripes.filter(s => s.room !== 'jefferies' && s.room !== 'holodeck'), TS, ship.accent); if (wc) g.add(wc); }
+      { const hg = holoGrid(stripes.filter(s => s.room === 'holodeck'), d.rooms.filter(r => r.type === 'holodeck').flatMap(r => Array.from({ length: r.w * r.h }, (_, i) => [r.x + i % r.w, r.y + Math.floor(i / r.w)])).filter(([x, y]) => d.room[y]?.[x] === 'holodeck' && this.grid[y][x] !== 1), TS, WH, (x, y) => this.ceilAt(x, y)); if (hg) { g.add(hg); this.holoMat = hg.material; } }
       const pal = [ship.accent, 0xcc99cc, 0x9999ff, 0xff9966, 0xffcc99].map(c => new THREE.Color(c).multiplyScalar(0.8));
       const items = []; lcars.forEach(l => { for (let k = 0; k < l.n; k++) items.push({ ...l, k }); });
       const lg = new THREE.PlaneGeometry(0.42, 0.26);
@@ -1472,6 +1547,7 @@ export class World {
     // --- puddles / wet carpet, or the whole deck flooded
     const puddleGeo = new THREE.CircleGeometry(1, 20); puddleGeo.rotateX(-Math.PI / 2);
     const wet = new THREE.MeshStandardMaterial({ color: 0x0a1218, roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    if (LOOK.value > 0 && !paintOff()) { wet.color.set(0x16344a); wet.opacity = 0.45; wet.envMapIntensity = 0.12; }   // cel look: a flat blue pool that the lamps are mirrored in (js/lampart.js), not a pale disc of sky
     const pl = [];
     const np = this.flooded ? 0 : 6 + d.deck * 2;
     for (let i = 0; i < np; i++) { const t = d.openTiles[Math.floor(rnd() * d.openTiles.length)]; if (d.grid[t[1]][t[0]] === 1) continue; pl.push([(t[0] + 0.5) * TS + (rnd() - 0.5) * 1.5, (t[1] + 0.5) * TS + (rnd() - 0.5) * 1.5, 0.4 + rnd() * 0.9]); }
@@ -1622,8 +1698,13 @@ export class World {
       if (lamp) lamp.receiveShadow = false;
       // sliding door leaves: two panels per doorway that part when someone walks up (World.slideDoors, driven by main.js)
       { const dm = new THREE.MeshStandardMaterial({ color: 0x8a94a2, metalness: 0.7, roughness: 0.4 }); { const hp = pbr('hull'); if (hp) { dm.map = hp.c; dm.normalMap = hp.n; dm.roughnessMap = hp.r; dm.metalnessMap = hp.r; dm.roughness = 1; dm.metalness = 0.6; dm.color.set(0xb0b8c4); if (LOOK.value > 0 && !paintOff()) dm.color.lerp(new THREE.Color(this.ship.accent), 0.3);   /* cel look: doors carry a little of the ship's colour */  } } envSurface(dm, { detail: 0.45, grime: 0.4 });   // metalness 0.6 x map (was 1): the closed leaves read near-black (all mirror, little diffuse)
-        const hw = (TS - 0.52) / 2, pg = new THREE.BoxGeometry(0.07, 2.42, hw);
-        this.doors = fr.map(f => { const g = new THREE.Group(); g.position.set(f.x, 1.25, f.z); if (!f.ax) g.rotation.y = Math.PI / 2; const L = new THREE.Mesh(pg, dm), R = new THREE.Mesh(pg, dm); L.position.z = -hw / 2; R.position.z = hw / 2; g.add(L, R); this.group.add(g); return { f, g, L, R, hw, open: 0, near: false, mat: doorMaterial(f.room) }; }); }
+        const hw = (TS - 0.52) / 2, pg = new THREE.BoxGeometry(0.07, 2.42, hw); let pgR = pg, doorMat = () => dm;
+        if (LOOK.value > 0 && !paintOff()) {   // cel look: a drawn door (js/doorart.js). u runs from the frame (0) to the seam (1) on both leaves and both sides
+          pgR = pg.clone(); const by = {};   // one painted door per room type: the band is the colour of the room behind it
+          doorMat = (room) => by[room] ||= (() => { const t = doorArt(this.ship.accent, roomPaint(room)?.stripe); this.own.push(t); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }); })();
+          for (const [q, s] of [[pg, 1], [pgR, -1]]) for (let i = 0, P = q.attributes.position; i < P.count; i++) q.attributes.uv.setXY(i, s * P.getZ(i) / hw + 0.5, P.getY(i) / 2.42 + 0.5);
+        }
+        this.doors = fr.map(f => { const g = new THREE.Group(); g.position.set(f.x, 1.25, f.z); if (!f.ax) g.rotation.y = Math.PI / 2; const mat = doorMat(f.room || ''), L = new THREE.Mesh(pg, mat), R = new THREE.Mesh(pgR, mat); L.position.z = -hw / 2; R.position.z = hw / 2; g.add(L, R); this.group.add(g); return { f, g, L, R, hw, open: 0, near: false, mat: doorMaterial(f.room) }; }); }
     }
     // --- window frames with depth and a glass pane
     {
@@ -1850,6 +1931,9 @@ export class World {
     if (this.sights) { const L = lv('transport'); for (let i = 0; i < this.sights.length; i++) { const k = L >= 2 ? 0.12 : (0.55 + 0.45 * Math.sin(t * 1.3 + i * 2.1)) * (L === 1 && Math.sin(t * 17 + i) > 0.6 ? 0.3 : 1); this.sights[i].color.setRGB(0.25 * k, k, 0.88 * k).multiplyScalar(0.35 + 0.65 * this.powerAmt); } }
     if (this.podMat) { const a = this.alertAmt > 0.5, k = a ? (Math.sin(t * 8) > 0 ? 1 : 0.15) : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2)); this.podMat.color.setRGB((a ? 1 : 0.25) * k, (a ? 0.6 : 0.88) * k, (a ? 0.1 : 0.44) * k); }
     this.alertAmt += ((this.alertTarget || 0) - this.alertAmt) * Math.min(1, dt * 4);
+    if (this.stripeMat) { this.stripeMat.uniforms.alert.value = this.alertAmt; this.stripeMat.uniforms.time.value = t % 1000; }
+    if (this.holoMat) { this.holoMat.uniforms.power.value = this.powerAmt; this.holoMat.uniforms.alert.value = this.alertAmt; }
+    CEL_ART.value.y = this.alertAmt * 0.75;
     if (this.coneMat) this.coneMat.opacity = 0.04 * this.powerAmt * (1 - this.alertAmt * 0.5);
     if (this.coneFlickMat) this.coneFlickMat.opacity = 0.04 * this.powerAmt * this.flickerF;
     if (this.restoreT > 0) { this.restoreT -= dt; this.powerAmt = Math.random() < 0.5 ? this.powerTarget : this.powerAmt * 0.4; if (this.restoreT <= 0) this.powerAmt = 1; }

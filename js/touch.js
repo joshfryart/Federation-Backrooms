@@ -74,6 +74,7 @@ body.touch #nv-compass{top:calc(42px + env(safe-area-inset-top));width:40vw}
 #tc:not([data-mode=play]) #tc-act,#tc:not([data-mode=play]) #tc-top,#tc:not([data-mode=play]) #tc-more{display:none}
 #tc[data-mode=menu] #tc-back{display:block}
 body.touch #topleft{left:calc(14px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top))}
+body.touch #topleft #shipcls{display:none}body.touch #topleft #shipname{margin-top:4px;line-height:1.2}body.touch #topleft #roomname{margin-top:2px;line-height:1.2}
 body.touch #objective,body.touch #minimap,body.touch #faults{right:calc(14px + env(safe-area-inset-right))}
 body.touch #bars{left:calc(16px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom))}
 body.touch #phaser{display:none}body.touch #ui-belt{bottom:calc(10px + env(safe-area-inset-bottom))}

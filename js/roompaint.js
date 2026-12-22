@@ -43,9 +43,18 @@ const paint = (geo, hex, k) => { const c = new THREE.Color(hex).multiplyScalar(k
 const slab = (x0, z0, x1, z1) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, H, (z0 + z1) / 2); return g; };
 const ring = (x, z, r0, r1, a0 = 0, a = Math.PI * 2) => { const g = new THREE.RingGeometry(r0, r1, Math.max(6, Math.round(56 * a / 6.283)), 1, a0, a); g.rotateX(-Math.PI / 2); g.translate(x, H, z); return g; };
 /** one mesh with the painted markings of every room on the deck, or null. rooms: d.rooms (tile rects), TS: tile size, isOpen(x, y): walkable tile */
-export function deckMarks(rooms, TS, isOpen) { return ownRandom(() => deckMarks0(rooms, TS, isOpen)); }
-function deckMarks0(rooms, TS, isOpen) {
+export function deckMarks(rooms, TS, isOpen, halls, accent) { return ownRandom(() => deckMarks0(rooms, TS, isOpen, halls, accent)); }
+function deckMarks0(rooms, TS, isOpen, halls = [], accent = 0x3f7fd0) {
   const parts = [];
+  // corridors: a band in the ship's colour and a thin white line along every wall, turning the corners with it and stopping at doors and side passages
+  if (LOOK.value > 0 && !madness()) for (const [tx, ty] of halls) {
+    const x = tx * TS, z = ty * TS, W = !isOpen(tx - 1, ty), E = !isOpen(tx + 1, ty), N = !isOpen(tx, ty - 1), S = !isOpen(tx, ty + 1);
+    for (const [m, w, col, k] of [[0.3, 0.15, accent, 0.62], [0.51, 0.04, 0xffffff, 0.6]]) {
+      const x0 = x + (W ? m : 0), x1 = x + TS - (E ? m : 0), z0 = z + (N ? m : 0), z1 = z + TS - (S ? m : 0), zi0 = z0 + (N ? w : 0), zi1 = z1 - (S ? w : 0);
+      if (N) parts.push(paint(slab(x0, z0, x1, z0 + w), col, k)); if (S) parts.push(paint(slab(x0, z1 - w, x1, z1), col, k));
+      if (W) parts.push(paint(slab(x0, zi0, x0 + w, zi1), col, k)); if (E) parts.push(paint(slab(x1 - w, zi0, x1, zi1), col, k));
+    }
+  }
   for (const r of rooms) {
     const p = roomPaint(r.type); if (!p?.mark) continue;
     const x0 = r.x * TS, z0 = r.y * TS, x1 = (r.x + r.w) * TS, z1 = (r.y + r.h) * TS, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, half = Math.min(x1 - x0, z1 - z0) / 2;
@@ -68,4 +77,69 @@ function deckMarks0(rooms, TS, isOpen) {
   const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   Object.defineProperty(mesh.material, 'visible', { get: () => LOOK.value > 0, set() {} });   // gone at once when the player switches to the classic look
   mesh.name = 'deckMarks'; mesh.receiveShadow = true; mesh.userData.noAO = true; return mesh;
+}
+
+// ---- lower walls: under the stripe every room has a skirt in the deep colour of its floor, panelled in flat shapes (one draw call a deck, one small quad set a wall face)
+export const WAINSCOT_H = 0.99;
+function wainscotGeo(TS) {
+  const P = [], C = [], N = [], I = [], poly = (k, z, pts) => { const b = P.length / 3; for (const [x, y] of pts) { P.push(x, y, z); N.push(0, 0, 1); C.push(k, k, k); } for (let i = 1; i < pts.length - 1; i++) I.push(b, b + i, b + i + 1); };
+  const w = TS / 2, box = (k, z, x0, y0, x1, y1) => poly(k, z, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+  box(0.3, 0, -w, 0, w, 0.15); box(1, 0, -w, 0.15, w, WAINSCOT_H);
+  const n = 3, s = TS / n;
+  for (let i = 0; i < n; i++) {
+    const x0 = -w + i * s, a = x0 + 0.11, b = x0 + s - 0.11, y0 = 0.27, y1 = WAINSCOT_H - 0.13, c = 0.16;
+    box(0.4, 0.001, x0 - 0.014, 0.15, x0 + 0.014, WAINSCOT_H);   // seam
+    const oct = (g) => [[a - g, y0 - g], [b - c + g * 0.4, y0 - g], [b + g, y0 + c - g * 0.4], [b + g, y1 + g], [a + c - g * 0.4, y1 + g], [a - g, y1 - c + g * 0.4]];
+    poly(0.5, 0.001, oct(0.022)); poly(1.3, 0.002, oct(0));
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); return g;
+}
+/** faces: [{ px, pz, ry, room }] (2 cm off the wall); accent: the ship's colour, for corridors */
+export function wainscot(faces, TS, accent) { return ownRandom(() => {
+  if (!faces.length || !(LOOK.value > 0) || madness()) return null;
+  const m = new THREE.InstancedMesh(wainscotGeo(TS), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0 }), faces.length), o = new THREE.Object3D(), hall = new THREE.Color(accent).lerp(new THREE.Color(0x4a5568), 0.62);
+  faces.forEach((f, i) => { const p = roomPaint(f.room); o.position.set(f.px - Math.sin(f.ry) * 0.009, 0, f.pz - Math.cos(f.ry) * 0.009); o.rotation.set(0, f.ry, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+    m.setColorAt(i, p ? new THREE.Color(p.floor).lerp(new THREE.Color(p.stripe), 0.16).multiplyScalar(0.8) : hall); });
+  Object.defineProperty(m.material, 'visible', { get: () => LOOK.value > 0, set() {} });
+  m.name = 'wainscot'; m.receiveShadow = true; m.userData.noAO = true; return m;
+}); }
+
+// ---- the wall stripe: the room's colour, and on red alert a running band of red and white arrows along every wall (js/world.js World.update sets alert and time)
+export function stripeMat(len) {
+  return new THREE.ShaderMaterial({ uniforms: { alert: { value: 0 }, time: { value: 0 }, uCel: LOOK },
+    vertexShader: `varying vec2 vUv; varying vec3 vC;
+      void main(){ vUv = uv; vC = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float alert, time, uCel; varying vec2 vUv; varying vec3 vC;
+      void main(){ vec3 c = vC;
+        if (alert > 0.01 && uCel > 0.5) { float u = vUv.x * ${(len / 0.32).toFixed(2)} + abs(vUv.y - 0.5) * 0.9 - time * 1.6, w = clamp(fwidth(u), 0.01, 0.4), f = fract(u);
+          float a = smoothstep(0.0, w, f) * smoothstep(0.5 + w, 0.5, f); a = mix(a, 0.5, smoothstep(0.25, 0.4, w));
+          c = mix(c, mix(vec3(0.75, 0.02, 0.02), vec3(1.0, 0.82, 0.7), a), smoothstep(0.2, 0.6, alert)); }
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+}
+
+// ---- the holodeck with no programme running: a black room ruled in glowing yellow lines, on the floor, walls and ceiling (one draw call; the lines are drawn in the shader, with no texture)
+/** faces: wall faces of the room [{ px, pz, ry }]; tiles: its floor tiles [[x, y]]; ceil(x, y): ceiling height; wallH: height of the wall faces. uniforms.power dims it in a blackout */
+export function holoGrid(faces, tiles, TS, wallH, ceil) {
+  if (!tiles.length || !(LOOK.value > 0) || madness()) return null;
+  const mat = new THREE.ShaderMaterial({ uniforms: { power: { value: 1 }, alert: { value: 0 } }, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8,
+    vertexShader: `varying vec3 vW; varying vec3 vN;
+      void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; vN = abs(mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float power, alert; varying vec3 vW; varying vec3 vN;
+      void main(){ vec2 q = (vN.y > 0.5 ? vW.xz : vN.x > vN.z ? vW.zy : vW.xy) / ${(TS / 2).toFixed(4)}, w = clamp(fwidth(q), 0.001, 0.5), d = abs(fract(q + 0.5) - 0.5);
+        vec2 a = (1.0 - smoothstep(vec2(0.016), vec2(0.016) + w, d)) * min(vec2(1.0), 0.05 / w), h = step(d, vec2(0.05));   // the line, and one flat step of glow beside it
+        float l = max(a.x, a.y), g = max(h.x, h.y) * (1.0 - smoothstep(0.03, 0.1, max(w.x, w.y)));
+        vec3 line = mix(vec3(1.0, 0.62, 0.06), vec3(1.0, 0.1, 0.05), alert);
+        gl_FragColor = vec4(mix(mix(vec3(0.010, 0.010, 0.018), line * 0.10, g), line * 0.95, l) * (0.12 + 0.88 * power), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+  const n = faces.length + tiles.length * 2, m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, n), o = new THREE.Object3D(); let i = 0;
+  const put = () => { o.updateMatrix(); m.setMatrixAt(i++, o.matrix); };
+  for (const f of faces) { o.position.set(f.px - Math.sin(f.ry) * 0.006, wallH / 2, f.pz - Math.cos(f.ry) * 0.006); o.rotation.set(0, f.ry, 0); o.scale.set(TS, wallH, 1); put(); }
+  for (const [x, y] of tiles) for (const up of [1, -1]) { o.position.set((x + 0.5) * TS, up > 0 ? 0.006 : ceil(x, y) - 0.012, (y + 0.5) * TS); o.rotation.set(-up * Math.PI / 2, 0, 0); o.scale.set(TS, TS, 1); put(); }
+  Object.defineProperty(mat, 'visible', { get: () => LOOK.value > 0, set() {} });
+  m.name = 'holoGrid'; m.frustumCulled = false; m.userData.noAO = true; return m;
 }

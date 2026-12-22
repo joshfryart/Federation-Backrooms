@@ -159,7 +159,7 @@ const INK_GLSL = `uniform float inkW;
     float shape = max(sh.x, sh.y);
     float paint = max(length(inkC(e) - inkC(w)), length(inkC(n) - inkC(s)));
     float far = smoothstep(3.9, 3.0, m.a);   // thins out down a long corridor instead of clotting
-    float k = smoothstep(0.05, 0.13, shape) * (0.35 + 0.65 * far);
+    float k = smoothstep(0.04, 0.2, shape) * (0.35 + 0.65 * far);
     // the outer part of an outline: a big jump that only the far taps see, and that is still there one tap further (nothing thin, no pinhole)
     vec2 o = min(abs(f.xz + f.yw - 2.0 * m.a), d2); bool ox = o.x > o.y; float ob = ox ? o.x : o.y;
     if (wt > 0.01 && ob > 0.1) {   // whole texels here: a tap mixed with a sliver of a person's tag would look like a jump
@@ -167,7 +167,7 @@ const INK_GLSL = `uniform float inkW;
       if (min(p, q) > 0.9) k = max(k, smoothstep(0.1, 0.2, min(ob, abs(p - q))) * min(1.0, wt * 1.45) * smoothstep(3.2, 2.35, min(lo, m.a)));
     }
     // a lip or groove about a pixel wide (a table rim, a seam round a tank): the pixel itself turns away from both sides, which agree. Without this it came out as dots
-    if (wt > 0.01) { vec2 l2 = min(abs(m.a - g.xz), abs(m.a - g.yw)); vec2 lp = l2 * step(d1, vec2(0.08)) * step(d2, vec2(0.16)); float lq = max(lp.x, lp.y); k = max(k, smoothstep(0.05, 0.11, lq) * (1.0 - smoothstep(0.45, 0.6, lq)) * 0.85 * far); }
+    if (wt > 0.01) { vec2 l2 = min(abs(m.a - g.xz), abs(m.a - g.yw)); vec2 lp = l2 * step(d1, vec2(0.08)) * step(d2, vec2(0.16)); float lq = max(lp.x, lp.y); k = max(k, smoothstep(0.03, 0.17, lq) * (1.0 - smoothstep(0.45, 0.6, lq)) * 0.8 * far); }
     return max(k, smoothstep(0.55, 1.0, paint) * 0.7);
   }
   vec3 inkOn(vec3 c, float k){ float l = dot(c, vec3(0.2126,0.7152,0.0722)); return mix(c, mix(vec3(l), c, 1.3) * 0.045 + vec3(0.006, 0.004, 0.012), k); }`;
@@ -217,6 +217,11 @@ const FINAL_FRAG = `precision highp float; precision highp sampler2D;
       c *= mix(vec3(1.0), vec3(1.1, 0.93, 1.08), wm * 0.35 * look) * mix(vec3(1.0), vec3(0.9, 1.05, 1.1), wt * 0.35 * look);
       inkK = ink(uv, m4) * 0.97 * look;
     }
+    // cel look: taking a hit is drawn, as in a comic panel: ink wedges driving in from the edge of the frame, redrawn eight times a second
+    if (look > 0.5 && hurt > 0.03) { vec2 q = d * vec2(res.x / res.y, 1.0); float sa = atan(q.y, q.x) * 13.0, sk = floor(time * 8.0) * (1.0 - calm), si = floor(sa), sh = rnd(vec2(si, sk)), sr = length(q) * 1.25;
+      float sl = 1.0 - min(hurt, 1.0) * (0.25 + 0.4 * sh), wd = clamp((sr - sl) * 1.6, 0.0, 0.48), e = min(13.0 * texel.y / max(sr, 0.05), 0.2);   // no derivatives in this pass (GLSL ES 1)
+     
+      float wdg = (1.0 - smoothstep(-e, e, abs(sa - si - 0.5) - wd)) * step(sl, sr); inkK = max(inkK, wdg * 0.96); }
     gl_FragColor = vec4(max(c, 0.0), 1.0);
     #ifdef LINEAR_TONE_MAPPING
       gl_FragColor.rgb = LinearToneMapping(gl_FragColor.rgb);
@@ -413,13 +418,13 @@ export class Post {
 const PT_VERT = `#include <common>
   #include <fog_pars_vertex>
   #include <lights_pars_begin>
-  uniform float size, scale, lit, soft;
+  uniform float size, scale, lit, soft, uCel, star;
   attribute vec2 aFx;
   varying vec3 vCol; varying float vA, vSeed;
   void main(){
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    gl_PointSize = aFx.y > 0.0 ? size * aFx.y * scale / max(0.05, -mvPosition.z) : 0.0;
+    gl_PointSize = aFx.y > 0.0 ? size * (1.0 + uCel * max(star, 0.0) * 2.0) * aFx.y * scale / max(0.05, -mvPosition.z) : 0.0;
     vec3 col = vec3(1.0);
     #ifdef USE_COLOR
       col = color.rgb;
@@ -447,12 +452,27 @@ const PT_VERT = `#include <common>
   }`;
 const PT_FRAG = `#include <common>
   #include <fog_pars_fragment>
-  uniform float opacity, soft;
+  uniform float opacity, soft, uCel, star;
   varying vec3 vCol; varying float vA, vSeed;
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + 1.0), f.x), f.y); }
   void main(){
     vec2 p = gl_PointCoord * 2.0 - 1.0; float r2 = dot(p, p); if (r2 >= 1.0) discard;
+    if (uCel > 0.5) {   // drawn: a puff is a cluster of round lobes in two flat tones with a dark edge, a spark a four-pointed star, a drop a disc with a glint
+      vec3 c = vCol; float a = min(1.0, opacity * vA * 1.7), w = fwidth(p.x) + 1e-3;
+      if (soft > 0.5) {
+        float d = length(p) - 0.52, an = vSeed * 6.283; for (int i = 0; i < 5; i++) { float t = an + float(i) * 1.2566; d = min(d, length(p - 0.47 * vec2(cos(t), sin(t))) - 0.27 - 0.13 * fract(vSeed * 7.0 + float(i) * 0.37)); }
+        if (d > 0.0) discard; a = min(1.0, opacity * vA * 2.2);
+        float up = length(p + vec2(0.16, 0.2)) - 0.5; c *= mix(0.62, 1.12, smoothstep(w, -w, up)); c = mix(c, c * 0.3, smoothstep(-0.1 - w, -0.1 + w, d) * 0.55);
+      } else if (star > 0.5) { vec2 q = abs(p); float s = q.x + q.y + 5.0 * sqrt(q.x * q.y); if (s > 0.95) discard; c *= mix(1.0, 2.0, step(s, 0.45)); }
+      else if (star < -0.5) { if (r2 > 0.4) discard; a *= 0.3; }   // dust: a plain fleck
+      else { if (r2 > 0.72) discard; c *= length(p + vec2(0.25, 0.28)) < 0.24 ? 1.9 : r2 > 0.5 ? 0.45 : 1.0; }
+      if (a < 0.004) discard; gl_FragColor = vec4(c, a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      #include <fog_fragment>
+      return;
+    }
     float a;
     if (soft > 0.5) { float n = vnoise(p * 2.3 + vSeed * 37.0) * 0.6 + vnoise(p * 4.7 - vSeed * 11.0) * 0.4; a = min(1.0, 2.4 * exp(-r2 * 2.2) * (1.0 - r2) * (0.55 + 0.9 * n)); }   // x2.4: about the old dot sprite's coverage, spread softer
     else a = 1.0 - smoothstep(0.3, 1.0, r2);
@@ -471,6 +491,7 @@ export function particleMaterial({ size = 0.08, opacity = 1, additive = false, l
     vertexShader: PT_VERT, fragmentShader: PT_FRAG, lights: true, fog: true, vertexColors: true, transparent: true, depthWrite: false,
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
+  m.uniforms.uCel = LOOK; m.uniforms.star = { value: soft ? 0 : additive ? 1 : lit > 0 ? 0 : -1 };   // after the merge, which copies: the live look switch
   return m;
 }
 // the point scale follows the target being drawn into (canvas or the post chain's buffer, whichever size the dynamic resolution gave it)

@@ -26,6 +26,7 @@ import { ShipEvents, EVENT_TYPES } from './events.js';   // ship events: ion sto
 import { Voyage } from './voyage.js';   // voyage and career: same crew watch after watch, promotions, captain's log (G.voyage, kept in the ship save)
 import { Traffic } from './traffic.js';   // other ships in the sector: traders, science ships, distress calls, raiders (G.shipCore.traffic)
 import { AwayTeam, siteData, findTiles, SITES } from './away.js';   // away teams: walk a contact's site with up to three crew, bring finds back; the tractor beam (G.shipCore.away)
+import { addZap, fireZap, tickZap } from './zap.js';
 import { PilotView } from './pilotview.js';   // the helm's outside view: fly the ship from outside (V at the helm)   // the sector outside: course to a contact, scans, finds beamed aboard (G.shipCore.space)   // flight, power, alert and shields on top of ShipState (Systems Nominal)
 import { PanelUI, stationFor, PANELS } from './panels.js';
 import { Stowage, StowUI, isStowProp, stowName } from './stowage.js';
@@ -192,11 +193,7 @@ function setQuality(q, auto = false) {   // auto: the governor (js/perfgov.js) m
   if (q === 'high' && !TEST_MODE) try { G.talk?.warmDof?.(); } catch { /* not built yet */ }   // resize re-created the post buffers: draw the talk depth-of-field pass into them now, not on the next talk
 }
 
-// phaser beam visual
-const beamMat = new THREE.LineBasicMaterial({ color: 0xff9a3a, transparent: true, opacity: 1 });
-const beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), beamMat);
-beam.visible = false; beam.frustumCulled = false; scene.add(beam);
-let beamT = 0;
+addZap(scene);   // the energy weapon's bolt (js/zap.js)
 
 // ---------------- game state ----------------
 const G = {
@@ -669,7 +666,7 @@ function simBodies(dt, force = false) {
   }
 }
 const data0 = () => mulberry32((G.runSeed ^ 0x5eed) >>> 0);
-initHaul({ get gorns() { return gorns; }, killMad, nearestRepair, get world() { return world; }, get ents() { return ents; }, scene, P, G, vmScene, sound, startWalk, simTileFor, gaitFor, pathField, cue: (p, c) => voiceCue(p, c), speak });   // js/haul.js glue context
+initHaul({ camera, get gorns() { return gorns; }, killMad, nearestRepair, get world() { return world; }, get ents() { return ents; }, scene, P, G, vmScene, sound, startWalk, simTileFor, gaitFor, pathField, cue: (p, c) => voiceCue(p, c), speak });   // js/haul.js glue context
 G.nav = new NavHUD({ G, P, TS, NOM, get world() { return world; }, get repairPts() { return repairPts; } });   // js/nav-hud.js
 G.menus = new Menus({ G, P, NOM, camera, renderer, canvas, get world() { return world; }, get ents() { return ents; }, isLocked: () => locked, requestLock, resumeGame, pause: () => { G.phase = 'paused'; showScreen('pause'); }, interact, talkMenu, terminalMenu, dutyMenu, showStatus });   // js/menus.js (key router: registered before main's keydown)
 G.panels = new PanelUI({ getCore: () => G.shipCore, getCtx: () => panelCtx, ui: G.ui, say: (m, c) => G.say(m, c), onChange: panelChanged, onClose: standUp });   // js/panels.js: station panels (live: the world keeps running)
@@ -1279,7 +1276,8 @@ function dropPortraitPrograms() {
   const g = ptPre; ptPre = null; if (!g) return; const kept = new Set(G.portraits?.kept?.values() || []), done = new Set();   // never a material a face kept (or a shared one)
   for (const h of g.children) { releaseHuman(h); h.traverse(o => { for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) if (m.dispose && !m.userData?.shared && !kept.has(m) && !done.has(m)) { done.add(m); m.dispose(); } }); }
 }
-let runLoading = false, runRetries = 0; const PORTRAIT_BATCH_MS = 120;   // crew portraits rendered per paint during boarding: keeps the bar and the face card moving several times a second
+let runLoading = false, runRetries = 0; const PORTRAIT_CAP_MS = 4000;   // and no longer than this in all: on a slow phone every face took most of the wait (the rest are drawn during play, js/menus.js warmPortraits)
+const PORTRAIT_BATCH_MS = 120;   // crew portraits rendered per paint during boarding: keeps the bar and the face card moving several times a second
 async function startRun() {
   if (runLoading || G.phase === 'loading') return; runLoading = true;
   try {
@@ -1301,8 +1299,8 @@ async function startRun() {
       // once the first world frame is done. Each batch is one atlas and one GPU readback (Portraits.renderManyAsync). The last face of each batch fades in over the previous one.
       // Two batches in flight: batch k+1 is drawn (CPU: build the body, submit the draw) while batch k's pixels are still on their way back, so the main thread
       // is not idle while the GPU works through the compile above and the previous faces.
-      let got = 0, prev = null; const show = (done) => { got += done.length; const shown = done.filter(d => d.url).pop(); Loading.set(0.58 + 0.4 * (got / n), `Crew portraits ${Math.min(got, n)} / ${n}`); if (shown) Loading.crew(shown.url, shown.p.short || shown.p.full, shown.p.title); };
-      for (let i = 0; i < n;) {
+      const pt0 = performance.now(), spent = () => performance.now() - pt0; let got = 0, prev = null; const show = (done) => { got += done.length; const shown = done.filter(d => d.url).pop(); Loading.set(0.58 + 0.4 * Math.min(1, Math.max(got / n, spent() / PORTRAIT_CAP_MS)), `Crew portraits ${Math.min(got, n)} / ${n}`); if (shown) Loading.crew(shown.url, shown.p.short || shown.p.full, shown.p.title); };
+      for (let i = 0; i < n && spent() < PORTRAIT_CAP_MS;) {
         const b = G.portraits.renderManyAsync(list.slice(i), PORTRAIT_BATCH_MS); i += Math.max(1, b.n);
         if (prev) show(await prev); prev = b.done; await paint();
       }
@@ -1510,7 +1508,7 @@ function fire() {
   // beam visual
   const end = hit ? new THREE.Vector3(hit.x, hit.hitY + (hit.y || 0), hit.z) : eye.clone().addScaledVector(_f, 12);
   const start = eye.clone().add(new THREE.Vector3(0.25, -0.22, 0).applyQuaternion(camera.quaternion)).addScaledVector(_f, 0.4);
-  beam.geometry.setFromPoints([start, end]); beam.visible = true; beamT = 0.12;
+  fireZap(start, end);
   if (hit && hit.mad && --hit.hp <= 0) { killMad(hit); return; }
   if (hit) {
     const r = hit.stunFor(4 + perk('overload') * 3); G.stuns++;
@@ -1792,7 +1790,7 @@ function step(dt, t) {
   if (NOM() && G.menuPause) return;   // a menu / wheel / panel / map is open: the whole world holds still (js/menus.js keeps the UI alive)
   if (shot > 0) shot -= dt;
   if (invuln > 0) invuln -= dt;
-  if (beamT > 0) { beamT -= dt; beamMat.opacity = beamT / 0.12; if (beamT <= 0) beam.visible = false; }
+  tickZap(dt);
   G.time += dt; G.deckTime += dt;
 
   // look fallback (arrow keys)
@@ -1871,6 +1869,7 @@ function step(dt, t) {
       if (d < 1.0 && G.hp < G.maxHp) { const h = G.fx.medkit; G.hp = Math.min(G.maxHp, G.hp + h); remove(e); sound.heal(); G.say(`Medkit (+${h} health)${h < 35 ? ' — sickbay supplies are failing' : ''}`, 'good'); updateHUD(); }
     } else if (e.kind === 'tribble') {
       const b = e.mesh.userData.body; b.scale.y = 0.85 + Math.sin(e.t * 4) * 0.04; e.mesh.position.y = Math.abs(Math.sin(e.t * 1.6)) * 0.03;
+      if (d < 7) { const a = Math.atan2(P.x - e.x, P.z - e.z) - b.rotation.y; b.rotation.y += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 3); }   // it turns to look at you
       if (d < 0.9) { G.tribbles++; G.hp = Math.min(G.maxHp, G.hp + 3); remove(e); sound.purr(); G.say(['Coo-coo… a furble!', 'It purrs. Your stress level drops.', 'Furble acquired. Do NOT feed it.'][G.tribbles % 3], 'npc'); updateHUD(); }
     } else if (e.kind === 'crew' || e.kind === 'emh') {
       const a = Math.atan2(P.x - e.x, P.z - e.z); let da = a - e.mesh.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da));

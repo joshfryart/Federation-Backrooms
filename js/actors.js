@@ -4,6 +4,8 @@ import { pbr } from './assets.js';
 import { buildItem } from './itemart.js';
 import { wearOutfit, wearHeadgear, outfitFor } from './wearart.js';
 import { makeHuman } from './humans.js';
+import { toonFurble } from './toonfurble.js';
+import { LOOK } from './look.js';
 // generated normal + roughness (+AO) from tools/build-textures.mjs, when loaded; repeat set per use
 const withSet = (mat, set, rx = 1, ry = rx, ns = 1) => { const p = pbr(set); if (!p) return mat; const rep = (t) => { const c = t.clone(); c.needsUpdate = true; c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(rx, ry); return c; }; mat.normalMap = rep(p.n); mat.normalScale = new THREE.Vector2(ns, ns); mat.roughnessMap = rep(p.r); mat.roughness = 1; return mat; };
 
@@ -379,6 +381,8 @@ export function makeTribble() {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.2 + i * 0.012, 14, 10), new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.7 + i * 0.05), alphaMap: furTex, transparent: true, opacity: 0.9 - i * 0.07, roughness: 1, depthWrite: false }));
     fur.add(m);
   }
+  for (const o of fur.children) Object.defineProperty(o.material, 'visible', { get: () => !(LOOK.value > 0), set() {} });   // the drawn look has its own (js/toonfurble.js)
+  fur.add(toonFurble(base));
   fur.scale.set(1, 0.85, 1.15); fur.position.y = 0.2;
   const blob = new THREE.Mesh(new THREE.CircleGeometry(0.26, 12), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
   blob.rotation.x = -Math.PI / 2; blob.position.y = 0.015; g.add(blob);
@@ -390,13 +394,23 @@ export function makeTribble() {
 //  ITEMS
 // =====================================================================
 const ITEM_ART = { chip: [5, 0x40ffa0, 0.42, 0.14], battery: [1.9, 0x40c8ff, 0.3, 0.12], medkit: [1.35, 0xff6060, 0.32, 0.08] };   // [scale, halo colour, halo radius, halo opacity]: pickups are drawn bigger than life
+// the bubble round a pickup: a faint fill, and in the drawn look a bright ring round it with one flat glint
+let haloGeo = null; const haloMats = {};
+const haloMat = (color, opacity) => haloMats[color] ??= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { c: { value: new THREE.Color(color) }, o: { value: opacity }, uCel: LOOK },
+  vertexShader: 'varying vec3 vN, vV; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',
+  fragmentShader: `uniform vec3 c; uniform float o, uCel; varying vec3 vN, vV; void main(){ vec3 n = normalize(vN), v = normalize(vV); float f = dot(n, v), w = max(fwidth(f), 0.01), ring = smoothstep(0.34 + w, 0.34 - w, f);
+    float h = dot(n, normalize(v + vec3(-0.75, 0.85, 0.0))), g = smoothstep(0.965, 0.975, h) * (1.0 - ring);
+    gl_FragColor = vec4(mix(c, vec3(1.0), uCel * g * 0.8), mix(o, max(o * 0.9, max(ring * 0.8, g * 0.7)), uCel));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }` });
 export function makeItem(kind) {
   const g = new THREE.Group();
   const art = ITEM_ART[kind]; let body = null;
   if (art) { try { body = buildItem(kind, { frame: 'base', scale: art[0] }); } catch (e) { console.warn('itemart', kind, e); } }
   if (body) {   // js/itemart.js models (falls back to the old boxes below if a kind has no model)
     body.position.y = -body.userData.size[1] * art[0] / 2; g.add(body);
-    g.add(new THREE.Mesh(new THREE.SphereGeometry(art[2], 10, 8), new THREE.MeshBasicMaterial({ color: art[1], transparent: true, opacity: art[3], depthWrite: false })));
+    g.add(new THREE.Mesh(haloGeo ??= new THREE.SphereGeometry(1, 28, 18), haloMat(art[1], art[3]))); g.children[g.children.length - 1].scale.setScalar(art[2]);
     g.position.y = 0.9; return g;
   }
   if (kind === 'chip') {

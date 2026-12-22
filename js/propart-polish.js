@@ -7,6 +7,7 @@
 // material. userData: top (climbable height), box [x0, x1, z0, z1], spots [[x, z, ry]] (EQUIPMENT form: root point + yaw, ry = PI faces -z), use {name: {x,z,ry}|{x,y,z}}, seat
 // ({x,y,z,yaw} for seated props, same as batch 1), size [x, y, z] m, tris, name, dept.
 import * as THREE from 'three';
+import { celProps } from './celprops.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const PI = Math.PI, UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
@@ -52,6 +53,7 @@ function mats() {
     marquee: new THREE.MeshBasicMaterial({ map: tex('marquee'), color: new THREE.Color(1.3, 1.3, 1.3) }), arcscreen: new THREE.MeshBasicMaterial({ map: tex('arcscreen') }), scanlcd: new THREE.MeshBasicMaterial({ map: tex('scanlcd') }),
     ball: ['#e8c020', '#2050c0', '#c02020', '#5a2a80', '#e07020', '#208040', '#701818', '#101010', '#f4f4ee'].map(c => S({ color: c, roughness: 0.25 })),
   });
+  celProps(MT, { dark: 0x2c3a5a, steel: 0x8ea8c0, body: 0x3c5c84, siloGrey: 0x8cb0c4, podBody: 0xc4d8ec, leather: 0x7a3a2c });
   return MT;
 }
 const matCache = {};

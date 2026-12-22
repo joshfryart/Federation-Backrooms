@@ -9,6 +9,7 @@ import { HANDHELDS, newInstance, isBroken, useJob, strike, cycleSetting, display
 import { ITEMS } from './equipment.js';
 import { makeItemMesh, holsterItem } from './carry.js';
 import { ctx as hctx, opStart, opEnd } from './haul.js';
+import { fireZap } from './zap.js';
 
 const press = (code) => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code })); };   // the badge / PADD / lamp reuse the existing key handlers
 const SLOT_OF = (id) => { const h = HANDHELDS[id]; return h.holster === 'back' ? 'back' : h.holster === 'belt' ? (id.startsWith('phaser') ? 'hip_r' : id.startsWith('tricorder') ? 'hip_l' : 'belt_back') : null; };
@@ -62,8 +63,15 @@ export class Kit {
     if (!r.ok) { G.say(`${h.name}: ${r.why}.`, 'warn'); return true; }
     if (r.consumed) { this.arm(r, it); return true; }
     if (mode === 'ranged') C.sound?.phaser?.(); else C.sound?.hit?.();
-    const t = this.target(r.range); if (t) this.apply(t, r); else if (mode === 'melee') G.say('You swing at nothing.');
+    const t = this.target(r.range); if (mode === 'ranged') this.shotFx(t, r.range); if (t) this.apply(t, r); else if (mode === 'melee') G.say('You swing at nothing.');
     if (r.broke) { G.say(`The ${h.name} cracks — it will not ${h.job.verbs[0]} any more.`, 'warn'); } return true;
+  }
+  shotFx(t, range) {   // the drawn bolt (js/zap.js): from the hand to whoever it hits, or along the view to the first wall
+    const C = this.C, cam = C.camera, P = C.P; if (!cam) return; const f = cam.getWorldDirection(new THREE.Vector3()), eye = cam.position;
+    const from = new THREE.Vector3(0.22, -0.2, -0.45).applyQuaternion(cam.quaternion).add(eye); let to;
+    if (t) to = new THREE.Vector3(t.x, (t.y || 0) + (t.hitY || 1.25), t.z);
+    else { let d = 0.6; const m = Math.min(range || 12, 14); while (d < m && !C.world.solidAt(P.x + f.x * d, P.z + f.z * d) && eye.y + f.y * d > 0.05) d += 0.2; to = eye.clone().addScaledVector(f, d - 0.15); }
+    fireZap(from, to, 0.18);
   }
   throwIt() {
     const C = this.C, G = C.G, P = C.P, it = this.inst; if (!it) return false; const h = HANDHELDS[it.id], r = strike(it, 'throw', this.seed + this.n++); this.swing = 1;

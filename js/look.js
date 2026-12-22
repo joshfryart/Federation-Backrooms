@@ -10,9 +10,9 @@ export const CREW_TAG = 16;
 // part: 'skin' | 'hair' | 'cloth'. Call after giPatch. No light, texture or program added; the classic look skips all of it (uLook 0).
 // A shader may set lkS (0..1) before the lights to paint its own shadow shapes (under the fringe, beside the nose: js/toonhead.js).
 const TONE = {   // shadow: the paint is multiplied by this; edge: where the shadow starts (dot with the key); rim: strength
-  skin: { shadow: [0.71, 0.5, 0.52], edge: 0.12, rim: 0.1 },
-  hair: { shadow: [0.55, 0.43, 0.56], edge: 0.2, rim: 0.22 },
-  cloth: { shadow: [0.56, 0.5, 0.7], edge: 0.02, rim: 0.14 },
+  skin: { shadow: [0.71, 0.5, 0.52], edge: 0.12, rim: 0.34, gloss: 0.3 },
+  hair: { shadow: [0.55, 0.43, 0.56], edge: 0.2, rim: 0.42, gloss: 0 },
+  cloth: { shadow: [0.56, 0.5, 0.7], edge: 0.42, rim: 0.2, gloss: 0 },
 };
 const v3 = (a) => `vec3(${a.map(x => x.toFixed(3)).join(', ')})`;
 export function lookPatch(sh, part) {
@@ -20,7 +20,7 @@ export function lookPatch(sh, part) {
   if (part === 'cloth') sh.fragmentShader = sh.fragmentShader.replaceAll('uHWDetail > 0.5', 'uHWDetail > 0.5 && uLook < 0.5');   // no weave folds, pilling or wear in the paint (js/hairwear.js clothPatch)
   sh.fragmentShader = sh.fragmentShader.replace('+ 0.3 * dot( eGN', '+ 0.06 * dot( eGN');   // js/gi.js EDGE_FRAG: the outline pass draws people where the depth jumps, not on every dip of a cheek or wrinkle of a sleeve
   sh.fragmentShader = sh.fragmentShader.replace('gl_FragColor.a = 1.5 +', `gl_FragColor.a = ${(1.5 - CREW_TAG).toFixed(1)} +`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'uniform float uLook; float lkS = 0.0;\n#include <common>')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#define CEL_PEOPLE\nuniform float uLook; float lkS = 0.0;\n#include <common>')
     .replace('#include <lights_physical_fragment>', `vec3 lkN = normal; if (uLook > 0.5) { ${part === 'cloth' ? 'lkN = nonPerturbedNormal; ' : ''}normal = vec3(0.0, 0.5, 0.866); }
     #include <lights_physical_fragment>`)
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nvec3 lkE = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;   // before the bands')
@@ -31,9 +31,12 @@ export function lookPatch(sh, part) {
       vec3 lkC = mix(vec3(1.0), lkH, 0.35) * lkV;   // the room's light: its level (compressed), and about a third of its colour
       float lkD = dot(lkN, vec3(-0.5, 0.52, 0.692)), lkW = clamp(fwidth(lkD), 0.004, 0.06);
       float lkLit = smoothstep(${T.edge.toFixed(2)} - lkW, ${T.edge.toFixed(2)} + lkW, lkD) * (1.0 - lkS);
-      totalDiffuse = diffuseColor.rgb * lkC * mix(${v3(T.shadow)}, vec3(1.06, 1.02, 0.97), lkLit);
+      // black cloth is never black in a cartoon: it is painted deep navy, with a clear lit side and a brighter rim, so the body keeps its form
+      vec3 lkP = diffuseColor.rgb; float lkK = ${part === 'cloth' ? '1.0 - smoothstep(0.02, 0.08, dot(lkP, LW))' : '0.0'}; lkP += lkK * mix(vec3(0.006, 0.007, 0.02), vec3(0.026, 0.034, 0.078), lkLit);
+      totalDiffuse = lkP * lkC * mix(${v3(T.shadow)}, vec3(1.15, 1.09, 1.01), lkLit);${T.gloss ? `
+      totalDiffuse *= 1.0 + ${T.gloss.toFixed(2)} * smoothstep(0.955 - lkW, 0.955 + lkW, lkD) * lkLit;   // a third flat tone where the light sits: forehead, cheekbone, bridge of the nose` : ''}
       float lkR = 1.0 - clamp(dot(lkN, normalize(vViewPosition)), 0.0, 1.0), lkRW = clamp(fwidth(lkR), 0.01, 0.2);
-      totalDiffuse += vec3(0.55, 0.85, 1.0) * lkV * ${T.rim.toFixed(2)} * (0.2 + diffuseColor.rgb) * smoothstep(0.7 - lkRW, 0.7 + lkRW, lkR) * smoothstep(0.15, 0.3, lkN.x) * step(0.0, lkN.z);
+      totalDiffuse += vec3(0.55, 0.85, 1.0) * lkV * ${T.rim.toFixed(2)} * (0.2 + diffuseColor.rgb) * (1.0 + 1.6 * lkK) * smoothstep(0.7 - lkRW, 0.7 + lkRW, lkR) * smoothstep(0.15, 0.3, lkN.x) * step(0.0, lkN.z);
       reflectedLight.directSpecular = reflectedLight.indirectSpecular = vec3(0.0); }`);
 }
 // Where the toon hair ends (js/toonhair.js cuts the shell with it, js/toonhead.js paints its shadow on the forehead with it). f: face space (js/toonhead.js),

@@ -11,6 +11,7 @@
 //   use      named use points, each { x, z, ry }
 //   tris     triangle count
 import * as THREE from 'three';
+import { celProps } from './celprops.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -53,7 +54,7 @@ const texLevels = () => canvasTex('gl_levels', 128, 32, (c, w, h) => { c.fillSty
 function mats() {
   if (MATS) return MATS; const S = (o) => new THREE.MeshStandardMaterial(o);
   const glow = (c, i = 1.6) => S({ color: new THREE.Color(c).multiplyScalar(0.25), emissive: c, emissiveIntensity: i, roughness: 0.4 });
-  return MATS = {
+  return MATS = celProps({
     ss: S({ color: 0xffffff, map: texBrushed(), metalness: 0.85, roughness: 0.36 }), ss2: S({ color: 0x9aa0a6, metalness: 0.85, roughness: 0.42 }),
     dark: S({ color: 0x23262c, metalness: 0.45, roughness: 0.5 }), black: S({ color: 0x0d0e11, roughness: 0.55 }), rubber: S({ color: 0x131417, roughness: 0.92 }),
     hob: S({ color: 0xffffff, map: texHob(), roughness: 0.12, metalness: 0.2 }),
@@ -70,7 +71,7 @@ function mats() {
     levels: S({ color: 0x050608, map: texLevels(), emissiveMap: texLevels(), emissive: 0xffffff, emissiveIntensity: 1.2, roughness: 0.3 }),
     gAmber: glow(0xffa21a), gRed: glow(0xff3c2a), gGreen: glow(0x38ff8c, 1.4), gCyan: glow(0x30d4ff), gWhite: glow(0xfff2d0, 2.0),
     cA: S({ color: 0xd8942a, roughness: 0.4 }), cT: S({ color: 0x2b9c98, roughness: 0.4 }), cR: S({ color: 0xc4382e, roughness: 0.4 }),
-  };
+  }, { ss: 0x62a6b4, ss2: 0x55788c, dark: 0x2c3a5a, binlid: 0x2c3a5a, chrome: 0xb8d0e0 });   // teal enamel over navy
 }
 
 // ------------------------------------------------------------------ geometry helpers (B and C take the FLOOR-side y; tube/sph are centred)
