@@ -140,7 +140,7 @@ settles when they catch up, and **J** lists work anyone could do. It never touch
 - **Handle emergencies.** Ion storms, hull breaches, outbreaks, power cascades, first contacts and the captain's drills.
 - **Find your way.** Deck plan in the corner, a compass along the top, **M** for the full map, **G** to pin a
   destination with floor chevrons.
-- **Fix, carry, push and fight (a little).** Hold **E** to repair. Pick up tools, trays and boxes, push carts, climb
+- **Fix, carry, push and fight (a little).** Press **E** at broken hardware and mend it by hand. Pick up tools, trays and boxes, push carts, climb
   catwalks and service ladders. Fights aboard are mostly grappling and fists, not gunplay.
 - **Listen.** Every sound, the music and the crew's babble are made live in the browser, with separate sliders for effects,
   ambience, music and voices.
@@ -148,6 +148,8 @@ settles when they catch up, and **J** lists work anyone could do. It never touch
 
 <details>
 <summary><b>More on the jobs</b>: console games, work sites, the audit</summary>
+
+**Hands on.** Every job is done with your hands in a close-up: sweep with the broom, haul the ratchet, ladle the soup, slide the faders. Your finger or mouse is the hand. How it works and how to add one: [docs/hands.md](docs/hands.md). The notes below describe the older console games behind it, kept for tests.
 
 **Consoles.** Desk and console work plays a short mini-game about *that* job, in the ship's console style. The first time
 you meet each tool an instruction card tells you how it works. Sickbay reads patient monitors, counts controlled meds
@@ -231,7 +233,7 @@ No build step: three.js and its addons are vendored in `vendor/`; models, textur
 | **Shift** | sprint (loud) | | **M** | map |
 | **Space** | jump / climb props / wall-jump | | **G** | pin the next duty / cycle pins · put down what you carry |
 | **C** | creep, or slide while sprinting | | **Q** (hold) | quick wheel |
-| **E** | interact · talk · hold to repair | | **H** | radio (hold: radio wheel) |
+| **E** | interact · talk · repair | | **H** | radio (hold: radio wheel) |
 | **Left / right mouse** | strike / grab | | **V** · **1–9** | tools · belt (**V** at the helm: outside view) |
 | **F** | flashlight | | **X** · **T** | use · throw the tool in hand |
 | **P** · **Esc** | pause · close the top menu layer | | **K** · **L** | alerts · comm log |

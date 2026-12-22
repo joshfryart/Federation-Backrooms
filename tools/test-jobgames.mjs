@@ -403,18 +403,18 @@ export async function jobmoduleBrowser(page, fail) {
     const play = (how) => { const gm = J.game; for (let i = 0; i < 3000 && gm.state === 'play'; i++) { if (how === 'win') { for (const [c, dn] of gm.hint()) J.key(c, dn); } else { const b = gm.bad(); if (Array.isArray(b)) J.key(b[0], b[1]); else if (b) J.key(b, true); } J.tick(1 / 30); } J.tick(1); return gm.result(); };
     for (const [key, billet, jtype, label] of [['status', 'co', 'loop', 'Department status review'], ['core', 'reactor', 'task:medical_relief', 'Watch core temps at high output']]) {
       const o = out[key] = {}; set(billet, jtype, label); const j = g.jobFor(l); o.type = j?.type; o.host = j?.host;
-      const r = g.startJob(l); o.start = r.ok && !!r.job; o.card = J.phase === 'intro' && /New tool/.test(document.getElementById('jobgame')?.textContent || '') && (document.getElementById('jobgame')?.textContent || '').includes(j.mod.fingerprint.rule.slice(0, 30));
+      const r = g.startJob(l, { classic: true }); o.start = r.ok && !!r.job; o.card = J.phase === 'intro' && /New tool/.test(document.getElementById('jobgame')?.textContent || '') && (document.getElementById('jobgame')?.textContent || '').includes(j.mod.fingerprint.rule.slice(0, 30));
       J.key('Enter'); o.own = J.game?.id === j.mod.id; o.canvas = !!document.querySelector('#jobgame canvas'); o.btns = document.querySelectorAll('#jobgame [data-k]').length;
       const w1 = play('win'); o.win = w1.state; o.q = D.busy?.q; o.closed = !J.active && !G.ui.has('jobgame');
-      set(billet, jtype, label); g.startJob(l); o.again = J.phase; const f = play('bad'); o.fail = f.state; o.fq = D.busy?.q; o.caption = [...document.querySelectorAll('#caps div')].map(x => x.textContent).join('|');
-      set(billet, jtype, label); g.startJob(l); J.cancel(); o.cancel = { state: l.state, busy: !!D.busy, layer: G.ui.has('jobgame') };
+      set(billet, jtype, label); g.startJob(l, { classic: true }); o.again = J.phase; const f = play('bad'); o.fail = f.state; o.fq = D.busy?.q; o.caption = [...document.querySelectorAll('#caps div')].map(x => x.textContent).join('|');
+      set(billet, jtype, label); g.startJob(l, { classic: true }); J.cancel(); o.cancel = { state: l.state, busy: !!D.busy, layer: G.ui.has('jobgame') };
       if (D.busy) D.busy = null;
     }
     // in-room module: the cook's one-way scrub, mop off the belt -> a supply point first
     const inRoom = (r) => { for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const [cx, cz] = w.center(x, y); if (__T.open(cx, cz, 0.3)) return [cx, cz]; } return null; };
     const room = d.rooms.find(r => r.w >= 3 && r.h >= 3 && inRoom(r)), S = g.sites; const [px, pz] = inRoom(room); P.x = px; P.z = pz; P.vx = P.vz = 0;
     set('cook', 'loop', 'Scrub and sanitise the galley', room.type); G.kit.belt = G.kit.belt.filter(b => b.id !== 'mop'); G.kit.hand = -1; step(1);
-    const rs = g.startJob(l), run = S.run, o = out.room = { ok: rs.ok, job: rs.job, mech: !!run?.mech, n: run?.sites.length, fetch: run?.sites[0]?.act === 'fetch', marks: g.scene.children.filter(m => m.userData.worksite != null).length, panel: document.getElementById('wsite')?.classList.contains('on'), pill: document.querySelector('#wsite .k-pill')?.textContent, hints: new Set() };
+    const rs = g.startJob(l), run = S.run, o = out.room = { ok: rs.ok, job: rs.job, mech: !!run?.mech, n: run?.sites.length, fetch: run?.sites[0]?.act === 'fetch', marks: g.scene.children.filter(m => m.userData.worksite != null).length, panel: document.getElementById('wsite')?.classList.contains('on'), pill: document.querySelector('#wsite .hx-t')?.textContent, hints: new Set() };
     for (let f = 0; f < 30 * 200 && S.run; f++) { const h = run.hint(run.next, f); S.inputOverride = { ...h, hasItem: undefined }; step(1); if (f % 20 === 0) o.hints.add(S.hint().replace(/ · .*$/, '')); }
     S.inputOverride = null; step(2); o.hints = [...o.hints].join('|');
     o.done = { active: S.active, busy: D.busy?.loop === l, q: D.busy?.q, faults: run?.faults, marks: g.scene.children.filter(m => m.userData.worksite != null).length, hand: G.kit.inst?.id };
@@ -432,7 +432,7 @@ export async function jobmoduleBrowser(page, fail) {
     chk(o.again === 'play' && o.fail === 'fail' && o.fq === 'rushed', `${k}: second time no card; bad play fails -> rushed`);
     chk(o.cancel.state === 'due' && !o.cancel.busy && !o.cancel.layer, `${k}: cancel -> still due, nothing performed`); }
   chk(R.core.caption.length > 0, 'captions: a module strike leaves a caption line');
-  const o = R.room; chk(o.ok && o.mech && o.fetch && o.marks === o.n && o.panel && o.pill === 'Job', 'room module: markers, checklist, supply point first (no mop on the belt)');
-  chk(/toward the drain/.test(o.hints) && !o.done.active && o.done.busy && o.done.q === 'proper' && o.done.faults === 0 && o.done.marks === 0 && o.done.hand === 'mop', 'room module: the mop is issued, the one-way scrub plays through WorkSites to a proper result, markers gone');
+  const o = R.room; chk(o.ok && o.mech && o.fetch && o.marks === o.n && o.panel && /galley/.test(o.pill), 'room module: markers, checklist, supply point first (no mop on the belt)');
+  chk(/Scrub the range/.test(o.hints) && !o.done.active && o.done.busy && o.done.q === 'proper' && o.done.faults === 0 && o.done.marks === 0 && o.done.hand === 'mop', 'room module: the mop is issued, the hands-on steps play through WorkSites to a proper result, markers gone');
   chk(R.rushed.ok && !R.rushed.active, 'rushing a module job opens nothing');
 }

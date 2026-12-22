@@ -26,7 +26,7 @@ export async function padBrowser(page, fail) {
     B(2, true); frames(2); out.eHeld = pad.held.has('KeyE'); A([0, 0, 1, 0]); frames(5); A([0, 0, 0, 0]); B(2, false); frames(2); out.eReleased = !pad.held.has('KeyE');
     B(0, true); frames(1); out.jumpKey = pad.held.has('Space'); B(0, false); frames(1);
     // a console job game through the pad
-    set('co', 'loop', 'Department status review'); const r = g.startJob(l); out.start = r.ok && J.active && J.phase === 'intro'; frames(2); out.jobMode = pad.mode;
+    set('co', 'loop', 'Department status review'); const r = g.startJob(l, { classic: true }); out.start = r.ok && J.active && J.phase === 'intro'; frames(2); out.jobMode = pad.mode;
     B(0, true); frames(2); B(0, false); frames(2); out.began = J.phase === 'play' && !!J.game; out.jobBtns = document.querySelectorAll('#jobgame [data-k]').length; pad.annotate(); out.glyphs = document.querySelectorAll('#jobgame .pgl').length;
     const idx = (code) => ({ Enter: 0, NumpadEnter: 0, Space: 2, ArrowUp: 12, ArrowDown: 13, ArrowLeft: 14, ArrowRight: 15, Digit1: 3, Digit2: 5, Digit3: 4, Digit4: 7, Digit5: 6, Digit6: 11, Digit7: 10 })[code];
     const gm = J.game, k0 = pad.log.length; let sent = 0;
@@ -37,7 +37,10 @@ export async function padBrowser(page, fail) {
     out.jobState = gm.state; out.sent = sent; out.padKeys = pad.log.length - k0; frames(40); out.jobClosed = !J.active && !G.ui.has('jobgame');
     for (let i = 0; i < 17; i++) B(i, false); frames(2);
     // B cancels a game (menus.js owns B in a layer)
-    if (D.busy) D.busy = null; set('co', 'loop', 'Department status review'); g.startJob(l); frames(2); B(0, true); frames(2); B(0, false); frames(2); B(1, true); frames(2); B(1, false); frames(2); out.cancelled = !J.active;
+    if (D.busy) D.busy = null; set('co', 'loop', 'Department status review'); g.startJob(l, { classic: true }); frames(2); B(0, true); frames(2); B(0, false); frames(2); B(1, true); frames(2); B(1, false); frames(2); out.cancelled = !J.active;
+    if (D.busy) D.busy = null;
+    // the hands-on close-up: the stick is the hand, A grips, B steps away (js/hands/ui.js)
+    { set('co', 'loop', 'Department status review'); const rh = g.startJob(l), H = G.hands; frames(2); const x0 = H.q.x; A([0.9, 0, 0, 0]); frames(8); const x1 = H.q.x; B(0, true); frames(3); const grip = H.q.down; B(0, false); A([0, 0, 0, 0]); frames(3); out.hands = { ok: !!rh.hands, mode: pad.mode, moved: x1 - x0, grip, let: !H.q.down }; B(1, true); frames(2); B(1, false); frames(2); out.hands.closed = !H.open && l.state === 'due'; }
     if (D.busy) D.busy = null;
     // a menu: d-pad down + A runs the second option
     const ran = []; G.hud2.openMenu('Pad menu', [{ label: 'First', run: () => ran.push('first') }, { label: 'Second', run: () => ran.push('second') }, { label: 'Third', run: () => ran.push('third') }]); frames(3);
@@ -56,6 +59,7 @@ export async function padBrowser(page, fail) {
   chk(R.yawNormal > 0.3 && R.pitchUp > 0.1, 'right stick turns and tilts the view');
   chk(R.yawCalm > 0.05 && R.yawCalm < R.yawNormal * 0.75, 'Calm turns slower');
   chk(R.eHeld && R.eReleased, 'X holds E and lets go');
+  chk(R.hands.ok && R.hands.mode === 'hands' && R.hands.moved > 0.1 && R.hands.grip && R.hands.let && R.hands.closed, 'hands-on close-up: the stick moves the hand, A grips, B steps away and the job stays due');
   chk(R.jumpKey, 'A is Space');
   chk(R.start && R.jobMode === 'job' && R.began && R.jobBtns >= 2 && R.glyphs >= 1, 'a job game: pad enters job mode, A starts it, on-screen buttons carry glyphs');
   chk(R.jobState === 'win' && R.sent > 0 && R.padKeys > 0 && R.jobClosed, 'the job game is won with pad buttons only');

@@ -42,6 +42,8 @@ import { gameFor, rushNote, learnedStore } from './jobgames.js';   // job mini-g
 import { JobGameUI } from './jobgame-ui.js';
 import { jobFor, siteRushNote } from './worksites.js';   // physical jobs: work sites in the room (beds, shelves, grime patches, straps…) with the item in hand
 import { WorkSites } from './worksite-ui.js';
+import { Hands } from './hands/ui.js';
+import { stepsFor } from './hands/plan.js';
 import { liftLine, loadPersonas, bark as voiceBark, habitCue, TAG_EFFECTS } from './voice.js';
 import { speak, cue as voiceCue, attach as attachSpeech, getMode as voiceMode, setMode as setVoiceMode } from './speech.js';
 import { movePlayer, resetMover, startGrapple, MOVE } from './move.js';
@@ -564,7 +566,8 @@ G.jobgame = new JobGameUI({ G, CFG, sound, caption: (t) => caption(t), store: le
 // instruction card for that tool; the result sets the job's quality and time (win: proper and faster; fail: rushed, still done). Esc cancels:
 // nothing happens and the job stays due. No tool at the spot, no UI (headless node), or the job cannot start here: the old direct path.
 G.jobSeq = 0;
-G.sites = new WorkSites({ THREE, G, P, keys, scene, getWorld: () => world, CFG, sound });   // js/worksite-ui.js: in-room work sites (markers, checklist, item in hand)
+G.sites = new WorkSites({ THREE, G, P, keys, scene, getWorld: () => world, CFG, sound, paint: roomPaint });   // js/worksite-ui.js: in-room work sites (markers, checklist, item in hand)
+G.hands = new Hands({ G, CFG, sound, caption: (t) => caption(t), sleeve: () => DIVISION[DEPT[G.player?.dept]?.division]?.color });   // the hands-on close-up at a work site (js/hands/ui.js, docs/hands.md)
 // opts.console: play the station's console game even when the job is physical (tests / debugging)
 const resultCard = (res, label) => { if (res.quality === 'proper') { G.sites?.card?.(`${String(res.label || 'Done').toUpperCase()} — ${label}`, ''); return; } const ok = res.why === 'time' ? 'OUT OF TIME' : res.label.startsWith('Ran') ? 'OUT OF TIME' : 'FUMBLED'; G.sites?.card?.(`${ok} — ${label}. Logged as RUSHED, duty score down.`, 'bad'); };   // one full-width card for every job end (games, console jobs, work sites)
 const stillThere = (label) => G.duty?.roam ? `Stopped: ${label}. [E] at the station starts it again.` : `Stopped — ${label} is still due.`;
@@ -573,11 +576,14 @@ function startJob(it, opts = {}) {
   const run = (q, o) => it.task ? D.doTask(it.id, q) : D.perform(it.id, q, o), label = it.label || it.task;
   const job = jobFor({ ...it, label }), c = D.check(it.id); if (!c.ok) return c;
   if (G.sites?.active) return { ok: false, why: `Finish ${G.sites.run.def.name.toLowerCase()} first ([J] stop working)` };
+  if (G.hands?.open) return { ok: false, why: 'Finish what you are doing first' };
   if (job?.type === 'job' && !opts.console && G.ui) {   // the job's own mechanic (js/jobs/<billet>__<slug>.js): in the room (work-site host) or on the console overlay
     const mod = job.mod, seed = hash('job', G.runSeed || 1, it.id, G.jobSeq++);
     const apply = (res) => { resultCard(res, label); const rr = run(res.quality, { timeMul: res.timeMul, game: res }); if (!rr.ok) { G.say(rr.why, 'warn'); return; } G.say(`${res.label}: ${label}${rr.secs > 4 ? ` — logging it, ~${Math.round(rr.secs)} s` : ''}`, res.quality === 'proper' ? 'good' : 'warn'); };
     const cancelled = () => G.say(stillThere(label));
     if (mod.host === 'room' && world) { const r = G.sites.start(it, null, { seed, mod, apply, cancelled }); return r.ok ? { ok: true, sites: true, job: mod.id } : r; }
+    const steps = !opts.classic && stepsFor(mod.id, it.room || mod.job?.room);   // done by hand in the close-up (docs/hands.md); opts.classic: the job's older console game (tests)
+    if (mod.host === 'console' && steps && G.hands) { G.hands.desk(mod, steps, { seed, label, apply, cancelled, paint: roomPaint(it.room), fault: (why) => G.sites?.note?.('fault ' + why) }); return { ok: true, hands: true, job: mod.id }; }
     if (mod.host === 'console' && G.jobgame && !G.jobgame.active) { G.jobgame.start({ tool: { id: 'job:' + mod.id, name: mod.tool || mod.title, kind: 'job', how: mod.how, keys: mod.keys, mech: mod }, seed, label, station: stationName(it), apply, cancelled }); return { ok: true, game: true, job: mod.id }; }
   }
   if (job?.type === 'sites' && !opts.console && world && G.ui) {
@@ -625,7 +631,7 @@ function goJob(it) {
 }
 function clearJobGo() { if (!G.jobGo) return; G.jobGo = null; const N = G.nav; if (N?.pin?.kind === 'job') { N.setPin(null, false); N.pins.cleared = false; } }
 function jobGoTick() {
-  const g = G.jobGo; if (!g || G.phase !== 'play' || G.jobgame?.active || G.sites?.active) return; const it = findJob(g);
+  const g = G.jobGo; if (!g || G.phase !== 'play' || G.hands?.open || G.jobgame?.active || G.sites?.active) return; const it = findJob(g);
   if (!it || (g.task ? it.state !== 'active' : !['due', 'idle'].includes(it.state))) { clearJobGo(); return; }
   if (atJob(it)) { clearJobGo(); const r = startJob(it); if (!r.ok) G.say(r.why, 'warn'); }
 }
@@ -805,9 +811,9 @@ function nomTick(dt) {
   G.sim.tick(dt); if (!G.away) { alertStations(dt); evacuationStep(dt); simBodies(dt); G.haul?.tick(dt); } G.repair?.tick(dt); if (!G.away) repairBodies(dt);   // on an away site the ship runs on without you: no crew bodies, no alerts here
   const D = G.duty; if (!D) return;
   const d = !G.away && world?.d; if (d) { const tx = Math.floor(P.x / TS), ty = Math.floor(P.z / TS); D.setPlace(G.shipDeck + 1, d.room?.[ty]?.[tx] || 'corridor'); }
-  if (D.roam) D.phaseIndex = G.phases?.index || 0; D.tick(dt); G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
+  if (D.roam) D.phaseIndex = G.phases?.index || 0; D.tick(dt); G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); if (G.hands?.bench) G.hands.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
   if (G.phases && !G.away) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * dt; $('danger').style.opacity = 0.5; if (!G.hazT || G.hazT < G.time - 8) { G.hazT = G.time; G.say(`Warning: ${hz.cause}. Get out!`, 'warn'); } if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
-  if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? G.sites.hint() : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo ? `✦ ${G.jobGo.label}: go to the ${G.jobGo.where} — it starts when you get there · [G] guide` : D.roam ? roamHint() : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : (dutyHere() ? `[E] ${(dutyHere().label || dutyHere().task)}   ·   [J] rush / skip…` : '')); }
+  if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? (G.sites.wants() ? '' : G.sites.hint()) : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo ? `✦ ${G.jobGo.label}: go to the ${G.jobGo.where} — it starts when you get there · [G] guide` : D.roam ? roamHint() : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : (dutyHere() ? `[E] ${(dutyHere().label || dutyHere().task)}   ·   [J] rush / skip…` : '')); }
 }
 // the whole world pauses while any menu / wheel / panel / map / terminal / conversation is open (G.menuPause is set by the menus agent)
 function worldPaused() { return !!(G.menuPause || G.paused); }
@@ -1379,7 +1385,7 @@ function interact() {
   if (G.phase === 'play' && P.y < 0.5 && !P.mant && P.mode !== 'mantle') { const lp = lookedPropObj(); if (lp && lp.kind === 'ship_ladder' && lp.cw && climbCatwalkLadder(lp)) return; }   // E at a catwalk's ship ladder (tall rooms): up its rungs to the deck's end
   if (G.phase === 'play' && P.y < 0.5 && !P.mant && P.mode !== 'mantle') { const lp = lookedPropObj(), top = lp && lp.kind === 'catwalk' ? world.topAt(lp.tx, lp.ty) : 0;   // E at a catwalk module: climb the ladder rungs up onto its deck (a scripted 1.8 s mantle; step off an edge to come down)
     if (top > 1 && Math.hypot((lp.tx + 0.5) * 2.5 - P.x, (lp.ty + 0.5) * 2.5 - P.z) < 3.4) { P.mode = 'mantle'; P.grap = null; P.mant = { x0: P.x, z0: P.z, y0: P.y, x: (lp.tx + 0.5) * 2.5, z: (lp.ty + 0.5) * 2.5, top, dx: 0, dz: 0, t: 0, dur: 1.8, exit: 0, fast: false }; G.say('You climb onto the catwalk.', 'good'); return; } }
-  if (nearestRepair()) return;   // E is held to repair; handled in step()
+  { const rp = nearestRepair(); if (rp) { mendByHand(rp); return; } }
   if (G.phase === 'play' && !P.cart && !G.carry) { const du1 = dutyHere(); if (du1) { const r1 = goJob(du1); if (!r1.ok) G.say(r1.why, 'warn'); return; } }   // a due duty here beats grabbing a cart
   if (G.haul?.interact()) return;   // grab / let go of a cart, pick a put-down item back up
   if (G.combat?.interact()) return;   // the armory arms locker (draw a phaser) / someone knocked down or in a fight (js/grapple.js)
@@ -1405,7 +1411,7 @@ function interact() {
   { const du = dutyHere(); if (du && !(world && Math.hypot(P.x - world.liftPos.x, P.z - world.liftPos.z) < 2.8)) { const r = goJob(du); if (!r.ok) G.say(r.why, 'warn'); return; } }
   // lift
   if (world && Math.hypot(P.x - world.liftPos.x, P.z - world.liftPos.z) < 2.8) {
-    if (G.fx.liftLocked) { sound.denied(); G.say('Tubelift controller OFFLINE — repair it at the lift controls (hold E)', 'warn'); }
+    if (G.fx.liftLocked) { sound.denied(); G.say('Tubelift controller OFFLINE — repair it at the lift controls ([E])', 'warn'); }
     else if (inCarTile()) openLiftPanel();
   }
 }
@@ -1573,6 +1579,7 @@ function step(dt, t) {
   G.time += dt; G.deckTime += dt;
 
   // look fallback (arrow keys)
+  if (G.hands?.open) { keys.ArrowLeft = keys.ArrowRight = keys.ArrowUp = keys.ArrowDown = false; pressed.jump = false; }
   if (keys.ArrowLeft) P.yaw += 2 * dt; if (keys.ArrowRight) P.yaw -= 2 * dt;
   if (keys.ArrowUp) P.pitch = Math.min(1.4, P.pitch + 1.5 * dt); if (keys.ArrowDown) P.pitch = Math.max(-1.4, P.pitch - 1.5 * dt);
 
@@ -1580,7 +1587,7 @@ function step(dt, t) {
   let fx = 0, fz = 0;
   if (keys.KeyW) fz -= 1; if (keys.KeyS) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1;
   if (G.touchMove) { fx += G.touchMove.x; fz += G.touchMove.z; }   // js/touch.js: the on-screen move stick (analog direction)
-  if (G.seat) { fx = 0; fz = 0; }   // at a station panel: you stay put until you step away (E / Esc)
+  if (G.seat || G.hands?.open) { fx = 0; fz = 0; }   // at a station panel: you stay put until you step away (E / Esc)
   const moving = fx || fz;
   P.slow = (P.cbSlow ?? 1) * (P.smokeSlow ?? 1);   // smokeSlow: dense alert smoke (smokeStep)   // cbSlow: holding / grabbed / restrained / staggered (js/grapple.js)
   movePlayer(dt, P, world, { fx, fz, sprint: !!(keys.ShiftLeft || keys.ShiftRight), crouch: !!(keys.KeyC || keys.ControlLeft), crouchPressed: pressed.crouch, jump: pressed.jump, grappleCancel: pressed.grappleCancel }, moveApi);
@@ -1641,7 +1648,7 @@ function step(dt, t) {
   if (G.away) prompt = awayPrompt(); else {
   const npc = nearest(2.2, e => ['crew', 'emh'].includes(e.kind) && !e.used);
   const rp = nearestRepair(true);
-  if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[Hold E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
+  if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
   else if (npc) prompt = npc.kind === 'emh' ? '[E] Speak to hologram' : `[E] Talk to ${npc.mesh.userData.rank || 'crewman'}`;
   else if (G.hud2 && stowTarget()) { const so = stowTarget(); prompt = `[E] Open ${stowName(so.kind)}${G.stow.map.has(so.key) ? ` (${G.stow.count(so.key)} items)` : ''}`; }
   else if (G.hud2 && fixtureAt()) prompt = `[E] ${fixtureAt().verb}`;
@@ -1789,6 +1796,13 @@ function nearestRepair(any = false) {
   let best = null, bd = 1e9;
   for (const r of repairPts) { const d = Math.hypot(r.x - P.x, r.z - P.z); if (d < r.reach && d < bd && (any || SHIP().status(r.sys) !== 'nominal')) { bd = d; best = r; } }
   return best;
+}
+// E at broken hardware: mend it with your own hands in the close-up (js/hands/, plan-desk.js REPAIRS). A clean job restores it fully; a botched one is a patch.
+function mendByHand(rp) {
+  if (G.hands?.open || !P.grounded) return; const sys = SYS[rp.sys], main = !!rp.main, id = 'repair:' + rp.sys + (main ? '' : ':jct'), steps = stepsFor(id) || stepsFor('repair:eps:jct'); G.mend = rp; keys.KeyE = false;
+  G.hands.desk({ id, title: 'Repair ' + sys.name, dept: sys.dept }, steps, { seed: hash('mend', G.runSeed || 1, rp.sys, G.jobSeq++), paint: roomPaint(world?.d.room[world.tile(P.x, P.z)[1]]?.[world.tile(P.x, P.z)[0]]) || {},
+    apply: (res) => { G.mend = null; if (SHIP().status(rp.sys) === 'nominal') return; const ok = res.quality === 'proper'; SHIP().repair(rp.sys, ok ? {} : { hp: 0.85 }); if (!ok) G.say(`${sys.name}: patched. It will hold, but it is not pretty.`, 'warn'); },
+    cancelled: () => { G.mend = null; G.say(`${sys.name}: you step away. It still needs mending.`, 'warn'); } });
 }
 function placeRepairPoints(data) {
   repairPts = []; const rnd = mulberry32(G.runSeed * 7 + G.deck * 131);
@@ -2119,9 +2133,10 @@ function onShipEvent(ev) {
 function updateShipSystems(dt) {
   const S = SHIP(); if (!worldPaused()) { S.tick(dt, { deckTime: G.deckTime, tension: 0, deck: G.deck }); G.shipCore?.tick(dt, G.comms?.alerts?.condition()); } bridgeTick(dt); G.fx = shipFx();
   const t = performance.now() / 1000;
-  // repair: hold E at a faulted point. 
+  // repair: E at a faulted point opens the close-up (mendByHand); the key held without it (tests) still fills the bar
   const rp = nearestRepair();
-  if (rp && keys.KeyE && P.grounded) {
+  if (G.mend && G.hands?.bench) { const m = G.mend; G.repair?.assist(m.sys, dt); if (S.status(m.sys) === 'nominal') { G.mend = null; const b = G.hands.bench; G.hands.close(true); b.cancel(); G.hands.bench = null; G.say(`${SYS[m.sys].name}: the repair crew finished it with you.`, 'good'); } }
+  if (rp && keys.KeyE && P.grounded && !G.hands?.open) {
     G.repairT += dt; G.repair?.assist(rp.sys, dt);   // a crew member already working it: your hands add speed to theirs
     G.repSparkT = (G.repSparkT || 0) - dt; if (G.repSparkT <= 0) { G.repSparkT = 0.35; for (let i = 0; i < 6; i++) sparks.add(rp.x, rp.y, rp.z, (Math.random() - 0.5) * 2, Math.random() * 2, (Math.random() - 0.5) * 2, SPARK, 0.4); sound.zap(); }
     if (G.repairT >= repairTime(rp)) { G.repairT = 0; S.repair(rp.sys); }
@@ -2130,7 +2145,7 @@ function updateShipSystems(dt) {
   // faulted hardware sparks, steams and blinks
   for (const r of repairPts) {
     const st = S.status(r.sys); if (r.lamp) setLamp(r.lamp, st, t);
-    if (r.door) { const want = (rp === r && G.repairT > 0) || G.repair?.workingOn(r.sys) ? 1 : 0; if (want || r.open > 0.001) { r.open += (want - r.open) * Math.min(1, dt * 3); setJunctionDoor(r, r.open); } }   // the junction door opens while someone works at it (docs/propart-integration.md request 2)
+    if (r.door) { const want = (rp === r && G.repairT > 0) || G.mend === r || G.repair?.workingOn(r.sys) ? 1 : 0; if (want || r.open > 0.001) { r.open += (want - r.open) * Math.min(1, dt * 3); setJunctionDoor(r, r.open); } }   // the junction door opens while someone works at it (docs/propart-integration.md request 2)
     if (!r.lamp) { r.obj.visible = st !== 'nominal'; r.obj.rotation.y = t * 2; r.obj.material.color.set(G.repair?.workingOn(r.sys) && Math.sin(t * 6) > 0 ? 0x40e0ff : st === 'offline' ? 0xff3020 : 0xffa020); }   // cyan blink: being worked
     if (st === 'nominal') continue;
     r.fxT = (r.fxT || Math.random() * 2) - dt;
@@ -2197,7 +2212,7 @@ function renderLiftPanel() {
 $('liftrows').onclick = (e) => { const r = e.target.closest('.lr'); if (r && G.phase === 'select') chooseDeck(+r.dataset.i); };
 function openLiftPanel() {
   if (!world?.car || G.phase !== 'play') return;
-  if (G.fx.liftLocked) { sound.denied(); G.say('Tubelift controller OFFLINE — repair it at the lift controls (hold E)', 'warn'); return; }
+  if (G.fx.liftLocked) { sound.denied(); G.say('Tubelift controller OFFLINE — repair it at the lift controls ([E])', 'warn'); return; }
   G.phase = 'select'; G.lift.state = 'select'; world.setLiftOpen(false, true); sound.clang(0.2); sound.thud(0.3);
   P.vx = P.vz = 0; P.kbx = P.kbz = 0; $('prompt').textContent = ''; renderLiftPanel(); document.exitPointerLock?.();
 }
@@ -2325,6 +2340,7 @@ function render(dt, t) {
   const t0 = performance.now(); cullCrowd(ents, camera, P.x, P.z, G.phase === 'talk' || !!G.talk?.active, G.phase === 'play' ? world : null); try { render1(dt, t); } finally { uncullCrowd(); renderStats.n++; renderStats.ms += performance.now() - t0; }
 }
 function render1(dt, t) {
+  if (G.hands?.open && G.hands.render(renderer)) return;   // hands on the job: the close-up is drawn instead of the deck
   if (G.pilot?.active) { if (G.phase === 'play' && G.seat?.pid === 'helm') return G.pilot.render(dt); G.pilot.close(); }   // the outside view draws instead of the deck
   if (CFG.quality === 'high') {
     const danger = parseFloat($('danger').style.opacity) || 0;

@@ -8,6 +8,8 @@
 // site at the room's supply point comes first; E there issues one. Calm visuals: no pulsing. Colour-blind: done = blue, faults amber.
 import { createSiteRun, resolveSites, ACTS, siteRushNote } from './worksites.js';
 import { HANDHELDS, newInstance, isBroken } from './handhelds.js';
+import { stepsFor, TOOLFOR } from './hands/plan.js';
+import { handsRun } from './hands/run.js';   // jobs done by hand in the close-up (docs/hands.md)
 import { resolveJobSites, jobRun } from './jobs/host.js';   // a job's own in-room mechanic (js/jobs/, opts.mod): same markers / checklist / item handling
 
 const DEPT_COL = { medical: '#3fd6a0', engineering: '#e8892b', science: '#c58be0', security: '#ff7a6b', galley: '#c6d25e', cargo: '#d6c85a', flight: '#8fb7ff', bridge: '#6ea8ff', ops: '#b99be6', command: '#6ea8ff', operations: '#b99be6', sciences: '#c58be0', services: '#c6d25e' };
@@ -26,7 +28,11 @@ const CSS = `#wsite{position:fixed;left:.875rem;top:30%;z-index:14;width:15.5rem
 #wsite .ws-bar u{position:absolute;top:-2px;bottom:-2px;width:3px;background:#fff;z-index:2}#wsite .ws-pips{display:flex;gap:.25rem;margin-top:.2rem}#wsite .ws-pips span{width:.9rem;height:.9rem;border-radius:.2rem;border:2px solid var(--k-gold,#f4c25b)}#wsite .ws-pips span.on{background:var(--k-gold,#f4c25b)}
 #wsite .ws-f{display:flex;justify-content:space-between;margin-top:.35rem;font:800 .6rem var(--f-d,Arial);letter-spacing:.14em;text-transform:uppercase;color:var(--k-dim,#a8a6b9)}#wsite .ws-f .bad{color:var(--m-warn,#ffb347)}
 #wsite .ws-how{margin:.3rem 0 .35rem;padding:.3rem .45rem;border-radius:.3rem;background:rgba(143,216,255,.1);font-size:.74rem;line-height:1.3;color:#e8f2ff}#wsite .ws-how b{color:var(--m-info,#8fd8ff)}
-body.cb #wsite{--ok:#4f9dff}`;
+body.cb #wsite{--ok:#4f9dff}
+#wsite.hx{left:calc(.875rem + env(safe-area-inset-left));top:6.5rem;width:auto;max-width:17rem;padding:.55rem .95rem .65rem;color:#1a1420;background:#f6e9cb;border:3px solid #120a18;border-radius:.9rem;box-shadow:0 0 0 3px #e8a01c,0 0 0 5px #120a18}
+#wsite.hx .hx-t{font:700 1rem/1.15 var(--f-d,Arial)}#wsite.hx .hx-n{font:800 1.25rem/1.15 var(--f-d,Arial);margin-top:.2rem;color:#a8481a}#wsite.hx .hx-d{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.4rem;align-items:center;font:700 .95rem/1 var(--f-d,Arial)}
+#wsite.hx .hx-d i{width:.85rem;height:.85rem;border-radius:50%;border:2.5px solid #120a18;box-sizing:border-box;background:#fff}#wsite.hx .hx-d i.d{background:#2fa85a}#wsite.hx .hx-d i.c{background:#ffd43a;width:1.7rem;border-radius:.5rem}#wsite.hx .hx-d b{margin-left:.3rem;color:#c02818}
+body.at-job #bd-board{visibility:hidden}@media (max-width:480px){#wsite.hx{top:calc(9.8rem + env(safe-area-inset-top))!important}}@media (max-width:480px),(max-height:480px){#wsite.hx{top:calc(5.5rem + env(safe-area-inset-top));max-width:13rem;padding:.4rem .75rem .5rem}#wsite.hx .hx-t{font-size:.9rem}#wsite.hx .hx-n{font-size:1.1rem}}`;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const REACH = 2.35;
@@ -67,11 +73,12 @@ export class WorkSites {
   }
   // a job module's in-room mechanic (js/jobs/): its sites resolved to room props / floor, its game wrapped as a run (js/jobs/host.js)
   startJob(it, mod, opts, w, rect) {
+    const steps = stepsFor(mod.id, it.room || mod.job?.room); if (steps && TOOLFOR[mod.id]) mod = { ...mod, item: TOOLFOR[mod.id] };
     const seed = opts.seed || 1, d = w.d, game = mod.create(seed, { calm: !!this.CFG?.calm, cb: !!this.CFG?.cb, label: it.label || it.task }), fetch = !!mod.item && this.onBelt({ item: [mod.item] }) < 0;
     const sites = resolveJobSites(game, { rect, props: d.props, free: (tx, ty) => d.grid[ty]?.[tx] === 0 }, seed, { fetch }); if (!sites.length) return { ok: false, why: 'no room to work' };
-    this.run = jobRun(mod, game, sites); this.how = mod.how || ''; this.lenient(); this.job = { it, def: this.run.def, opts, rect, world: w, label: it.label || it.task };
+    this.run = steps ? handsRun(mod, sites, steps, seed, { calm: !!this.CFG?.calm }) : jobRun(mod, game, sites); this.how = steps ? '' : mod.how || ''; if (steps && (it.label || mod.job?.label)) this.run.def.name = it.label || mod.job.label; this.lenient(); this.job = { it, def: this.run.def, opts, rect, world: w, label: it.label || it.task };
     this.at = -1; this.pressed = false; this.lastYaw = null; this.anchor = null; this.buildMarks(); this.render(true); this.el?.classList.add('on'); this.pinNext();
-    this.G.say?.(`${mod.title}: ${game.sites.length} marked${mod.item ? ` · needs a ${this.itemName(this.run.def)}${fetch ? ' (draw one at the marked supply point)' : ''}` : ''}. ${mod.how}`, 'good');
+    this.G.say?.(`${steps ? it.label || mod.title : mod.title}: ${game.sites.length} marked${mod.item ? ` · needs a ${this.itemName(this.run.def)}${fetch ? ' (draw one at the marked supply point)' : ''}` : ''}. ${steps ? 'Go to the first one.' : mod.how}`, 'good');
     this.sound?.tone?.(660, 0.08, 'sine', 0.06); this.note(`start job ${mod.id} ${sites.length}${fetch ? ' fetch' : ''}`);
     return { ok: true, sites: sites.length, fetch };
   }
@@ -87,11 +94,11 @@ export class WorkSites {
   target() { const r = this.run, s = r && r.sites[r.next]; return s && !s.done ? { x: s.tx + 0.5, y: s.ty + 0.5, name: s.name } : null; }   // the next marked item, in tile coords (the guide card / compass / TURN chip aim here)
   near() { if (!this.active || !this.run) return false; const w = this.job?.world, P = this.P; if (!w || !P) return false; return this.run.sites.some(s => { if (s.done) return false; const [cx, cz] = w.center(s.tx, s.ty); return Math.hypot(cx - P.x, cz - P.z) <= REACH + 0.8; }); }   // a site is close but not faced: E must not fall through to talking
   wants() { return this.active && this.at >= 0; }
-  cancel(why = '') { if (!this.run) return; const j = this.job; this.run.cancel(); this.cleanup(); this.note('cancel ' + why); try { j?.opts.cancelled?.(why); } catch (e) { console.warn(e); } }
+  cancel(why = '') { if (!this.run) return; this.G.hands?.close(true); const j = this.job; this.run.cancel(); this.cleanup(); this.note('cancel ' + why); try { j?.opts.cancelled?.(why); } catch (e) { console.warn(e); } }
   cleanup() {
     for (const m of this.marks) { this.scene.remove(m.g); m.g.traverse(o => { o.geometry?.dispose?.(); if (o.material) { o.material.map?.dispose?.(); o.material.dispose?.(); } }); }
     if (this.fan) { this.scene.remove(this.fan); this.fan.geometry.dispose(); this.fan.material.dispose(); this.fan = null; }
-    this.marks = []; this.el?.classList.remove('on'); if (this.el) this.el.innerHTML = '';
+    this.marks = []; this.el?.classList.remove('on'); if (this.el) this.el.innerHTML = ''; this._hx = ''; document.body.classList.remove('at-job');
     const N = this.G.nav; if (N?.pin?.kind === 'site') { N.setPin(null, false); N.pins.cleared = false; }
     this.run = null; this.job = null; this.at = -1;
   }
@@ -108,6 +115,7 @@ export class WorkSites {
     if (['dead', 'dying', 'end', 'title'].includes(G.phase) || this.world !== this.job.world) { this.cancel('left'); G.say?.(`Stopped: ${this.job?.label || 'the job'} is still due.`); return; }
     if (G.phase !== 'play') return;
     const w = this.world, [ptx, pty] = w.tile(P.x, P.z), R = this.job.rect, away = !(ptx >= R.x - 1 && ptx < R.x + R.w + 1 && pty >= R.y - 1 && pty < R.y + R.h + 1);
+    if (this.G.hands?.open && !this.inputOverride) { r.t += dt; this.G.hands.tick(dt); if (this.run !== r) return; this.render(); if (r.state !== 'work') this.finish(); return; }   // your hands are busy: the close-up has the input
     // look motion (scrub strokes): view turn speed, smoothed
     if (this.lastYaw != null && dt > 0) { const v = (Math.abs(wrap(P.yaw - this.lastYaw)) + Math.abs((P.pitch || 0) - (this.lastPitch || 0))) / dt; this.wipe += (v - this.wipe) * Math.min(1, dt * 8); this.turn += (Math.abs(wrap(P.yaw - this.lastYaw)) / dt - this.turn) * Math.min(1, dt * 10); this.swing = (this.swing || 0) + (wrap(P.yaw - this.lastYaw) / dt - (this.swing || 0)) * Math.min(1, dt * 10); }
     this.lastYaw = P.yaw; this.lastPitch = P.pitch || 0;
@@ -132,6 +140,7 @@ export class WorkSites {
   }
   onEvent(e) {
     const G = this.G, r = this.run, def = r.def, K = G.kit;
+    if (e.type === 'open') { this.openHands(e.site); return; }
     if (e.type === 'lift') { this.sound?.pickup?.(); this.G.caption?.('load lifted'); G.say?.(`Lifted. Carry it to ${r.sites[r.next]?.name || 'the marked spot'} and hold [E] to set it down.`, 'good'); this.pinNext(); return; }
     if (e.type === 'drop') { this.sound?.tone?.(440, 0.06, 'sine', 0.05); this.G.caption?.('load set down'); this.pinNext(); return; }
     if (e.type === 'needItem') {
@@ -142,10 +151,15 @@ export class WorkSites {
       r.fetched(); this.sound?.pickup?.(); G.say?.(`Issued: ${HANDHELDS[id].name} (in hand). Now the ${def.site.toLowerCase()}s.`, 'good'); this.pinNext();
     } else if (e.type === 'blocked') G.say?.(e.why === 'fetch' ? `Draw the ${this.itemName(def)} at the supply point first.` : e.why === 'hands' ? `Your hands are full — set the load down at ${r.sites[r.next]?.name || 'a marked spot'} first.` : e.why === 'empty' ? `Nothing to set down — lift a load at ${r.sites[r.next]?.name || 'the marked point'} first.` : `${r.sites[r.next]?.name || 'The next site'} first — follow the marker.`, 'warn');
   }
+  openHands(i) {   // step up to a site: the close-up opens and the job is in your hands (js/hands/ui.js)
+    const r = this.run, H = this.G.hands; if (!H) return; const s = r.sites[i]; this.sound?.pickup?.();
+    H.start(r, i, { paint: this.paint?.(this.job.it.room) || {}, fault: () => { this.render(); }, closed: () => { this.render(true); if (r.state === 'work') this.G.say?.(`${s.name}: you step away. [E] picks it up where you left it.`); },
+      done: () => { this.render(true); if (r.state === 'work') { this.G.say?.(`${s.name}: done (${r.sites.filter(x => x.done).length}/${r.sites.length}).`, 'good'); this.pinNext(); } } });
+  }
   finish() {
     const r = this.run, j = this.job, res = r.outcome(); this.note(`done ${r.def.id} ${r.state} ${res?.quality}`);
     if (r.state === 'win' && !this.CFG?.calm) this.sound?.chip?.(); this.cleanup();
-    const failMsg = r.state === 'fail' ? (() => { const n = r.sites.filter(x => x.done).length, N = r.sites.length; return (r.why === 'time' || /ran/i.test(res?.label || '') ? 'OUT OF TIME' : 'FUMBLED') + ` — ${n}/${N} done. Logged as RUSHED, duty score down.`; })() : '';
+    const failMsg = r.state === 'fail' ? (() => { const n = r.sites.filter(x => x.done).length, N = r.sites.length; return r.hands ? `${r.faults} MISTAKES. The job is done, but logged as RUSHED, duty score down.` : (r.why === 'time' || /ran/i.test(res?.label || '') ? 'OUT OF TIME' : 'FUMBLED') + ` — ${n}/${N} done. Logged as RUSHED, duty score down.`; })() : '';
     if (failMsg) this.G.caption?.(r.why === 'time' ? 'time up' : 'fumbled');
     if (res) try { j.opts.apply?.(res, r.result()); } catch (e) { console.warn(e); }
     if (failMsg) this.card(failMsg, 'bad');
@@ -155,6 +169,7 @@ export class WorkSites {
     if (!s) return `${r.def.name}: go to ${nx?.name || 'the next site'} (marked) · ${r.left} left · [J] stop working`;
     if (s.act === 'fetch') return `[E] draw a ${this.itemName(r.def)} here`;
     if (!this.hasItem()) return `[E] take the ${this.itemName(r.def)} off your belt`;
+    if (r.hands) return r.prompt(this.at);
     if (r.mech) return `${r.prompt(this.at)} · ${s.name}`;
     return { scrub: `Hold [E] and swing your view back and forth — ${s.name}`, scan: `Hold [E] and sweep your view slowly — lock the peak · ${s.name}`, timing: `Hold [E] to charge, let go in the band · ${s.name}`, count: `Tap [E] ${s.n}× then pause · ${s.name}`,
       turn: `Hold [E] and turn your view to crank, let go in the band · ${s.name}`, carry: s.role === 'pick' ? `[E] lift a load · ${s.name}` : s.n != null ? `Tap [E] ${s.n}× to count it in, then pause · ${s.name}` : `Hold [E] to set it down · ${s.name}`,
@@ -209,8 +224,12 @@ export class WorkSites {
   }
 
   // ---- LCARS checklist (left edge)
+  handsCard(el, r) {   // a job done by hand: its name, where to go next, a dot for each place
+    const need = r.def.item.length && !this.hasItem(), next = r.sites[r.next], h = `<div class="hx-t">${esc(r.def.name)}</div><div class="hx-n">${next ? (next.act === 'fetch' ? `Pick up the ${esc(this.itemName(r.def))}` : need && this.onBelt(r.def) < 0 ? `You need the ${esc(this.itemName(r.def))}` : esc(next.name)) : 'Done'}</div><div class="hx-d">${r.sites.map((x, i) => `<i class="${x.done ? 'd' : i === r.next ? 'c' : ''}"></i>`).join('')}${r.faults ? `<b>${r.faults} ${r.faults === 1 ? 'mistake' : 'mistakes'}</b>` : ''}</div>`;
+    if (h !== this._hx) { this._hx = h; el.innerHTML = h; }
+  }
   render(full = false) {
-    const el = this.el, r = this.run; if (!el || !r) return; const def = r.def, s = r.sites[this.at] || null, cur = s && !s.done ? s : null;
+    const el = this.el, r = this.run; if (!el || !r) return; el.classList.toggle('hx', !!r.hands); document.body.classList.toggle('at-job', !!r.hands); if (r.hands) return this.handsCard(el, r); const def = r.def, s = r.sites[this.at] || null, cur = s && !s.done ? s : null;
     el.style.setProperty('--kc', this.colour());
     const key = r.sites.map(x => x.done ? 1 : 0).join('') + '|' + r.next + '|' + this.hasItem() + '|' + this.at;
     if (full || key + '|' + r.carrying !== this._key) {
@@ -239,7 +258,7 @@ export class WorkSites {
       else m.innerHTML = lbl('Supply', '[E] draw');
     }
     const fl = el.querySelector('.ws-fl'), tm = el.querySelector('.ws-tm');
-    if (fl) { fl.textContent = `Faults ${r.faults}/3`; fl.className = 'ws-fl' + (r.faults ? ' bad' : ''); } if (tm) tm.textContent = `${Math.max(0, Math.ceil(r.limit - r.t))} s`;
+    if (fl) { fl.textContent = `Faults ${r.faults}/3`; fl.className = 'ws-fl' + (r.faults ? ' bad' : ''); } if (tm) tm.textContent = isFinite(r.limit) ? `${Math.max(0, Math.ceil(r.limit - r.t))} s` : "No rush";
   }
 }
 export { siteRushNote };

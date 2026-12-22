@@ -46,7 +46,7 @@ export class PadInput {
   /** which input layer is live right now */
   modeNow() {
     const G = this.G, UI = G.menus?.UI;
-    if (G.phase === 'play') { if (UI?.wheel) return 'wheel'; if (G.jobgame?.active && G.jobgame.phase) return 'job'; if (UI?.stack?.length) return 'layer'; if (G.nav?.mapOpen) return 'map'; return 'play'; }
+    if (G.phase === 'play') { if (UI?.wheel) return 'wheel'; if (G.hands?.open) return 'hands'; if (G.jobgame?.active && G.jobgame.phase) return 'job'; if (UI?.stack?.length) return 'layer'; if (G.nav?.mapOpen) return 'map'; return 'play'; }
     if (G.phase === 'paused' && G.scriptPaused) return 'none';   // menus.js: Start resumes
     return 'screen';
   }
@@ -59,13 +59,14 @@ export class PadInput {
     const dz = (x, y, d) => { const m = Math.hypot(x, y); if (m < d) return [0, 0]; const k = (m - d) / (1 - d) / m; return [x * k, y * k]; };
     const [lx, ly] = dz(ax(0), ax(1), DZ_MOVE), [rx, ry] = dz(ax(2), ax(3), DZ_LOOK);
     if (btn.some((v, i) => v && !this.prev[i]) || lx || ly || rx || ry) this.setActive(true);
-    const mode = this.modeNow(); if (mode !== this.mode) { this.releaseAll(); this.clearSel(); this.mode = mode; this.dir = null; this.swallow = new Set(btn.map((v, i) => v ? i : -1).filter(i => i >= 0)); this.cur = 0; }
+    const mode = this.modeNow(); if (mode !== this.mode) { this.releaseAll(); this.clearSel(); this.mode = mode; this.dir = null; if (this.G.hands) this.G.hands.stick = null; this.swallow = new Set(btn.map((v, i) => v ? i : -1).filter(i => i >= 0)); this.cur = 0; }
     for (const i of [...this.swallow]) if (!btn[i]) this.swallow.delete(i);
     const down = (i) => btn[i] && !this.prev[i] && !this.swallow.has(i), up = (i) => !btn[i] && this.prev[i], on = (i) => btn[i] && !this.swallow.has(i);
     const calm = !!this.c.CFG?.calm;
 
     if (mode === 'play') this.play(dt, { btn, down, up, on, lx, ly, rx, ry, calm });
     else if (mode === 'job') this.job({ btn, down, up, on, lx, ly });
+    else if (mode === 'hands') this.G.hands.stick = { x: lx + (on(15) ? 1 : 0) - (on(14) ? 1 : 0), y: -ly + (on(12) ? 1 : 0) - (on(13) ? 1 : 0), down: on(0) || on(2) || on(7) };   // the stick is your hand, A / X / RT grips
     else if (mode === 'layer') this.layer({ down, lx, ly, dt });
     else if (mode === 'map') this.map({ down, lx, ly, dt });
     else if (mode === 'screen') this.screen({ down });
@@ -141,6 +142,7 @@ export class PadInput {
     const g = (b, label, cls = '') => `<span><b class="${cls}">${b}</b>${label}</span>`;
     if (mode === 'play') items = [g('LS', 'Move'), g('RS', 'Look'), g('A', 'Jump', 'a'), g('B', 'Crouch', 'b'), g('X', 'Use (hold or tap)', 'x'), g('RT', 'Strike'), g('LT', 'Grab'), g('Y', 'Duty', 'y'), g('LB', 'Wheel'), g('↓', 'Map')];
     else if (mode === 'job') items = [g('A', 'Enter', 'a'), g('X', 'Space', 'x'), g('✥', 'Arrows'), g('Y·RB·LB·RT', '1·2·3·4'), g('B', 'Cancel', 'b')];
+    else if (mode === 'hands') items = [g('LS', 'Move your hand'), g('A', 'Hold on, press', 'a'), g('B', 'Step away', 'b')];
     else if (mode === 'layer') items = [g('✥', 'Move'), g('A', 'Choose', 'a'), g('B', 'Back', 'b')];
     else if (mode === 'map') items = [g('↑↓', 'Deck'), g('A', 'Pin room', 'a'), g('X', 'Find', 'x'), g('Y', 'Lift', 'y'), g('B', 'Close', 'b')];
     else if (mode === 'wheel') items = [g('RS', 'Pick'), g('A', 'Confirm', 'a'), g('B', 'Cancel', 'b')];
