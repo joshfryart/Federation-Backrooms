@@ -4,6 +4,8 @@ import { pbr } from './assets.js';
 import { buildItem } from './itemart.js';
 import { wearOutfit, wearHeadgear, outfitFor } from './wearart.js';
 import { makeHuman } from './humans.js';
+import { toonFurble } from './toonfurble.js';
+import { LOOK } from './look.js';
 // generated normal + roughness (+AO) from tools/build-textures.mjs, when loaded; repeat set per use
 const withSet = (mat, set, rx = 1, ry = rx, ns = 1) => { const p = pbr(set); if (!p) return mat; const rep = (t) => { const c = t.clone(); c.needsUpdate = true; c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(rx, ry); return c; }; mat.normalMap = rep(p.n); mat.normalScale = new THREE.Vector2(ns, ns); mat.roughnessMap = rep(p.r); mat.roughness = 1; return mat; };
 
@@ -379,6 +381,8 @@ export function makeTribble() {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.2 + i * 0.012, 14, 10), new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.7 + i * 0.05), alphaMap: furTex, transparent: true, opacity: 0.9 - i * 0.07, roughness: 1, depthWrite: false }));
     fur.add(m);
   }
+  for (const o of fur.children) Object.defineProperty(o.material, 'visible', { get: () => !(LOOK.value > 0), set() {} });   // the drawn look has its own (js/toonfurble.js)
+  fur.add(toonFurble(base));
   fur.scale.set(1, 0.85, 1.15); fur.position.y = 0.2;
   const blob = new THREE.Mesh(new THREE.CircleGeometry(0.26, 12), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
   blob.rotation.x = -Math.PI / 2; blob.position.y = 0.015; g.add(blob);
