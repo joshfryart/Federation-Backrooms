@@ -99,8 +99,6 @@ html body:not(#lc-0) :is(.btn, #boot-go, #bd-brief button, #bd-end button, #jgre
 /* secondary actions: lilac / periwinkle */
 .btn.alt, #bd-end button + button { --lc-c: var(--lc-lilac); }
 #bd-end button + button + button { --lc-c: var(--lc-peri); }
-#win .btn:not(.alt) { --lc-c: var(--lc-teal); }
-#dead .btn { --lc-c: var(--lc-rose); }
 
 /* ---------------------------------------------------------------- 3. sizes ------------------------------------------------- */
 .lc-sm, .bd-x, #bd-panel .x, .dp-pop .x { --lc-h: 2rem; --lc-fs: .8rem; --lc-capw: .8rem; --lc-gapw: .2rem; --lc-pl: .7rem; --lc-px: .9rem; --lc-py: .3rem; --lc-ls: .04em; }

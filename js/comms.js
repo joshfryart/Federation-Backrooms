@@ -46,7 +46,7 @@ export class CommsSim {
   say(m) { return this.bus.send(m); }
   sayPlan(plan, extra = {}) { for (const { delay, msg } of plan) this.after(delay, () => this.say({ ...msg, ...extra })); return plan.reduce((a, p) => Math.max(a, p.delay), 0); }
   rr() { return this.rnd(); }
-  alive(billet) { return this.roster.people.filter(p => p.billet === billet && !['dead', 'corpse', 'crazed', 'evacuated'].includes(p.status)); }
+  alive(billet) { return this.roster.people.filter(p => p.billet === billet && !['dead', 'corpse', 'evacuated'].includes(p.status)); }
   one(billet) { return this.alive(billet)[0] || null; }
   heads() { return HEADS.map(b => this.one(b)).filter(Boolean); }
   // heads who are not standing on the bridge right now (those on the bridge talk in person, not by comm)
@@ -113,7 +113,7 @@ export class CommsSim {
   onShip(ev) {
     if (!this.started || ev.quiet || (ev.type !== 'fault' && ev.type !== 'repair')) return;
     const id = ev.id, last = this.lastSys[id]; if (last != null && this.t - last < 12) return; this.lastSys[id] = this.t;
-    const def = SYS[id], cands = this.roster.people.filter(p => p.dept === def.dept && !['dead', 'corpse', 'crazed', 'evacuated'].includes(p.status));
+    const def = SYS[id], cands = this.roster.people.filter(p => p.dept === def.dept && !['dead', 'corpse', 'evacuated'].includes(p.status));
     const withCall = cands.filter(p => this.profile(p)?.to.some(x => x.sys === id)).sort((a, b) => b.rank - a.rank || a.id - b.id), p = withCall[0] || cands.sort((a, b) => b.rank - a.rank || a.id - b.id)[0]; if (!p) return;
     this.after(1.2 + this.rr() * 2, () => {
       if (ev.type === 'repair') return void this.say(this.toBridge(p, `Bridge, ${p.title}. ${def.name} is back online.`, 'routine', { kind: 'repair', sysName: def.name }));

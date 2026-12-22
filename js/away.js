@@ -63,7 +63,7 @@ export const ROLES = [
   { dept: 'medical', role: 'medic', label: 'Medical' },
   { dept: 'security', role: 'security', label: 'Security' },
 ];
-const OUT = new Set(['dead', 'corpse', 'crazed', 'evacuated']);
+const OUT = new Set(['dead', 'corpse', 'evacuated']);
 
 export function siteKind(p) { if (!p) return null; for (const [k, s] of Object.entries(SITES)) if (s.kinds.includes(p.kind)) return k; return null; }
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };

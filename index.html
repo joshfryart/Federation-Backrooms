@@ -50,7 +50,6 @@
   #scan { background: repeating-linear-gradient(0deg, rgba(0,0,0,.08) 0 1px, transparent 1px 3px); mix-blend-mode:multiply; }
   body.lc-refined.nominal #scan { display:none; } body.lc-refined.nominal #vignette { background: radial-gradient(ellipse at center, transparent 62%, rgba(10,8,30,.3) 100%); }   /* the drawn look: no TV scanlines, and paint colours stay clean to the corners */
   body.lc-refined.nominal #tk .vig { background: radial-gradient(ellipse at 32% 46%, transparent 44%, rgba(14,12,40,.32) 70%, rgba(14,12,40,.62) 100%); }   /* conversations: the speaker stays in full colour, only the far side dims behind the wheel */
-  #danger { background: radial-gradient(ellipse at center, transparent 30%, rgba(160,0,0,.7) 100%); opacity:0; transition:opacity .2s; }
   .hud { position:fixed; font-size:13px; letter-spacing:.08em; text-transform:uppercase; pointer-events:none; font-family:var(--f-d); }
   .ico { width:13px; height:13px; flex:none; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; vertical-align:-2px; }
   /* shared panel: left rule, chamfered far corner */
@@ -69,14 +68,11 @@
   .bar > i { display:block; height:100%; width:100%; transition:width .15s; }
   #hpbar { background:linear-gradient(90deg,#c9372f,#ff7a66); }
   #stbar { background:linear-gradient(90deg,#2f8fc0,#7fdcff); }
-  #objective { top:12px; right:14px; text-align:right; min-width:170px; white-space:nowrap; border-left:1px solid var(--line); border-right:3px solid var(--lc2); padding:6px 10px 6px 12px; clip-path:polygon(11px 0,100% 0,100% 100%,0 100%,0 11px); font-size:11px; line-height:1.45; color:#c9d6e4; letter-spacing:.1em; }
-  #objective b { color:#7dffb0; font-size:13px; }
   #minimap { top:66px; right:14px; width:170px; height:170px; border:1px solid var(--line); border-right:3px solid var(--lc3); background:rgba(3,6,14,.6); image-rendering:pixelated; box-shadow:0 0 0 1px rgba(0,0,0,.5), inset 0 0 22px rgba(60,110,160,.18); }
   #faults { top:244px; right:14px; text-align:right; font-size:11px; line-height:1.3; letter-spacing:.1em; }
   #faults div { display:block; margin:0 0 3px auto; width:max-content; max-width:46vw; background:var(--pan); padding:2px 8px 2px 10px; border-right:3px solid currentColor; clip-path:polygon(7px 0,100% 0,100% 100%,0 100%,0 7px); }
   #faults .degraded { color:#ffb347; } #faults .offline { color:var(--red); animation: fblink 1s steps(2) infinite; }
   @keyframes fblink { 50% { opacity:.45 } }
-  #dirdbg { left:16px; top:104px; margin:0; font:11px/1.35 monospace; color:#9fe; background:rgba(0,0,0,.55); padding:6px 8px; border-radius:4px; text-transform:none; letter-spacing:0; }
   #repbar { left:50%; top:58%; width:220px; height:7px; margin-left:-110px; background:rgba(255,255,255,.15); opacity:0; outline:1px solid rgba(255,179,71,.4); outline-offset:2px; }
   #repbar i { display:block; height:100%; width:0; background:repeating-linear-gradient(90deg,#ffb347 0 7px,#c9822a 7px 9px); box-shadow:0 0 8px #ffb347; }
   #shipstatus { z-index:8; background:rgba(3,5,10,.86); padding:22px 26px; overflow:hidden; font-size:12px; text-transform:none; }
@@ -93,17 +89,12 @@
   #toast { top:70%; left:0; right:0; text-align:center; font-size:15px; text-shadow:0 0 6px #000, 0 0 2px #000; opacity:0; transition:opacity .4s; padding:0 20px; }
   #toast.warn { color:#ff7766; } #toast.good { color:#8fffb0; } #toast.npc { color:#ffd69a; text-transform:none; letter-spacing:.03em; font-family:'Helvetica Neue',Arial,sans-serif; } #toast.comp { color:#8fd8ff; font-family:var(--f-m); font-size:13px; }
   #subs { bottom:22%; left:0; right:0; display:flex; flex-direction:column; align-items:center; gap:4px; padding:0 20px; z-index:6; } #subs .sub { max-width:min(760px,92vw); background:rgba(5,8,14,.62); padding:4px 12px; font-size:15px; text-transform:none; letter-spacing:.02em; font-family:'Helvetica Neue',Arial,sans-serif; color:#eef4fb; text-shadow:0 0 4px #000; transition:opacity .5s; border-left:2px solid rgba(255,255,255,.25); } #subs .sub b { font-family:var(--f-d); letter-spacing:.06em; }
-  #phaser { bottom:16px; right:16px; text-align:right; border-left:1px solid var(--line); border-right:3px solid #3cc8ff; padding:6px 10px 8px 14px; clip-path:polygon(11px 0,100% 0,100% 100%,0 100%,0 11px); }
-  #phaser #lbl3 { font-size:9.5px; letter-spacing:.2em; color:var(--dim); margin-bottom:5px; } #phaser #lbl3 .ico { color:#7fdcff; margin-right:4px; }
-  #phaser .cells span { display:inline-block; width:12px; height:20px; margin-left:4px; background:linear-gradient(#8fe6ff,#2bb6ee); box-shadow:0 0 8px #3cf; clip-path:polygon(0 3px,3px 0,100% 0,100% calc(100% - 3px),calc(100% - 3px) 100%,0 100%); }
-  #phaser .cells span.off { background:#1c2c3a; box-shadow:none; }
   #grap { position:fixed; z-index:5; right:16px; bottom:78px; width:124px; height:5px; background:rgba(255,255,255,.14); font-family:var(--f-d); text-transform:uppercase; clip-path:none; }
   #grap i { display:block; height:100%; width:100%; background:#8fd8ff; }
   #grap span { position:absolute; right:0; top:-16px; font-size:9.5px; letter-spacing:.2em; color:var(--dim); white-space:nowrap; } #grap span .ico { width:11px; height:11px; color:#8fd8ff; margin-right:3px; }
   #grap.cd i { background:#56707e; } #grap.on i { background:#fff; box-shadow:0 0 8px #8fd8ff; }
   #speed { opacity:0; pointer-events:none; z-index:3; background:radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 62%, rgba(190,220,255,.1) 85%, rgba(255,255,255,.22) 100%); -webkit-mask-image:repeating-conic-gradient(from 0deg at 50% 50%, #000 0 0.5deg, transparent 0.5deg 5deg); mask-image:repeating-conic-gradient(from 0deg at 50% 50%, #000 0 0.5deg, transparent 0.5deg 5deg); }
   #cross { top:50%; left:50%; width:6px; height:6px; margin:-3px 0 0 -3px; border-radius:50%; background:rgba(255,255,255,.6); box-shadow:0 0 0 1px rgba(0,0,0,.35); }
-  #perks { bottom:84px; left:16px; font-size:10.5px; color:var(--lc4); opacity:.8; max-width:340px; letter-spacing:.1em; } #perks:not(:empty)::before { content:'REQ ▸ '; color:var(--dim); }
 
   /* ---------- full-screen screens ---------- */
   .screen { position:fixed; inset:0; display:none; flex-direction:column; background:rgba(2,4,9,.9); text-align:center; padding:2vh 20px; z-index:10; overflow:auto; }
@@ -143,22 +134,7 @@
   #title .crest { width:clamp(34px,9vh,72px); height:clamp(34px,9vh,72px); margin-bottom:1vh; color:var(--lc1); }
   #title .eyebrow, .eyebrow { font-family:var(--f-m); font-size:clamp(9px,1.7vh,11px); letter-spacing:.32em; text-transform:uppercase; color:var(--dim); margin-bottom:1vh; }
   /* death: casualty report */
-  #dead { background:radial-gradient(ellipse at 50% 40%,rgba(70,6,6,.82),rgba(12,0,0,.95) 75%); }
-  .report { position:relative; width:min(560px,94vw); background:linear-gradient(180deg,rgba(26,8,8,.94),rgba(14,4,4,.96)); border:1px solid rgba(255,90,74,.45); border-top:4px solid var(--red); padding:clamp(10px,2.5vh,20px) 22px; text-align:left; clip-path:polygon(0 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%); }
-  .report .rh { display:flex; justify-content:space-between; gap:10px; font-family:var(--f-m); font-size:10px; letter-spacing:.16em; color:#e79a90; text-transform:uppercase; border-bottom:1px dashed rgba(255,120,100,.4); padding-bottom:6px; margin-bottom:1.4vh; }
-  .report h1 { font-size:clamp(26px,8vh,58px); letter-spacing:.3em; } .report h1 b { color:var(--red); }
-  .report h2 { color:#ffc2b8; letter-spacing:.1em; text-transform:none; font-family:'Helvetica Neue',Arial,sans-serif; font-style:italic; font-size:clamp(12px,2.6vh,16px); margin:.8vh 0 1.4vh; }
-  #stats { margin:0; max-width:none; opacity:1; font-size:clamp(11px,2.3vh,13px); line-height:1.5; }
-  #stats .row { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid rgba(255,255,255,.08); padding:.5vh 0; font-family:var(--f-m); } #stats .row span { color:#d79c94; text-transform:uppercase; letter-spacing:.12em; font-size:.86em; } #stats .row b { color:#fff; font-weight:600; text-align:right; }
-  .report .stamp { position:absolute; right:18px; top:clamp(38px,8vh,56px); transform:rotate(-5deg); border:2px solid var(--red); color:var(--red); font-family:var(--f-d); font-weight:800; letter-spacing:.2em; font-size:clamp(9px,1.9vh,12px); padding:3px 8px; opacity:.75; text-transform:uppercase; }
   /* win: escape pod away */
-  #win { background:linear-gradient(180deg,#030915 0%,#06172a 60%,#0b2a3a 100%); overflow:hidden auto; }
-  #win .bgart { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-  #win h1 b { color:#8fe8d8; } #win h2 { color:#bfe6ff; }
-  #win .pod { animation:podaway 9s ease-in-out infinite alternate; transform-origin:center; } @keyframes podaway { from { transform:translate(0,0) } to { transform:translate(14px,-10px) } }
-  #winstats { font-family:var(--f-m); font-size:clamp(11px,2.3vh,13px); border:1px solid rgba(143,232,216,.35); border-left:3px solid #8fe8d8; background:rgba(4,14,24,.6); padding:1.2vh 16px; }
-  #win .btn:not(.alt) { background:#8fe8d8; } #win .btn:not(.alt):hover { background:#d6fff6; }
-  #perkscreen { background:radial-gradient(ellipse at 50% 30%,rgba(16,30,52,.92),rgba(2,4,9,.95) 70%); }
   #credits p { text-align:left; font-size:clamp(10px,2.2vh,13px); max-width:640px; line-height:1.6; border:1px solid var(--line); border-left:3px solid var(--lc2); background:rgba(7,11,19,.6); padding:14px 18px; opacity:1; color:#cfd8e4; } #credits p b { color:var(--lc4); }
   /* deck card */
   #card { z-index:3; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; opacity:0; text-transform:uppercase; letter-spacing:.3em; text-shadow:0 0 18px #000; font-family:var(--f-d); }
@@ -172,6 +148,7 @@
   .pace { display:inline-flex; align-items:stretch; margin-top:1.4vh; border:1px solid var(--line); background:rgba(7,11,19,.6); font-family:var(--f-m); font-size:clamp(10px,1.9vh,12px); letter-spacing:.14em; text-transform:uppercase; clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
   .pace span { padding:5px 10px; color:var(--dim); border-right:1px solid var(--line); }
   .pace button { background:none; border:0; color:var(--ink); font:inherit; letter-spacing:inherit; text-transform:inherit; padding:5px 12px; cursor:pointer; opacity:.7; transition:background .12s, opacity .12s; }
+  .pace[hidden], .pacesum[hidden], .btn[hidden], #best[hidden], #svtitle[hidden] { display:none !important; }
   .pace button:hover { opacity:1; background:rgba(111,143,184,.18); } .pace button.on { opacity:1; background:var(--lc2); color:#05070c; font-weight:700; }
   .pace button:focus-visible { outline:2px solid var(--lc4); outline-offset:-2px; }
   .pace select { background:none; border:0; color:var(--ink); font:inherit; letter-spacing:inherit; text-transform:inherit; padding:5px 10px; cursor:pointer; max-width:60vw; }
@@ -181,10 +158,9 @@
   #bd-hint.glow { animation:hintglow 1.4s ease-in-out infinite; box-shadow:0 0 0 1px rgba(255,217,160,.5), 0 0 18px rgba(255,200,120,.45); } @keyframes hintglow { 50% { box-shadow:0 0 0 1px rgba(255,217,160,.9), 0 0 28px rgba(255,200,120,.8); } }
   @media (max-height:420px) { #title .keys { display:none; } #title .crest { display:none; } }
   @media (max-height:470px), (max-width:700px) { .card { width:186px; padding:10px 12px; } .card .pi { width:24px; height:24px; margin-bottom:4px; } .cards { gap:10px; margin-top:6px; } }
-  @media (max-height:470px), (max-width:700px) { #minimap { width:112px; height:112px; } #faults { top:186px; font-size:9.5px; } #faults div:nth-child(n+4) { display:none; } #bars { width:200px; } #topleft { min-width:0; } #perks { display:none; } }
-  @media (prefers-reduced-motion: reduce) { .screen h1, #title .stars, #title .bgart .pulse, #win .pod { animation:none; } }
-  /* Systems Nominal: hide what only makes sense with chips and hostiles; the turbolift deck panel */
-  body.nominal #objective, body.nominal #phaser, body.nominal #perks, body.nominal #danger { display:none !important; }
+  @media (max-height:470px), (max-width:700px) { #minimap { width:112px; height:112px; } #faults { top:186px; font-size:9.5px; } #faults div:nth-child(n+4) { display:none; } #bars { width:200px; } #topleft { min-width:0; } }
+  @media (prefers-reduced-motion: reduce) { .screen h1, #title .stars, #title .bgart .pulse { animation:none; } }
+  /* Systems Nominal: the turbolift deck panel */
   #liftui { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:7; display:none; min-width:min(560px,92vw); max-width:92vw; background:rgba(7,11,19,.9); border:1px solid var(--line); border-left:3px solid var(--lc1); padding:14px 16px; font-family:var(--f-m,monospace); color:var(--ink); pointer-events:auto; clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%); }
   #liftui.show { display:block; }
   #liftui .lh { display:flex; justify-content:space-between; align-items:baseline; letter-spacing:.2em; font-size:13px; color:var(--lc4); margin-bottom:10px; }
@@ -201,6 +177,7 @@
 </style>
 <link rel="stylesheet" href="css/hud-skin.css">
 <link rel="stylesheet" href="css/lcars-buttons.css">
+<link rel="stylesheet" href="css/conduit.css">
 </head>
 <body>
 <div id="boot" class="show" role="status" aria-live="polite">
@@ -225,40 +202,23 @@
 <div class="layer" id="fade"></div>
 <div class="hud" id="cross"></div>
 <div class="layer" id="card"></div>
-<div class="layer" id="hidefx" style="opacity:0;transition:opacity .3s;z-index:5;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 40%,rgba(0,0,0,.7) 100%)"><div style="position:absolute;bottom:14%;left:0;right:0;text-align:center;font-size:16px;letter-spacing:.25em;color:#9ad;text-shadow:0 0 8px #000">HIDDEN · [E] OR MOVE TO LEAVE</div></div>
-<div class="layer" id="clung" style="opacity:0;transition:opacity .2s;z-index:6;background:radial-gradient(ellipse at 50% 55%,rgba(8,2,4,.96) 15%,rgba(40,6,10,.85) 45%,rgba(0,0,0,.2) 100%)"><div id="clungmash" style="position:absolute;bottom:22%;left:0;right:0;text-align:center;font-size:30px;letter-spacing:.3em;color:#ff6a5a;text-shadow:0 0 14px #000;transition:transform .07s">MASH [E]</div><div style="position:absolute;bottom:17%;left:35%;right:35%;height:8px;background:#2a0c0c;border:1px solid #ff6a5a"><div id="clungbar" style="height:100%;width:100%;background:#ff6a5a"></div></div></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <symbol id="i-hull" viewBox="0 0 16 16"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.6-5.5 6.8-3.2-1.2-5.5-3.6-5.5-6.8V3.5z"/><path d="M5.5 8h5M8 5.5v5"/></symbol>
   <symbol id="i-stam" viewBox="0 0 16 16"><path d="M9.5 1.5L3.5 9h4l-1 5.5 6-7.5h-4z"/></symbol>
-  <symbol id="i-zap" viewBox="0 0 16 16"><path d="M2 6h8l3-1.5v3L10 9H7l-1 4H3.5l1-4H2z"/><path d="M13 6.5h1.5"/></symbol>
   <symbol id="i-hook" viewBox="0 0 16 16"><path d="M8 1.5v8.5a3 3 0 1 1-3-3"/><path d="M6 3.5L8 1.5l2 2"/></symbol>
   <symbol id="crest" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="36" stroke-dasharray="2.2 20.420" stroke-width="7" opacity=".85"/><path d="M50 16l7 27 27 7-27 7-7 27-7-27-27-7 27-7z" fill="currentColor" fill-opacity=".16"/><path d="M30 62h40M34 69h32M39 76h22" stroke-width="2" opacity=".8"/></g><circle cx="50" cy="50" r="4.5" fill="currentColor"/></symbol>
-  <symbol id="pk-boots" viewBox="0 0 40 40"><path d="M13 6h9v16l10 5v6H9v-9l4-3z"/><path d="M9 33h23M13 14h9M5 37h4M12 37h3"/></symbol>
-  <symbol id="pk-hypo" viewBox="0 0 40 40"><path d="M10 30l14-14 4 4-14 14zM22 14l4-4 8 8-4 4M30 6l4 4M6 34l4-4"/><path d="M15 25l3 3M19 21l3 3"/></symbol>
-  <symbol id="pk-cell" viewBox="0 0 40 40"><rect x="11" y="9" width="18" height="26" rx="2"/><path d="M16 9V5h8v4M21 14l-5 8h6l-3 8"/></symbol>
-  <symbol id="pk-overload" viewBox="0 0 40 40"><circle cx="20" cy="20" r="7"/><path d="M20 4v6M20 30v6M4 20h6M30 20h6M8.5 8.5l4.5 4.5M27 27l4.5 4.5M31.5 8.5L27 13M13 27l-4.5 4.5"/></symbol>
-  <symbol id="pk-legs" viewBox="0 0 40 40"><path d="M4 21h8l3-9 5 17 4-12 2 4h10"/><path d="M20 35c-9-5-14-11-14-18"/></symbol>
-  <symbol id="pk-tricorder" viewBox="0 0 40 40"><rect x="9" y="5" width="22" height="30" rx="3"/><rect x="13" y="9" width="14" height="10"/><path d="M14 24h4M22 24h4M14 29h12"/><path d="M15 16l3-4 3 3 4-4"/></symbol>
-  <symbol id="pk-dampener" viewBox="0 0 40 40"><path d="M6 30h28M10 30V20a10 10 0 0 1 20 0v10"/><path d="M20 4v6M14 6l2 4M26 6l-2 4M20 20v6M17 23h6"/></symbol>
-  <symbol id="pk-shield" viewBox="0 0 40 40"><path d="M20 4l13 5v10c0 8-5.5 14-13 17C12.5 33 7 27 7 19V9z"/><path d="M13 19a7 7 0 0 1 14 0" stroke-dasharray="3 3"/><circle cx="20" cy="20" r="2"/></symbol>
-  <symbol id="pk-scan" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15"/><circle cx="20" cy="20" r="8" opacity=".6"/><path d="M20 20L31 10"/><circle cx="27" cy="25" r="1.8" fill="currentColor"/><circle cx="13" cy="15" r="1.8" fill="currentColor"/></symbol>
-  <symbol id="pk-luck" viewBox="0 0 40 40"><path d="M5 14l15-8 15 8v14l-15 8-15-8z"/><path d="M5 14l15 8 15-8M20 22v14M12.5 10l15 8"/></symbol>
 </defs></svg>
 <div class="hud pnl" id="topleft"><span class="pill" id="decklbl">DECK 1</span><span class="pill pill2" id="shipcls">—</span><span class="tm" id="shiptime" title="Ship time" aria-label="Ship time"></span>
   <div id="shipname"></div><div id="roomname"></div></div>
-<div class="hud" id="objective"></div>
 <div class="hud" id="mapframe"><canvas id="minimap" width="85" height="85"></canvas><span class="mf-tag" aria-hidden="true">DECK PLAN</span></div>
 <div class="hud" id="faults"></div>
 <div class="hud" id="repbar"><i></i></div>
-<pre class="hud" id="dirdbg" style="display:none"></pre>
 <div class="layer" id="shipstatus" style="display:none"></div>
 <div id="liftui" role="dialog" aria-label="Tubelift deck selection"><div class="lh"><b>TUBELIFT</b><span id="liftsub"></span></div><div class="big" id="liftbig"></div><div id="liftrows"></div><div class="lf" id="liftfoot"></div></div>
 <div class="hud pnl" id="bars">
   <div class="mrow hp"><svg class="ico"><use href="#i-hull"/></svg><span id="lbl">HEALTH</span><em class="num" id="hpnum">100</em><div class="bar"><i id="hpbar"></i></div></div>
   <div class="mrow st"><svg class="ico"><use href="#i-stam"/></svg><span id="lbl2">STAMINA</span><em class="num" id="stnum">100</em><div class="bar"><i id="stbar"></i></div></div></div>
-<div class="hud" id="perks"></div>
-<div class="hud" id="phaser"><div id="lbl3"><svg class="ico"><use href="#i-zap"/></svg>MK-II ZAPPER</div><div class="cells" id="cells"></div></div>
 <div class="hud" id="prompt"></div>
 <div class="hud" id="grap"><i></i><span><svg class="ico"><use href="#i-hook"/></svg>GRAPPLE [Q]</span></div>
 <div class="layer" id="speed"></div>
@@ -286,12 +246,9 @@
     <h1>Starfarers: <b>The Backdecks</b></h1>
     <h2>Stardate unknown · Your watch begins</h2>
     <p>You are a crew member on a United Starfarers' Fleet ship. Each shift you get a post, a set of duty rounds and a mission. Walk the decks, do your rounds properly (or cut corners and risk being noticed), and keep the ship running. A step-by-step guide teaches you the first minute.</p>
-    <div class="keys">
-      <span><b>W A S D</b> move</span><span><b>Shift</b> sprint (loud!)</span>
-      <span><b>Space</b> jump · climb · wall-jump</span><span><b>C</b> creep · slide while sprinting</span>
-      <span><b>Q / Right click</b> grapple line</span><span><b>Click</b> fire zapper (stuns)</span>
-      <span><b>E</b> interact · <b>hold E</b> repair</span><span><b>Tab</b> ship status · <b>F</b> light · <b>M</b> map</span>
-    </div>
+    <div class="keys"></div>
+    <div class="pace" id="modesel" role="group" aria-label="Mode"><span>Mode</span><button type="button" data-mode="nominal">Systems Nominal</button><button type="button" data-mode="roam">Free roam</button></div>
+    <div id="modesum" class="pacesum"></div>
     <div class="pace" id="pacesel" role="group" aria-label="Shift length"><span>Shift</span><button type="button" data-pace="first">First watch</button><button type="button" data-pace="standard">Standard</button><button type="button" data-pace="crunch">Crunch</button></div>
     <div id="pacesum" class="pacesum"></div>
     <div class="pace" id="shipsel" role="group" aria-label="Ship"><span>Ship</span></div>
@@ -302,6 +259,12 @@
     <div id="best"></div>
   </div>
 </div>
+<div class="screen" id="who"><div class="in">
+  <div class="whotop"><h2>Who are you?</h2><div class="whotabs" role="tablist"><button type="button" role="tab" data-tab="random">Random crew member</button><button type="button" role="tab" data-tab="own">Make your own</button></div></div>
+  <canvas id="whopic" width="300" height="400" aria-label="Your crew member. Drag to turn."></canvas>
+  <div id="whobody"></div>
+  <div class="whoend"><button type="button" class="btn alt" id="whoback">Back</button><button type="button" class="btn" id="whogo">Go aboard</button></div>
+</div></div>
 <div class="screen" id="credits"><div class="in"><div class="eyebrow">Acknowledgements · all third-party assets CC0</div><h2>Credits</h2><p>
 <b>Characters (CC0):</b> <b>MakeHuman</b> base mesh, hair and clothes, assembled by <b>dramatis3d</b> (Tonio Loewald); spacesuit by Tonio Loewald (AI-assisted, CC0).<br>
 <b>Animation (CC0):</b> <b>Quaternius</b> — Universal Animation Library (quaternius.com).<br>
@@ -310,29 +273,16 @@
 <b>Libraries:</b> three.js (MIT) and addons, meshoptimizer decoder (MIT), fflate (MIT).<br>
 <b>Ships &amp; galaxy:</b> USF ships, the Fredericton scout, 40 star systems, planets and away-team sites are procedural / original.<br>
 <b>Sound:</b> all sound effects, ambience, music and crew babble are made live in WebAudio (procedural, no samples).<br>
-<b>Everything else</b> — levels, the Gronk and other creatures, sci-fi props, sound and code — is procedural / original. Full list: CREDITS.md.<br><br>
+<b>Everything else</b> — levels, sci-fi props, sound and code — is procedural / original. Full list: CREDITS.md.<br><br>
 <i>A parody and homage. Not affiliated with any franchise. All names are jokes.</i></p><button class="btn" id="credback">Back</button></div></div>
 <div class="screen" id="options"><div class="in"><div class="eyebrow">Console settings</div><h2>Options</h2><p>Sound, graphics and accessibility. Also in the pause menu during a shift.</p><div id="optslot"></div><button class="btn" id="optback">Back</button></div></div>
-<div class="screen" id="pause"><div class="in"><div class="eyebrow">Console locked · shift in progress</div><h2>Paused</h2><p>Click to resume. The hostiles do not pause.</p><div><button class="btn" id="resume">Resume</button> <button class="btn alt noresume" id="companybtn">Ship's company</button></div>
+<div class="screen" id="pause"><div class="in"><div class="eyebrow">Console locked · shift in progress</div><h2>Paused</h2><p>The ship waits while you are here.</p><div><button class="btn" id="resume">Resume</button> <button class="btn alt noresume" id="companybtn">Ship's company</button> <button class="btn alt noresume" id="leavebtn" hidden>End free roam</button></div>
   <div class="settings"><label>Mouse sensitivity <input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1"></label>
   <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
   <label>Effects <input id="mxsfx" type="range" min="0" max="1" step="0.05" value="1"></label> <label>Ambience <input id="mxamb" type="range" min="0" max="1" step="0.05" value="1"></label> <label>Music <input id="mxmus" type="range" min="0" max="1" step="0.05" value="0.6"></label> <label>Voices <input id="mxvoc" type="range" min="0" max="1" step="0.05" value="1"></label> <a href="soundboard.html" target="_blank" style="color:#58c9b9;font-size:12px">Sound board</a>
   <label>Crew voices <select id="vsel"><option value="babble">Babble (procedural)</option><option value="synth">System voices</option><option value="subs">Subtitles only</option></select></label>
   <label>Graphics <select id="qsel"><option value="high">High (bloom, shadows)</option><option value="low">Performance</option></select></label> <label title="Art style. Cel + TV set: flat shading bands, thin ink outlines and coloured studio wash lights. Classic: the earlier realistic look. Also switches the menus to refined LCARS (thinner frames, glass panels, bigger buttons). The 3D look needs High graphics">Look <select id="looksel"><option value="celtv">Cel + TV set</option><option value="classic">Classic</option></select></label> <label title="Ambient occlusion: soft contact shadows in corners and under props. High only, costs a second scene pass; switched off automatically when frames get slow"><input type="checkbox" id="aoon"> Ambient occlusion</label> <label title="Less screen shake, dimmer flashes, no film grain or scanlines"><input type="checkbox" id="calm"> Calm visuals</label> <label title="Short bracketed captions with a direction arrow for roars, footsteps and screams"><input type="checkbox" id="capson"> Sound captions</label> <label title="Colour-blind safe palette: amber and blue instead of red and green"><input type="checkbox" id="cbmode"> Colour-blind palette</label> <label title="Bigger text on menus, panels, prompts, captions and the training card">Text size <select id="tssel"><option value="1">Normal</option><option value="1.15">Large</option><option value="1.3">Larger</option><option value="1.5">Largest</option></select></label> <label title="Stops menu and HUD animations and screen shake. Follows your system setting until you change it"><input type="checkbox" id="rmon"> Reduce motion</label> <label title="Play the first-shift and first-voyage training again next shift"><button type="button" id="coachreset">Replay training</button></label> <label title="Show the how-to card again the next time you use each tool or console on a job"><button type="button" id="jgreset">Re-show tool instructions</button></label></div></div></div>
 <div class="screen noresume" id="company" style="justify-content:flex-start;overflow:auto;text-align:left;align-items:stretch"><div style="max-width:1200px;margin:0 auto;width:100%"><button class="btn" id="companyback">Back</button><div id="companybody"></div></div></div>
-<div class="screen" id="perkscreen"><div class="in"><div class="eyebrow">Quartermaster · requisition form Q-7</div><h2>Deck cleared</h2><p id="perkinfo">Choose a requisition for the next deck.</p><div class="cards" id="cards"></div></div></div>
-<div class="screen" id="dead"><div class="in"><div class="report"><div class="rh"><span>USF Form 27-B · Casualty report</span><span>File copy</span></div><div class="stamp">Missing · presumed lunch</div><h1><b>Lost</b></h1><h2 id="deathline"></h2><div id="stats"></div></div><button class="btn" id="again">New run</button></div></div>
-<div class="screen" id="win">
-  <svg class="bgart" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><radialGradient id="wp" cx="50%" cy="100%" r="70%"><stop offset="0" stop-color="#2f8f9a" stop-opacity=".55"/><stop offset="1" stop-color="#2f8f9a" stop-opacity="0"/></radialGradient>
-      <linearGradient id="wt" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bff4ff" stop-opacity=".0"/><stop offset="1" stop-color="#bff4ff" stop-opacity=".6"/></linearGradient></defs>
-    <g fill="#dff" opacity=".8"><circle cx="120" cy="90" r="1.5"/><circle cx="340" cy="210" r="1"/><circle cx="520" cy="70" r="1.2"/><circle cx="760" cy="150" r="1"/><circle cx="980" cy="60" r="1.6"/><circle cx="1180" cy="220" r="1"/><circle cx="1400" cy="110" r="1.3"/><circle cx="1500" cy="320" r="1"/><circle cx="220" cy="420" r="1"/><circle cx="90" cy="610" r="1.3"/><circle cx="1320" cy="470" r="1"/><circle cx="640" cy="300" r="1"/><circle cx="1090" cy="380" r="1.2"/><circle cx="430" cy="560" r="1"/></g>
-    <ellipse cx="800" cy="1250" rx="1300" ry="520" fill="#0d3140"/><ellipse cx="800" cy="1250" rx="1300" ry="520" fill="none" stroke="#8fe8d8" stroke-opacity=".5" stroke-width="3"/><rect y="500" width="1600" height="400" fill="url(#wp)"/>
-    <g opacity=".5" fill="none" stroke="#9fb6d0" stroke-width="3"><circle cx="1330" cy="230" r="92"/><circle cx="1330" cy="230" r="34" fill="#12202f"/><path d="M1330 138v58M1330 264v58M1238 230h58M1364 230h58"/></g>
-    <g class="pod"><path d="M1262 268L300 742l-14-22z" fill="url(#wt)" opacity=".35"/>
-      <g transform="translate(280 742) rotate(-26) scale(1.5)"><path d="M-46-20h62c20 0 34 9 34 20s-14 20-34 20h-62c-8 0-12-9-12-20s4-20 12-20z" fill="#d9e4ec" stroke="#5b7286" stroke-width="2.5"/><path d="M-30-20v40M-6-20v40" stroke="#5b7286" stroke-width="2"/><ellipse cx="22" cy="-3" rx="13" ry="8" fill="#17384a" stroke="#8fe8d8" stroke-width="2"/><path d="M-58-9l-14-5v28l14-5z" fill="#f2a03d"/><path d="M-10 20h16l4 9h-24z" fill="#9fb0bd"/></g></g>
-  </svg>
-  <div class="in"><svg class="crest" style="width:clamp(30px,8vh,60px);height:clamp(30px,8vh,60px);color:#8fe8d8"><use href="#crest"/></svg><div class="eyebrow">Escape pod telemetry · signal nominal</div><h1>You <b>escaped</b></h1><h2>Escape pod away</h2><p id="winstats"></p><div><button class="btn" id="cont">Keep going (endless)</button> <button class="btn alt" id="again2">New run</button></div></div></div>
 
 <script>
 // Start-up guard: when the game cannot start (no WebGL, a file that did not arrive, old and new files mixed in the browser's cache, the graphics context lost while loading) the
@@ -358,6 +308,7 @@
 })();
 </script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+<script type="module" src="./js/conduit.js"></script>
 <script type="module" src="./js/main.js"></script>
 <script type="module" src="./js/hud-skin.js"></script>
 <script type="module" src="./js/lcars-buttons.js"></script>

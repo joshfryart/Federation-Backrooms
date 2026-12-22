@@ -179,15 +179,16 @@ function ownRandom(fn) { const R = Math.random; let s = 0x7a11ce; Math.random = 
 
 // the cut, per person: (part angle, hairline height at the part, lowest y, 1 = short). Women: a full fringe, a centre part or a side part, long or bobbed
 const CUTS = [[0.62, 0.05], [0, 0.066], [0.34, 0.07], [-0.34, 0.07], [-0.62, 0.05]];
-export function hairCutOf(kind, seed = 0) {
+export function hairCutOf(kind, seed = 0, own = null) {   // own: a look from the character builder (js/looks.js)
   const h = Math.imul((seed >>> 0) ^ 0x5bd1e995, 2654435761) >>> 0, h2 = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0, T = hairdosOf(kind);
-  let n = (h2 >>> 8) % Object.values(T).reduce((a, b) => a + b, 0), look = null; for (const k in T) { look = k; if ((n -= T[k]) < 0) break; }
-  const c = CUTS[h % CUTS.length], cut = new THREE.Vector4(c[0], c[1], (h >>> 12) % 5 < 2 && look !== 'mane' ? -0.1 : -0.17, HAIRDOS[look].w); cut.look = look; cut.dye = Math.imul(h2 ^ (h2 >>> 13), 0xc2b2ae35) >>> 0; return cut;
+  let n = (h2 >>> 8) % Object.values(T).reduce((a, b) => a + b, 0), look = null; for (const k in T) { look = k; if ((n -= T[k]) < 0) break; } if (own?.cut in T) look = own.cut;
+  const c = CUTS[h % CUTS.length], cut = new THREE.Vector4(c[0], c[1], (h >>> 12) % 5 < 2 && look !== 'mane' ? -0.1 : -0.17, HAIRDOS[look].w); cut.look = look; cut.dye = Math.imul(h2 ^ (h2 >>> 13), 0xc2b2ae35) >>> 0; if (own) cut.own = { dye: own.dye, all: own.dyeAs !== 'streaks' }; return cut;
 }
 // about half of the crew wear a dye, all over or in streaks (some of the locks); grey hair stays grey
 const DYES = [[0.62, 0.03, 0.3], [0.01, 0.36, 0.34], [0.26, 0.07, 0.62], [0.02, 0.17, 0.75], [0.8, 0.2, 0.01], [0.32, 0.6, 0.03]];   // magenta, teal, violet, electric blue, orange, lime
 const TIES = [[0.85, 0.04, 0.32], [0.02, 0.55, 0.6], [0.85, 0.55, 0.02], [0.35, 0.08, 0.8], [0.45, 0.75, 0.03]];   // scrunchies and headbands: hot pink, turquoise, yellow, purple, lime
-function dyeOf(rgb, cut) { const mx = Math.max(...rgb); if ((mx > 0.45 && mx - Math.min(...rgb) < 0.12) || (cut.dye & 255) >= 128) return null;
+function dyeOf(rgb, cut) { if (cut.own) return DYES[cut.own.dye] ? { c: new THREE.Color(...DYES[cut.own.dye]), all: cut.own.all } : null;
+  const mx = Math.max(...rgb); if ((mx > 0.45 && mx - Math.min(...rgb) < 0.12) || (cut.dye & 255) >= 128) return null;
   return { c: new THREE.Color(...DYES[(cut.dye >>> 8) % DYES.length]), all: (cut.dye >>> 16) % 5 < 3 && cut.look !== 'mohawk' }; }
 // The hair paint: the roster's hair multiplier on the dark card texture's tint, then pushed away from the skin tone, so hair never reads as more skin.
 export function toonBeardColour(rgb, cut, skin) { const d = dyeOf(rgb, cut); return d?.all ? d.c : toonHairColour(rgb, skin); }   // a beard matches the hair, dye and all

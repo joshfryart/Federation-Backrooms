@@ -168,9 +168,9 @@ const IRIS = {
 function hash32(n) { n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); return (n ^ (n >>> 16)) >>> 0; }
 function prng(seed) { let s = hash32(seed >>> 0) || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 // key: any integer that is the same every time this person is built; skin: their (albedo) skin colour; bloody 0..1
-export function eyeLook(key, skin, bloody = 0) {
+export function eyeLook(key, skin, bloody = 0, colour = null) {   // colour: an IRIS name, picked in the character builder
   const r = prng(key ^ 0x3e1e5), L = 0.2126 * skin.r + 0.7152 * skin.g + 0.0722 * skin.b, x = r();
-  const name = L < 0.12 ? (x < 0.7 ? 'darkBrown' : 'brown') : L < 0.22 ? (x < 0.45 ? 'darkBrown' : x < 0.85 ? 'brown' : 'hazel')
+  const name = colour in IRIS ? colour : L < 0.12 ? (x < 0.7 ? 'darkBrown' : 'brown') : L < 0.22 ? (x < 0.45 ? 'darkBrown' : x < 0.85 ? 'brown' : 'hazel')
     : (x < 0.3 ? 'brown' : x < 0.45 ? 'hazel' : x < 0.58 ? 'green' : x < 0.88 ? 'blue' : 'grey');
   const [c, inner] = IRIS[name], k = 0.8 + r() * 0.4;
   return { name, iris: new THREE.Vector4(c[0] * k, c[1] * k, c[2] * k, 1), inner: inner ? new THREE.Vector4(inner[0], inner[1], inner[2], 1) : new THREE.Vector4(c[0] * k, c[1] * k, c[2] * k, 0),

@@ -18,7 +18,7 @@
 import { hash, hash01 } from './clock.js';
 import { freeBlock } from './social.js';
 
-const DEAD = new Set(['dead', 'corpse', 'crazed', 'evacuated']);
+const DEAD = new Set(['dead', 'corpse', 'evacuated']);
 export const LIFT_BASE = 3.5, LIFT_PER_DECK = 1.4, WALK_TIME = 5, WALK_MAX = 75, TILE_S = 2.5 / 1.0, HOLD_MAX = 60;   // real seconds in transit; a walk on one deck takes about as long as the body needs (tiles * 2.5 m at ~1 m/s, the measured body pace), 3..75 s
 // (docs/pathing.md iteration 2: the old 20 s cap counted people as arrived 20-50 s before their body got there). With `lifts` (the lift
 // car tile per deck) a lift trip is walk to the car + ride + a walk leg from the car on the new deck; `holdBody(person, transit)` (the body

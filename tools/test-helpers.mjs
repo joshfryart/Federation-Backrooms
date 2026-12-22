@@ -8,7 +8,6 @@
 //   __T.nearestProp(kinds, x, z, d) nearest prop of those kinds (null / [] = any) that has an open side d m from its centre: { p, x, z, side }
 //   __T.farFrom(x, z, min)       the nearest open tile centre at least `min` path steps from (x, z): [x, z]
 //   __T.clearSite(x, z, r, keep) every crew body within r m (not lift boarders, not those in keep) stops what it does and is moved to its own spot >= 12 path steps away; returns how many
-//   __T.hideEnemies()            no hostiles, no madness turning, no opener (madness page)
 //   __T.quiet()                  freezes the systems a section does not test: body sync with the sim (G.simT), cart jobs, phases, faults, crew repairs,
 //                                comm chatter; returns restore()
 //   __T.arena(minOpen)           an open tile whose 8 neighbours are floor, far from the lift: [x, z] (fights / knock-downs away from corners)
@@ -39,8 +38,6 @@ export async function installHelpers(page) {
           const [fx, fz] = T.farFrom(x, z, 12 + used.length * 2) || [e.x, e.z]; let px = fx, pz = fz; for (const [a, b] of [[0, 0], ...D8]) { px = fx + a * 0.7; pz = fz + b * 0.7; if (open(px, pz, 0.2) && !used.some(([ux, uz]) => Math.hypot(ux - px, uz - pz) < 0.7)) break; }
           used.push([px, pz]); e.x = px; e.z = pz; e.mesh.position.x = px; e.mesh.position.z = pz; n++; }
         return n; },
-      hideEnemies() { const G = g(); for (const e of G.gorns) { e.dead = true; e.delay = 1e9; if (e.mesh) e.mesh.visible = false; } G.gorns.length = 0; if (G.G.mad) { G.G.mad.t = 1e9; G.G.mad.pending = null; }
-        for (const e of G.ents.filter(e => e.opener)) { G.scene.remove(e.mesh); G.ents.splice(G.ents.indexOf(e), 1); } },
       quiet() { const G = g(), S = G.G, was = { simT: S.simT, haulT: G.haul?.t, ph: G.phases?.enabled, auto: G.shipState?.auto, rep: G.repair?.tick, cs: G.commsSim?.tick };
         S.simT = 1e9; if (G.haul) G.haul.t = 1e9; if (G.phases) G.phases.enabled = false; if (G.shipState) G.shipState.auto = false; if (G.repair) G.repair.tick = () => { }; if (G.commsSim) G.commsSim.tick = () => { };
         return () => { S.simT = was.simT || 0; if (G.haul) G.haul.t = was.haulT; if (G.phases) G.phases.enabled = was.ph; if (G.shipState) G.shipState.auto = was.auto; if (G.repair) delete G.repair.tick; if (G.commsSim) delete G.commsSim.tick; }; },

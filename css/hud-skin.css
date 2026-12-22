@@ -183,10 +183,6 @@ body #ui-resume { border: 0; border-radius: var(--r-pill); background: var(--k-p
 body #cross { background: rgba(255, 255, 255, .7); box-shadow: 0 0 0 .1rem rgba(0, 0, 0, .55); }
 
 /* ---------- 7. bottom right: handheld (combat HUD pieces restyle here too) ---------- */
-body #phaser { bottom: .75rem; right: .875rem; border: 0; border-right: var(--bar-w) solid var(--k-sky); border-radius: 1rem 0 0 1rem; clip-path: none; background: var(--k-plate-hi); padding: .4rem .7rem .5rem .8rem; }
-body #phaser #lbl3 { font: 800 var(--t-small) var(--f-d); letter-spacing: .2em; color: var(--k-ink); }
-body #phaser .cells span { width: .8rem; height: 1.3rem; border-radius: .25rem; clip-path: none; box-shadow: none; background: var(--k-sky); }
-body #phaser .cells span.off { background: #1c2438; }
 body #grap { right: .875rem; bottom: 5rem; width: 8rem; height: .4rem; border-radius: .2rem; }
 body #grap span { font: 800 var(--t-micro) var(--f-d); color: var(--k-ink); top: -1.1rem; }
 
@@ -311,7 +307,6 @@ body .btn { border-radius: var(--r-pill); clip-path: none; background: var(--k-o
 body .btn:hover { background: var(--k-peach); transform: none; }
 body .btn.alt { background: transparent; color: var(--k-ink); box-shadow: inset 0 0 0 .14rem var(--k-lav); clip-path: none; } body .btn.alt:hover { background: var(--k-lav); color: #120a05; }
 body .btn:disabled { background: #3c4156; color: #cfd2e0; }
-body #win .btn:not(.alt) { background: #8fe8d8; }
 body .screen::before { content: ''; position: fixed; left: .875rem; top: .75rem; width: 10rem; height: 4.2rem; border-left: var(--bar-w) solid var(--k-orange); border-top: var(--bar-h) solid var(--k-orange); border-radius: var(--r-elbow) 0 0 0; pointer-events: none; opacity: .85; }
 body .screen::after { content: ''; position: fixed; right: .875rem; bottom: .75rem; width: 10rem; height: 4.2rem; border-right: var(--bar-w) solid var(--k-peri); border-bottom: var(--bar-h) solid var(--k-peri); border-radius: 0 0 var(--r-elbow) 0; pointer-events: none; opacity: .85; }
 body .screen h1 { letter-spacing: .16em; } body .screen h1 b { color: var(--k-orange); }
@@ -326,9 +321,9 @@ body .pace { border: 0; border-radius: var(--r-pill); clip-path: none; backgroun
 body .pace button.on { background: var(--k-orange); color: #120a05; }
 body .pace span { border-right: 0; color: var(--k-lav); }
 body .card { border: 0; border-top: .45rem solid var(--k-peri); border-radius: 1.4rem 0 0 0; clip-path: none; background: linear-gradient(180deg, #121428, #0a0b18); } body .card:hover { border-top-color: var(--k-orange); transform: none; }
-body #credits p, body #winstats { border: 0; border-left: var(--bar-w) solid var(--k-peri); border-radius: 1.2rem 0 0 1.2rem; background: rgba(8, 10, 22, .8); }
+body #credits p { border: 0; border-left: var(--bar-w) solid var(--k-peri); border-radius: 1.2rem 0 0 1.2rem; background: rgba(8, 10, 22, .8); }
 body .report { border-radius: var(--r-elbow) 0 0 0; background: linear-gradient(180deg, rgba(30, 8, 14, .96), rgba(14, 4, 8, .98)); }
-body #dead .btn, body #bd-end button { border-radius: var(--r-pill); }
+body #bd-end button { border-radius: var(--r-pill); }
 /* briefing and end-of-watch */
 body #bd-brief .card, body #bd-end .card { font-size: var(--t-base); padding: 1.1rem 1.5rem 1.3rem 1.3rem; }
 body #bd-brief h2, body #bd-end h2 { display: inline-block; padding: .1rem 1.1rem; border-radius: var(--r-pill); background: var(--kc); color: #120a05; font: 800 var(--t-title)/1.2 var(--f-d); letter-spacing: .14em; }
@@ -394,7 +389,7 @@ body #cb-hint { bottom: auto; top: calc(50% + 2.2rem); padding: .12rem 1rem; bor
 body.cb-engaged #prompt { display: none; } body.cb-engaged #cm-stack { opacity: .35; }
 
 /* ---------- 16. full screens own the display: hide the in-game HUD behind them ---------- */
-body:is(:has(.screen.show), :has(#bd-brief.show), :has(#bd-end.show), :has(#shipstatus:not([style*="none"])), :has(#nv-map.on)) :is(#topleft, #bd-board, #mapframe, #nv-card, #nv-legend, #nv-compass, #bars, #cm-stack, #ac-badge, #ac-banner, #ac-pa, #faults, #phaser, #grap, #ui-belt, #bd-hint, #prompt, #toast, #subs, #cb-hud) { visibility: hidden; }
+body:is(:has(.screen.show), :has(#bd-brief.show), :has(#bd-end.show), :has(#shipstatus:not([style*="none"])), :has(#nv-map.on)) :is(#topleft, #bd-board, #mapframe, #nv-card, #nv-legend, #nv-compass, #bars, #cm-stack, #ac-badge, #ac-banner, #ac-pa, #faults, #grap, #ui-belt, #bd-hint, #prompt, #toast, #subs, #cb-hud) { visibility: hidden; }
 
 /* playtest batch 1: nothing may clip or cover anything else */
 body #ac-pa { max-width: clamp(15rem, calc(100vw - 62rem), 34rem); flex-wrap: wrap; width: auto; }

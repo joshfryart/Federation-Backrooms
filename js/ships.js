@@ -74,7 +74,7 @@ export const SHIPS = [
 ];
 
 // Systems Nominal's ship: USF Saint John, lead ship of the Saint John Class Research Vessel (about 155 m, 5 decks, crew about 45).
-// It is not one of the ten province ships (Madness keeps those as they are). Its decks are fixed: the same rooms on the same decks
+// It is not one of the ten province ships. Its decks are fixed: the same rooms on the same decks
 // every run (plan, placed by generate() as required rooms with no random extras), and the same layout (planSeed: genShip ignores the run seed).
 // zones: the zone each deck belongs to (crew homes, lift labels, deck cards); deckNames: what the deck is called aboard.
 // Registry year: Saint John, New Brunswick, the first incorporated city in Canada (1785).

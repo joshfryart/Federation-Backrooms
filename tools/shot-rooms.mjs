@@ -91,7 +91,6 @@ async function shoot() {
           normal() { const w = g.world; G.blackout = 0; G.blackT = 1e6; if (G.fx) { G.fx.power = 1; G.fx.lightFlicker = 0; } if (w) { w.powerTarget = w.powerAmt = 1; w.lightFault = 0; w.setAlert?.(false); w.alertAmt = 0; } },
           settle(n = 6) { let t = G.time || 0; for (let i = 0; i < n; i++) { t += 1 / 30; G.phase = 'play'; this.normal(); g.advance(1 / 30, t); this.normal(); } },
           async bakeMs() { const m = await import('./js/gi.js'), w = g.world, keep = w.gi; w.gi = null; const t0 = performance.now(), it = m.giBake(w, 2.5); while (!it.next().done); const ms = performance.now() - t0; w.gi.occ.dispose(); w.gi.irr.dispose(); w.gi = keep; return +ms.toFixed(1); },
-          hideEnemies() { for (const e of (g.enemies || [])) if (e.mesh) e.mesh.visible = false; },
           stand(x, z, yaw, pitch = -0.1) { const P = g.P; P.x = x; P.z = z; P.vx = P.vz = 0; P.yaw = yaw; P.pitch = pitch; },
           load(dn) { __rs(); g.loadDeck(dn); __rs(); G.phase = 'play'; },
           roomView(r) { const w = g.world, d = w.d, cx = r.x + (r.w >> 1), cy = r.y + (r.h >> 1), open = []; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (d.grid[y][x] === 0) open.push([x, y, Math.hypot(x - cx, y - cy)]); open.sort((a, b) => b[2] - a[2]); if (!open.length) return false; const [px, pz] = w.center(open[0][0], open[0][1]), [tx, tz] = w.center(cx, cy); this.stand(px, pz, Math.atan2(-(tx - px), -(tz - pz)), -0.22); return true; },
@@ -112,7 +111,7 @@ async function shoot() {
         const ok = await page.evaluate(() => { const S = __sr, g = __game; S.load(1); const w = g.world, d = w.d, inRoom = (x, y) => d.rooms.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
           const ys = d.grid.length, xs = d.grid[0].length, open = (x, y) => x >= 0 && y >= 0 && x < xs && y < ys && d.grid[y][x] === 0; let best = null;
           for (let y = 0; y < ys; y++) for (let x = 0; x < xs; x++) { if (!open(x, y) || inRoom(x, y)) continue; for (const [dx, dy] of [[1, 0], [0, 1]]) { if (open(x - dx, y - dy)) continue; let n = 0; while (open(x + dx * n, y + dy * n) && !inRoom(x + dx * n, y + dy * n)) n++; if (!best || n > best.n) best = { x, y, dx, dy, n }; } }
-          if (!best) return false; S.hideEnemies(); const [px, pz] = w.center(best.x, best.y), [tx, tz] = w.center(best.x + best.dx * (best.n - 1), best.y + best.dy * (best.n - 1)); const yaw = Math.atan2(-(tx - px), -(tz - pz)); S.stand(px, pz, yaw, -0.03); S.settle(6); S.stand(px, pz, yaw, -0.03); S.grade(null); S.frame(); return true; });
+          if (!best) return false; const [px, pz] = w.center(best.x, best.y), [tx, tz] = w.center(best.x + best.dx * (best.n - 1), best.y + best.dy * (best.n - 1)); const yaw = Math.atan2(-(tx - px), -(tz - pz)); S.stand(px, pz, yaw, -0.03); S.settle(6); S.stand(px, pz, yaw, -0.03); S.grade(null); S.frame(); return true; });
         if (ok) await snap('corridor', 1);
       }
       const seen = new Set();
@@ -121,7 +120,7 @@ async function shoot() {
         bakes.push({ ship, deck: dn, ms: await page.evaluate(() => __sr.bakeMs()) });
         for (const type of [...new Set(types)]) {
           if (seen.has(type) || (ONLY && !ONLY.includes(type))) continue; seen.add(type);
-          const ok = await page.evaluate((type) => { const S = __sr, g = __game, r = g.world.d.rooms.find(q => q.type === type); S.hideEnemies(); S.settle(4); const k = S.roomView(r); S.settle(4); S.roomView(r); S.grade(type); S.frame(); return k; }, type);
+          const ok = await page.evaluate((type) => { const S = __sr, g = __game, r = g.world.d.rooms.find(q => q.type === type); S.settle(4); const k = S.roomView(r); S.settle(4); S.roomView(r); S.grade(type); S.frame(); return k; }, type);
           if (ok) await snap(type, dn);
         }
       }

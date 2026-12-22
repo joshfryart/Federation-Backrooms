@@ -8,7 +8,7 @@ import { attachSpecs, specsOf } from './toonspecs.js';
 import * as THREE from 'three';
 import { LOOK, lookPatch, HAIR_EDGE } from './look.js';
 import { giPatch } from './gi.js';
-import { FACE_GLSL, FACE_UNIFORMS, NOSE_COLS, NOSE_ROWS, nosePoints, personaOf, shapeHead, faceUniforms, faceDriver } from './toonface.js';   // the drawn face, its noses and jaws, and what moves it
+import { FACE_GLSL, FACE_UNIFORMS, NOSE_COLS, NOSE_ROWS, nosePoints, personaOf, wearLook, shapeHead, faceUniforms, faceDriver } from './toonface.js';   // the drawn face, its noses and jaws, and what moves it
 
 const NT = 64, NP = 48;   // azimuth columns, polar rows (pole to pole)
 
@@ -129,10 +129,10 @@ export function toonHeadOf(kind, root) { if (!(kind in heads)) heads[kind] = own
 function ownRandom(fn) { const R = Math.random; let s = 0x70011ead; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; try { return fn(); } finally { Math.random = R; } }
 
 // per person: the head in the skin tone, drawn face; the realistic head is cut from the body (uHeadCut) and its ink, eyes, lashes, teeth hidden
-export function attachToonHead(inner, geo, skin, { female = false, seed = 0, kind = '', iris = null, brow = null, cut = null, hair = null, grey = false, specs = true } = {}) {
+export function attachToonHead(inner, geo, skin, { female = false, seed = 0, kind = '', iris = null, brow = null, cut = null, hair = null, grey = false, specs = true, own: look = null } = {}) {
   if (!geo) return null; let body = null; inner.traverse(o => { if (o.isSkinnedMesh && o.material?.name === 'body') body = o; }); if (!body) return null;
   return ownRandom(() => {
-    const base = geo, who = personaOf(seed >>> 0, { female, kind, grey }), own = faceUniforms(who, skin, hair || skin.clone().multiplyScalar(0.3)); geo = shapeHead(base, who.nose, who.jaw);
+    const base = geo, who = wearLook(personaOf(seed >>> 0, { female, kind, grey }), look), own = faceUniforms(who, skin, hair || skin.clone().multiplyScalar(0.3)); geo = shapeHead(base, who.nose, who.jaw);
     const m = new THREE.MeshStandardMaterial({ name: 'toonhead', roughness: 0.6, metalness: 0 }); m.color.copy(skin);
     const u = { uCut: { value: cut || new THREE.Vector4(0, 0, 0, 1) }, uTF: { value: geo.userData.face }, uEar: { value: geo.userData.ear }, uTP: { value: new THREE.Vector4(female ? 1 : 0, ...[0x9e3779b1, 0x85ebca6b, 0xc2b2ae35].map((k, i) => { const h = (Math.imul((seed >>> 0) ^ (seed >>> 13), k) >>> 8 & 1023) / 1023; return i === 1 ? h : h * 2 - 1; })) },
       uIris: { value: iris ? iris.clone() : new THREE.Color(0.24, 0.13, 0.06) }, uBrow: { value: brow ? new THREE.Color(Math.min(brow.r, skin.r * 0.42), Math.min(brow.g, skin.g * 0.36), Math.min(brow.b, skin.b * 0.36)) : skin.clone().multiplyScalar(0.18) } };
@@ -144,7 +144,7 @@ export function attachToonHead(inner, geo, skin, { female = false, seed = 0, kin
     m.customProgramCacheKey = () => 'toonhead5';
     const sm = new THREE.SkinnedMesh(geo, m); sm.name = 'toonhead'; sm.userData.face = faceDriver(own, who); sm.userData.who = who; sm.position.copy(body.position); sm.quaternion.copy(body.quaternion); sm.scale.copy(body.scale);
     sm.bindMode = body.bindMode; body.parent.add(sm); sm.bind(body.skeleton, body.bindMatrix); sm.frustumCulled = false; sm.castShadow = body.castShadow;
-    if (specs) attachSpecs(sm, base, specsOf(seed >>> 0, { female }));
+    if (specs) attachSpecs(sm, base, specsOf(seed >>> 0, { female, own: look }));
     if (body.material.userData.uHeadCut) body.material.userData.uHeadCut.value = 1;   // how low the cut goes: the whole real neck, down to the collar
     inner.traverse(o => { const mm = o.material; if (!o.isMesh || !mm || Array.isArray(mm)) return; if (['eyes', 'eyelashes', 'brows', 'teeth', 'tongue'].includes(mm.name)) Object.defineProperty(mm, 'visible', { get: () => LOOK.value <= 0.5, set() {}, configurable: true }); });
     return sm;

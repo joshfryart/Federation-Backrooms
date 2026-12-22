@@ -1,6 +1,6 @@
 # Systems Nominal: input, menus and the quick wheel
 
-Proposal and visual spec: `docs/mockups/menus.md` / `menus.html`. Icons: `js/icons.js` (shared with the nav HUD). `?mode=madness` is untouched (Q stays the grapple, old toasts).
+Proposal and visual spec: `docs/mockups/menus.md` / `menus.html`. Icons: `js/icons.js` (shared with the nav HUD). The look, the phone layout and the pipe frame are in `docs/conduit.md`.
 
 ## Modules
 

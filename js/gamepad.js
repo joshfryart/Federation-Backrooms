@@ -1,4 +1,4 @@
-// Gamepad support (standard mapping), polled once per frame: `G.pad = new PadInput({ G, P, CFG, NOM, fire, secondary, resume }); G.pad.tick(dt)`.
+// Gamepad support (standard mapping), polled once per frame: `G.pad = new PadInput({ G, P, CFG, fire, secondary, resume }); G.pad.tick(dt)`.
 // It never touches the game directly where a key already does the job: buttons become synthetic keydown / keyup on window (the same events the
 // keyboard sends), so movement, E hold/tap, the job mini-games (their key codes), the lift panel, the nav map and the menu router all work
 // unchanged. The right stick turns the view straight on P.yaw / P.pitch (no pointer lock needed; room jobs read the swing from the yaw speed).

@@ -209,7 +209,7 @@ export class Sound {
     setTimeout(() => { try { pan.disconnect(); } catch (e) { /* gone */ } }, 4000);   // longest enemy sound is ~1.2 s; free the chain after
     return sp;
   }
-  // a stand-in for `sound` an enemy holds (js/enemies.js): every Sound method called through it plays from the source's current (x, z),
+  // a stand-in for `sound` something in the world holds: every Sound method called through it plays from the source's current (x, z),
   // occluded when src.w.los says there is no line of sight to the listener, and raises its EMIT_CAPS caption via onCaption(text, x, z)
   // when it is in hearing range (main.js routes that to the Sound captions setting). Non-function properties read through.
   emitter(src) {

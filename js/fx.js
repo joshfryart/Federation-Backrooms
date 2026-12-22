@@ -63,7 +63,6 @@ export const GRADES = {
     shuttlebay: { lift: [0.97, 1.0, 1.04], sat: 0.96 },
     datacore: { lift: [0.95, 1.0, 1.08], gain: [0.98, 1.0, 1.03], contrast: 0.05 },
   },
-  madness: { lift: [1.0, 0.97, 1.03], sat: 0.85, contrast: 0.06 },   // the roguelike mode (index.html?mode=madness): drained and harsher
 };
 const v3mul = (a, b) => b ? [a[0] * b[0], a[1] * b[1], a[2] * b[2]] : a;
 /** stack grade layers (partials) over BASE: tints / sat / expo multiply, contrast adds */
@@ -72,10 +71,10 @@ export function stackGrade(...layers) {
   for (const L of layers) { if (!L) continue; g.lift = v3mul(g.lift, L.lift); g.gain = v3mul(g.gain, L.gain); g.sat *= L.sat ?? 1; g.contrast += L.contrast ?? 0; g.expo *= L.expo ?? 1; }
   return g;
 }
-/** the grade for a ship (object with .hull, or a hull key) and a room type (or null: corridor); o.mode 'madness' adds that layer */
-export function gradeFor(ship, roomType = null, o = {}) {
+/** the grade for a ship (object with .hull, or a hull key) and a room type (or null: corridor) */
+export function gradeFor(ship, roomType = null) {
   const hull = typeof ship === 'string' ? ship : ship?.hull;
-  return stackGrade(GRADES.ship[hull], roomType ? GRADES.room[roomType] : null, o.mode === 'madness' ? GRADES.madness : null);
+  return stackGrade(GRADES.ship[hull], roomType ? GRADES.room[roomType] : null);
 }
 /** node check (tools/shot-rooms.mjs --check): every room type the generator can place (js/data.js ROOMS keys minus 'jefferies', which never enters
  *  d.rooms) has a GRADES.room entry, no entry is dead, and every hull x room stack keeps expo in 0.97..1.05 and sat >= 0.85 */

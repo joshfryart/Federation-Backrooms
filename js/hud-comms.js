@@ -161,7 +161,7 @@ export class CommsHUD {
     const D = G.duty, subs = new Set(D?.subs?.() || []), heads = new Set(this.sim.heads?.() || []), M = UIHUB.menus;
     return R.people.filter(p => !p.isPlayer && p.status !== 'evacuated').map(p => {
       const w = this.sim?.where?.(p) || G.sim?.where?.(p), dist = M?.distTo?.(p) ?? null;
-      const st = ['dead', 'corpse', 'crazed'].includes(p.status) ? 'down' : w?.transit ? 'transit' : /sleep|rest|off|bunk/.test(w?.activity || '') || w?.room === 'quarters' ? 'off' : /work|duty|repair|post|console|station/.test(w?.activity || '') ? 'duty' : 'busy';
+      const st = ['dead', 'corpse'].includes(p.status) ? 'down' : w?.transit ? 'transit' : /sleep|rest|off|bunk/.test(w?.activity || '') || w?.room === 'quarters' ? 'off' : /work|duty|repair|post|console|station/.test(w?.activity || '') ? 'duty' : 'busy';
       return { p, w, st, dist, sub: subs.has(p), head: heads.has(p), bridge: w?.room === 'bridge' };
     });
   }
@@ -198,7 +198,7 @@ export class CommsHUD {
   hail(p) {
     const pl = this.sim.player; if (!p || !pl) return null; const h = this.sim.heads?.().find(x => x === p); if (h && p.billet !== 'co') return this.sim.playerChoose('dept', p.billet);
     const me = party(pl), m = this.sim.say({ from: me, to: party(p), text: `${p.short}, ${pl.short}. Have you got a minute?`, priority: 'routine', channel: 'comm', kind: 'hail' });
-    const down = ['dead', 'corpse', 'crazed'].includes(p.status); this.sim.after(2 + Math.random(), () => this.sim.say(down ? { from: SYS_PARTY, to: me, text: `No response from ${p.short}.`, priority: 'urgent', channel: 'comm', kind: 'reply' } : { from: party(p), to: me, text: p.rank < pl.rank ? 'Go ahead, sir.' : 'Go ahead.', priority: 'routine', channel: 'comm', kind: 'reply', re: m?.id })); return m;
+    const down = ['dead', 'corpse'].includes(p.status); this.sim.after(2 + Math.random(), () => this.sim.say(down ? { from: SYS_PARTY, to: me, text: `No response from ${p.short}.`, priority: 'urgent', channel: 'comm', kind: 'reply' } : { from: party(p), to: me, text: p.rank < pl.rank ? 'Go ahead, sir.' : 'Go ahead.', priority: 'routine', channel: 'comm', kind: 'reply', re: m?.id })); return m;
   }
   cardAction(id) {
     const p = this.G?.roster?.people?.find(x => x.id === this.sel); if (!p) return; const D = this.G.duty, say = (t, c) => UIHUB.menus?.say?.(t, c);

@@ -41,7 +41,7 @@ function info(kind) {
     for (const t of cc.tracks) if (t.name === 'pelvis.position') { t.values = t.values.slice(); for (let i = 0; i < t.values.length; i++) t.values[i] *= k; }
     clips[c.name.replace(/_Loop$/, '').toLowerCase()] = cc;
   }
-  Object.assign(clips, procClips(clips, k));   // shamble / vault / climb (js/proc-anims.js)
+  Object.assign(clips, procClips(clips, k));   // vault / climb (js/proc-anims.js)
   // paint a dark undershirt onto the torso skin (vertex colours from skin weights) so cropped tops read as uniforms
   if (kind !== 'suit') src.scene.traverse(o => {
     if (!o.isSkinnedMesh || o.material.name !== 'body') return;
@@ -658,16 +658,18 @@ function suitPaint(m) {
       vec3 sh0 = sp / sl; diffuseColor.rgb *= clamp(mix(vec3(1.0), sh0, 0.9), 0.0, 2.6) * sq * 1.75; } else {\n#include <map_fragment>\n}`); };
   m.customProgramCacheKey = () => 'suitpaint1';
 }
+const OWN_TALL = { short: 1.57, medium: 1.67, tall: 1.77 }, OWN_BUILD = { lean: [0.9, 0.93, 1.02], average: [1, 1, 1], stocky: [1.14, 1.12, 0.98] };
+export const ownSkin = (look) => SKINS[look?.skin] ?? null;
 export function makeHuman(opts = {}) {
-  const per = opts.person; let seed = opts.seed;
+  const per = opts.person, own = opts.look || per?.look || null; let seed = opts.seed ?? own?.seed;   // own: a look made in the character builder (js/looks.js)
   if (seed === undefined && per) { seed = (per.id + 1) * 7919; for (const ch of (per.family || '') + (per.given || '')) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619); }
   const rnd = seed !== undefined ? mulberry32(seed >>> 0) : (opts.rnd || Math.random);   // a roster member looks the same every time they are built
-  const kind = opts.kind || per?.body || pickOf(CREW_KINDS, rnd); const src = get(kind); if (!src) return null;
+  const kind = opts.kind || own?.body || per?.body || pickOf(CREW_KINDS, rnd); const src = get(kind); if (!src) return null;
   const inf = info(kind); const inner = clone(src.scene);
-  const g = new THREE.Group(); const height = opts.height || (kind === 'crew_m' ? 1.74 + rnd() * 0.1 : kind === 'crew_heavy' ? 1.92 + rnd() * 0.08 : kind === 'suit' ? 1.9 : 1.6 + rnd() * 0.12);
+  const g = new THREE.Group(); const height = opts.height || (own ? OWN_TALL[own.tall] + (/crew_m/.test(kind) ? 0.1 : kind === 'crew_heavy' ? 0.2 : 0) : kind === 'crew_m' ? 1.74 + rnd() * 0.1 : kind === 'crew_heavy' ? 1.92 + rnd() * 0.08 : kind === 'suit' ? 1.9 : 1.6 + rnd() * 0.12);
   inner.scale.setScalar(height / inf.height); g.add(inner);
-  const skin = skinAlbedo(new THREE.Color(opts.skin ?? pickOf(SKINS, rnd))); if (opts.pale) skin.lerp(new THREE.Color(0xb9b3a4), opts.pale);
-  const hair = opts.hair || pickOf(HAIRS, rnd); const uniform = new THREE.Color(opts.uniform ?? pickOf(DIVISIONS, rnd));
+  const skin = skinAlbedo(new THREE.Color(opts.skin ?? (own ? SKINS[own.skin] : pickOf(SKINS, rnd)))); if (opts.pale) skin.lerp(new THREE.Color(0xb9b3a4), opts.pale);
+  const hair = opts.hair || (own ? HAIRS[own.hair] : pickOf(HAIRS, rnd)); const uniform = new THREE.Color(opts.uniform ?? pickOf(DIVISIONS, rnd));
   const style = opts.style ?? pickOf(['plain', 'plain', 'duty', 'duty', 'trim', 'yoke', 'trim-duty'], rnd);   // uniform variants (see styleGarment)
   const faces = []; const mats = {}; let H_shape = null, H_eyes = null, H_iris = null;
   inner.traverse(o => {
@@ -686,7 +688,7 @@ export function makeHuman(opts = {}) {
     else if (name.startsWith('garment') && !name.includes('shoes')) { m.color.copy(uniform); m.roughness = 0.9; if (opts.bloody && m.map?.image) m.map = bloodyMap(m.map, 10 + opts.bloody * 40); if (o.geometry.attributes.zone) styleGarment(m, style, uniform, o.geometry.attributes.cloth && opts.clothDetail !== false ? clothUniforms(kind, 0.45 + (((seed ?? Math.round(height * 1e4)) >>> 3) % 11) / 20) : null, new THREE.Vector4(/crew_m|heavy/.test(kind) ? 1 : 0.45, Math.min(3, 1 + Math.floor((opts.rank ?? per?.rank ?? 0) / 2)), 0, 0), gearOf(seed ?? skin.getHex())); }
     else if (name.includes('shoes')) { m.color.set(0x2a2a2e); m.roughness = 0.5; if (LOOK.value > 0) { m.color.set(0x23242e); m.roughness = 1; m.metalness = 0; m.metalnessMap = m.roughnessMap = null; m.envMapIntensity = 0.15; m.color.copy(uniform); styleGarment(m, 'plain', uniform, clothUniforms(kind, 0.5), new THREE.Vector4(0, 0, 1, 0)); } else eyeShader(m, NO_EYES, 0); }   // shares the eyes' program, glint off
     else if (name === 'tongue') eyeShader(m, eyesOf(kind), 0);   // shares the eyes' program, glint off
-    else if (name === 'eyes') { m.roughness = 0.08; m.color.setScalar(0.82); const ek = eyesOf(kind), el = eyeLook(seed ?? Math.round(skin.r * 1e5 + skin.g * 1e3 + hair[0] * 7e4 + uniform.r * 3e3), skin, opts.bloody || 0), eu = eyeShader(m, ek, 1, el);   // sclera ~0.7 albedo, not paper white (it read as glowing against the face)
+    else if (name === 'eyes') { m.roughness = 0.08; m.color.setScalar(0.82); const ek = eyesOf(kind), el = eyeLook(seed ?? Math.round(skin.r * 1e5 + skin.g * 1e3 + hair[0] * 7e4 + uniform.r * 3e3), skin, opts.bloody || 0, own?.eyes), eu = eyeShader(m, ek, 1, el);   // sclera ~0.7 albedo, not paper white (it read as glowing against the face)
       eu.uLidCol.value.copy(skin).multiply(new THREE.Color(0.9, 0.5, 0.45)); H_eyes = eyeRig(eu, ek, el.seed); H_iris = el.iris;   // C3 eyes: per-person iris (eyeLook), lid-rim colour, saccade rig
       if (opts.bloody) { m.emissive = new THREE.Color(0x601008); m.emissiveIntensity = 0.6; } if (opts.slime) { m.emissive = new THREE.Color(0x30ff60); m.emissiveIntensity = 1.6; } }
     else if (name === 'teeth') { m.alphaTest = 0.5; m.color.setScalar(0.62); }   // teeth sit in the mouth's shade (nothing occludes them here): full white they glowed in the close-up, most of all on dark skin
@@ -697,17 +699,17 @@ export function makeHuman(opts = {}) {
   if (kind !== 'suit') {   // face shape (js/faceshape.js): from the seed, or for a seedless body from what was already drawn (no extra draw on rnd)
     const fk = seed !== undefined ? seed >>> 0 : (Math.imul(Math.round(height * 1e4), 2654435761) ^ skin.getHex() ^ Math.round(hair[0] * 977 + hair[1] * 131)) >>> 0;
     H_shape = applyFaceShape(inner, kind, opts.faceShape || faceShapeFor(fk, { kind, skin, rank: opts.rank ?? per?.rank })); }
-  const hairCut = hairCutOf(kind, seed ?? skin.getHex());
+  const hairCut = hairCutOf(kind, seed ?? skin.getHex(), own);
   const face = opts.slime ? new THREE.Color(0x2f8f3c) : skin;   // a Slimeling: the same drawn head, in slime
   if (!opts.material && kind !== 'suit') attachHairShell(inner, hairShellOf(kind, src.scene), hair, hairCut, face);
-  const TH = (!opts.material && kind !== 'suit') ? attachToonHead(inner, toonHeadOf(kind, src.scene), face, { kind, specs: !opts.slime, cut: hairCut, seed: seed ?? skin.getHex(), female: !/crew_m|crew_heavy/.test(kind),   // drawn toon head (cel + TV set); the realistic one shows in classic
+  const TH = (!opts.material && kind !== 'suit') ? attachToonHead(inner, toonHeadOf(kind, src.scene), face, { kind, specs: !opts.slime, own, cut: hairCut, seed: seed ?? skin.getHex(), female: !/crew_m|crew_heavy/.test(kind),   // drawn toon head (cel + TV set); the realistic one shows in classic
     iris: opts.slime ? new THREE.Color(0.75, 1, 0.1) : H_iris ? new THREE.Color(Math.min(1, H_iris.x * 3.2), Math.min(1, H_iris.y * 3.2), Math.min(1, H_iris.z * 3.2)) : null,
     hair: toonBeardColour(hair, hairCut, skin), grey: Math.max(...hair) > 0.7 && Math.max(...hair) - Math.min(...hair) < 0.12,
     brow: toonHairColour(hair, skin).multiplyScalar(0.5).lerp(new THREE.Color(0.05, 0.025, 0.02), 0.45) }) : null;   // solid toon hair (cel + TV set); the cards show in classic
   if (!opts.material && kind !== 'suit' && opts.kit !== false) addKit(kind, inner, height, uniform, opts.name ?? per?.family ?? '');
   if (opts.rank !== undefined && !opts.material && kind !== 'suit') { addPips(inner, opts.rank); g.userData.rank = RANKS[opts.rank][0]; }
   if (kind !== 'suit' && !opts.height) {   // build: lean / average / stocky, a little taller or shorter, so a crowd of four meshes does not read as four people
-    const BUILD = [[0.92, 0.95, 1.02], [1, 1, 1], [1, 1, 1], [1.1, 1.08, 0.98], [1.04, 1.02, 1.0], [0.96, 0.97, 1.05]], [wx, wz, hy] = pickOf(BUILD, rnd), b = 0.97 + rnd() * 0.07;
+    const BUILD = [[0.92, 0.95, 1.02], [1, 1, 1], [1, 1, 1], [1.1, 1.08, 0.98], [1.04, 1.02, 1.0], [0.96, 0.97, 1.05]], [wx, wz, hy] = own ? OWN_BUILD[own.build] : pickOf(BUILD, rnd), b = 0.97 + rnd() * 0.07;
     inner.scale.x *= wx * b; inner.scale.z *= wz * b * (0.98 + rnd() * 0.04); inner.scale.y *= hy; }
   if (kind !== 'suit' && !opts.height && !opts.material) figure(inner, kind, seed !== undefined ? seed >>> 0 : skin.getHex());
   if (!opts.material && opts.ink !== false) { const hulls = addInk(inner, (n, o) => n === 'body' || n.startsWith('garment') || n === 'wear' || n === 'toonhead'); for (const h of hulls) if (TH && h.geometry.attributes.aHead && h.isSkinnedMesh) h.material = inkMaterial(INK_COLOR, true); }   // ink outline round skin, uniform, shoes and kit (not hair cards, eyes or lashes)
@@ -749,44 +751,6 @@ export function makeSurvivor(rnd = Math.random, person = null) {
   const pose = pickOf(['idle', 'idle', 'idle_talking', 'crouch_idle', 'sitting_idle', 'idle_torch'], rnd);
   H.play(pose, { fade: 0 }); H.standing = pose.startsWith('idle'); H.face({ LeftInnerBrowUp: 0.8, RightInnerBrowUp: 0.8 });
   return g;
-}
-// corpses: on their back (end of death01), face-down, or slumped where they sat down
-export function makeCorpse(rnd = Math.random, person = null, pose = null) {
-  const g = makeHuman({ rnd, person, bloody: 1, pale: 0.5, shadow: false, rank: person ? person.rank : Math.floor(rnd() * 4), kind: person ? person.body : pickOf([...CREW_KINDS, 'crew_heavy'], rnd), ...(person ? { uniform: person.uniform } : {}) }); if (!g) return null; const H = g.userData.human;
-  pose = pose || pickOf(['back', 'back', 'facedown', 'facedown', 'slumped'], rnd); g.userData.pose = pose;
-  const B = (n) => H.inner.getObjectByName(n);
-  if (pose === 'slumped') {
-    H.pose('sitting_idle', 1); H.mixer.setTime(4 + rnd() * 2);   // past the cross-fade from idle
-    for (const [n, x, z] of [['spine_01', 0.3, 0.1], ['spine_02', 0.3, 0.08], ['spine_03', 0.25, 0.1], ['neck_01', 0.45, 0.2], ['Head', 0.35, -0.25]]) { const b = B(n); if (b) { b.rotateX(x); b.rotateZ(z * (rnd() < 0.5 ? -1 : 1)); } }
-    for (const n of ['upperarm_l', 'upperarm_r']) B(n)?.rotateX(0.25 + rnd() * 0.3);
-    const rest = get(H.kind).scene; for (const n of ['calf_l', 'calf_r', 'foot_l', 'foot_r']) { const b = B(n), r = rest.getObjectByName(n); if (b && r) b.quaternion.copy(r.quaternion); }   // legs straight out: sitting on the deck, not on a chair
-    B('calf_l')?.rotateX(0.12); B('thigh_r')?.rotateZ(0.18);
-  } else {
-    H.pose('death01', 0.86 + rnd() * 0.14); H.mixer.update(0);
-  }
-  H.face({ JawDrop: 0.3 + rnd() * 0.5, LeftUpperLidClosed: rnd(), RightUpperLidClosed: rnd() });
-  // settle the body on the deck: roll it over for the face-down pose, then drop the lowest skinned point to the floor
-  H.inner.updateMatrixWorld(true); const pel = B('pelvis').getWorldPosition(new THREE.Vector3());
-  if (pose === 'facedown') {
-    const head = B('Head').getWorldPosition(new THREE.Vector3()), axis = head.sub(pel).setY(0).normalize(), q = new THREE.Quaternion().setFromAxisAngle(axis, Math.PI + (rnd() - 0.5) * 0.3);
-    const piv = new THREE.Group(); piv.position.copy(pel); g.add(piv); piv.attach(H.inner); piv.quaternion.copy(q); piv.updateMatrixWorld(true);
-  }
-  let lowY = Infinity; const v = new THREE.Vector3();
-  H.inner.traverse(o => { if (!o.isSkinnedMesh || !/^(body|garment)/.test(o.material.name || '')) return; o.skeleton.update(); const n = o.geometry.attributes.position.count; for (let i = 0; i < n; i += 7) { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); if (v.y < lowY) lowY = v.y; } });
-  if (isFinite(lowY)) (H.inner.parent === g ? H.inner : H.inner.parent).position.y -= lowY - 0.015;
-  g.rotation.y = rnd() * 6.28; return g;
-}
-// a Slimeling wearing someone: the tell is small — eyes that catch the light green, skin a little too glossy, a bead of slime at the nape
-let tellMat = null;
-export function markImpostor(g) {
-  const H = g?.userData?.human; if (!H || g.userData.impostor) return; g.userData.impostor = true;
-  if (H.mats.eyes) { H.mats.eyes.emissive = new THREE.Color(0x30ff60); H.mats.eyes.emissiveIntensity = 0.22; }
-  if (H.mats.body) { H.mats.body.roughness = 0.4; H.mats.body.color.lerp(new THREE.Color(0x9ab58a), 0.12); }
-  tellMat = tellMat || new THREE.MeshStandardMaterial({ color: 0x4f9a52, roughness: 0.12, emissive: 0x0c5a1c, emissiveIntensity: 0.6 });
-  H.inner.updateMatrixWorld(true); const neck = H.bones.neck_01; if (!neck) return;
-  const p = neck.getWorldPosition(new THREE.Vector3()), s = H.height / 1.75, gw = g.matrixWorld.clone().invert();
-  const b = new THREE.Mesh(new THREE.SphereGeometry(0.016 * s, 8, 6), tellMat); b.scale.set(1, 1.7, 0.6); b.position.copy(p).applyMatrix4(gw); b.position.z -= 0.062 * s; b.position.y += 0.005 * s; b.castShadow = false;
-  g.add(b); neck.attach(b);
 }
 export function makeMedHolo() {
   const g = makeHuman({ kind: 'crew_f2', height: 1.7, material: holoMaterial(0x6ad8ff, 0.8), shadow: false }); if (!g) return null;

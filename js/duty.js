@@ -20,7 +20,7 @@ export const Q_LABEL = { proper: 'Do it properly', rushed: 'Rush it', faked: 'Fa
 export const SHIP_SEC_PER_MIN = 10 / 3;
 export const JOB_WAIT = 120;   // an ordered / delegated job's clock waits this long for the person to walk (or ride) to the job room (Duty.atJob)
 export const MISSION_ORDER = ['quiet_watch', 'survey', 'cargo_run', 'medical_relief', 'shakedown'];
-const LIVE = (p) => p && !['dead', 'corpse', 'crazed', 'evacuated'].includes(p.status);
+const LIVE = (p) => p && !['dead', 'corpse', 'evacuated'].includes(p.status);
 
 export function pickBillet(roster, seed, forceBillet = null) {
   const pool = roster.people.filter(p => LIVE(p) && p.billet !== 'player' && (!forceBillet || p.billet === forceBillet));
@@ -71,6 +71,10 @@ export class Duty {
     for (const l of this.loops) if (l.state === 'idle' && this.t >= l.next) { l.state = 'due'; l.dueAt = this.t; this.emit({ type: 'due', loop: l.id, label: l.label, room: l.room }); }
     for (const l of this.loops) if (l.state === 'due' && this.t - l.dueAt > l.period * 0.9 && !(this.hold && this.hold(l))) this._miss(l);   // never got to it: a gentle skip, the round comes round again
     for (const t of this.tasks) if (t.state === 'pending' && this.t >= t.at_s) { t.state = 'active'; this.emit({ type: 'task', task: t.task, id: t.id, room: t.room, first: t === this.firstTask() }); }   // open until the shift ends
+    this._work(dt);
+  }
+  // what is under way: your own job, the people you ordered or handed work to, and the log audits
+  _work(dt) {
     if (this.busy) { this.busy.left -= dt; if (this.place.room !== this.busy.loop.room && this.busy.loop.room !== 'any') { const l = this.busy.loop, bq = this.busy.q; this.busy = null; this._finish(l, bq === 'proper' || bq === 'rushed' ? bq : 'skipped', { walkedOff: true }); } else if (this.busy.left <= 0) { const b = this.busy; this.busy = null; this._finish(b.loop, b.q); } }
     for (const j of this.jobs.slice()) { if (this.atJob && !this.atJob(j) && (j.wait = (j.wait || 0) + dt) < JOB_WAIT) continue; if (!j.there) { j.there = true; if (j.wait > 3) this.emit({ type: 'atjob', who: j.person.short, person: j.person, label: j.loop.label, job: j, waited: j.wait }); } j.left -= dt; if (j.left <= 0) { this.jobs.splice(this.jobs.indexOf(j), 1); this._jobDone(j); } }   // the clock runs once they are at the job (atJob hook, js/main.js), or after JOB_WAIT s on the way
     this.audit -= dt; if (this.audit <= 0) { this.audit = 70 + hash01('audit', this.seed, Math.floor(this.t)) * 60; this._audit(); }
@@ -86,8 +90,9 @@ export class Duty {
     this.emit({ type: 'start', loop: l.id, quality, secs, game: opts.game || null }); return { ok: true, secs };
   }
   // could perform(id) / doTask(id) start right now? (the same checks, nothing changes) -> { ok, why }. js/main.js asks before opening a job mini-game.
+  findTask(id) { return this.tasks.find(x => x.id === id); }
   check(id) {
-    const t = this.tasks.find(x => x.id === id);
+    const t = this.findTask(id);
     if (t) return t.state !== 'active' ? { ok: false, why: 'not active' } : t.room !== this.place.room ? { ok: false, why: `Go to the ${t.room}` } : { ok: true };
     const l = this.loop(id); if (!l || l.state === 'doing') return { ok: false, why: 'busy' };
     if (l.state !== 'due' && l.state !== 'idle') return { ok: false, why: 'not due' };
@@ -199,7 +204,7 @@ export class Duty {
 
   // ---- mission task board: the player does their own tasks in the right room
   doTask(id, quality = 'proper') {
-    const t = this.tasks.find(x => x.id === id); if (!t) return { ok: false, why: 'not active' }; const c = this.check(id); if (!c.ok) return c;
+    const t = this.findTask(id); if (!t) return { ok: false, why: 'not active' }; const c = this.check(id); if (!c.ok) return c;
     t.state = 'done'; t.by = quality; this.maxScore += 1; this.score += { proper: 1, rushed: 0.6, faked: 0.25, skipped: 0 }[quality] ?? 1;
     if (quality !== 'proper') this.chain.push(`Task "${t.task}" ${quality}`);
     this.emit({ type: 'taskdone', task: t.task, quality }); return { ok: true };

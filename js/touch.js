@@ -5,9 +5,10 @@
 //   left part of the screen   floating move stick -> G.touchMove = { x, z } (main.js step() adds it to the WASD axes)
 //   rest of the screen        drag to look (P.yaw / P.pitch, CFG.sens), also while a room job wants a swing / sweep with E held
 //   action cluster            Use (E, held while pressed), Jump (Space), Crouch / slide (C), Strike (left click = __game.fire()),
-//                             Grab (right click = combat.secondary) / Grapple in madness (Q), Sprint (Shift, a latch)
-//   top strip                 Pause, Wheel (Q tap = pinned wheel), Duty (J), Radio (H), Map (M), Ship status (Tab, held), More
-//   More drawer               Torch F, Tool V, Use tool X, Throw T, Drop G, Cart R, Alert K, Log L, HUD B
+//                             Grab (right click = combat.secondary), Sprint (Shift, a latch)
+//                             Tool (V)
+//   top corner                Map (M), Pause, More (css/conduit.css places everything for upright and sideways phones)
+//   More drawer               Wheel (Q tap = pinned wheel), Duty (J), Radio (H), Ship status (Tab, held), Torch F, Use tool X, Throw T, Drop G,
 //   Back                      Esc: shown whenever a menu / wheel / map / lift panel / conversation is up
 // Menus, the duty board, the LCARS panels, the lift panel and the pause screen are ordinary DOM: a tap is a native click / compatibility
 // mousedown, which they already handle. The job mini-game buttons (js/jobgame-ui.js data-k) get real press / release on touch so the
@@ -26,23 +27,19 @@ export function stickVec(dx, dy, R = 56, dead = 0.14) {
 export function zoneOf(x, y, w, h) { return x < w * 0.42 && y > h * 0.18 ? 'stick' : 'look'; }
 export const LOOK_K = 0.0052;   // radians per CSS px at sensitivity 1 (mouse is 0.0022 per count; a thumb travels far less)
 
-const BTN_NOM = [
+const BTN = [
   // [id, label, key / action, kind]  kind: hold = keydown on press, keyup on release; tap = keydown + keyup on press; act / latch: custom
   ['use', 'Use', 'KeyE', 'hold', 'E'], ['jump', 'Jump', 'Space', 'hold', '␣'], ['crouch', 'Crouch', 'KeyC', 'hold', 'C'],
-  ['strike', 'Strike', 'fire', 'act', '◉'], ['grab', 'Grab', 'grab', 'act', '◎'], ['sprint', 'Sprint', 'ShiftLeft', 'latch', '⇧'],
+  ['strike', 'Strike', 'fire', 'act', '◉'], ['grab', 'Grab', 'grab', 'act', '◎'], ['sprint', 'Run', 'ShiftLeft', 'latch', '⇧'], ['tool', 'Tool', 'KeyV', 'tap', 'V'],
 ];
-const BTN_MAD = [
-  ['use', 'Use', 'KeyE', 'hold', 'E'], ['jump', 'Jump', 'Space', 'hold', '␣'], ['crouch', 'Slide', 'KeyC', 'hold', 'C'],
-  ['strike', 'Fire', 'fire', 'act', '◉'], ['grab', 'Grapple', 'KeyQ', 'tap', 'Q'], ['sprint', 'Sprint', 'ShiftLeft', 'latch', '⇧'],
-];
-const TOP_NOM = [['pause', 'Pause', 'pause', 'act'], ['wheel', 'Wheel', 'KeyQ', 'tap'], ['duty', 'Duty', 'KeyJ', 'tap'], ['radio', 'Radio', 'KeyH', 'tap'], ['map', 'Map', 'KeyM', 'tap'], ['status', 'Ship', 'Tab', 'hold'], ['more', '•••', 'more', 'act']];
-const TOP_MAD = [['pause', 'Pause', 'pause', 'act'], ['map', 'Map', 'KeyM', 'tap'], ['status', 'Ship', 'Tab', 'hold'], ['torch', 'Torch', 'KeyF', 'tap']];
+const PIC = { map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14', pause: 'M8 5v14 M16 5v14', more: 'M5 12h.01 M12 12h.01 M19 12h.01' };   // top corner buttons are pictures (24 x 24 strokes)
+const TOP = [['map', 'Map', 'KeyM', 'tap'], ['pause', 'Pause', 'pause', 'act'], ['more', 'More', 'more', 'act']];
 // context buttons in the top strip, shown only while they apply (T.sync): beam home from an away site (U, not on shuttle trips: walk back
 // to the shuttle), skip first-shift training (Y)
 export const CTX = [['home', 'Beam home', 'KeyU', 'tap'], ['skip', 'Skip training', 'KeyY', 'tap']];
 /** which context buttons apply now: g = __game.G */
 export function ctxShown(g) { return { home: !!(g?.away && g.away.trip?.by !== 'shuttle'), skip: !!(g?.coach && g.coach.step >= 0 && g.coach.step < 5) }; }
-const MORE = [['torch', 'Torch', 'KeyF', 'tap'], ['tool', 'Tool', 'KeyV', 'tap'], ['usetool', 'Use tool', 'KeyX', 'tap'], ['throw', 'Throw', 'KeyT', 'tap'], ['drop', 'Drop', 'KeyG', 'tap'], ['cart', 'Cart', 'KeyR', 'tap'], ['alert', 'Alert', 'KeyK', 'tap'], ['log', 'Log', 'KeyL', 'tap'], ['hud', 'HUD', 'KeyB', 'tap']];
+const MORE = [['wheel', 'Wheel', 'KeyQ', 'tap'], ['duty', 'Duty', 'KeyJ', 'tap'], ['radio', 'Radio', 'KeyH', 'tap'], ['status', 'Ship', 'Tab', 'hold'], ['torch', 'Torch', 'KeyF', 'tap'], ['usetool', 'Use tool', 'KeyX', 'tap'], ['throw', 'Throw', 'KeyT', 'tap'], ['drop', 'Drop', 'KeyG', 'tap'], ['cart', 'Cart', 'KeyR', 'tap'], ['alert', 'Alert', 'KeyK', 'tap'], ['log', 'Log', 'KeyL', 'tap'], ['hud', 'HUD', 'KeyB', 'tap']];
 
 const CSS = `
 body.touch{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -93,7 +90,6 @@ export function initTouch() {
   window.__touch = T; if (!T.on) return T;
 
   const G = () => window.__game?.G, P = () => window.__game?.P, CFG = () => window.__game?.CFG || {};
-  const nom = () => G()?.mode !== 'madness';
   const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code === 'Space' ? ' ' : code.replace(/^Key|^Digit/, ''), bubbles: true, cancelable: true }));
   const tapKey = (code) => { key('keydown', code); key('keyup', code); };
   const note = (t) => { T.log.push(t); if (T.log.length > 40) T.log.shift(); };
@@ -108,12 +104,11 @@ export function initTouch() {
   const st = document.createElement('style'); st.id = 'touch-css'; st.textContent = CSS; document.head.appendChild(st);
   document.body.classList.add('touch');
   const root = document.createElement('div'); root.id = 'tc'; root.className = 'ui-layer'; root.dataset.mode = 'off'; root.setAttribute('aria-label', 'Touch controls');
-  const btn = ([id, label, , , glyph]) => `<button type="button" data-tc="${id}" aria-label="${label}">${glyph ? `<i>${glyph}</i>` : ''}${label}</button>`;
+  const btn = ([id, label, , , glyph]) => `<button type="button" data-tc="${id}" aria-label="${label}">${PIC[id] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PIC[id]}"/></svg>` : glyph ? `<i>${glyph}</i>` : ''}<span>${label}</span></button>`;
   const build = () => {
-    const N = nom(); T.built = N;
-    root.innerHTML = `<div id="tc-hint"></div><div id="tc-stick"><i></i></div><div id="tc-top">${(N ? TOP_NOM : TOP_MAD).map(btn).join('')}${N ? CTX.map(d => btn(d).replace('<button ', '<button class="ctx" ')).join('') : ''}</div>
-      <div id="tc-more">${MORE.map(btn).join('')}</div><div id="tc-act">${(N ? BTN_NOM : BTN_MAD).map(btn).join('')}</div><button type="button" id="tc-back" data-tc="back" aria-label="Back">◀ Back</button>`;
-    T.defs = Object.fromEntries([...(N ? BTN_NOM : BTN_MAD), ...(N ? TOP_NOM : TOP_MAD), ...(N ? CTX : []), ...MORE, ['back', 'Back', 'Escape', 'tap']].map(d => [d[0], d]));
+    root.innerHTML = `<div id="tc-hint"><i></i></div><div id="tc-stick"><i></i></div><div id="tc-top">${TOP.map(btn).join('')}${CTX.map(d => btn(d).replace('<button ', '<button class="ctx" ')).join('')}</div>
+      <div id="tc-more">${MORE.map(btn).join('')}</div><div id="tc-act">${BTN.map(btn).join('')}</div><button type="button" id="tc-back" data-tc="back" aria-label="Back">◀ Back</button>`;
+    T.defs = Object.fromEntries([...BTN, ...TOP, ...CTX, ...MORE, ['back', 'Back', 'Escape', 'tap']].map(d => [d[0], d]));
     T.el = { stick: root.querySelector('#tc-stick'), knob: root.querySelector('#tc-stick i'), more: root.querySelector('#tc-more'), hint: root.querySelector('#tc-hint') };
   };
   build(); document.body.appendChild(root);
@@ -123,7 +118,7 @@ export function initTouch() {
   const ACT = {
     fire: () => window.__game?.fire?.(),
     grab: (down) => { const c = G()?.combat; if (down) c?.secondary?.(true); else window.dispatchEvent(new MouseEvent('mouseup', { button: 2, bubbles: true })); },
-    pause: () => { const g = G(); if (!g || g.phase !== 'play') return; if (nom() && g.menus) { tapKey('KeyP'); return; } g.phase = 'paused'; g.scriptPaused = false; showScreen('pause'); },
+    pause: () => { const g = G(); if (!g || g.phase !== 'play') return; if (g.menus) { tapKey('KeyP'); return; } g.phase = 'paused'; g.scriptPaused = false; showScreen('pause'); },
     more: () => { T.more = !T.more; T.el.more.classList.toggle('on', T.more); root.querySelector('[data-tc=more]')?.classList.toggle('lit', T.more); },
   };
   const setSprint = (on) => { if (T.sprint === on) return; T.sprint = on; key(on ? 'keydown' : 'keyup', 'ShiftLeft'); root.querySelector('[data-tc=sprint]')?.classList.toggle('lit', on); };
@@ -200,9 +195,8 @@ export function initTouch() {
     return 'off';
   };
   T.sync = () => {
-    if (window.__game && T.built !== nom()) { releaseAll(); build(); }
     const m = modeOf(); if (m !== T.mode) { if (T.mode === 'play' || m === 'off') releaseAll(); T.mode = m; root.dataset.mode = m; note('mode ' + m); }
-    if (T.built) { const sh = ctxShown(G()); for (const id in sh) root.querySelector(`[data-tc=${id}]`)?.classList.toggle('on', sh[id]); }
+    { const sh = ctxShown(G()); for (const id in sh) root.querySelector(`[data-tc=${id}]`)?.classList.toggle('on', sh[id]); }
     document.body.classList.toggle('tc-calm', !!CFG().calm);
     stubLock();
   };

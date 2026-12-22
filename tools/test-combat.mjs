@@ -3,7 +3,6 @@
 //   graph, consequences (trust / chain / alert / security / sabotage), armory gating, security responders.
 //   browser (tools/test.mjs): strike a crew member -> reaction clip + stun + trust + witnesses + security response; grab -> the body follows
 //   the hold point -> release -> they resume; an operator at a console handled; the player's own HP / stagger / knock-down (never death);
-//   madness mode keeps its zapper and its right-mouse hook (combat stays out of it).
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), imp = (p) => import(pathToFileURL(join(ROOT, p)).href);
@@ -92,7 +91,7 @@ export async function combatTests(fail) {
   return { actions: CB.ACTION_KEYS.length };
 }
 
-// ---- browser block: the real game (page = the Systems Nominal page, mad = the madness page)
+// ---- browser block: the real game 
 export async function combatBrowser(page, mad, fail) {
   await installHelpers(page);
   const r = await page.evaluate(async () => {
@@ -155,15 +154,6 @@ export async function combatBrowser(page, mad, fail) {
   if (!(r.wheel.length >= 6 && ['h.grab', 'h.release', 'h.restrain', 'h.subdue', 'h.fists', 'h.up'].every(k => r.wheel.includes(k)) && r.toolsHands && r.hudIds)) fail('combat: wheel / HUD ids ' + JSON.stringify({ w: r.wheel, t: r.toolsHands, h: r.hudIds }));
   if (mad) await combatMadness(mad, fail);
   return r;
-}
-
-// madness mode: no hand-to-hand, the zapper still fires (right mouse stays the grapple hook); mad = a ?mode=madness page (tools/test.mjs runs it before that page closes)
-export async function combatMadness(mad, fail) {
-  {
-    const m = await mad.evaluate(async () => { const g = __game, G = g.G; g.newRun(); document.querySelectorAll('.screen').forEach(s => s.classList.remove('show')); G.phase = 'play'; let t = 0; for (let i = 0; i < 5; i++) { t += 1 / 30; g.step(1 / 30, t); } G.phaser = Math.max(1, G.phaser); const p0 = G.phaser; g.fire(); return { mode: G.mode, fired: G.phaser === p0 - 1, prim: G.combat?.primary?.() === false, sec: G.combat?.secondary?.(true) === false, hud: document.getElementById('cb-hud')?.style.display ?? 'none' }; });
-    console.log('combat madness:', JSON.stringify(m)); if (!(m.mode === 'madness' && m.fired && m.prim && m.sec)) fail('combat: madness mode zapper / no hand-to-hand ' + JSON.stringify(m));
-    return m;
-  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) { let bad = 0; const r = await combatTests((m) => { bad++; console.log('FAIL', m); }); console.log('combat unit:', JSON.stringify(r), bad ? 'FAILED' : 'OK'); process.exit(bad ? 1 : 0); }

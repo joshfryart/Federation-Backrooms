@@ -6,9 +6,6 @@ default setting). Nothing is gory: crew are hurt → dazed → stunned → knock
 (a phaser set to kill) is deliberately used. A fight is never game over for the player either: you get knocked down, restrained or
 written up.
 
-`?mode=madness` (the old roguelike) is untouched: its zapper (click) and grapple hook (Q / right mouse) work as before; `G.combat` does
-nothing there.
-
 | file | what |
 |---|---|
 | `js/combat.js` | pure rules + data (node-testable): action table, fighters, outcome maths, injury model, grapple state machine, NPC reactions, consequences, armory gating, security responders |
@@ -152,7 +149,7 @@ their phasers (`loadoutFor`); responders take theirs out when they stun someone.
 Tune the tables at the top of `js/combat.js` (`ACTIONS`, `INJURY`, `GRAPPLE`, `WANT_FREE`, `SEVERITY`, `LINES`) and `HP_SCALE` in
 `js/grapple.js`; then `node tools/test-combat.mjs` (unit, < 1 s) and the full `node tools/test.mjs` (browser block `combat browser:` —
 strike → reaction clip + stun + trust + witnesses + security; security restrains you and lets you go; grab an operator at a console →
-held body follows the hold point → release → they resume; you get hit → HP / stagger / knock-down; madness zapper still fires).
+held body follows the hold point → release → they resume; you get hit → HP / stagger / knock-down).
 
 **Open:** not played by hand (timings, struggle rates, hold distances want a real mouse); no IK (hands do not meet the held body
 exactly); the held pose is an additive layer on `idle`; NPC-vs-NPC brawls only come from cabin fever; no gamepad bindings; the

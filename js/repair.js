@@ -18,7 +18,7 @@ import { mulberry32 } from './data.js';
 import { loadoutFor, HANDHELDS } from './handhelds.js';
 import { PACES } from './pace.js';
 
-const LIVE = (p) => p && !['dead', 'corpse', 'crazed', 'evacuated'].includes(p.status);
+const LIVE = (p) => p && !['dead', 'corpse', 'evacuated'].includes(p.status);
 export const ENG_FALLBACK = new Set(['dc', 'eps', 'ace', 'ce']);           // engineering damage control: can patch anything
 export const SKILL_TOOLS = new Set(['tricorder_eng', 'hydrospanner']);
 export const URGENT_SYS = new Set(['reactor', 'life', 'eps']);
@@ -103,7 +103,7 @@ export class RepairCrew {
 
   // ---- the "best-qualified, nearest" rule (§2.4)
   score(p, j, { any = false } = {}) {
-    if (!LIVE(p) || p.isPlayer || p === this.player || p.status === 'crazed') return null;
+    if (!LIVE(p) || p.isPlayer || p === this.player) return null;
     if (this.busy.has(p.id) && this.busy.get(p.id) !== j.sys) return null;   // one job per person
     const w = this.sim.where(p); if (!w) return null;
     const ov = this.sim.overrideOf?.(p); if (ov && ov.prio > PRIO.repair && !(ov.activity === 'repairing')) return null;

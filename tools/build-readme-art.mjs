@@ -77,7 +77,7 @@ function hero() {
   b += text('A FIRST-PERSON SHIP-LIFE SIM ABOARD A FULLY WORKING STARSHIP.', 212, 248, 21, { w: 400, ls: 0.09, fill: C.dim });
   b += text('DO YOUR JOB, CUT CORNERS OR IGNORE IT. THE SHIP ANSWERS BACK.', 212, 276, 21, { w: 400, ls: 0.09, fill: C.dim });
   // status pills
-  let x = 212; for (const [s, c] of [['SYSTEMS NOMINAL', C.teal], ['MADNESS MODE', C.rose], ['THREE.JS  ·  RUNS IN THE BROWSER', C.sky]]) {
+  let x = 212; for (const [s, c] of [['SYSTEMS NOMINAL', C.teal], ['FREE ROAM', C.rose], ['THREE.JS  ·  RUNS IN THE BROWSER', C.sky]]) {
     const w = textW(s, 14, 600, 0.12) + 34; b += rect(x, 290, w, 22, c, 11) + text(s, x + w - 13, 306, 14, { w: 600, ls: 0.12, fill: C.inkDark, anchor: 'end' }); x += w + 8; }
   // the console glyph on the right, in a ring of rail ticks
   const ex = 1110, ey = 182; b += `<circle cx="${ex}" cy="${ey}" r="92" fill="none" stroke="${C.peri}" stroke-opacity=".35" stroke-width="2"/>`;

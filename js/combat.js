@@ -16,7 +16,7 @@ import { hash01 } from './clock.js';
 import { weightsOf } from './voice.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const LIVE = (p) => p && !['dead', 'corpse', 'crazed', 'evacuated'].includes(p.status);
+const LIVE = (p) => p && !['dead', 'corpse', 'evacuated'].includes(p.status);
 
 // ---- the action table. kind: strike | shove | grab | hold | release | throw | ko | guard | evade | drag.  dmg = health (crew have 1.0);
 //      stun = seconds; knock = m/s shove; noise = hearing radius in metres (footsteps 7, sprint 15); acc = base hit chance.

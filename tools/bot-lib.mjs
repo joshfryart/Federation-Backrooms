@@ -55,7 +55,7 @@ function installBot() {
   const wrap = () => { const d = D(); if (d.__botWrapped) return; d.__botWrapped = true; for (const k of ['perform', 'doTask']) { const f = d[k].bind(d); d[k] = (id, q, o) => { B.cap = { fn: k, id, q, timeMul: o?.timeMul ?? null, faults: o?.game?.faults ?? o?.game?.strikes ?? null }; return f(id, q, o); }; } };
   B.setup = (want) => {
     g.newRun(); hide(); g.setQuality('low'); G.phase = 'play'; G.hp = G.maxHp = 1e6; CFG.learned = {}; CFG.calm = false; CFG.caps = true; CFG.cb = false;
-    B.restore = __T.quiet(); G.menus.lock = () => null; document.exitPointerLock?.(); __T.hideEnemies?.(); step(2); wrap();
+    B.restore = __T.quiet(); G.menus.lock = () => null; document.exitPointerLock?.(); step(2); wrap();
     const d = D(); let mission = want.mission, how = 'url';
     if (G.mission !== mission) {   // role UI / ?mission= not landed (or ignored): swap the mission's task board in by hand, as Duty's constructor builds it
       const T = d.pace?.T || 1; G.mission = d.mission = mission; how = 'patched';
@@ -71,13 +71,13 @@ function installBot() {
     let rooms = W().d.rooms.filter(r => r.type === type);
     if (!rooms.length) { const idx = G.shipDecks.findIndex(s => s.data.rooms.some(r => r.type === type)); if (idx < 0) return { ok: false, why: 'no ' + type + ' room on this ship' };
       for (let n = 1; n <= (G.ship.decks || 12) + 2; n++) { g.loadDeck(n); if (G.shipDeck === idx) break; }
-      if (G.shipDeck !== idx) return { ok: false, why: 'could not load deck of ' + type }; __T.hideEnemies?.(); rooms = W().d.rooms.filter(r => r.type === type); }
+      if (G.shipDeck !== idx) return { ok: false, why: 'could not load deck of ' + type }; rooms = W().d.rooms.filter(r => r.type === type); }
     rooms.sort((a, b) => b.w * b.h - a.w * a.h); const w = W();
     for (const r of rooms) {
       let pos = null;
       if (spot) { const ps = w.d.props.filter(p => p.kind === spot && p.tx >= r.x && p.tx < r.x + r.w && p.ty >= r.y && p.ty < r.y + r.h); for (const p of ps) { const [cx, cz] = w.center(p.tx, p.ty), o = __T.openSideOf(cx, cz, 1.2, 1.3); if (o) { pos = [o.x, o.z, Math.atan2(-(cx - o.x), -(cz - o.z))]; break; } } }
       pos = pos || openTile(r); if (!pos) continue;
-      P.x = pos[0]; P.z = pos[1]; P.vx = P.vz = 0; P.kbx = P.kbz = 0; P.clung = 0; if (pos[2] != null) P.yaw = pos[2]; G.phase = 'play'; return { ok: true, deck: G.shipDeck + 1 };
+      P.x = pos[0]; P.z = pos[1]; P.vx = P.vz = 0; P.kbx = P.kbz = 0; if (pos[2] != null) P.yaw = pos[2]; G.phase = 'play'; return { ok: true, deck: G.shipDeck + 1 };
     }
     return { ok: false, why: 'no open tile in ' + type };
   };

@@ -134,8 +134,8 @@ export const HOST_LABEL = { 'console@bridge': 'bridge consoles', console: 'conso
   'pumpskid@plant': 'coolant pumps', scrubber: 'CO2 scrubbers', fieldgen: 'graviton generator', fieldgen_damp: 'damper field generator', relayrack: 'comm relay racks', chargerack: 'charging racks' };
 
 // ---------------------------------------------------------------- crew roster
-const GIVEN = ['Alex', 'Sam', 'Jordan', 'Morgan', 'Taylor', 'Casey', 'Riley', 'Jamie', 'Avery', 'Quinn', 'Rowan', 'Elliot', 'Noor', 'Amara', 'Kenji', 'Mei', 'Priya', 'Arjun', 'Sofia', 'Mateo', 'Chloé', 'Étienne', 'Malik', 'Ifeoma', 'Kwame', 'Leila', 'Omar', 'Hana', 'Yuki', 'Ines', 'Tomás', 'Aroha', 'Sila', 'Nuka', 'Desmond', 'Wren', 'Felix', 'Isla', 'Ravi', 'Dana', 'Gabriel', 'Marguerite', 'Olu', 'Freya', 'Henrik', 'Lucia', 'Bao', 'Saoirse', 'Tariq', 'Zainab'];
-const FAMILY = ['Tremblay', 'Gagnon', 'Roy', 'Côté', 'Bouchard', 'Gauthier', 'Morin', 'Lavoie', 'Pelletier', 'Leblanc', 'MacDonald', 'Campbell', 'Fraser', 'MacLeod', 'Stewart', 'Singh', 'Kaur', 'Nguyen', 'Chen', 'Wong', 'Li', 'Kim', 'Park', 'Sato', 'Okafor', 'Mensah', 'Haddad', 'Ahmed', 'Hussain', 'Ferreira', 'Santos', 'Novak', 'Kowalski', 'Ivanova', 'Petrov', 'Bérubé', 'Thibodeau', 'Cardinal', 'Paquette', 'Arsenault', 'Doucet', 'Boudreau', 'Kaplan', 'Rosen', 'Osei', 'Adeyemi', 'Lindqvist', 'Bianchi', 'Moreau', 'Delacroix', 'Ikeda', 'Tanaka', 'Ramirez', 'Castillo', 'Lalonde', 'Ouellet', 'Bergeron', 'Desjardins', 'Leclerc', 'Poirier', 'Robichaud', 'LeBlanc-Hart', 'McKenna', 'Sinclair', 'Grant', 'Murray', 'Ross', 'Graham', 'Abara', 'Nakamura', 'Yamada', 'Hoang', 'Tran', 'Pham', 'Zhou', 'Huang', 'Liu', 'Choi', 'Jung', 'Gill', 'Dhillon', 'Sandhu', 'Grewal', 'Mahmoud', 'Karimi', 'Rahimi', 'Okonkwo', 'Asante', 'Boateng', 'Nwosu', 'Dubois', 'Fontaine', 'Girard', 'Mercier', 'Rousseau', 'Vasquez', 'Ortiz', 'Silva', 'Costa', 'Sousa', 'Horvat', 'Kovač', 'Nieminen', 'Halvorsen', 'Brandt', 'Weiss', 'Keller', 'Ahenakew', 'Whitecalf', 'Bellegarde'];
+export const GIVEN = ['Alex', 'Sam', 'Jordan', 'Morgan', 'Taylor', 'Casey', 'Riley', 'Jamie', 'Avery', 'Quinn', 'Rowan', 'Elliot', 'Noor', 'Amara', 'Kenji', 'Mei', 'Priya', 'Arjun', 'Sofia', 'Mateo', 'Chloé', 'Étienne', 'Malik', 'Ifeoma', 'Kwame', 'Leila', 'Omar', 'Hana', 'Yuki', 'Ines', 'Tomás', 'Aroha', 'Sila', 'Nuka', 'Desmond', 'Wren', 'Felix', 'Isla', 'Ravi', 'Dana', 'Gabriel', 'Marguerite', 'Olu', 'Freya', 'Henrik', 'Lucia', 'Bao', 'Saoirse', 'Tariq', 'Zainab'];
+export const FAMILY = ['Tremblay', 'Gagnon', 'Roy', 'Côté', 'Bouchard', 'Gauthier', 'Morin', 'Lavoie', 'Pelletier', 'Leblanc', 'MacDonald', 'Campbell', 'Fraser', 'MacLeod', 'Stewart', 'Singh', 'Kaur', 'Nguyen', 'Chen', 'Wong', 'Li', 'Kim', 'Park', 'Sato', 'Okafor', 'Mensah', 'Haddad', 'Ahmed', 'Hussain', 'Ferreira', 'Santos', 'Novak', 'Kowalski', 'Ivanova', 'Petrov', 'Bérubé', 'Thibodeau', 'Cardinal', 'Paquette', 'Arsenault', 'Doucet', 'Boudreau', 'Kaplan', 'Rosen', 'Osei', 'Adeyemi', 'Lindqvist', 'Bianchi', 'Moreau', 'Delacroix', 'Ikeda', 'Tanaka', 'Ramirez', 'Castillo', 'Lalonde', 'Ouellet', 'Bergeron', 'Desjardins', 'Leclerc', 'Poirier', 'Robichaud', 'LeBlanc-Hart', 'McKenna', 'Sinclair', 'Grant', 'Murray', 'Ross', 'Graham', 'Abara', 'Nakamura', 'Yamada', 'Hoang', 'Tran', 'Pham', 'Zhou', 'Huang', 'Liu', 'Choi', 'Jung', 'Gill', 'Dhillon', 'Sandhu', 'Grewal', 'Mahmoud', 'Karimi', 'Rahimi', 'Okonkwo', 'Asante', 'Boateng', 'Nwosu', 'Dubois', 'Fontaine', 'Girard', 'Mercier', 'Rousseau', 'Vasquez', 'Ortiz', 'Silva', 'Costa', 'Sousa', 'Horvat', 'Kovač', 'Nieminen', 'Halvorsen', 'Brandt', 'Weiss', 'Keller', 'Ahenakew', 'Whitecalf', 'Bellegarde'];
 const BODIES = ['crew_m', 'crew_f', 'crew_f2', 'crew_heavy'];
 
 export function makeComplement(ship, seed = 1) {
@@ -160,19 +160,6 @@ export function makeComplement(ship, seed = 1) {
   return { people, byBillet, heads, ship, seed, uniformOf: (p) => DIVISION[DEPT[p.dept].division].color };
 }
 // survivors/corpses on a deck come from that deck's zone first
-// space madness takes the lowest-ranked crew still standing first, all the way up to the captain
-export const CAN_TURN = new Set(['unknown', 'seen', 'alive']);
-export function nextMadness(roster, rnd = Math.random, preferDivision = null) {
-  const pool = roster.people.filter(p => CAN_TURN.has(p.status)); if (!pool.length) return null;
-  const low = Math.min(...pool.map(p => p.rank)); let tier = pool.filter(p => p.rank === low);
-  if (preferDivision) { const d = tier.filter(p => DEPT[p.dept].division === preferDivision); if (d.length) tier = d; }
-  return tier[Math.floor(rnd() * tier.length)];
-}
-export function pickCrewFor(roster, zoneLabel, rnd = Math.random) {
-  const pool = roster.people.filter(p => p.status === 'unknown' && p.billet !== 'co');
-  const local = pool.filter(p => DEPT[p.dept].zone === zoneLabel);
-  const from = local.length && rnd() < 0.75 ? local : pool; return from.length ? from[Math.floor(rnd() * from.length)] : null;
-}
 export const DEPT_LINES = {
   command: ['"The captain went aft to find the chief. Neither came back."', '"Red alert should sound when something hunts you. If it doesn\'t, the command network is down."'],
   flight: ['"If the deck lurches, it\'s the helm. Nobody\'s flying this ship."', '"No dampers means every hit throws you across the corridor. Brace."'],
@@ -324,4 +311,4 @@ export const STATUS_CSS = `
 .tree,.tree ul{list-style:none;margin:0;padding-left:12px}.tree{padding-left:0}.tree li{position:relative;margin:2px 0}.tree ul li::before{content:'';position:absolute;left:-8px;top:0;bottom:50%;border-left:1px solid #445;border-bottom:1px solid #445;width:6px}
 .pc{display:inline-flex;align-items:baseline;gap:5px;background:rgba(255,255,255,.05);border-left:3px solid var(--u);padding:2px 6px;border-radius:3px;font-size:11px;white-space:nowrap}
 .pc i{color:#e2b23a;font-style:normal;font-size:9px;letter-spacing:-1px;min-width:8px}.pc small{opacity:.55;font-size:9px}
-.pc.dead{opacity:.45;text-decoration:line-through}.pc.crazed b{color:#ff6a5a}.pc.crazed b::after{content:' ☣'}.pc.alive b{color:#5fd38d}.pc.evacuated b{color:#8fd8ff}`;
+.pc.dead{opacity:.45;text-decoration:line-through}.pc.alive b{color:#5fd38d}.pc.evacuated b{color:#8fd8ff}`;

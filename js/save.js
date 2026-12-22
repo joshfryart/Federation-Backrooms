@@ -1,10 +1,10 @@
 // Versioned local save: settings, career meta, best deck, learned tools, run history and a top-10 leaderboard per mode.
 //   createSave(storage)   storage = anything with getItem/setItem/removeItem (window.localStorage, or a fake in tests). Never throws:
 //                         every storage access is in try/catch and the module keeps working from memory when storage is blocked.
-//   save.data             the live blob { v, cfg, meta, best, board:{nominal:[],madness:[]}, runs:[], extra }
+//   save.data             the live blob { v, cfg, meta, best, board:{nominal:[]}, runs:[], extra }
 //   save.cfg() / setCfg(o)    settings (fb_cfg shape; includes learned tools)      save.meta() / setMeta(o)    career counters
 //   save.best() / setBest(n)  best deck                                            save.recordRun(run)         stats + leaderboard, returns { rank, entry }
-//   save.board(mode)          top 10 for 'nominal' | 'madness'                     save.exportJSON() / importJSON(text) / reset()
+//   save.board(mode)          top 10 for 'nominal'                     save.exportJSON() / importJSON(text) / reset()
 //   save.persistent           false when storage could not be written (private window / blocked)
 //   save.ship(hull) / setShip(o, hull)  Systems Nominal: the ship's engineering settings kept between shifts { core: ShipCore.persist() } (js/panels.js); one slot per ship
 // Storage layout: one canonical key `fb_save` (schema SAVE_VERSION). The old keys fb_cfg / fb_meta / fb_best are still MIRRORED on every write, because
@@ -16,7 +16,7 @@ import { AwayTeam } from './away.js';   // the away team slot (trips, finds, wha
 import { Traffic } from './traffic.js';
 import { Voyage } from './voyage.js';   // the voyage slot (watches, career, captain's log)
 import { textScale } from './a11y.js';   // text size steps
-export const SAVE_KEY = 'fb_save', SAVE_VERSION = 1, BOARD_SIZE = 10, RUN_HISTORY = 40, MODES = ['nominal', 'madness'];
+export const SAVE_KEY = 'fb_save', SAVE_VERSION = 1, BOARD_SIZE = 10, RUN_HISTORY = 40, MODES = ['nominal'];
 const EXTRA_KEYS = ['fb_pace', 'fb_voicemode', 'fb_navtour', 'fb_ship'];
 const DEF_CFG = { sens: 1, vol: 0.8, mixSfx: 1, mixAmb: 1, mixMusic: 0.6, mixVoice: 1, quality: 'high', calm: false, caps: false, cb: false, ao: false, look: 'celtv', ts: 1 };
 const DEF_META = { runs: 0, bestDeck: 0, kills: 0, wins: 0 };
@@ -44,9 +44,8 @@ export function cleanRun(r) {
     kills: num(r.kills, 0, 0, 1e6) | 0, deaths: num(r.deaths, 0, 0, 1e6) | 0, proper: num(r.proper, 0, 0, 1e6) | 0, rushed: num(r.rushed, 0, 0, 1e6) | 0,
     review: r.review == null ? null : Math.round(num(r.review, 0, 0, 100)), cause: str(r.cause, 80), won: !!r.won };
 }
-// leaderboard order: Systems Nominal = best review score, then more jobs done properly, then less time; the roguelike = deepest deck, then kills, then less time
+// leaderboard order: Systems Nominal = best review score, then more jobs done properly, then less time
 export function better(mode, a, b) {
-  if (mode === 'madness') return (b.decks - a.decks) || (b.kills - a.kills) || (a.time - b.time);
   return ((b.review ?? -1) - (a.review ?? -1)) || (b.proper - a.proper) || (a.time - b.time);
 }
 const sortBoard = (mode, list) => list.slice().sort((a, b) => better(mode, a, b)).slice(0, BOARD_SIZE);
@@ -92,7 +91,7 @@ export function cleanShip(sh) {
   return out;
 }
 function clean(d) {   // coerce whatever was parsed into a well-formed blob
-  const o = { v: SAVE_VERSION, ship: cleanShip(d?.ship), cfg: Object.assign({}, DEF_CFG, isObj(d?.cfg) ? d.cfg : {}), meta: Object.assign({}, DEF_META), best: num(d?.best, 0, 0, 999) | 0, board: { nominal: [], madness: [] }, runs: [], extra: {} };
+  const o = { v: SAVE_VERSION, ship: cleanShip(d?.ship), cfg: Object.assign({}, DEF_CFG, isObj(d?.cfg) ? d.cfg : {}), meta: Object.assign({}, DEF_META), best: num(d?.best, 0, 0, 999) | 0, board: { nominal: [] }, runs: [], extra: {} };
   if (isObj(d?.meta)) for (const k of Object.keys(DEF_META)) o.meta[k] = num(d.meta[k], 0, 0, 1e9) | 0;
   for (const k of ['mixSfx', 'mixAmb', 'mixMusic', 'mixVoice']) o.cfg[k] = num(o.cfg[k], DEF_CFG[k], 0, 1);   // the sound mixer
   o.cfg.ts = textScale(o.cfg.ts); if (o.cfg.rm !== undefined && typeof o.cfg.rm !== 'boolean') delete o.cfg.rm;   // text size, reduce motion (js/a11y.js)
@@ -156,6 +155,5 @@ export function createSave(storage) {
 export const fmtRunTime = (s) => { s = Math.max(0, s | 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 // one board row as plain text parts (cleanRun already stripped markup characters)
 export function rowText(mode, r) {
-  return mode === 'madness' ? { main: `Deck ${r.decks}`, sub: `${r.ship} · ${r.kills} hostiles · ${fmtRunTime(r.time)}${r.won ? ' · escaped' : ''}` }
-    : { main: `${r.review ?? 0}% review`, sub: `${r.ship} · ${r.proper} proper / ${r.rushed} rushed · ${fmtRunTime(r.time)}${r.deaths ? ` · ${r.deaths} lost` : ''}${r.cause ? ' · ' + r.cause : ''}` };
+  return { main: `${r.review ?? 0}% review`, sub: `${r.ship} · ${r.proper} proper / ${r.rushed} rushed · ${fmtRunTime(r.time)}${r.deaths ? ` · ${r.deaths} lost` : ''}${r.cause ? ' · ' + r.cause : ''}` };
 }

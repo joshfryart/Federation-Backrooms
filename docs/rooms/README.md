@@ -13,7 +13,7 @@ One file per room type so agents working on different rooms in parallel never ed
   world.js applies it at each `PER-ROOM EXTENSION POINT` (`dressTable`). Corridors have a dress-only module, `js/rooms/corridor.js`.
   Example: `export const dress = { decor: (pool) => [...pool, 'sysboard'], light: 0xc0d8ff };`
   Anything the hook does not cover (new geometry passes, per-room ceiling features, door treatments) is core work: write it up in the room's backlog and hand it to the integrator.
-- **Backlogs**: `docs/rooms/<area>.md`, one per area (25 room types, plus corridor, lift, tubes, tall, ladderwell, loop): a "Now" summary and ten slots
+- **Backlogs**: `docs/rooms/<area>.md`, one per area (25 room types, plus corridor, lift, tubes, tall, ladderwell): a "Now" summary and ten slots
   (layout variants by size; focal centrepiece / facing; wall-fixture pool / weights; clutter; floor zones / markings; light colour / fixtures / emergency;
   ceiling features; signage / placards; doorway treatment; wear / storytelling).
 

@@ -8,7 +8,7 @@
 
 <p align="center">
   <b><a href="https://joshfryart.github.io/Federation-Backrooms/">Play in your browser: joshfryart.github.io/Federation-Backrooms</a></b><br>
-  <sub><a href="docs/press-kit.md">Share kit</a> · Free, no install. Desktop browser with a mouse and keyboard recommended. The roguelike: <a href="https://joshfryart.github.io/Federation-Backrooms/?mode=madness">add <code>?mode=madness</code></a>.</sub>
+  <sub><a href="docs/press-kit.md">Share kit</a> · Free, no install. Desktop browser with a mouse and keyboard recommended.</sub>
 </p>
 
 <p align="center">
@@ -85,8 +85,8 @@ the security desk runs the brig fields and internal sensors, the shuttle bay con
 field, the airlock is interlocked, the holo-playroom runs programs with or without its safeties, and the computer core
 runs diagnostics. Bunks and sofas rest you, the gym works you out, the galley range cooks, the bar pours, washers and
 dryers run timed cycles, lab benches analyse what you carry, and plants can be tended. The stars in every window and on the viewscreen turn with the heading and streak at warp. The reactor setting, coolant valve and breakers stay as you left them
-for the next shift. Madness mode uses ten ships (named for Canadian provinces) in five hull classes, 7 to 9 decks each, with a
-bridge, engineering, sickbay, galley, cargo, arboretum and hundreds of fixtures. The crew follow schedules: they walk between stations,
+for the next shift. The bridge, engineering, sickbay, galley,
+cargo bay, arboretum and hundreds of fixtures are all there to use. The crew follow schedules: they walk between stations,
 ride the tubelifts, eat, work and gather in groups.
 
 <h2 align="center"><img src="docs/readme/h-modes.svg" width="100%" alt="Two modes"></h2>
@@ -94,7 +94,7 @@ ride the tubelifts, eat, work and gather in groups.
 | Mode | What it is |
 |---|---|
 | **Systems Nominal** (default) | The ship-life sim above, and the focus of development. Pick a shift length on the title screen: **First watch** (about 50 min, guided first task), **Standard** (about 20 min) or **Crunch** (about 14 min). |
-| **Madness**<br>`?mode=madness` | The original roguelike: you are the last one awake, crew go mad one at a time from the lowest rank up, and you find logic chips, power the tubelift and descend deck after deck. Hide in racks, throw tools to pull hunters away, earn perks. |
+| **Free roam** | No set tasks and no end of shift. Take a random crew member or make your own (name, face, hair, build, department and position), then go where you like. Everyone else keeps doing their jobs, and the mission and the state of the ship move on with their work, or with yours when you pick a job up. Guide: [docs/free-roam.md](docs/free-roam.md). |
 
 <h2 align="center"><img src="docs/readme/h-features.svg" width="100%" alt="What you can do"></h2>
 

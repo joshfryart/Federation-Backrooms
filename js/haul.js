@@ -20,7 +20,7 @@ const CUE = { beep: 'hum', keys: 'hum', groan: 'sigh', sip: 'hum', clank: 'crack
 // ---------------- NPC equipment use ----------------
 // where the body goes at its spot: next to (or on / seated at) the prop it faces; snaps there when far from the player, else shuffles over
 export function opStart(e) {
-  const H = e.mesh?.userData.human; if (!C || !H || !e.simmed || !e.person || e.fake || C.G.mode === 'madness') return false;
+  const H = e.mesh?.userData.human; if (!C || !H || !e.simmed || !e.person) return false;
   if (e.haul) { H.play('idle', { fade: 0.25 }); H.standing = false; e.walking = false; return true; }
   if (e.returnTo) { H.play('idle', { fade: 0.25 }); H.standing = true; e.walking = false; return true; }   // stepped aside (dodge): wait, the walk back to the spot starts the use script
   const def = equipFor(e.spot), W = C.world; let goal = { x: e.x, z: e.z, yaw: e.mesh.rotation.y, y: def.y || 0 };

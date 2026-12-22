@@ -18,7 +18,9 @@ import { LOOK } from './look.js';
 import { SYSTEMS, SYS, DEPT, DIVISION, RANK_SHORT } from './crew.js';
 import { Fidgeter } from './movement.js';
 import { babblePlan, NEUTRAL_VOICE, getMode } from './speech.js';
-import { newWheel, wheelSVG, moveTo, pickItem, digitPick, stepSel, R0, R1 } from './wheel.js';
+import { newWheel, wheelSVG, moveTo, pickItem, digitPick, stepSel, R0, R1, lineItems, linePick, lineBack, lineStep } from './wheel.js';
+import { conduitOn } from './conduit.js';
+import { iconSvg } from './icons.js';
 import { deptCol } from './icons.js';
 import { UIHUB } from './ui-mode.js';
 import { FaceAnim, MOOD } from './faceanim.js';   // visemes, expressions, blinks, eye contact (js/faceanim.js)
@@ -292,7 +294,7 @@ const DOF_SHADER = {
 
 export class Talk {
   /**
-   * ctx: { G, P, THREE, camera, renderer, post, CFG, vmScene, world (getter), ents (getter), NOM(), speak(person, text) -> {dur, mode},
+   * ctx: { G, P, THREE, camera, renderer, post, CFG, vmScene, world (getter), ents (getter), speak(person, text) -> {dur, mode},
    *        commsData(), duties(), voiceBark(person, kind), canTalk() -> null | 'reason' }
    */
   constructor(ctx) {
@@ -312,11 +314,11 @@ export class Talk {
       <div class="badge fade"><i></i>WORLD PAUSED · <span class="clk"></span></div>
       <div class="plate fade"><img alt=""><div><h1></h1><div class="sub"></div><div class="pips"></div><div class="mood"></div></div></div>
       <div class="right fade"><div><div class="subt"><div class="nm"></div><div class="tx"></div></div><div class="you"></div></div>
-        <div class="wbox"><svg viewBox="${-WV / 2} ${-WV / 2} ${WV} ${WV}"></svg></div>
+        <div class="wbox"><div class="tl"></div><svg viewBox="${-WV / 2} ${-WV / 2} ${WV} ${WV}"></svg></div>
         <div class="rel"><div class="row"><span>Relationship</span><b class="rtx"></b></div><div class="meter"><div class="mask"></div><div class="ghost"></div><div class="tick"></div></div><div class="lab"><span>COLD</span><span>WARY</span><span>NEUTRAL</span><span>WARM</span><span>TRUSTED</span></div><span class="delta"></span></div></div>
       <div class="hint fade"><kbd>1</kbd>–<kbd>8</kbd> or click · <kbd>E</kbd>/<kbd>Esc</kbd>/centre = leave</div>`;
     document.body.appendChild(el); const q = (s) => el.querySelector(s);
-    this.dom = { plate: q('.plate'), img: q('.plate img'), h1: q('.plate h1'), sub: q('.plate .sub'), pips: q('.pips'), mood: q('.mood'), clk: q('.clk'), nm: q('.subt .nm'), tx: q('.subt .tx'), you: q('.you'), svg: q('.wbox svg'), rtx: q('.rtx'), mask: q('.meter .mask'), ghost: q('.meter .ghost'), tick: q('.meter .tick'), delta: q('.delta') };
+    this.dom = { plate: q('.plate'), img: q('.plate img'), h1: q('.plate h1'), sub: q('.plate .sub'), pips: q('.pips'), mood: q('.mood'), clk: q('.clk'), nm: q('.subt .nm'), tx: q('.subt .tx'), you: q('.you'), tl: q('.tl'), svg: q('.wbox svg'), rtx: q('.rtx'), mask: q('.meter .mask'), ghost: q('.meter .ghost'), tick: q('.meter .tick'), delta: q('.delta') };
     const svg = this.dom.svg;
     svg.addEventListener('mousemove', (ev) => { if (!this.W) return; const [x, y] = this.toView(ev.clientX, ev.clientY); if (moveTo(this.W, x, y)) this.renderWheel(); });
     svg.addEventListener('mouseleave', () => { if (!this.W || this.W.digit != null) return; this.W.sel = -1; this.W.sub = -1; this.renderWheel(); });
@@ -327,10 +329,23 @@ export class Talk {
       if (P?.kids?.length && this.W.sub < 0 && r <= R1 + 8 && !P.off) { this.renderWheel(); return; }   // a category with a second ring: open it
       this.pick(pickItem(this.W) || (P?.off ? P : this.W.sub >= 0 ? P.kids[this.W.sub] : null));
     });
+    // the Conduit look: the same choices as boxes on a pipe (a finger, a click and the keys all end in lineTake)
+    const at = (ev) => ev.target.closest('[data-i],[data-go]'), tl = this.dom.tl;
+    tl.addEventListener('mousemove', (ev) => { const b = at(ev); if (!this.W || !b || b.dataset.i == null) return; const i = +b.dataset.i, W = this.W; if ((W.open != null ? W.sub : W.sel) === i) return; if (W.open != null) W.sub = i; else W.sel = i; this.markLine(); });
+    tl.addEventListener('mousedown', (ev) => { ev.stopPropagation(); ev.preventDefault(); const b = at(ev); if (!b || !this.W || !this.M.inputOk) return; if (b.dataset.go === 'leave') this.end(); else if (b.dataset.go === 'back') { lineBack(this.W); this.renderWheel(); } else this.lineTake(+b.dataset.i); });
     addEventListener('keydown', (ev) => this.keydown(ev), true);
   }
+  lineTake(i) { const r = linePick(this.W, i); if (!r) return; if (r.open != null) this.renderWheel(); else this.pick(r.item || r.off); }
+  markLine() { const W = this.W, k = W.open != null ? W.sub : W.sel; this.dom.tl.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('hov', +b.dataset.i === k)); }
+  renderLine() {
+    const W = this.W, open = W.open != null, items = lineItems(W), PT = UIHUB.portraits, esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const face = (it) => { const u = it.person && PT?.get(it.person); return u ? `<img src="${u}" alt="">` : iconSvg(it.icon || 'person'); };
+    const h = (open ? `<div class="th">${esc(W.sectors[W.open].label)}</div>` : '') + `<div class="tg${items.length > 8 ? ' many' : ''}">` + items.map((it, i) => `<button type="button" class="wseg${it.off ? ' off' : ''}" data-i="${i}"${it.off && it.why ? ` title="${esc(it.why)}"` : ''}>${face(it)}<span>${esc(it.label)}</span>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}</button>`).join('')
+      + `</div><button type="button" class="go" data-go="${open ? 'back' : 'leave'}">${open ? 'Back' : 'Leave'}</button>`;
+    if (h !== this._line || !this.dom.tl.firstChild) { this._line = h; this.dom.tl.innerHTML = h; } this.markLine();
+  }
   toView(x, y) { const r = this.dom.svg.getBoundingClientRect(), sc = WV / (Math.min(r.width, r.height) || 1); return [(x - r.left - r.width / 2) * sc, (y - r.top - r.height / 2) * sc]; }
-  renderWheel() { if (!this.dom || !this.W) return; const P = UIHUB.portraits; this.dom.svg.innerHTML = wheelSVG(this.W, { portrait: P ? (p) => P.get(p) : null }); }
+  renderWheel() { if (!this.dom || !this.W) return; if (conduitOn()) { this.renderLine(); return; } const P = UIHUB.portraits; this.dom.svg.innerHTML = wheelSVG(this.W, { portrait: P ? (p) => P.get(p) : null }); }
   keydown(ev) {
     if (this.G.phase !== 'talk' || !this.M.active) return; ev.preventDefault(); ev.stopImmediatePropagation(); if (ev.repeat) return;
     if (this.uiDue && ev.code !== 'Escape' && ev.code !== 'KeyE') this.setupUI();   // a wheel key in the first zoom frame: build the wheel now
@@ -339,6 +354,12 @@ export class Talk {
     if (code === 'KeyE') { this.end(); return; }
     if (!this.M.inputOk || !W) return;
     const d = /^(?:Digit|Numpad)(\d)$/.exec(code);
+    if (conduitOn()) {
+      const st = { ArrowRight: 1, ArrowDown: 2, ArrowLeft: -1, ArrowUp: -2 }[code];
+      if (d) this.lineTake(+d[1] - 1); else if (st) { lineStep(W, st); this.markLine(); } else if (code === 'Backspace') { if (lineBack(W)) this.renderWheel(); else this.end(); }
+      else if (code === 'Enter' || code === 'Space') this.lineTake(W.open != null ? W.sub : W.sel);
+      return;
+    }
     if (d) { const it = digitPick(W, +d[1]); if (!it && W.sectors[W.sel]?.off) { W.digit = null; this.renderWheel(); this.pick(W.sectors[W.sel]); return; } this.renderWheel(); if (it) this.pick(it === 'off' ? (W.sub >= 0 ? W.sectors[W.sel]?.kids?.[W.sub] : W.sectors[W.sel]) : it); return; }
     if (code === 'Backspace') { if (W.digit != null || W.sel >= 0) { W.digit = null; W.sel = -1; W.sub = -1; this.renderWheel(); } else this.end(); return; }
     if (code === 'ArrowRight' || code === 'ArrowDown') { stepSel(W, 1); this.renderWheel(); }
@@ -382,7 +403,7 @@ export class Talk {
   /** E on a crew member. true = handled (a conversation started, or a refusal was said); false = caller falls back to the list menu */
   begin(e) {
     const G = this.G, H = e?.mesh?.userData?.human;
-    if (!this.c.NOM() || this.M.active || G.phase !== 'play' || !e?.person || e.fake || !H || !H.bones?.Head || e.turning !== undefined || e.cower || e.dead) return false;
+    if (this.M.active || G.phase !== 'play' || !e?.person || !H || !H.bones?.Head || e.cower || e.dead) return false;
     const why = this.c.canTalk?.(e); if (why) { G.say(why, 'warn'); return true; }
     try {
       const cam = this.c.camera; this._v = cam.position.clone(); this._q = cam.quaternion.clone();
@@ -516,7 +537,7 @@ export class Talk {
   watch() {
     const G = this.G, e = this.e;
     if (G.phase !== 'talk') { this.abort(); return true; }
-    const ents = this.c.ents || []; if (!ents.includes(e) || !e.mesh?.parent || ['dead', 'corpse', 'crazed', 'evacuated'].includes(e.person?.status) || e.turning !== undefined) { this.abort(); return true; }
+    const ents = this.c.ents || []; if (!ents.includes(e) || !e.mesh?.parent || ['dead', 'corpse', 'evacuated'].includes(e.person?.status)) { this.abort(); return true; }
     if (this.M.state !== 'out') {
       const sev = G.comms?.alerts?.top?.()?.def?.severity || 0, ph = G.phases?.phase;
       if ((sev >= 3 && sev > this.save.alert) || (ph && this.save.shipPhase && ph !== this.save.shipPhase) || G.hp < this.save.hp) { this.sayNow({ text: 'I have to go!', gesture: 'nod' }); this.end(true); }

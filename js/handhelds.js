@@ -7,7 +7,7 @@
 //   loadoutFor(person)  which handhelds a crew member carries (belt / hand), deterministic;  toolScript(id) Operator steps for NPC use
 import { hash01 } from './clock.js';
 
-// ---- weapon profile helpers. dmg: hostile hit points (madness: a crazed crewman has 2; the zapper does 1); stun: seconds; knock: m/s push;
+// ---- weapon profile helpers. stun: seconds; knock: m/s push;
 //      range m; noise (hearing radius m, like the player's footsteps 7 / sprint 15); cd: seconds between uses; wear: durability per use
 const melee = (dmg, stun, knock, range = 1.6, noise = 6, cd = 0.7, wear = 2) => ({ dmg, stun, knock, range, noise, cd, wear });
 const toss = (dmg, stun, range = 9, wear = 20, breakP = 0.15) => ({ dmg, stun, range, wear, breakP, noise: 5 });
