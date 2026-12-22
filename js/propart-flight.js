@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bevelGeo } from './itemart-flight.js';
+import { celProps } from './celprops.js';
 
 const PI = Math.PI;
 // ---------------------------------------------------------------- generated textures (glyph bars, rings, grids only: no text)
@@ -74,7 +75,7 @@ function mats() {
   if (MT) return MT;
   const std = (c, m = 0.3, r = 0.5, o = {}) => new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r, ...o }), bas = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
   const net = new THREE.MeshBasicMaterial({ map: ctex(256, 256, (g, w, h) => TEXD.net(g, w, h), true), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide });
-  return MT = {
+  return MT = celProps({
     white: std(0xe6ecef, 0.05, 0.35), steel: std(0x9aa0a8, 0.85, 0.38), dark: std(0x1d2026, 0.55, 0.5), rubber: std(0x131416, 0, 0.92), grey: std(0x6a707a, 0.5, 0.5), frame: std(0x2e3846, 0.5, 0.5),
     yellow: std(0xdcae20, 0.2, 0.62), hv: std(0xf26a1b, 0.15, 0.55), red: std(0xc02820, 0.3, 0.5), green: std(0x2f8a48, 0.3, 0.55), blue: std(0x2a6ab0, 0.4, 0.5), olive: std(0x5a6340, 0.2, 0.7),
     tank: std(0xd9dde0, 0.55, 0.34), pal: std(0x3c4652, 0.1, 0.7), palDk: std(0x262d36, 0.1, 0.7), crateA: std(0x6f7a52, 0.2, 0.7), crateB: std(0xa98a4e, 0.2, 0.7), crateC: std(0x5a6f86, 0.2, 0.7), crateD: std(0x8a6a58, 0.2, 0.7),
@@ -82,7 +83,7 @@ function mats() {
     slot: std(0x0c1014, 0.2, 0.8), worn: std(0xb4bac2, 0.95, 0.52), tail: std(0x6a1410, 0.1, 0.25, { emissive: 0xff2a1a, emissiveIntensity: 0.35 }),
     paint: std(0xe8c020, 0.05, 0.78, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), cable: std(0x4a9a30, 0.1, 0.6), net, hose: std(0x1a1c20, 0, 0.8),
     glowC: bas(0x58f0ff), glowA: bas(0xffb030), glowG: bas(0x40ff70), glowR: bas(0xff3a2a), padGlow: bas(0x58e8ff, { transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending }),
-  };
+  }, { steel: 0x8ea8c0, dark: 0x2c3a5a, grey: 0x5c7c9c, frame: 0x2c3a5a, tank: 0x9cc0d4, pal: 0x3c4c74, crateA: 0x5a8a4a, crateB: 0xd08a30, crateC: 0x4a78b0, crateD: 0xb0583c });
 }
 function finish(g, name, extra = {}) {
   g.name = name; let tris = 0; g.traverse(o => { if (o.isMesh) tris += o.geometry.attributes.position.count / 3; });

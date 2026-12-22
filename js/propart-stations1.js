@@ -9,6 +9,7 @@
 // [localX, localZ, yaw]), tris, name, dept.  The seated stations carry a child group named 'chair' (toggle .visible if unwanted).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { celProps } from './celprops.js';
 
 const PI = Math.PI;
 // ---------------------------------------------------------------- generated screen textures (glyph bars only, no text)
@@ -112,6 +113,7 @@ function mats(th) {
     MT.red = std({ color: 0xc02820, roughness: 0.4 }); MT.redLit = new THREE.MeshBasicMaterial({ color: 0xff3a2a });
     MT.amberLit = new THREE.MeshBasicMaterial({ color: 0xffb030 }); MT.greenLit = new THREE.MeshBasicMaterial({ color: 0x40ff70 });
     MT.slot = new THREE.MeshBasicMaterial({ color: 0x050607 });
+    celProps(MT, { dark: 0x2c3a5a, metal: 0x8ea8c0, plastic: 0x222c44 });
   }
   if (!MT['body_' + th]) {
     const T = TH[th];

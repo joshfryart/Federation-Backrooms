@@ -4,6 +4,7 @@
 // Conventions as buildProp in world.js: origin at floor centre of a TS (2.5 m) tile, front faces +z, shared materials, userData.top / userData.use documented in docs/propart-plant.md.
 // Each prop is built from primitives merged per material (a handful of draw calls, 800-1500 triangles). `m` (world.js materials) is used when present, fallbacks otherwise.
 import * as THREE from 'three';
+import { celProps } from './celprops.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ---------------------------------------------------------------- materials and generated textures
@@ -12,7 +13,7 @@ function mats(m = {}) {
   if (SH) return SH;
   const std = (color, metalness = 0.4, roughness = 0.55, o = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...o });
   const basic = (color) => new THREE.MeshBasicMaterial({ color });
-  return SH = {
+  return SH = celProps({
     steel: m.metal || std(0x8f959e, 0.85, 0.42), dark: m.dark || std(0x23262d, 0.6, 0.5), rubber: m.rubber || std(0x0c0c0e, 0, 0.9), pipe: m.pipe || std(0x70757d, 0.9, 0.35),
     hazard: m.hazard || std(0xd8a818, 0.2, 0.6), galv: std(0xa9b0b8, 0.7, 0.5), insul: std(0xd5d9dc, 0.25, 0.6), cream: std(0xd8d2bc, 0.25, 0.55),
     pumpBlue: std(0x2f5f98, 0.45, 0.45), motorBlue: std(0x26496f, 0.45, 0.5), red: std(0xb02820, 0.3, 0.5), green: std(0x2f8a48, 0.3, 0.55), teal: std(0x2a8a8a, 0.35, 0.5),
@@ -20,7 +21,7 @@ function mats(m = {}) {
     junc: std(0x2b3038, 0.8, 0.45), blue: std(0x2a6ab0, 0.4, 0.5), orange: std(0xc8601c, 0.4, 0.5),
     glass: m.glass || std(0x9fd0ff, 0, 0.05, { transparent: true, opacity: 0.25 }), clear: std(0xcfe6ee, 0.1, 0.1, { transparent: true, opacity: 0.22, depthWrite: false }),
     glowB: m.glowB || basic(0x4ac0ff), glowO: m.glowO || basic(0xffa040), glowG: m.blinkG || basic(0x30ff60), glowR: m.blinkR || basic(0xff3020), glowW: basic(0xe8f0f6), glowY: basic(0xffd040), chamber: basic(0xb8c4cc),
-  };
+  }, { galv: 0x7c98b0, insul: 0xe8c878, cream: 0xe0b860, cabinet: 0x7ca0bc, fabGrey: 0x6c8ca8, fabDark: 0x2c3a5a, junc: 0x2c3a5a });   // yellow lagging, blue cabinets
 }
 const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const gaugeCache = {};

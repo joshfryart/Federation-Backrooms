@@ -4,6 +4,7 @@
 // Additions for these batches: extra screen textures registered into KINDS_TEX, extra themes into TH (both exported and mutable), `bevel` for item art is NOT here.
 // Usage: import { THREE, B, mats, scr, finish, seated, stationChair, makeChair, TH, KINDS_TEX, PI, rr, scan, bars, ctex, rng } from './propart-kit2.js';
 import * as THREE from 'three';
+import { celProps } from './celprops.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const PI = Math.PI;
@@ -108,6 +109,7 @@ function mats(th) {
     MT.red = std({ color: 0xc02820, roughness: 0.4 }); MT.redLit = new THREE.MeshBasicMaterial({ color: 0xff3a2a });
     MT.amberLit = new THREE.MeshBasicMaterial({ color: 0xffb030 }); MT.greenLit = new THREE.MeshBasicMaterial({ color: 0x40ff70 });
     MT.slot = new THREE.MeshBasicMaterial({ color: 0x050607 });
+    celProps(MT, { dark: 0x2c3a5a, metal: 0x8ea8c0, plastic: 0x222c44 });
   }
   if (!MT['body_' + th]) {
     const T = TH[th];

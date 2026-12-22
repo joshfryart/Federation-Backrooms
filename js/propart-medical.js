@@ -9,6 +9,7 @@
 //   spots[...].ry is the yaw a person standing there needs to face the work (forward = (sin ry, cos ry) on x, z).
 // Triangle budget ~1500 per prop (chamfered boxes are 44 triangles, round parts are 10-24 segments).
 import * as THREE from 'three';
+import { celProps } from './celprops.js';
 
 const PI = Math.PI, CEIL = 3.2;
 const HAS_DOM = typeof document !== 'undefined';
@@ -47,7 +48,7 @@ const tex_bars = (key, col) => canvasTex('bars' + key, 64, 32, (c, w, h) => { c.
 function mm() {
   if (MATS) return MATS; const S = (o) => new THREE.MeshStandardMaterial(o), B = (c) => new THREE.MeshBasicMaterial({ color: c });
   const scr = (tex, k = 1.35) => new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(k, k, k) });
-  return MATS = {
+  return MATS = celProps({
     steel: S({ color: 0xd2d6dc, metalness: 0.8, roughness: 0.34 }), steelD: S({ color: 0xa2a8b0, metalness: 0.75, roughness: 0.5 }), white: S({ color: 0xe8edef, roughness: 0.34, metalness: 0.05 }),
     panel: S({ color: 0xc6ccd2, roughness: 0.45, metalness: 0.3 }), dark: S({ color: 0x23262d, roughness: 0.5, metalness: 0.4 }), rubber: S({ color: 0x131417, roughness: 0.9 }),
     teal: S({ color: 0x2f7f7a, roughness: 0.55 }), blue: S({ color: 0x4f7d9c, roughness: 0.55 }), green: S({ color: 0x2f9a5a, roughness: 0.45 }), orange: S({ color: 0xe0661e, roughness: 0.6 }),
@@ -61,7 +62,7 @@ function mm() {
     steelW: S({ color: 0xb9bec6, metalness: 0.7, roughness: 0.58 }), hazard: S({ color: 0xe3b812, roughness: 0.5 }), padB: S({ color: 0x4f7d9c, roughness: 0.42 }), padT: S({ color: 0x2f7f7a, roughness: 0.4 }), seam: S({ color: 0x2b4558, roughness: 0.8 }),
     ledLit: S({ color: 0x103a22, emissive: 0x38ff8c, emissiveIntensity: 1.6, roughness: 0.4 }), ledRed: S({ color: 0x3a1008, emissive: 0xff3c2a, emissiveIntensity: 1.6, roughness: 0.4 }),
     holoGlow: new THREE.MeshBasicMaterial({ color: 0x6ad8ff, transparent: true, opacity: 0.85 }),
-  };
+  }, { steel: 0x9cc0d4, steelD: 0x54849c, steelW: 0x7cacc0, panel: 0x7cc4b8, dark: 0x2c3a5a });   // mint and steel blue
 }
 
 // ---------------------------------------------------------------- geometry helpers. y is the BOTTOM of boxes and cylinders (like buildProp's rbox / cyl); yc = centre for the lying parts.

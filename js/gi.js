@@ -174,6 +174,8 @@ if ( uCel > 0.001 && uWash.x > 0.5 && giAmt.x > 0.5 ) {
   outgoingLight *= mix( vec3( 1.0 ), vec3( 1.1, 0.93, 1.08 ), wm * 0.55 * uCel ) * mix( vec3( 1.0 ), vec3( 0.9, 1.05, 1.1 ), wt * 0.55 * uCel );
   outgoingLight += vec3( 0.014, 0.009, 0.016 ) * uCel;
 }
+// red alert (uArt.y): the paint box changes, two flat reds, a hot one where the lamps reach and a deep crimson everywhere else
+if ( uArt.y > 0.01 && uCel > 0.001 && giAmt.x > 0.5 ) { float aL = dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) ); outgoingLight = mix( outgoingLight, mix( outgoingLight, vec3( aL ), 0.35 ) * mix( vec3( 0.9, 0.17, 0.28 ), vec3( 1.25, 0.4, 0.3 ), smoothstep( 0.27, 0.31, aL ) ), uArt.y * uCel ); }
 `;
 // Ink signal for the outline pass (js/fx.js INK_GLSL): opaque lit materials leave log depth plus a facing term in the colour target's alpha, which
 // nothing else reads (opaque materials do not blend). A flat or smoothly curved surface changes it linearly across the screen, so the pass's second
