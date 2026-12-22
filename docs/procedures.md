@@ -1,5 +1,7 @@
 # Job modules: one mechanic per job (authoring guide)
 
+> What the player now does for each job is the hands-on close-up: see [hands.md](hands.md). The modules below still say what the job is, where its sites are and what it needs.
+
 The owner wants **701 unique jobs**: every duty loop and mission task gets a game of its own, with its own rules, input, win condition and
 failure mode, modelled on what a person in that job really does. Reskinning an existing mini-game with new text does not count.
 

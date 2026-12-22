@@ -149,6 +149,8 @@ settles when they catch up, and **J** lists work anyone could do. It never touch
 <details>
 <summary><b>More on the jobs</b>: console games, work sites, the audit</summary>
 
+**Hands on.** Every job is done with your hands in a close-up: sweep with the broom, haul the ratchet, ladle the soup, slide the faders. Your finger or mouse is the hand. How it works and how to add one: [docs/hands.md](docs/hands.md). The notes below describe the older console games behind it, kept for tests.
+
 **Consoles.** Desk and console work plays a short mini-game about *that* job, in the ship's console style. The first time
 you meet each tool an instruction card tells you how it works. Sickbay reads patient monitors, counts controlled meds
 and runs counselling sessions; engineering routes power and bench-tests parts; science sweeps for a signal and
