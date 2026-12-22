@@ -188,13 +188,14 @@ const INKPEN_FRAG = `precision highp float;
     if (k(vec2(-0.5)).r + k(vec2(0.5)).r + k(vec2(0.5, -0.5)).r + k(vec2(-0.5, 0.5)).r < 0.01) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }   // bare paper all round, most of the picture: four filtered taps see all nine texels
     vec2 m = k(vec2(0.0)); float a = k(vec2(-1.0, -1.0)).r, b = k(vec2(0.0, -1.0)).r, c = k(vec2(1.0, -1.0)).r, d = k(vec2(-1.0, 0.0)).r, f = k(vec2(1.0, 0.0)).r, g = k(vec2(-1.0, 1.0)).r, h = k(vec2(0.0, 1.0)).r, i = k(vec2(1.0, 1.0)).r;
     vec4 X = vec4(b - a + m.r - d, c - b + f - m.r, m.r - d + h - g, f - m.r + i - h), Y = vec4(d - a + m.r - b, m.r - b + f - c, g - d + h - m.r, h - m.r + i - f);   // slope in each of the four 2 x 2 cells
+    float lone = smoothstep(1.3, 2.6, (a + b + c + d + f + g + h + i) / max(m.r, 0.05));   // a dot with next to nothing round it is no line: a seam too thin for the texels leaves a row of them
     float E = dot(X, X), G = dot(Y, Y), F = dot(X, Y), D = sqrt((E - G) * (E - G) + 4.0 * F * F), T = E + G;
     if (T > 0.02) {
       vec2 v = E > G ? vec2(-F * 2.0, E - G + D) : vec2(-(G - E + D), F * 2.0); v /= max(length(v), 1e-4);   // across the steepest way
       vec2 s = (k(v) + k(-v) + 2.0 * (k(2.5 * v) + k(-2.5 * v)) + m) / 7.0;
       m = mix(m, s, smoothstep(0.35, 0.7, D / T));
     }
-    gl_FragColor = vec4(m, 0.0, 1.0); }`;
+    gl_FragColor = vec4(m * lone, 0.0, 1.0); }`;
 const INKDRAW_GLSL = `uniform sampler2D tInk; uniform float inkSoft;
   vec3 inkOn(vec3 c, float k){ float l = dot(c, vec3(0.2126,0.7152,0.0722)); return mix(c, mix(vec3(l), c, 1.3) * 0.045 + vec3(0.006, 0.004, 0.012), k); }
   float inkDraw(vec2 uv){   // cubic B-spline in four filtered taps, then the threshold, about one canvas pixel soft
