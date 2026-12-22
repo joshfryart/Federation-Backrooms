@@ -1098,6 +1098,33 @@ console.log('release-polish:', JSON.stringify(v));
 const bad = !v.shown || !v.moved ? 'options screen did not take the settings' : !v.tsOn || v.scale !== '1.3' ? `text size did not apply (${v.scale})` : !v.rm ? 'reduce motion did not apply' : !v.cleared ? 'options did not clear' : !v.back ? 'settings did not go back to pause' : !v.og.endsWith('assets/share.jpg') || !v.cred ? 'share tags / credits missing' : '';
 if (bad) fail('release polish browser: ' + bad);
 });
+S('panel-sweep', 'nominal', async (page) => {   // step 12 fixes: on both ships open every station panel, press every button and pick in every list; no throw, no NaN / undefined on screen
+const v = await page.evaluate(async () => {
+  const g = __game, G = g.G, { PANELS } = await import('./js/panels.js'), out = { ships: [], thrown: [], bad: [], pressed: 0, panels: 0 };
+  G.forceSeed = 4242; g.setQuality('low'); const box = document.getElementById('shipsel'), wait = (ms) => new Promise(r => setTimeout(r, ms));
+  for (const ship of ['saintjohn', 'fredericton']) {
+    box.querySelector(`button[data-ship="${ship}"]`)?.click(); G.forceShip = null; document.querySelectorAll('.screen').forEach(s => s.classList.remove('show'));
+    g.newRun(); await wait(300); out.ships.push(G.ship.name); const el = document.getElementById('sn-panel');
+    for (const pid of Object.keys(PANELS)) {
+      try { G.panels.show(pid); } catch (e) { out.thrown.push(`${ship}/${pid} show: ${e.message}`); continue; } out.panels++; await wait(20);
+      const look = (when) => { const t = el.innerText; if (/\bNaN\b|\bundefined\b|\[object /.test(t)) out.bad.push(`${ship}/${pid} ${when}: ${(t.match(/.{0,40}(NaN|undefined|\[object).{0,20}/) || [''])[0].replace(/\s+/g, ' ')}`); };
+      look('open');
+      for (const row of [...el.querySelectorAll('[data-row]')]) { const b = row.querySelector('button[data-sel], [data-row] button'); if (b && !b.dataset.btn) { try { b.click(); out.pressed++; } catch (e) { out.thrown.push(`${ship}/${pid}/${row.dataset.row}: ${e.message}`); } } }
+      for (const t of [...el.querySelectorAll('[data-tog]')]) { try { t.click(); out.pressed++; } catch (e) { out.thrown.push(`${ship}/${pid}/${t.dataset.tog}: ${e.message}`); } }
+      for (const id of [...el.querySelectorAll('[data-btn]')].map(b => b.dataset.btn)) { const b = el.querySelector(`[data-btn="${id}"]`); if (!b || /abandon|scram|self|destruct|eject|pilot_view/i.test(id)) continue; try { b.click(); out.pressed++; } catch (e) { out.thrown.push(`${ship}/${pid}/${id}: ${e.message}`); } }
+      await wait(20); try { for (let i = 0; i < 8; i++) G.shipCore.tick?.(0.25); } catch (e) { out.thrown.push(`${ship}/${pid} tick: ${e.message}`); }
+      try { G.panels.render?.(); } catch (e) { out.thrown.push(`${ship}/${pid} render: ${e.message}`); } look('after');
+      try { G.panels.hide(); } catch (e) { out.thrown.push(`${ship}/${pid} hide: ${e.message}`); }
+    }
+  }
+  box.querySelector('button[data-ship="saintjohn"]')?.click(); return out;
+});
+console.log('panel sweep:', JSON.stringify({ ships: v.ships, panels: v.panels, pressed: v.pressed, thrown: v.thrown.length, bad: v.bad.length }));
+for (const t of [...v.thrown, ...v.bad].slice(0, 20)) console.log('  sweep: ' + t);
+if (v.ships.join() !== 'USF Saint John,USF Fredericton' || v.panels < 20) fail('panel sweep: did not open the panels on both ships ' + v.ships + ' ' + v.panels);
+if (v.thrown.length) fail('panel sweep threw: ' + v.thrown.slice(0, 4).join('; '));
+if (v.bad.length) fail('panel sweep shows bad text: ' + v.bad.slice(0, 4).join('; '));
+});
 S('galaxy-browser', 'nominal', async (page) => {   // step 10: the Navigation panel shows the star chart; a warp jump takes the ship to the next system and the save keeps it
 const v = await page.evaluate(async () => {
   const g = __game, G = g.G, o = {}; G.forceShip = null; G.forceSeed = 4242; g.setQuality('low'); document.querySelectorAll('.screen').forEach(s => s.classList.remove('show'));
