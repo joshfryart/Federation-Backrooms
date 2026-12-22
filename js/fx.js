@@ -465,7 +465,7 @@ const PT_FRAG = `#include <common>
         if (d > 0.0) discard; a = min(1.0, opacity * vA * 2.2);
         float up = length(p + vec2(0.16, 0.2)) - 0.5; c *= mix(0.62, 1.12, smoothstep(w, -w, up)); c = mix(c, c * 0.3, smoothstep(-0.1 - w, -0.1 + w, d) * 0.55);
       } else if (star > 0.5) { vec2 q = abs(p); float s = q.x + q.y + 5.0 * sqrt(q.x * q.y); if (s > 0.95) discard; c *= mix(1.0, 2.0, step(s, 0.45)); }
-      else if (star < -0.5) { if (r2 > 0.4) discard; }   // dust: a plain fleck
+      else if (star < -0.5) { if (r2 > 0.4) discard; a *= 0.3; }   // dust: a plain fleck
       else { if (r2 > 0.72) discard; c *= length(p + vec2(0.25, 0.28)) < 0.24 ? 1.9 : r2 > 0.5 ? 0.45 : 1.0; }
       if (a < 0.004) discard; gl_FragColor = vec4(c, a);
       #include <tonemapping_fragment>

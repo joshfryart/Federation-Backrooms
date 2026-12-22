@@ -129,7 +129,7 @@ if ( uCel > 0.001 ) {
     { // halftone: dots of the darker band grow into the lighter one until they touch
       vec2 q = caA.y > 0.6 ? caW.xz : caA.x > caA.z ? caW.zy : caW.xy; float lv = log2( caD * uArt.w ), g = exp2( floor( lv ) );
       q = mat2( 0.7071, -0.7071, 0.7071, 0.7071 ) * q / g; float f2 = fract( celL ), r = 0.6 * smoothstep( 0.86, 0.54, f2 ) * step( 0.5, f2 ); float d = length( fract( q ) - 0.5 ), w = clamp( fwidth( q.x ) + fwidth( q.y ), 0.02, 0.5 );
-      float dot1 = ( 1.0 - smoothstep( r - w, r + w * 0.3, d ) ) * step( 0.06, r ) * ( 1.0 - smoothstep( 0.3, 0.5, w ) ) * smoothstep( 0.004, 0.012, fwidth( celL ) / max( fwidth( q.x ) + fwidth( q.y ), 1e-4 ) );   // only across a real edge: where the light hardly changes the dots would spread into a big patch
+      float dot1 = ( 1.0 - smoothstep( r - w, r + w * 0.3, d ) ) * step( 0.06, r ) * ( 1.0 - smoothstep( 0.3, 0.5, w ) ) * smoothstep( 0.006, 0.016, fwidth( celL ) / max( fwidth( q.x ) + fwidth( q.y ), 1e-4 ) * ( caA.y > 0.6 ? 0.45 : 1.0 ) );   // only across a real edge: where the light hardly changes the dots would spread into a big patch
       celQ = mix( celQ, celQ * 0.66, dot1 * uArt.x * caOn ); }
 #endif
     float celS = mix( 1.0, celQ / celE, ${(1 - CEL_KEEP).toFixed(2)} * uCel );
