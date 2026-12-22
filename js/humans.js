@@ -58,7 +58,11 @@ function info(kind) {
   // the division colour over the shoulders and upper chest down to a level line under the arms, and over a cap on each upper arm; the collar band and the rest
   // of the jumpsuit and a trapezoid insert at the front of the collar are dark. z is a signed distance to the yoke's edge in metres, mapped 0..1 around 0.5 (it interpolates linearly, so the shader can cut a crisp line).
   if (kind !== 'suit') src.scene.traverse(o => {
-    if (!o.isSkinnedMesh || !(o.material.name || '').startsWith('garment') || (o.material.name || '').includes('shoes')) return;
+    if (o.isSkinnedMesh && (o.material.name || '').includes('shoes')) {   // boots: height over the sole and below the top edge (metres), for the drawn sole and cuff (SUIT_GLSL)
+      src.scene.updateMatrixWorld(true); o.skeleton.update(); const n = o.geometry.attributes.position.count, Y = new Float32Array(n * 4), v = new THREE.Vector3(); let lo = 1e9, hi = -1e9;
+      for (let i = 0; i < n; i++) { Y[i * 4 + 1] = o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld).y; Y[i * 4] = v.z; lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); }
+      for (let i = 0; i < n; i++) { const y = Y[i * 4 + 1]; Y[i * 4 + 1] = y - lo; Y[i * 4 + 2] = hi - y; } o.geometry.setAttribute('yoke', new THREE.BufferAttribute(Y, 4)); return; }
+    if (!o.isSkinnedMesh || !(o.material.name || '').startsWith('garment')) return;
     const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position, n = si.count, z = new Float32Array(n * 3), bn = o.skeleton.bones.map(b => b.name);
     const isLeg = bn.map(s => /^(thigh|calf|foot|ball)_[lr]$/.test(s)), isCuff = bn.map(s => /^(lowerarm|hand|index|thumb|middle|ring|pinky)/.test(s)), isArm = bn.map(s => /^(upperarm|lowerarm|hand|index|thumb|middle|ring|pinky)/.test(s));
     src.scene.updateMatrixWorld(true); o.skeleton.update();   // world space of the bind pose: the GLB positions are quantised per axis, so distances are only true after skinning
@@ -454,17 +458,29 @@ export function releaseHuman(obj) { if (!obj?.traverse) return; const seen = new
 // three in metres), so the yoke edge is cut per pixel from plain planes and comes out clean on any mesh; `softN` = the normals averaged over a few centimetres of cloth, so a dimple
 // at the armpit or a rolled hem leaves no dark island in the two-tone paint. The classic look reads neither.
 function celCloth(o, { capX, u, idle }) {
-  const g = o.geometry, n = g.attributes.position.count, W = new Float32Array(n * 3), Y = new Float32Array(n * 4), v = new THREE.Vector3(), id = new Int32Array(n), keys = new Map();
+  const g = o.geometry, n = g.attributes.position.count, S0 = new Float32Array(n * 3), S0k = new Float32Array(n), W = new Float32Array(n * 3), Y = new Float32Array(n * 4), v = new THREE.Vector3(), id = new Int32Array(n), keys = new Map();
   for (let i = 0; i < n; i++) { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); v.toArray(W, i * 3);
     const k = `${Math.round(v.x / u * 4000)}|${Math.round(v.y / u * 4000)}|${Math.round(v.z / u * 4000)}`; if (!keys.has(k)) keys.set(k, keys.size); id[i] = keys.get(k); }   // UV seams double their vertices: weld them
   const m = keys.size, I = g.index ? g.index.array : null, nt = I ? I.length : n, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); let N = new Float32Array(m * 3);
   for (let t = 0; t < nt; t += 3) { const q = [0, 1, 2].map(k => I ? I[t + k] : t + k); a.fromArray(W, q[0] * 3); b.fromArray(W, q[1] * 3).sub(a); c.fromArray(W, q[2] * 3).sub(a); b.cross(c); for (const j of q) { const w = id[j] * 3; N[w] += b.x; N[w + 1] += b.y; N[w + 2] += b.z; } }
   const unit = () => { for (let i = 0; i < m; i++) { const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; N[i * 3] /= l; N[i * 3 + 1] /= l; N[i * 3 + 2] /= l; } }; unit();
   for (let it = 0; it < 14; it++) { const B = N.slice(); for (let t = 0; t < nt; t += 3) for (let k = 0; k < 3; k++) { const p = id[I ? I[t + k] : t + k] * 3, q = id[I ? I[t + (k + 1) % 3] : t + (k + 1) % 3] * 3; for (let x = 0; x < 3; x++) { B[p + x] += N[q + x]; B[q + x] += N[p + x]; } } N = B; unit(); }
-  const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, S = new Float32Array(n * 3), M = new THREE.Matrix4(), inv = new Map();   // back into the mesh's own space, the way the skinning in the shader turns a normal
+  const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, L4 = new Float32Array(n * 4), bnm = o.skeleton.bones.map(q => q.name), pt = (nm) => { const q = o.skeleton.bones[bnm.indexOf(nm)]; return q ? q.getWorldPosition(new THREE.Vector3()) : null; };
+  // `limb`: where a vertex sits on the body: x = along the arm (0 shoulder, 1 elbow, 2 wrist), y = down the leg (0 hip, 1 knee, 2 ankle; the torso runs 0 to -1 at the neck), z / w = which way it faces
+  // round its own limb (outward, forward; a unit circle, so it interpolates cleanly). The soft normals lean on that circle: a sleeve, a leg and a chest are drawn as clean round shapes.
+  { const J = {}; for (const s of ['l', 'r']) J[s] = { arm: ['upperarm_' + s, 'lowerarm_' + s, 'hand_' + s].map(pt), leg: ['thigh_' + s, 'calf_' + s, 'foot_' + s].map(pt) }; const pv = pt('pelvis'), nk0 = pt('neck_01'), q = new THREE.Vector3(), ax = new THREE.Vector3();
+    const near = (P, out) => { let bd = 1e9, bt = 0; for (let k = 0; k < 2; k++) { ax.subVectors(P[k + 1], P[k]); const f = (v.x - P[k].x) * ax.x + (v.y - P[k].y) * ax.y + (v.z - P[k].z) * ax.z, tt = f / ax.lengthSq(), tc = Math.max(k ? 0 : -0.6, Math.min(k ? 1.3 : 1, tt)); q.copy(P[k]).addScaledVector(ax, tc); const d = q.distanceTo(v); if (d < bd) { bd = d; bt = k + tc; out.subVectors(v, q); } } return bt; }, r = new THREE.Vector3(), rt = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { let wa = 0, tot = 0; for (let j = 0; j < 4; j++) { const wk = sw.getComponent(i, j), nm = bnm[si.getComponent(i, j)] || ''; tot += wk; if (/^(upperarm|lowerarm|hand|index|thumb|middle|ring|pinky)/.test(nm)) wa += wk; } wa /= tot || 1;
+      v.fromArray(W, i * 3); const s = J.l.arm[0] && (v.x - pv.x) * (J.l.arm[0].x - pv.x) > 0 ? 'l' : 'r', sg = Math.sign(v.x - pv.x) || 1, w = id[i] * 3; rt.set(v.x - pv.x, 0, (v.z - pv.z) * 1.25);
+      if (wa > 0.5) { L4[i * 4] = near(J[s].arm, r); L4[i * 4 + 1] = -0.8; const l = r.length() || 1; L4[i * 4 + 2] = r.y / l; L4[i * 4 + 3] = r.z / l; }
+      else if (v.y < J.l.leg[0].y) { L4[i * 4 + 1] = Math.max(0, near(J[s].leg, r)); L4[i * 4] = 0; r.y = 0; const l = r.length() || 1; L4[i * 4 + 2] = r.x * sg / l; L4[i * 4 + 3] = r.z / l; }
+      else { r.copy(rt); L4[i * 4 + 1] = -(v.y - J.l.leg[0].y) / (nk0.y - J.l.leg[0].y); const l = r.length() || 1; L4[i * 4 + 2] = r.x * sg / l; L4[i * 4 + 3] = r.z / l; }
+      const k = wa > 0.5 ? 0.5 * Math.min(1, Math.max(0, (L4[i * 4] - 0.15) / 0.3)) : v.y < J.l.leg[0].y ? 0.5 * Math.min(1, Math.max(0, L4[i * 4 + 1] / 0.3)) : 0.55 * Math.min(1, Math.max(0, (-L4[i * 4 + 1]) / 0.3)) * Math.min(1, Math.max(0, (0.86 + L4[i * 4 + 1]) / 0.2));
+      if (k > 0) { r.normalize(); S0[i * 3] = r.x * k; S0[i * 3 + 1] = r.y * k; S0[i * 3 + 2] = r.z * k; } S0k[i] = k; } }
+  const S = new Float32Array(n * 3), M = new THREE.Matrix4(), inv = new Map();   // back into the mesh's own space, the way the skinning in the shader turns a normal
   for (let i = 0; i < n; i++) { let k = 0; for (let j = 1; j < 4; j++) if (sw.getComponent(i, j) > sw.getComponent(i, k)) k = j; const bi = si.getComponent(i, k);
     if (!inv.has(bi)) inv.set(bi, M.clone().multiplyMatrices(o.matrixWorld, o.bindMatrixInverse).multiply(o.skeleton.bones[bi].matrixWorld).multiply(o.skeleton.boneInverses[bi]).multiply(o.bindMatrix).invert());
-    v.fromArray(N, id[i] * 3).transformDirection(inv.get(bi)).toArray(S, i * 3); }
+    v.fromArray(N, id[i] * 3).multiplyScalar(1 - S0k[i]); v.x += S0[i * 3]; v.y += S0[i * 3 + 1]; v.z += S0[i * 3 + 2]; v.transformDirection(inv.get(bi)).toArray(S, i * 3); }
   // measured in the idle pose, not the T pose: the garment's skin weights jump along a line over the chest and round the armpit, and a line drawn straight in the T pose broke into steps there
   const root = o.parent && (() => { let q = o; while (q.parent) q = q.parent; return q; })(), saved = [];
   if (idle) { root.traverse(q => saved.push([q, q.position.clone(), q.quaternion.clone(), q.scale.clone()])); const mx0 = new THREE.AnimationMixer(root); mx0.clipAction(idle).play(); mx0.setTime(0.5); root.updateMatrixWorld(true); o.skeleton.update(); }
@@ -472,33 +488,71 @@ function celCloth(o, { capX, u, idle }) {
   if (side.x < 0) { side.negate(); fwd.negate(); }
   for (let i = 0; i < n; i++) { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld).sub(nk); Y.set([v.dot(side) / capX, (v.y + nk.y - y0) / u, v.dot(fwd) / u, (y0 - up) / u], i * 4); }
   if (idle) { for (const [q, p, r, k] of saved) { q.position.copy(p); q.quaternion.copy(r); q.scale.copy(k); } root.updateMatrixWorld(true); o.skeleton.update(); }
-  g.setAttribute('yoke', new THREE.BufferAttribute(Y, 4)); g.setAttribute('softN', new THREE.BufferAttribute(S, 3));
+  g.setAttribute('yoke', new THREE.BufferAttribute(Y, 4)); g.setAttribute('softN', new THREE.BufferAttribute(S, 3)); g.setAttribute('limb', new THREE.BufferAttribute(L4, 4));
 }
 // Uniform styles on top of the division colour, driven by the per-vertex `zone` mask baked in info(): duty = darker trousers, trim = contrast cuffs, yoke = darker shoulders / collar.
 const BODY_COL = new THREE.Color(0x35333a);   // the jumpsuit under the yoke: near black with a cool cast
 const STYLE_MIX = { plain: [0, 0, 0], duty: [1, 0, 0], trim: [0, 1, 0], yoke: [0, 0, 1], 'trim-duty': [1, 1, 0] };
 // Every uniform garment (any style, plain included) shares ONE program: the style mix is a uniform (0,0,0 = plain), plus the cloth weave maps and the fuzz term.
 // (Before, plain garments and styled ones were two programs.) Garments without the zone attribute (none today) read zone = 0 and stay plain.
-function styleGarment(m, style, uniform, cu = null) {   // cu: js/hairwear.js clothUniforms (seams, stitching, folds, wear)
+// The drawn uniform (cel + TV set): piping under the yoke, a stripe down the trousers, cuff rings, the seams, and the folds a cartoonist draws at the elbow, the knee, the waist and the
+// hip, plus the line of the chest. All in the coordinates of `yoke` and `limb`, one pixel soft, gone at a distance. uBuild: x = chest and stomach lines 0..1, y = cuff rings (by rank), z = 1 boots
+const SUIT_GLSL = `
+float sA(float d, float w) { return 1.0 - smoothstep(-w, w, d); }
+float fold(float t, float at, float bend, float c, float hw, float thick, float w) { float q = c / hw; return sA(abs(t - at - bend * q * q) - thick * max(0.0, 1.0 - q * q), w) * step(abs(q), 1.0); }   // one drawn crease: a bent line that tapers at both ends
+void suitArt(inout vec3 c, vec3 uni, float yk) {
+  float a = vLimb.x, l = vLimb.y, wa = clamp(fwidth(a), 1e-4, 0.08), wl = clamp(fwidth(l), 1e-4, 0.08), o = vLimb.z, f = vLimb.w, nearK = 1.0 - smoothstep(0.02, 0.05, max(wa, wl));
+  float wy = clamp(fwidth(vYoke.y), 1e-4, 0.01), wo = clamp(fwidth(f), 1e-3, 0.3);
+  vec3 pipe = mix(uTrim, uni, 0.25), dk = c * 0.36;
+  if (uBuild.z > 0.5) {   // boots: dark, a thick pale sole with a line over it, the division colour round the top
+    float h = vYoke.y, t = vYoke.z, w = clamp(fwidth(h), 1e-4, 0.01); c = vec3(0.040, 0.040, 0.062);
+    c = mix(c, vec3(0.62, 0.58, 0.52), sA(h - 0.026, w)); c = mix(c, vec3(0.02, 0.016, 0.03), sA(abs(h - 0.027) - 0.0016, w));
+    c = mix(c, uni, sA(t - 0.030, w)); c = mix(c, vec3(0.02, 0.016, 0.03), sA(abs(t - 0.031) - 0.0014, w)); c = mix(c, pipe, sA(abs(t - 0.043) - 0.0036, w)); return; }
+  float body = 1.0 - yk;
+  if (a > 1.05) {   // forearm: the rings of the cuff
+    for (int i = 0; i < 3; i++) if (float(i) < uBuild.y) c = mix(c, mix(uni, pipe, i == 0 ? 0.0 : 1.0), sA(abs(a - 1.80 + 0.075 * float(i)) - (i == 0 ? 0.030 : 0.014), wa));
+  }
+  if (a < 0.02) {
+    c = mix(c, pipe, sA(abs(vYoke.y + 0.0125) - 0.0032, wy) * body * step(l, -0.25));   // piping under the yoke
+    c = mix(c, uni, sA(abs(f) - 0.17, wo) * step(0.0, o) * sA(0.05 - l, wl) * step(0.0, l));   // the trouser stripe
+    c = mix(c, dk, sA(abs(abs(f) - 0.2) - 0.02, wo * 0.7) * step(0.0, o) * sA(0.05 - l, wl) * step(0.0, l) * nearK);
+    c = mix(c, dk, fold(l, -0.24, 0.0, 0.0, 1.0, 0.007, wl) * nearK * step(0.0, -l)); }   // the waist seam
+  float k = 0.0;
+  k = max(k, max(fold(a, 0.93, 0.10, o - 0.2, 0.75, 0.020, wa), fold(a, 1.06, -0.09, o + 0.25, 0.65, 0.018, wa)));   // elbow
+  k = max(k, fold(a, 1.22, -0.12, f - 0.3, 0.5, 0.014, wa));
+  if (l > 0.0 && a < 0.02) {
+    k = max(k, max(fold(l, 0.90, 0.10, o - 0.1, 0.8, 0.016, wl), fold(l, 1.10, -0.08, o + 0.2, 0.7, 0.016, wl)));   // knee
+    k = max(k, max(fold(l, 0.14 + 0.16 * o, 0.0, o + 0.35, 0.6, 0.014, wl), fold(l, 0.26 + 0.14 * o, 0.0, o + 0.55, 0.42, 0.012, wl)) * step(0.0, f));   // hip
+    k = max(k, fold(l, 1.72, 0.05, o, 0.75, 0.014, wl)); }
+  else if (a < 0.02) {
+    float x = abs(vYoke.x), front = step(0.15, f);
+    k = max(k, max(fold(l, -0.33, 0.05, o - 0.75, 0.5, 0.008, wl), fold(l, -0.40, 0.06, o - 0.85, 0.4, 0.007, wl)));   // waist
+    float ch = fold(vYoke.y, -0.045, 0.030, x - 0.33, 0.27, 0.0048, wy) * front, mid = sA(abs(vYoke.x) - 0.008, clamp(fwidth(vYoke.x), 1e-4, 0.03)) * step(vYoke.y, -0.05) * step(-0.27, vYoke.y) * front * 0.7;
+    float ab = max(fold(vYoke.y, -0.125, 0.010, x - 0.17, 0.12, 0.003, wy), fold(vYoke.y, -0.185, 0.010, x - 0.17, 0.11, 0.003, wy)) * front;
+    k = max(k, uBuild.x * max(ch, max(mid, ab) * step(0.6, uBuild.x))); }
+  c = mix(c, mix(dk, c * 0.5, yk), k * nearK);
+}`;
+function styleGarment(m, style, uniform, cu = null, build = new THREE.Vector4(0, 1, 0, 0)) {   // cu: js/hairwear.js clothUniforms (seams, stitching, folds, wear)
   const mix = STYLE_MIX[style] || STYLE_MIX.plain;
   const trim = uniform.clone().lerp(new THREE.Color(0xf2efe6), 0.62), dark = new THREE.Vector3(0.42, 0.42, 0.46), cm = clothMapsFor();
   if (cm) { m.normalMap = cm.n; m.normalScale = new THREE.Vector2(0.45, 0.45); m.roughnessMap = cm.r; m.roughness = 1.05; m.aoMap = cm.r; m.aoMapIntensity = 0.5; }   // ORM: R = AO, G = roughness
   m.onBeforeCompile = (sh) => {
     m.userData.styleCompiled = true;
-    sh.uniforms.uStyleMix = { value: new THREE.Vector3(...mix) }; sh.uniforms.uTrim = { value: trim }; sh.uniforms.uDark = { value: dark }; sh.uniforms.uBody = { value: BODY_COL };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 zone, softN; attribute vec4 yoke; varying vec3 vZone; varying vec4 vYoke; uniform float uLook;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (uLook > 0.5 && dot(softN, softN) > 0.1) objectNormal = softN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = zone; vYoke = yoke;');
+    sh.uniforms.uStyleMix = { value: new THREE.Vector3(...mix) }; sh.uniforms.uTrim = { value: trim }; sh.uniforms.uDark = { value: dark }; sh.uniforms.uBody = { value: BODY_COL }; sh.uniforms.uBuild = { value: build };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 zone, softN; attribute vec4 yoke, limb; varying vec3 vZone; varying vec4 vYoke, vLimb; uniform float uLook;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (uLook > 0.5 && dot(softN, softN) > 0.1) objectNormal = softN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = zone; vYoke = yoke; vLimb = limb;');
     if (cu) clothPatch(sh, cu);
     sh.fragmentShader = directHook(sh.fragmentShader, 'Cloth', CLOTH_FUZZ).replace('#include <lights_fragment_end>', FUZZ_AMBIENT)
-      .replace('#include <common>', '#include <common>\nvarying vec3 vZone; varying vec4 vYoke; uniform vec3 uStyleMix, uTrim, uDark, uBody;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vZone; varying vec4 vYoke, vLimb; uniform vec3 uStyleMix, uTrim, uDark, uBody; uniform vec4 uBuild;\n' + SUIT_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
   float yk = smoothstep(0.494, 0.506, vZone.z);   // the division colour on the yoke, the dark jumpsuit everywhere else
   if (uLook > 0.5) { float yx = abs(vYoke.x), yc = vYoke.y + vYoke.w, d = vYoke.y;
     if (vYoke.z > 0.0) d = min(d, max(yx * 0.25 - 0.021 - 0.36 * max(0.0, yc), -yc));   // the dark collar insert
     float yw = clamp(fwidth(vYoke.y) + fwidth(vYoke.x) * 0.25, 1e-4, 0.01) * 0.7; yk = smoothstep(-yw, yw, d); }
-  diffuseColor.rgb = mix(uBody, diffuseColor.rgb, yk);`);
+  vec3 suitC = diffuseColor.rgb; diffuseColor.rgb = mix(uBody, diffuseColor.rgb, yk);
+  if (uLook > 0.5) suitArt(diffuseColor.rgb, suitC, yk);`);
     giPatch(sh); lookPatch(sh, 'cloth');
   };
-  m.customProgramCacheKey = () => cu ? 'garstyle6' : 'garstyle7'; m.needsUpdate = true;
+  m.customProgramCacheKey = () => cu ? 'garstyle8' : 'garstyle9'; m.needsUpdate = true;
 }
 // eyeball centres for eyeShader, per body kind: split the eye mesh at its middle in x, each eyeball (a closed low-poly sphere) centred in its box. The GLBs are
 // quantised (positions normalised per axis, the scale lives in the bone inverses), so only box centres are meaningful here: an affine map keeps them; the
@@ -562,6 +616,17 @@ export function bakeKinds(kinds = [...CREW_KINDS, 'crew_heavy']) {
   const R = Math.random; Math.random = own;
   try { for (const k of kinds) if (has(k)) { info(k); eyesOf(k); skinFaceOf(k, restMesh); } } finally { Math.random = R; }   // + the C3 eye frame and the C2 skin face frame (cached per kind)
 }
+// Figures: one in four carries a proper belly, one in five of the men has arms like a wrestler. Only the bones are scaled across their length (the next bone up undoes it), so the
+// animation, the badge, the outfits and the crowd LODs all follow. From the seed alone: nothing is drawn from the page's random stream.
+const _fq = new THREE.Quaternion(), _fv = new THREE.Vector3();
+function figure(inner, kind, seed) {
+  const h = Math.imul(seed ^ (seed >>> 15) ^ 0x2f0b4c47, 0x9e3779b1) >>> 0, r = (h >>> 8) % 100, man = /crew_m|heavy/.test(kind);
+  const across = (name, kx, kz, ux = 1, uz = 1) => { const b = inner.getObjectByName(name); if (!b) return; b.getWorldQuaternion(_fq).invert();   // which of the bone's own axes point sideways and forward at rest
+    const ax = (x, z) => { _fv.set(x, 0, z).applyQuaternion(_fq); const a = [Math.abs(_fv.x), Math.abs(_fv.y), Math.abs(_fv.z)]; return a.indexOf(Math.max(...a)); }; b.scale.setComponent(ax(1, 0), kx / ux).setComponent(ax(0, 1), kz / uz); };
+  inner.updateMatrixWorld(true);
+  if (r < 24) { const k = 0.7 + ((h >>> 16) % 100) / 160, a = [1 + 0.20 * k, 1 + 0.42 * k], c = [1 + 0.12 * k, 1 + 0.24 * k]; across('spine_03', 1, 1, c[0], c[1]); across('spine_02', c[0], c[1], a[0], a[1]); across('spine_01', a[0], a[1]); }
+  else if (man && r < 46) for (const s of ['l', 'r']) { inner.getObjectByName('upperarm_' + s)?.scale.setScalar(1.14); inner.getObjectByName('hand_' + s)?.scale.setScalar(1.06); }
+}
 export function makeHuman(opts = {}) {
   const per = opts.person; let seed = opts.seed;
   if (seed === undefined && per) { seed = (per.id + 1) * 7919; for (const ch of (per.family || '') + (per.given || '')) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619); }
@@ -587,8 +652,8 @@ export function makeHuman(opts = {}) {
       const hh = seed !== undefined ? Math.imul((seed >>> 0) ^ 0x5bd1e995, 0x27d4eb2d) : Math.imul(Math.round(hair[0] * 997 + hair[1] * 89 + height * 1e4) ^ 0x5bd1e995, 0x27d4eb2d);   // own hash: no draw from rnd (it would reshuffle every later pick)
       hairShader(m, crownOf(kind), hairUniforms(kind, hairStyleFor(kind, opts.hairStyle ?? pickHairStyle(hh >>> 8), ((hh >>> 4) & 1023) / 1024), skin)); }   // skin: the hairline blends into it (js/hairwear.js r3)
     else if (name === 'brows') { m.color.setRGB(hair[0] * 0.6, hair[1] * 0.6, hair[2] * 0.6); m.alphaTest = 0.02; m.transparent = true; m.depthWrite = false; m.roughness = 0.8; o.castShadow = false; }
-    else if (name.startsWith('garment') && !name.includes('shoes')) { m.color.copy(uniform); m.roughness = 0.9; if (opts.bloody && m.map?.image) m.map = bloodyMap(m.map, 10 + opts.bloody * 40); if (o.geometry.attributes.zone) styleGarment(m, style, uniform, o.geometry.attributes.cloth && opts.clothDetail !== false ? clothUniforms(kind, 0.45 + (((seed ?? Math.round(height * 1e4)) >>> 3) % 11) / 20) : null); }
-    else if (name.includes('shoes')) { m.color.set(0x2a2a2e); m.roughness = 0.5; if (LOOK.value > 0) { m.color.set(0x23242e); m.roughness = 1; m.metalness = 0; m.metalnessMap = m.roughnessMap = null; m.envMapIntensity = 0.15; } eyeShader(m, NO_EYES, 0); }   // shares the eyes' program, glint off
+    else if (name.startsWith('garment') && !name.includes('shoes')) { m.color.copy(uniform); m.roughness = 0.9; if (opts.bloody && m.map?.image) m.map = bloodyMap(m.map, 10 + opts.bloody * 40); if (o.geometry.attributes.zone) styleGarment(m, style, uniform, o.geometry.attributes.cloth && opts.clothDetail !== false ? clothUniforms(kind, 0.45 + (((seed ?? Math.round(height * 1e4)) >>> 3) % 11) / 20) : null, new THREE.Vector4(/crew_m|heavy/.test(kind) ? 1 : 0.45, Math.min(3, 1 + Math.floor((opts.rank ?? per?.rank ?? 0) / 2)), 0, 0)); }
+    else if (name.includes('shoes')) { m.color.set(0x2a2a2e); m.roughness = 0.5; if (LOOK.value > 0) { m.color.set(0x23242e); m.roughness = 1; m.metalness = 0; m.metalnessMap = m.roughnessMap = null; m.envMapIntensity = 0.15; m.color.copy(uniform); styleGarment(m, 'plain', uniform, clothUniforms(kind, 0.5), new THREE.Vector4(0, 0, 1, 0)); } else eyeShader(m, NO_EYES, 0); }   // shares the eyes' program, glint off
     else if (name === 'tongue') eyeShader(m, eyesOf(kind), 0);   // shares the eyes' program, glint off
     else if (name === 'eyes') { m.roughness = 0.08; m.color.setScalar(0.82); const ek = eyesOf(kind), el = eyeLook(seed ?? Math.round(skin.r * 1e5 + skin.g * 1e3 + hair[0] * 7e4 + uniform.r * 3e3), skin, opts.bloody || 0), eu = eyeShader(m, ek, 1, el);   // sclera ~0.7 albedo, not paper white (it read as glowing against the face)
       eu.uLidCol.value.copy(skin).multiply(new THREE.Color(0.9, 0.5, 0.45)); H_eyes = eyeRig(eu, ek, el.seed); H_iris = el.iris;   // C3 eyes: per-person iris (eyeLook), lid-rim colour, saccade rig
@@ -611,6 +676,7 @@ export function makeHuman(opts = {}) {
   if (kind !== 'suit' && !opts.height) {   // build: lean / average / stocky, a little taller or shorter, so a crowd of four meshes does not read as four people
     const BUILD = [[0.92, 0.95, 1.02], [1, 1, 1], [1, 1, 1], [1.1, 1.08, 0.98], [1.04, 1.02, 1.0], [0.96, 0.97, 1.05]], [wx, wz, hy] = pickOf(BUILD, rnd), b = 0.97 + rnd() * 0.07;
     inner.scale.x *= wx * b; inner.scale.z *= wz * b * (0.98 + rnd() * 0.04); inner.scale.y *= hy; }
+  if (kind !== 'suit' && !opts.height && !opts.material) figure(inner, kind, seed !== undefined ? seed >>> 0 : skin.getHex());
   if (!opts.material && opts.ink !== false) { const hulls = addInk(inner, (n, o) => n === 'body' || n.startsWith('garment') || n === 'wear' || n === 'toonhead'); for (const h of hulls) if (TH && h.geometry.attributes.aHead && h.isSkinnedMesh) h.material = inkMaterial(INK_COLOR, true); }   // ink outline round skin, uniform, shoes and kit (not hair cards, eyes or lashes)
   if (opts.shadow !== false) { const bs = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), blobMat()); bs.rotation.x = -Math.PI / 2; bs.position.y = 0.02; bs.renderOrder = -1; g.add(bs); g.userData.blob = bs; }
   const mixer = new THREE.AnimationMixer(inner); const acts = {}; let cur = null, curKey = '';

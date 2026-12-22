@@ -202,7 +202,7 @@ export function toonFacePatch(sh) {
       #endif
       vToonN = normalMatrix * tn; vHeadW = 1.0 - smoothstep(0.9, 1.25, length(d)); }`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vToonN; varying float vHeadW; uniform float uToonDbg; uniform float uToonEye; uniform float uHeadCut; varying float vHC;')
-    .replace('#include <clipping_planes_fragment>', 'if (uHeadCut > 0.5 && uLook > 0.5 && vHC > (uHeadCut > 0.8 ? 0.2 : 0.5)) discard;   // drawn toon head in its place (js/toonhead.js)\n#include <clipping_planes_fragment>')
+    .replace('#include <clipping_planes_fragment>', 'if (uHeadCut > 0.5 && uLook > 0.5 && vHC > (uHeadCut > 0.8 ? 0.03 : 0.5)) discard;   // drawn toon head in its place (js/toonhead.js)\n#include <clipping_planes_fragment>')
     .replace('#include <emissivemap_fragment>', `if (uLook > 0.001 && vHeadW > 0.0) normal = normalize(mix(normal, normalize(vToonN), vHeadW * 0.9 * uLook));   // after the pore bump, so the painted face shades smooth
     #include <emissivemap_fragment>`)
     .replace('#include <metalnessmap_fragment>', `if (uLook > 0.001) {

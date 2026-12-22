@@ -66,7 +66,7 @@ function buildToonHead(kind, root) {
   const cy = -0.012, cz = (zBack + zFront) / 2, cran = { c: new THREE.Vector3(0, cy, cz), r: new THREE.Vector3(xMax * 0.97, yTop - cy, (zFront - zBack) / 2) };
   const jaw = female ? { c: new THREE.Vector3(0, -0.052, -0.032), r: new THREE.Vector3(0.036, 0.055, 0.046) } : { c: new THREE.Vector3(0, -0.056, -0.034), r: new THREE.Vector3(0.048, 0.058, 0.048) };
   const chin = female ? { c: new THREE.Vector3(0, -0.1, -0.004), r: new THREE.Vector3(0.015, 0.011, 0.014) } : { c: new THREE.Vector3(0, -0.104, -0.006), r: new THREE.Vector3(0.022, 0.013, 0.016) };
-  const neck = female ? { c: new THREE.Vector3(0, -0.15, -0.08), r: new THREE.Vector3(0.041, 0.075, 0.043) } : { c: new THREE.Vector3(0, -0.15, -0.084), r: new THREE.Vector3(/heavy/.test(kind) ? 0.068 : 0.054, 0.08, 0.055) };
+  const neck = female ? { c: new THREE.Vector3(0, -0.16, -0.084), r: new THREE.Vector3(0.045, 0.1, 0.046) } : { c: new THREE.Vector3(0, -0.16, -0.088), r: new THREE.Vector3(/heavy/.test(kind) ? 0.072 : 0.058, 0.105, 0.058) };
   const ell = (q, e) => { const x = (q.x - e.c.x) / e.r.x, y = (q.y - e.c.y) / e.r.y, z = (q.z - e.c.z) / e.r.z; return (Math.hypot(x, y, z) - 1) * Math.min(e.r.x, e.r.y, e.r.z); };
   const smin = (a, b, kk) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / kk)); return b + (a - b) * h - kk * h * (1 - h); };
   const taper = (q) => new THREE.Vector3(q.x / (1 - (female ? 0.31 : 0.2) * ss(0.012, -0.06, q.y)), q.y, q.z);   // the skull narrows below the eye line into the cheeks
@@ -143,7 +143,7 @@ export function attachToonHead(inner, geo, skin, { female = false, seed = 0, kin
     m.customProgramCacheKey = () => 'toonhead5';
     const sm = new THREE.SkinnedMesh(geo, m); sm.name = 'toonhead'; sm.userData.face = faceDriver(own, who); sm.userData.who = who; sm.position.copy(body.position); sm.quaternion.copy(body.quaternion); sm.scale.copy(body.scale);
     sm.bindMode = body.bindMode; body.parent.add(sm); sm.bind(body.skeleton, body.bindMatrix); sm.frustumCulled = false; sm.castShadow = body.castShadow;
-    if (body.material.userData.uHeadCut) body.material.userData.uHeadCut.value = female || /heavy/.test(kind) ? 1 : 0.6;   // how low the cut goes: women's slim drawn neck needs more of the old jaw gone, men keep the real nape
+    if (body.material.userData.uHeadCut) body.material.userData.uHeadCut.value = 1;   // how low the cut goes: the whole real neck, down to the collar
     inner.traverse(o => { const mm = o.material; if (!o.isMesh || !mm || Array.isArray(mm)) return; if (['eyes', 'eyelashes', 'brows', 'teeth', 'tongue'].includes(mm.name)) Object.defineProperty(mm, 'visible', { get: () => LOOK.value <= 0.5, set() {}, configurable: true }); });
     return sm;
   });

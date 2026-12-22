@@ -125,7 +125,7 @@ void toonFace(inout vec3 col, vec3 f, vec3 skin) {
     float full = min(max(max(beardD, -keep), back), mus), goat = min(max(max(length(vec2(q.x / 0.95, (f.y - uTF.x + 0.030) / 1.35)) - 0.0205 - jag, -keep), f.y - uTF.x + 0.006), mus);
     float chops = max(max(max(f.y - 0.004, uTF.x - 0.030 - f.y + 0.4 * (0.05 - ax)), 0.044 - ax - 0.012 * smoothstep(-0.03, -0.075, f.y) - jag * 1.4), max(back, uEar.z + 0.0175 - 0.12 * (f.y - uEar.y) - f.z));
     d = st < 1.5 ? mus : st < 2.5 ? curl : st < 3.5 ? full : st < 4.5 ? goat : st < 5.5 ? chops : 1.0;
-    if (st > 5.5) { float g = max(max(beardD, back), -max(keep + 0.004, -0.02)); g = min(g, mus); float dots = step(0.35, hs1(floor(f.xy / 0.0021 + f.z * 90.0))); col = mix(col, mix(skin, uBeard * 0.6 + skin * vec3(0.3, 0.26, 0.3), 0.42), tAA(g, 0.0012) * mix(dots * 0.5 + 0.5, 0.75, far)); }
+    if (st > 5.5) { float g = max(max(beardD, back), -max(keep + 0.004, -0.02)); g = min(g, mus); float dots = step(0.35, hs1(floor(f.xy / 0.0021 + f.z * 90.0))); col = mix(col, mix(skin, uBeard * 0.6 + skin * vec3(0.3, 0.26, 0.3), 0.42), tAA(g, 0.0012) * mix(dots * 0.5 + 0.5, 0.75, smoothstep(0.0003, 0.0008, px))); }
     float w = max(px, 1e-5) * 1.2, in1 = tAA(d, w), wh = fract((q.x * (0.6 + 6.0 * max(0.0, -q.y - 0.05)) + (st < 3.0 ? 0.35 * s * q.y : 0.0)) / 0.0052);
     vec3 bc = uBeard * (1.0 - 0.38 * step(0.78, wh) * (1.0 - far)); float zf = smoothstep(-0.115, -0.1, f.z);
     col = mix(col, bc, in1 * zf); col = mix(col, uBeard * 0.16, tAA(abs(d) - 0.00055, px) * (1.0 - far) * zf); }

@@ -4,10 +4,11 @@
 // lashes) moves together. Bones and clips are untouched: limb lengths and animation stay exactly as before.
 //   head:      vertices on the head and its children scale TOON.head about the neck joint (grows up and out from the collar); morph deltas too
 //   neck:      the same vertices then move up along the neck by TOON.neck of its length: the chin clears the collar
+//   hands:     the hands scale TOON.hand about the wrist
 //   shoulders: vertices on the clavicles (and the top of the upper arms, half) move out sideways, TOON.shoulder of their distance from the spine
 //   waist:     vertices on spine_01 (and the pelvis, half) pull in toward the spine axis by TOON.waist in x and z
 import * as THREE from 'three';
-export const TOON = { head: 1.16, neck: 0.3, shoulder: 0.22, waist: 0.12, eye: 0.5, muscle: 1, bulk: { upperarm: 1.28, lowerarm: 1.14, neck_01: 1.18, spine_03: 1.1, spine_02: 1.07, thigh: 1.08, calf: 1.05 } };
+export const TOON = { head: 1.16, neck: 0.3, shoulder: 0.22, waist: 0.2, hand: 1.16, eye: 0.5, muscle: 1, bulk: { upperarm: 1.28, lowerarm: 1.14, neck_01: 1.18, spine_03: 1.1, spine_02: 1.07, thigh: 1.2, calf: 1.16 } };
 //   bulk:      the muscular action-hero build (Joshua, Dec 20: "overly muscular", everyone): vertices on these bones push out from the bone's own
 //              line (bone -> its child) by the factor, blended by skin weight, before the shoulder / waist moves: thick arms, neck, chest and thighs
 //   eyes:      design target (Dec 20), big painted eyes: everything on the head within ~3 eye radii of each eyeball (lids, lashes, brows, the ball)
@@ -20,6 +21,7 @@ function boneFactors(bones) {
   return bones.map(b => ({
     head: under(b, 'Head') ? 1 : 0,
     shoulder: /^clavicle_[lr]$/.test(b.name) ? 1 : /^upperarm_[lr]$/.test(b.name) ? 0.5 : 0,
+    hand: under(b, 'hand_l') ? 1 : under(b, 'hand_r') ? 2 : 0,
     waist: b.name === 'spine_01' ? 1 : b.name === 'pelvis' ? 0.5 : 0,
   }));
 }
@@ -47,11 +49,11 @@ export function toonBody(root, t = TOON) {
       const side = (b.name.match(/_[lr]$/) || [''])[0], cn = { upperarm: 'lowerarm', lowerarm: 'hand', thigh: 'calf', calf: 'foot', neck_01: 'Head', spine_03: 'neck_01', spine_02: 'spine_03' }[key];
       const ch = bones.findIndex(c => c.name === (/_0\d$|Head/.test(cn) ? cn : cn + side)); if (ch < 0) return null;
       const A = boneAt(o, i, new THREE.Vector3()), B = boneAt(o, ch, new THREE.Vector3()); return { A, d: B.clone().sub(A), k }; });
-    const _q = new THREE.Vector3();
+    const _q = new THREE.Vector3(), wrist = ['hand_l', 'hand_r'].map(q => idx(q) >= 0 ? boneAt(o, idx(q), new THREE.Vector3()) : null);
     const morphs = g.morphAttributes.position || [], rel = g.morphTargetsRelative;
     for (let i = 0; i < n; i++) {
-      let h = 0, s = 0, w = 0, tot = 0;
-      for (let k = 0; k < 4; k++) { const wk = sw.getComponent(i, k); if (!wk) continue; const f = F[si.getComponent(i, k)]; tot += wk; if (!f) continue; h += f.head * wk; s += f.shoulder * wk; w += f.waist * wk; }
+      let h = 0, s = 0, w = 0, tot = 0, hw = 0, hs = 0;
+      for (let k = 0; k < 4; k++) { const wk = sw.getComponent(i, k); if (!wk) continue; const f = F[si.getComponent(i, k)]; tot += wk; if (!f) continue; h += f.head * wk; s += f.shoulder * wk; w += f.waist * wk; if (f.hand) { hw += wk; hs = f.hand; } }
       if (!tot) continue; h /= tot; s /= tot; w /= tot; if (!h && !s && !w && !t.bulk) continue;
       _v.fromBufferAttribute(pos, i); const x0 = _v.x, y0 = _v.y, z0 = _v.z;
       if (t.bulk) { let dx = 0, dy = 0, dz = 0;
@@ -59,6 +61,7 @@ export function toonBody(root, t = TOON) {
           const L2 = S.d.lengthSq() || 1, f = Math.max(0, Math.min(1, _q.copy(_v).sub(S.A).dot(S.d) / L2)); _q.copy(S.A).addScaledVector(S.d, f);   // nearest point on the bone line
           const e = (S.k - 1) * wk / tot; dx += (_v.x - _q.x) * e; dy += (_v.y - _q.y) * e; dz += (_v.z - _q.z) * e; }
         _v.x += dx; _v.y += dy; _v.z += dz; }
+      if (hw && wrist[hs - 1]) _v.sub(wrist[hs - 1]).multiplyScalar(1 + ((t.hand || 1) - 1) * hw / tot).add(wrist[hs - 1]);
       if (h) { const k = 1 + (t.head - 1) * h; _v.sub(neck).multiplyScalar(k).add(neck).addScaledVector(lift, h); for (const m of morphs) { if (rel) m.setXYZ(i, m.getX(i) * k, m.getY(i) * k, m.getZ(i) * k); } }
       if (s) _v.x = axis.x + (_v.x - axis.x) * (1 + t.shoulder * s);
       if (w) { const k = 1 - t.waist * w; _v.x = axis.x + (_v.x - axis.x) * k; _v.z = pel.z + (_v.z - pel.z) * k; }
