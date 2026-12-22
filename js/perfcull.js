@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { lodStats, lodLevel } from './meshlod.js';
 export const FACE_FAR = 13, SHADOW_FAR = 14, DRAW_FAR = 45, RADIUS = 1.35, LOD_FOV = 75, OCC_NEAR = 6, OCC_EVERY = 3;   // OCC_*: a person farther than OCC_NEAR m with walls between them and the camera is not drawn (sight re-tested every OCC_EVERY frames)   // LOD distances: js/meshlod.js LOD_NEAR / LOD_FAR / LOD_HYST
-const FACE_PARTS = new Set(['teeth', 'tongue', 'eyelashes', 'ink']);   // 'ink': the cel look's outline hulls (js/ink.js), gone by then anyway
+const FACE_PARTS = new Set(['teeth', 'tongue', 'eyelashes', 'ink', 'specs']);   // 'ink': the cel look's outline hulls (js/ink.js), gone by then anyway
 const fr = new THREE.Frustum(), pv = new THREE.Matrix4(), sph = new THREE.Sphere(), _c = new THREE.Vector3();
 const hidden = [], swapped = [];
 export const cullStats = { hidden: 0, shown: 0, face: 0, lod: [0, 0, 0] };

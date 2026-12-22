@@ -676,7 +676,7 @@ export function makeHuman(opts = {}) {
   const hairCut = hairCutOf(kind, seed ?? skin.getHex());
   const face = opts.slime ? new THREE.Color(0x2f8f3c) : skin;   // a Slimeling: the same drawn head, in slime
   if (!opts.material && kind !== 'suit') attachHairShell(inner, hairShellOf(kind, src.scene), hair, hairCut, face);
-  const TH = (!opts.material && kind !== 'suit') ? attachToonHead(inner, toonHeadOf(kind, src.scene), face, { kind, cut: hairCut, seed: seed ?? skin.getHex(), female: !/crew_m|crew_heavy/.test(kind),   // drawn toon head (cel + TV set); the realistic one shows in classic
+  const TH = (!opts.material && kind !== 'suit') ? attachToonHead(inner, toonHeadOf(kind, src.scene), face, { kind, specs: !opts.slime, cut: hairCut, seed: seed ?? skin.getHex(), female: !/crew_m|crew_heavy/.test(kind),   // drawn toon head (cel + TV set); the realistic one shows in classic
     iris: opts.slime ? new THREE.Color(0.75, 1, 0.1) : H_iris ? new THREE.Color(Math.min(1, H_iris.x * 3.2), Math.min(1, H_iris.y * 3.2), Math.min(1, H_iris.z * 3.2)) : null,
     hair: toonBeardColour(hair, hairCut, skin), grey: Math.max(...hair) > 0.7 && Math.max(...hair) - Math.min(...hair) < 0.12,
     brow: toonHairColour(hair, skin).multiplyScalar(0.5).lerp(new THREE.Color(0.05, 0.025, 0.02), 0.45) }) : null;   // solid toon hair (cel + TV set); the cards show in classic
