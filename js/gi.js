@@ -107,7 +107,7 @@ if ( giAmt.x > 0.5 ) {
 // the albedo) is quantised in log2 steps, CEL_STEPS per stop, with a soft edge between bands, and CEL_KEEP of the smooth gradient stays so
 // textures and faces keep their detail. Specular is left alone (the highlights stay crisp). uCel is the shared LOOK uniform: toggling the look
 // in the pause menu costs no recompile. Every lit program gets it through giPatch (the shared prototype hook and the hand-written hooks alike).
-export const CEL_STEPS = 1.0, CEL_KEEP = 0.12, CEL_SAT = 1.2;
+export const CEL_STEPS = 1.0, CEL_KEEP = 0.05, CEL_SAT = 1.2;
 // shadow bands lean toward this cool violet and lit bands toward this warm white (relative to the light's own colour)
 export const CEL_SHADE = [0.84, 0.88, 1.24], CEL_LIT = [1.05, 1.0, 0.94];
 export const CEL_FRAG = /* glsl */`
@@ -117,11 +117,16 @@ if ( uCel > 0.001 ) {
   float celE = dot( celT, vec3( 0.2126, 0.7152, 0.0722 ) ) / celA;
   if ( celE > 1e-4 ) {
     float celL = log2( celE ) * ${CEL_STEPS.toFixed(2)};
-    float celQ = exp2( ( floor( celL ) + smoothstep( 0.44, 0.56, fract( celL ) ) ) / ${CEL_STEPS.toFixed(2)} );
+    float celQ = exp2( ( floor( celL ) + smoothstep( 0.46, 0.54, fract( celL ) ) ) / ${CEL_STEPS.toFixed(2)} );
     float celS = mix( 1.0, celQ / celE, ${(1 - CEL_KEEP).toFixed(2)} * uCel );
     vec3 celT2 = mix( vec3( 1.0 ), mix( vec3( ${CEL_SHADE.join(', ')} ), vec3( ${CEL_LIT.map(v => v.toFixed(2)).join(', ')} ), smoothstep( -2.5, 1.0, log2( celE * celS ) ) ), uCel );
     reflectedLight.directDiffuse *= celS * celT2; reflectedLight.indirectDiffuse *= celS * celT2;
   }
+  // what metal mirrors of the room gets the same hard steps (half a stop finer), and a highlight is a flat shape, not a glare
+  float celR = dot( reflectedLight.indirectSpecular, vec3( 0.2126, 0.7152, 0.0722 ) );
+  if ( celR > 1e-4 ) { float cl = log2( celR ) * 1.5; reflectedLight.indirectSpecular *= mix( 1.0, exp2( ( floor( cl ) + smoothstep( 0.44, 0.56, fract( cl ) ) ) / 1.5 ) / celR, 0.9 * uCel ); }
+  float celH = dot( reflectedLight.directSpecular, vec3( 0.2126, 0.7152, 0.0722 ) );
+  if ( celH > 1e-4 ) reflectedLight.directSpecular *= mix( 1.0, 0.34 * smoothstep( 0.22, 0.3, celH ) / celH, uCel );
   // a little more colour in the light (the animated-series palette): saturation CEL_SAT around the light's own luminance
   vec3 celD = reflectedLight.directDiffuse, celI = reflectedLight.indirectDiffuse; float celK = 1.0 + ${(CEL_SAT - 1).toFixed(2)} * uCel;
   reflectedLight.directDiffuse = max( mix( vec3( dot( celD, vec3( 0.2126, 0.7152, 0.0722 ) ) ), celD, celK ), 0.0 );

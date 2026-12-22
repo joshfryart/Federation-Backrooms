@@ -191,7 +191,9 @@ const PAINT_FRAG = `#ifdef USE_MAP
   vec4 sampledDiffuseColor = texture2D( map, vMapUv, 1.8 * uCel );
   if ( uCel > 0.001 ) {
     vec3 pB = textureLod( map, vMapUv, 7.0 ).rgb; float pR = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / max( dot( pB, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-3 );
-    float pT = mix( 0.36, 0.74, smoothstep( 0.4, 0.5, pR ) ) + 0.26 * smoothstep( 0.68, 0.8, pR ) + 0.14 * smoothstep( 1.28, 1.42, pR );
+    float pT = mix( 0.36, 0.8, smoothstep( 0.4, 0.5, pR ) ) + 0.2 * smoothstep( 0.68, 0.8, pR ) + 0.14 * smoothstep( 1.28, 1.42, pR );
+    vec2 pW = fwidth( vMapUv ); float pF = smoothstep( 0.006, 0.022, max( pW.x, pW.y ) );   // where the pattern gets finer than a drawn line could be (gratings and tiles across a room) it settles into one flat tone
+    pT = mix( pT, clamp( mix( 1.0, pR, 0.3 ), 0.75, 1.05 ), pF );
     sampledDiffuseColor.rgb = mix( sampledDiffuseColor.rgb, pB * pT, uCel );
   }
   diffuseColor *= sampledDiffuseColor;
@@ -208,7 +210,7 @@ function envCompile(sh) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEnvW;\nvarying vec3 vEnvN;\nuniform sampler2D uEnvDetail;\nuniform sampler2D uEnvWear;\nuniform vec4 uEnvP;')
     .replace('#include <map_fragment>', PAINT_FRAG)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-normal = normalize( mix( normal, nonPerturbedNormal, 0.7 * uCel ) );   // cel look: the relief only hints, no photographic sparkle
+roughnessFactor = mix( roughnessFactor, 0.62, 0.9 * uCel ); normal = normalize( mix( normal, nonPerturbedNormal, 0.88 * uCel ) );   // cel look: the relief only hints, no photographic sparkle
 {
   vec3 eA = abs( vEnvN ); bool eX = eA.x > eA.y && eA.x > eA.z, eY = !eX && eA.y > eA.z;
   vec2 eUV = eX ? vEnvW.zy : eY ? vEnvW.xz : vEnvW.xy;

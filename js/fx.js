@@ -120,8 +120,8 @@ export class GameBloomPass extends UnrealBloomPass {
 }
 
 // ---------------------------------------------------------------- ink outlines (cel look), shared by FinalPass (High) and LowInk (Low)
-// Shape first: the alpha channel carries log depth + facing (js/gi.js EDGE_FRAG); its second difference across the pixel is the line. A light colour
-// edge is added for things that differ only in paint (stripes, uniforms). Five taps (it was nine), spaced with the frame height so the line looks as
+// Shape first: the alpha channel carries log depth + facing (js/gi.js EDGE_FRAG); where it jumps or turns is the line. A light colour
+// edge is added for things that differ only in paint (stripes, uniforms). Nine taps, as before, spaced with the frame height so the line looks as
 // thick on a phone as on a monitor. The line is a deep shade of what it is drawn on, not black.
 // AgX greys bright colours out: after it, put the paint back (saturation, a little contrast round mid grey)
 const POP_GLSL = 'vec3 celPop(vec3 c){ c = clamp(c, 0.0, 1.0); float l = dot(c, vec3(0.2126,0.7152,0.0722)); c = max(mix(vec3(l), c, 1.26), 0.0); c = pow(c, vec3(0.88)); return mix(c, c * c * (3.0 - 2.0 * c), 0.32) * 1.06; }';
@@ -130,8 +130,10 @@ const INK_GLSL = `vec4 inkA(vec2 uv){ return texture2D(tDiffuse, uv); }
   float ink(vec2 uv, vec4 m){
     vec2 t = texel * max(1.0, 0.0015 / texel.y);
     vec4 e = inkA(uv + vec2(t.x, 0.0)), w = inkA(uv - vec2(t.x, 0.0)), n = inkA(uv + vec2(0.0, t.y)), s = inkA(uv - vec2(0.0, t.y));
-    float shape = max(abs(e.a + w.a - 2.0 * m.a), abs(n.a + s.a - 2.0 * m.a));
-    shape = max(shape, 0.7 * max(abs(e.a - w.a), abs(n.a - s.a)) - 0.05);   // an anti-aliased edge pixel sits half way between its sides: no second difference there, so a plain step counts too
+    // a line where the surface jumps or turns between the two sides of the pixel, and still differs two taps out (so a pinhole between wall panels
+    // draws nothing), less twice the slope of the flatter side (a floor running away from the eye is not an edge)
+    vec2 x2 = vec2(t.x * 2.0, 0.0), y2 = vec2(0.0, t.y * 2.0); float e2 = inkA(uv + x2).a, w2 = inkA(uv - x2).a, n2 = inkA(uv + y2).a, s2 = inkA(uv - y2).a;
+    float shape = max(min(abs(e.a - w.a), abs(e2 - w2)) - 2.2 * min(abs(e2 - e.a), abs(w2 - w.a)), min(abs(n.a - s.a), abs(n2 - s2)) - 2.2 * min(abs(n2 - n.a), abs(s2 - s.a)));
     float paint = max(length(inkC(e) - inkC(w)), length(inkC(n) - inkC(s)));
     float far = smoothstep(3.9, 3.0, m.a);   // thins out down a long corridor instead of clotting
     return max(smoothstep(0.05, 0.13, shape) * (0.35 + 0.65 * far), smoothstep(0.55, 1.0, paint) * 0.7);

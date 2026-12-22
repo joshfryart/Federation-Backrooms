@@ -15,7 +15,7 @@ export function inkMaterial(color = INK_COLOR, cut = false) {
   m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, name: 'ink' });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uInkW = INK_W; sh.uniforms.uInkH = INK_H; sh.uniforms.uLook = LOOK;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uInkW; uniform float uInkH; uniform float uLook;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uInkW; uniform float uInkH; uniform float uLook; varying float vInkD;')
       .replace('#include <project_vertex>', `#include <project_vertex>
       #ifdef USE_SKINNING
         vec3 inkN = normalize( transformedNormal );
@@ -24,9 +24,11 @@ export function inkMaterial(color = INK_COLOR, cut = false) {
       #endif
       float inkD = -mvPosition.z;
       mvPosition.xyz += inkN * uInkW * 2.0 / ( projectionMatrix[ 1 ][ 1 ] * uInkH ) * inkD * smoothstep( ${INK_FADE[1].toFixed(1)}, ${INK_FADE[0].toFixed(1)}, inkD );
-      gl_Position = projectionMatrix * mvPosition;
+      gl_Position = projectionMatrix * mvPosition; vInkD = inkD;
       { vec4 inkB = projectionMatrix * vec4( mvPosition.xy, mvPosition.z - 0.03, 1.0 ); gl_Position.z = inkB.z / inkB.w * gl_Position.w; }   // 3 cm further back in depth only: in the creases of a bent sleeve the hull poked through the cloth as black specks
       if ( uLook < 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );   // classic look: no outline`);
+    // the outline pass reads depth from alpha (js/gi.js EDGE_FRAG): the hull reports its own, so it gets no second line and a pinhole in far clothing no blot
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vInkD;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = 1.5 + 0.5 * log2( 1.0 + vInkD );');
     if (cut) {   // a body with a drawn toon head (js/toonhead.js): no hull round the realistic head (its nose and lips poke through the toon head)
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aHead; varying float vHC;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHC = aHead;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHC;').replace('#include <clipping_planes_fragment>', 'if (vHC > 0.02) discard;\n#include <clipping_planes_fragment>'); }
