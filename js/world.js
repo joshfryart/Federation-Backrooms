@@ -5,6 +5,7 @@ import { LOOK } from './look.js';
 import { lampArt } from './lampart.js';   // the cel look's lamp reflections and halos
 import { doorArt, crateMat } from './doorart.js';   // the cel look's drawn sliding doors
 import { roomPaint, deckMarks, wainscot, superGraphics, stripeMat, holoGrid, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
+import { shuttleHull } from './shuttleart.js';
 import { SEARCHABLE, clutterFor } from './items.js';
 import { buildInstanced, kindForName } from './itemart.js';
 import { ROOMS, mulberry32 } from './data.js';
@@ -446,7 +447,8 @@ export function buildProp(kind) {
       const nose = rbox(0.9, 0.62, 1.3, m.white, 1.2, 0.28, 0, 0.25); g.add(nose);
       const win = rbox(0.5, 0.3, 1.1, m.glass, 1.32, 0.66, 0, 0.1); win.material = m.dark; g.add(win);
       for (const sz of [-1, 1]) { const nac = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 1.5, 6, 12), m.metal); nac.rotation.z = Math.PI / 2; nac.position.set(-0.25, 0.3, sz * 0.92); g.add(nac); g.add(box(0.5, 0.06, 0.02, m.glowB, -0.25, 0.27, sz * 1.085)); g.add(rbox(0.5, 0.08, 0.3, m.metal, -0.2, 0.26, sz * 0.78, 0.02)); }
-      g.add(box(1.2, 0.05, 0.02, m.hazard, -0.1, 0.72, 0.755)); g.add(rbox(0.7, 0.72, 0.02, m.panel, -0.6, 0.36, 0.752, 0.01)); break; }
+      g.add(box(1.2, 0.05, 0.02, m.hazard, -0.1, 0.72, 0.755)); g.add(rbox(0.7, 0.72, 0.02, m.panel, -0.6, 0.36, 0.752, 0.01));
+      g.remove(hull, nose, win, g.children[g.children.length - 1], g.children[g.children.length - 2]); g.add(ownRandom(() => shuttleHull(m, box))); break; }   // the plain boxes give way to the painted hull (js/shuttleart.js); still made first, so the deck's random draws stay the same
     case 'holocube': {
       const c = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 1.0), m.holo); c.position.y = 1.0; c.name = 'spin'; g.add(c); g.add(cyl(0.22, 0.3, 0.3, m.dark)); g.add(cyl(0.18, 0.18, 0.02, m.glowO, 0, 0.3, 0)); break; }
     case 'pad': {
