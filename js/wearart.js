@@ -13,6 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toBones, sample as sampleGesture } from './movement.js';
 import { pbr } from './assets.js';
 import { giPatch } from './gi.js';
+import { lookPatch, LOOK } from './look.js';
 import { clothAttr, clothUniforms, clothPatch } from './hairwear.js';   // seams / stitching / folds / wear on the duty-outfit cloth (stream C5)
 
 const PI = Math.PI;
@@ -103,7 +104,7 @@ class Build {
     return this.rigid(g, bone, hex, kind);
   }
   /** garment shell: triangles whose three vertices pass keep(i), pushed out along welded normals by infl(i); colour(i, edge) -> hex. Source may be the garment or the body. */
-  shell(S, { keep, infl = 0.004, colour, kind = 'cloth' }) {
+  shell(S, { keep, infl = 0.004, colour, kind = 'cloth', end = 0 }) {   // end: |x| where the sleeves stop: the cel look cuts them there per pixel (attribute wEnd), on extra triangles the classic look never draws
     const A = this.A, n = S.n, P = S.P, I = S.index, key = (i) => `${Math.round(P[i * 3] * 4000)}|${Math.round(P[i * 3 + 1] * 4000)}|${Math.round(P[i * 3 + 2] * 4000)}`;
     if (!S.nrm) {   // area-weighted normals welded by position (UV seams duplicate vertices; they must move together)
       const acc = new Map(), kk = new Array(n), a = V3(), b = V3(), c = V3(), f = V3();
@@ -116,10 +117,14 @@ class Build {
     for (let t = 0; t < I.length; t += 3) { const a = I[t], b = I[t + 1], c = I[t + 2], s = ok[a] + ok[b] + ok[c]; if (s === 3) tris.push(a, b, c); else if (s > 0) for (const q of [a, b, c]) if (ok[q]) edge[q] = 1; }
     if (!tris.length) return this;
     const remap = []; for (const q of tris) if (used[q] < 0) { used[q] = m++; remap.push(q); }
+    const m0 = m, ex = new Int32Array(n).fill(-1), exT = []; let extra = false;
+    if (end && kind === 'cloth') for (let t = 0; t < I.length; t += 3) { const q3 = [I[t], I[t + 1], I[t + 2]]; if (q3.every(q => ok[q]) || !q3.every(q => S.G[q] === 3 || S.G[q] === 4 || S.G[q] === 5) || !q3.some(q => ok[q] || Math.abs(P[q * 3]) < end) || q3.some(q => Math.abs(P[q * 3]) < end - 0.08 * A.u)) continue;
+      extra = true; for (const q of q3) { if (ex[q] < 0) { ex[q] = m++; remap.push(q); } exT.push(ex[q]); } }
     const pos = new Float32Array(m * 3), nor = new Float32Array(m * 3), cc = new Float32Array(m * 3), si = new Uint16Array(m * 4), sw = new Float32Array(m * 4);
     remap.forEach((q, j) => { const d = typeof infl === 'function' ? infl(q) : infl; for (let k = 0; k < 3; k++) { pos[j * 3 + k] = P[q * 3 + k] + S.nrm[q * 3 + k] * d; nor[j * 3 + k] = S.nrm[q * 3 + k]; } const c = col3(colour(q, !!edge[q])); cc.set(c, j * 3); si.set(S.SI.subarray(q * 4, q * 4 + 4), j * 4); sw.set(S.SW.subarray(q * 4, q * 4 + 4), j * 4); });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(cc, 3));
-    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); g.setIndex(tris.map(q => used[q]));
+    const we = new Float32Array(m * 2).fill(1); if (kind === 'cloth') for (let j = 0; j < m; j++) { const q = remap[j]; if (end && (S.G[q] === 3 || S.G[q] === 4)) we[j * 2] = end - Math.abs(pos[j * 3]); we[j * 2 + 1] = extra && j >= m0 ? 1 : 0; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(cc, 3)); if (kind === 'cloth') g.setAttribute('wEnd', new THREE.BufferAttribute(we, 2));
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); g.setIndex(tris.map(q => used[q]).concat(exT));
     if (kind === 'cloth') g.setAttribute('cloth', shellCloth(this.A, S, remap, pos));   // js/hairwear.js: seams from the source garment, folds measured on this shell
     this[kind].push(g); return this;
   }
@@ -129,6 +134,8 @@ class Build {
   }
 }
 const _mat = {};
+// zips, buttons and bands: in the cel look a shade over the cloth, not bright metal (from across a room a pale zip read as a row of blobs). A colour only: same program
+function quietTrim(m) { const full = m.color, quiet = new THREE.Color(0.3, 0.32, 0.38), rough = m.roughness, metal = m.metalness; Object.defineProperty(m, 'roughness', { get: () => LOOK.value > 0.5 ? 1 : rough, set() {}, configurable: true, enumerable: true }); Object.defineProperty(m, 'metalness', { get: () => LOOK.value > 0.5 ? 0 : metal, set() {}, configurable: true, enumerable: true }); Object.defineProperty(m, 'color', { get: () => LOOK.value > 0.5 ? quiet : full, set() {}, configurable: true, enumerable: true }); return m; }
 // ---- stream C5: the `cloth` attribute (js/hairwear.js) on the duty-outfit shells: seam proximity / stitch arc copied from the source garment (the casual clothes
 // the shell is pushed out from), folds measured on the shell's own rest positions. Pieces without one (pockets, bands, the apron) get zeros: no seams, no folds.
 function shellCloth(A, S, remap, pos) {
@@ -136,7 +143,7 @@ function shellCloth(A, S, remap, pos) {
   if (ca) remap.forEach((q, j) => { F[j * 4] = ca.getX(q); F[j * 4 + 2] = ca.getZ(q); });
   return new THREE.BufferAttribute(F, 4);
 }
-const clothFill = (list) => { for (const g of list) if (!g.attributes.cloth) g.setAttribute('cloth', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4), 4)); return list; };
+const clothFill = (list) => { for (const g of list) if (!g.attributes.wEnd) g.setAttribute('wEnd', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2).map((_, i) => i % 2 ? 0 : 1), 2)); for (const g of list) if (!g.attributes.cloth) g.setAttribute('cloth', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4), 4)); return list; };
 const clothU = clothUniforms(null, 0.6);
 // ---- end C5
 // Duty-outfit cloth (one shared material, so one program): the generated cloth set's weave (assets/textures/cloth_r, R = AO used as a height, G = roughness) projected
@@ -147,8 +154,9 @@ function clothWeave(m) {
   const p = pbr('cloth'), tex = p ? p.r : null, u = { uWeaveTex: { value: tex }, uWeave: { value: WEAVE_PER_M } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u); clothPatch(sh, clothU);   // C5: seams, stitching, folds, wear (the weave below stacks on top)
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = position * length( modelMatrix[ 0 ].xyz ); vWn = normal;');
-    let fs = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; varying vec3 vWn; uniform float uWeave;${tex ? '\nuniform sampler2D uWeaveTex;' : ''}`)
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn; attribute vec2 wEnd; varying float vEnd; uniform float uLook;').replace('#include <project_vertex>', '#include <project_vertex>\nvEnd = wEnd.x; if (uLook < 0.5 && wEnd.y > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = position * length( modelMatrix[ 0 ].xyz ); vWn = normal;');
+    let fs = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vEnd; varying vec3 vWp; varying vec3 vWn; uniform float uWeave;${tex ? '\nuniform sampler2D uWeaveTex;' : ''}`)
+      .replace('#include <clipping_planes_fragment>', 'if (uLook > 0.5 && vEnd < 0.0) discard;   // a straight sleeve end\n#include <clipping_planes_fragment>')
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
 void RE_Direct_Wear( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
   RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
@@ -167,13 +175,13 @@ void RE_Direct_Wear( const in IncidentLight directLight, const in vec3 geometryP
   { vec3 dpx = dFdx( -vViewPosition ), dpy = dFdy( -vViewPosition ); float hx = dFdx( wS.x ), hy = dFdy( wS.x );
     vec3 r1 = cross( dpy, normal ), r2 = cross( normal, dpx ); float det = dot( dpx, r1 );
     vec3 grad = sign( det ) * ( hx * r1 + hy * r2 ); normal = normalize( abs( det ) * normal - grad * 0.0025 ); }`);
-    sh.fragmentShader = fs; giPatch(sh);
+    sh.fragmentShader = fs; giPatch(sh); lookPatch(sh, 'cloth');   // the cel look: the same flat two-tone paint as the uniforms (js/look.js)
   };
-  m.customProgramCacheKey = () => tex ? 'wear3' : 'wear3n'; m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => tex ? 'wear5' : 'wear5n'; m.needsUpdate = true; return m;
 }
 const MAT = {
   cloth: () => _mat.cloth || (_mat.cloth = clothWeave(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide }))),
-  trim: () => _mat.trim || (_mat.trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.35, side: THREE.DoubleSide })),
+  trim: () => _mat.trim || (_mat.trim = quietTrim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.35, side: THREE.DoubleSide }))),
   glass: () => _mat.glass || (_mat.glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.0, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide })),
 };
 const countTris = (o) => { let n = 0; o.traverse(m => { if (m.isMesh) n += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; }); return Math.round(n); };
@@ -194,10 +202,10 @@ function garmentShell(B, A, o) {
   const G = A.src.garment, Bd = A.src.body, bp = A.bp, u = A.u, wrist = bp.hand_l.x - 0.02 * u, sh = bp.upperarm_l.x, el = bp.lowerarm_l.x, armEnd = o.armEnd ?? wrist;
   const sleeveEnd = { 1: 0, [-1]: 0 }; for (let i = 0; i < G.n; i++) if (G.G[i] === 3 || G.G[i] === 4) sleeveEnd[G.SD[i]] = Math.max(sleeveEnd[G.SD[i]] || 0, Math.abs(G.P[i * 3]));
   const gKeep = (i) => { const g = G.G[i]; if (g === 5 || g === 8 || g === 9) return false; if (g === 3 || g === 4) return Math.abs(G.P[i * 3]) <= armEnd; return o.keep ? o.keep(i, G, g) : true; };
-  B.shell(G, { keep: gKeep, infl: o.infl ?? 0.005 * u, colour: (i, e) => o.colour(i, e, G) });
+  B.shell(G, { keep: gKeep, infl: o.infl ?? 0.005 * u, end: armEnd, colour: (i, e) => o.colour(i, e, G) });
   // forearm missing from short-sleeved bodies: continue the sleeve with the body's own arm vertices beyond the garment's sleeve end
   for (const sd of [1, -1]) { const end = Math.abs(sleeveEnd[sd]) || 0; if (!o.extend || end >= armEnd - 0.03) continue;
-    B.shell(Bd, { keep: (i) => (Bd.G[i] === 3 || Bd.G[i] === 4) && Bd.SD[i] === sd && Math.abs(Bd.P[i * 3]) > end - 0.07 * u && Math.abs(Bd.P[i * 3]) <= armEnd, infl: (o.infl ?? 0.005 * u) + 0.002 * u, colour: (i, e) => o.colour(i, e, Bd, true) }); }
+    B.shell(Bd, { keep: (i) => (Bd.G[i] === 3 || Bd.G[i] === 4) && Bd.SD[i] === sd && Math.abs(Bd.P[i * 3]) > end - 0.07 * u && Math.abs(Bd.P[i * 3]) <= armEnd, infl: (o.infl ?? 0.005 * u) + 0.002 * u, end: armEnd, colour: (i, e) => o.colour(i, e, Bd, true) }); }
   // crop tops (crew_f2's sportsuit) leave the midriff bare: fill it from the body's own torso surface
   { let minY = 9; for (let i = 0; i < Bd.n; i++) if (Bd.G[i] === 0) minY = Math.min(minY, Bd.P[i * 3 + 1]);
     if (minY < bp.neck_01.y - 0.4 * u) B.shell(Bd, { keep: (i) => Bd.G[i] === 0 && Bd.P[i * 3 + 1] < bp.neck_01.y - 0.1 * u, infl: (o.infl ?? 0.005 * u) + 0.0015 * u, colour: (i, e) => o.colour(i, false, Bd, true) }); }
@@ -329,19 +337,23 @@ export function wearOutfit(human, id, opts = {}) {
   if (!e) return null; const meshes = attachParts(human, e), hidden = [];
   if (!opts.keepGarment && ['coverall', 'scrubs', 'whites'].includes(id)) { const gm = garmentOf(human.userData.human.inner); if (gm) { gm.visible = false; hidden.push(gm); } }
   let helmet = null; if (id === 'suit') { helmet = meshes.find(m => m.material === MAT.glass()) || null; if (helmet) helmet.visible = !!opts.helmetShown; }
+  const hat = id === 'whites' && opts.cap !== false ? hatHair(human, 'cap', e) : () => { }, bowl = helmet ? hatHair(human, 'helmet', e) : () => { }; hat(true); bowl(!!opts.helmetShown);
   const w = { id, meshes, hidden, tris: e.tris, helmet,
-    setVisible(v) { for (const m of meshes) if (m !== helmet) m.visible = v; for (const m of hidden) m.visible = !v; },
-    showHelmet(v) { if (helmet) helmet.visible = v; },
-    remove() { detachParts(meshes); for (const m of hidden) m.visible = true; const l = human.userData.worn, i = l ? l.indexOf(w) : -1; if (i >= 0) l.splice(i, 1); } };
+    setVisible(v) { hat(v); for (const m of meshes) if (m !== helmet) m.visible = v; for (const m of hidden) m.visible = !v; },
+    showHelmet(v) { bowl(v); if (helmet) helmet.visible = v; },
+    remove() { hat(false); bowl(false); detachParts(meshes); for (const m of hidden) m.visible = true; const l = human.userData.worn, i = l ? l.indexOf(w) : -1; if (i >= 0) l.splice(i, 1); } };
   (human.userData.worn || (human.userData.worn = [])).push(w); return w;
 }
+// headgear on: the toon hair (js/toonhair.js) is pressed under it (js/hairgear.js), so nothing pokes through
+function hatHair(human, id, e) { let sm = null; human.traverse(o => { if (o.userData.wearGear) sm = o; }); return (v) => { if (sm && e.head) sm.userData.wearGear(e.head[id] ||= { id, key: id, ...e.head.base }, v); }; }
 /** wearHeadgear(human, 'mask' | 'hood' | 'headset' | 'cap', opts) -> same handle as wearOutfit */
 export function wearHeadgear(human, id, opts = {}) {
   if (!head[id]) return null;
   const e = wornParts(human, `head:${id}:${JSON.stringify(opts)}`, (A) => { const B = new Build(A); head[id](B, A, opts); return B; }); if (!e) return null;
   const meshes = attachParts(human, e);
-  const w = { id, meshes, hidden: [], tris: e.tris, setVisible(v) { for (const m of meshes) m.visible = v; }, showHelmet() { },
-    remove() { detachParts(meshes); const l = human.userData.worn, i = l ? l.indexOf(w) : -1; if (i >= 0) l.splice(i, 1); } };
+  const hat = hatHair(human, id, e); hat(true);
+  const w = { id, meshes, hidden: [], tris: e.tris, setVisible(v) { hat(v); for (const m of meshes) m.visible = v; }, showHelmet() { },
+    remove() { hat(false); detachParts(meshes); const l = human.userData.worn, i = l ? l.indexOf(w) : -1; if (i >= 0) l.splice(i, 1); } };
   (human.userData.worn || (human.userData.worn = [])).push(w); return w;
 }
 // ---- cache: a garment is built ONCE per body kind and outfit (+ opts). The geometry is stored in the space of the human's `inner` group (the GLB scene, before the per-person
@@ -357,7 +369,7 @@ function wornParts(human, key, make) {
   if (B) {
     human.updateMatrixWorld(true); const toInner = new THREE.Matrix4().copy(H.inner.matrixWorld).invert().multiply(human.matrixWorld), back = toInner.clone().invert(), parts = [];
     for (const [list, mat] of [[clothFill(B.cloth), MAT.cloth()], [B.trim, MAT.trim()], [B.glass, MAT.glass()]]) if (list.length) { const g = mergeGeometries(list, false); g.applyMatrix4(toInner); g.computeBoundingSphere(); parts.push({ geo: g, mat }); }
-    if (parts.length) e = { parts, binv: A.binv.map(m => m.clone().multiply(back)), tris: parts.reduce((n, p) => n + (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count) / 3, 0) };
+    if (parts.length) e = { parts, binv: A.binv.map(m => m.clone().multiply(back)), tris: parts.reduce((n, p) => n + (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count) / 3, 0), head: { base: { M: A.binv[A.idx.get('Head')].clone().invert(), f: head.fit(A), u: A.u } } };
   }
   WEAR_CACHE.set(ck, e); return e;
 }

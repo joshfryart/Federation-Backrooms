@@ -4,7 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { LOOK } from './look.js';   // the art style uniform shared with the crew programs (js/humans.js lookPatch)
+import { LOOK, CREW_TAG } from './look.js';   // the art style uniform shared with the crew programs (js/humans.js lookPatch)
 import 'three/addons/postprocessing/ShaderPass.js';   // not used here: preloaded so js/talk.js's dynamic import of it (the talk depth-of-field pass) resolves from the module cache at boot, as before
 
 // ---------------------------------------------------------------
@@ -119,10 +119,63 @@ export class GameBloomPass extends UnrealBloomPass {
   }
 }
 
+// ---------------------------------------------------------------- ink outlines (cel look), shared by FinalPass (High) and LowInk (Low)
+// Shape first: the alpha channel carries log depth + facing (js/gi.js EDGE_FRAG); where it jumps or turns is the line. A light colour
+// edge is added for things that differ only in paint (stripes, uniforms). Nine taps spaced with the frame height so the line looks as
+// thick on a phone as on a monitor. The line is a deep shade of what it is drawn on, not black.
+// AgX greys bright colours out: after it, put the paint back (saturation, a little contrast round mid grey)
+const POP_GLSL = 'vec3 celPop(vec3 c){ c = clamp(c, 0.0, 1.0); float l = dot(c, vec3(0.2126,0.7152,0.0722)); c = max(mix(vec3(l), c, 1.26), 0.0); c = pow(c, vec3(0.88)); return mix(c, c * c * (3.0 - 2.0 * c), 0.32) * 1.06; }';
+// Weight of the lines on rooms and objects (1 = the thin line the crew keep). Outlines get the full weight, creases, seams and paint edges about a third of the
+// extra; far things and small canvases get less. Crew pixels (alpha CREW_TAG lower, js/look.js) and everything within two taps of them stay at 1, and so
+// does the inside of unlit things (alpha 1: screens, lamps). 9 reads a pixel, + 2 where a heavy line may go, + 16 only on the edge of a person.
+export const INK_WEIGHT = { value: 1.7 };
+const INK_GLSL = `uniform float inkW;
+  vec4 inkA(vec2 uv){ return texture2D(tDiffuse, uv); }
+  vec3 inkC(vec4 s){ vec3 c = comp(clamp(s.rgb, 0.0, 1000.0)); float l = dot(c, vec3(0.299,0.587,0.114)); return vec3(log2(l + 0.06) * 0.45, (c.r - c.g) / (l + 0.06), (c.b - 0.5 * (c.r + c.g)) / (l + 0.06)); }
+  // one texel with the crew tag taken out: 4x MSAA leaves a whole number of quarters of it, so the depth comes back exactly (it lies in 0.9 .. 4.9)
+  vec4 inkT(vec2 p){ vec4 s = texture2D(tDiffuse, (p + 0.5) * texel); s.a += ${(CREW_TAG / 4).toFixed(1)} * clamp(ceil((0.9 - s.a) / ${(CREW_TAG / 4).toFixed(1)}), 0.0, 4.0); return s; }
+  vec4 inkX(vec2 uv, vec2 o){   // the same filtered tap as inkA(uv + o * texel), o along one axis, made of untagged texels
+    vec2 p = uv / texel - 0.5, ax = step(vec2(1e-4), abs(o)), q = mix(floor(p + 0.5), p + o, ax), i = floor(q + 1e-3); return mix(inkT(i), inkT(i + ax), clamp(dot(q - i, ax), 0.0, 1.0)); }
+  float ink(vec2 uv, vec4 m){
+    float h = 0.0015 / texel.y, r = max(1.0, h), wt = (inkW - 1.0) * clamp(h, 0.6, 1.0) * step(1.02, m.a);
+    float r1 = 1.0 + 0.35 * wt * smoothstep(3.3, 2.4, m.a); vec2 t = texel * r;
+    vec2 x1 = vec2(t.x * r1, 0.0), y1 = vec2(0.0, t.y * r1), x2 = vec2(t.x * 2.0, 0.0), y2 = vec2(0.0, t.y * 2.0);
+    vec4 e = inkA(uv + x1), w = inkA(uv - x1), n = inkA(uv + y1), s = inkA(uv - y1); vec4 f = vec4(inkA(uv + x2).a, inkA(uv - x2).a, inkA(uv + y2).a, inkA(uv - y2).a);
+    vec4 g = vec4(e.a, w.a, n.a, s.a), lo4 = min(f, g), hi4 = max(f, g); float lo = min(min(lo4.x, lo4.y), min(lo4.z, lo4.w)), hi = max(max(hi4.x, hi4.y), max(hi4.z, hi4.w));
+    if (min(lo, m.a) < 0.9) {   // a person at or beside this pixel: the thin line
+      wt = 0.0;
+      if (max(hi, m.a) - min(lo, m.a) > 0.1) {   // on their edge: take the tag out texel by texel
+        e = inkX(uv, vec2(r, 0.0)); w = inkX(uv, vec2(-r, 0.0)); n = inkX(uv, vec2(0.0, r)); s = inkX(uv, vec2(0.0, -r));
+        f = vec4(inkX(uv, vec2(r * 2.0, 0.0)).a, inkX(uv, vec2(-r * 2.0, 0.0)).a, inkX(uv, vec2(0.0, r * 2.0)).a, inkX(uv, vec2(0.0, -r * 2.0)).a); g = vec4(e.a, w.a, n.a, s.a);
+      }
+      r1 = 1.0; m.a += ${(CREW_TAG / 4).toFixed(1)} * clamp(ceil((0.9 - m.a) / ${(CREW_TAG / 4).toFixed(1)}), 0.0, 4.0);
+    }
+    // a line where the surface jumps or turns between the two sides of the pixel, and still differs two taps out (so a pinhole between wall panels
+    // draws nothing), less twice the slope of the flatter side (a floor running away from the eye is not an edge)
+    vec2 d1 = abs(g.xz - g.yw), d2 = abs(f.xz - f.yw); vec4 sl = abs(f - g);
+    vec2 sh = min(d1, d2) - 2.2 * r1 / (2.0 - r1) * min(sl.xz, sl.yw);
+    // the heavier line also asks how far the pixel is off the straight line between its two sides (0 on any flat or evenly sloping surface)
+    if (wt > 0.01) sh = max(sh, min(abs(g.xz + g.yw - 2.0 * m.a), d2) - 0.06);
+    float shape = max(sh.x, sh.y);
+    float paint = max(length(inkC(e) - inkC(w)), length(inkC(n) - inkC(s)));
+    float far = smoothstep(3.9, 3.0, m.a);   // thins out down a long corridor instead of clotting
+    float k = smoothstep(0.05, 0.13, shape) * (0.35 + 0.65 * far);
+    // the outer part of an outline: a big jump that only the far taps see, and that is still there one tap further (nothing thin, no pinhole)
+    vec2 o = min(abs(f.xz + f.yw - 2.0 * m.a), d2); bool ox = o.x > o.y; float ob = ox ? o.x : o.y;
+    if (wt > 0.01 && ob > 0.1) {   // whole texels here: a tap mixed with a sliver of a person's tag would look like a jump
+      vec2 c = floor(uv / texel) + 0.5, o3 = (ox ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * floor(3.0 * r + 0.01); float p = inkA((c + o3) * texel).a, q = inkA((c - o3) * texel).a;
+      if (min(p, q) > 0.9) k = max(k, smoothstep(0.1, 0.2, min(ob, abs(p - q))) * min(1.0, wt * 1.45) * smoothstep(3.2, 2.35, min(lo, m.a)));
+    }
+    // a lip or groove about a pixel wide (a table rim, a seam round a tank): the pixel itself turns away from both sides, which agree. Without this it came out as dots
+    if (wt > 0.01) { vec2 l2 = min(abs(m.a - g.xz), abs(m.a - g.yw)); vec2 lp = l2 * step(d1, vec2(0.08)) * step(d2, vec2(0.16)); float lq = max(lp.x, lp.y); k = max(k, smoothstep(0.05, 0.11, lq) * (1.0 - smoothstep(0.45, 0.6, lq)) * 0.85 * far); }
+    return max(k, smoothstep(0.55, 1.0, paint) * 0.7);
+  }
+  vec3 inkOn(vec3 c, float k){ float l = dot(c, vec3(0.2126,0.7152,0.0722)); return mix(c, mix(vec3(l), c, 1.3) * 0.045 + vec3(0.006, 0.004, 0.012), k); }`;
+
 // ---------------------------------------------------------------- the merged final pass
 const FINAL_VERT = `precision highp float; uniform mat4 modelViewMatrix, projectionMatrix; attribute vec3 position; attribute vec2 uv; varying vec2 vUv;
   void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const FINAL_FRAG = `precision highp float;
+const FINAL_FRAG = `precision highp float; precision highp sampler2D;
   uniform sampler2D tDiffuse, tBloom; uniform float time, danger, hurt, calm, bloomOn, sharpen, dither, look; uniform vec2 res, texel;
   uniform vec3 gLift, gGain; uniform float gSat, gContrast, gExpo;
   #include <tonemapping_pars_fragment>
@@ -131,24 +184,16 @@ const FINAL_FRAG = `precision highp float;
   float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
   ${COMP_GLSL}
   vec3 src(vec2 uv){ return comp(clamp(texture2D(tDiffuse, uv).rgb, 0.0, 1000.0)); }
-  // ---- the cel + retro TV set look (look = 1; 0 = the classic look). Ink: a thin Sobel edge on log luminance and colour (one texel, no depth buffer
-  // needed). The crew also carry their own ink hulls (js/ink.js), which work on every graphics level.
-  // edge signal: log luminance plus two colour axes (red-green, blue-yellow), so two props of one brightness but different colours still get a line
-  vec3 ll(vec2 uv){ vec3 c = src(uv); float l = dot(c, vec3(0.299,0.587,0.114)); vec3 n = c / (l + 0.06); return vec3(log2(l + 0.06), (n.r - n.g) * 0.9, (n.b - 0.5 * (n.r + n.g)) * 0.9); }
-  float ink(vec2 uv){
-    vec2 t = texel; vec3 a = ll(uv + vec2(-t.x, t.y)), b = ll(uv + vec2(0.0, t.y)), c = ll(uv + t), d = ll(uv - vec2(t.x, 0.0)), e = ll(uv + vec2(t.x, 0.0)), f = ll(uv - t), g = ll(uv - vec2(0.0, t.y)), h = ll(uv + vec2(t.x, -t.y));
-    vec3 gx = (c + 2.0 * e + h) - (a + 2.0 * d + f), gy = (a + 2.0 * b + c) - (f + 2.0 * g + h);
-    return max(smoothstep(2.0, 4.0, length(vec2(gx.x, gy.x))), smoothstep(1.4, 2.6, length(vec4(gx.yz, gy.yz))));
-  }
-  // six soft shading bands on display luminance, hue kept, at 30 %: the materials band the lighting themselves now (js/gi.js CEL_FRAG, every
-  // graphics level), this only firms the steps up where the post chain runs
-  vec3 bands(vec3 c){ float l = dot(c, vec3(0.2126,0.7152,0.0722)), x = l * 6.0, q = (floor(x) + smoothstep(0.38, 0.62, fract(x))) / 6.0; return mix(c, c * (q / max(l, 1e-4)), 0.3); }
+  ${POP_GLSL}
+  ${INK_GLSL}
   void main(){
     vec2 d = vUv - 0.5; float r2 = dot(d,d);
     vec2 ca = d * (0.0006 + r2 * 0.007 + danger * 0.006 + hurt * 0.02) * (1.0 - calm * 0.8);
     float wob = sin(vUv.y * 40.0 + time * 1.7) * 0.0004 * (1.0 + danger * 2.0) * (1.0 - calm);
     vec2 uv = vUv + vec2(wob, 0.0);
-    vec3 m = src(uv), c = vec3(src(uv + ca).r, m.g, src(uv - ca).b);
+    if (look > 0.5) uv = vUv;   // drawn, not filmed: no wobble, colour fringe, grain or scanlines in the cel look (hurt and danger still split the colours)
+    vec4 m4 = texture2D(tDiffuse, uv); vec3 m = comp(clamp(m4.rgb, 0.0, 1000.0)), c = m; float film = 1.0 - look;
+    if (look < 0.5 || danger + hurt > 0.01) c = vec3(src(uv + ca).r, m.g, src(uv - ca).b);
     if (sharpen > 0.001) {   // dynamic resolution below native: 4-tap unsharp mask, clamped to the local min / max (no halos round lamps)
       vec3 a = src(uv + vec2(texel.x, 0.0)), b = src(uv - vec2(texel.x, 0.0)), e = src(uv + vec2(0.0, texel.y)), f = src(uv - vec2(0.0, texel.y));
       vec3 mn = min(min(min(a, b), min(e, f)), m), mx = max(max(max(a, b), max(e, f)), m);
@@ -156,22 +201,21 @@ const FINAL_FRAG = `precision highp float;
     }
     c += texture2D(tBloom, vUv).rgb * bloomOn;
     float g = rnd(vUv * res + fract(time) * 100.0) - 0.5;
-    c += g * 0.013 * (1.0 - calm);
+    c += g * 0.013 * (1.0 - calm) * film;
     float l = dot(c, vec3(0.299,0.587,0.114));
     c = mix(c, vec3(l), hurt * 0.5 + danger * 0.15);
     c = mix(vec3(dot(c, vec3(0.299,0.587,0.114))), c, gSat) * gExpo;
     float lg = dot(c, vec3(0.299,0.587,0.114));
     c = mix(c * gLift, c * gGain, smoothstep(0.08, 0.6, lg));
     vec3 cc = clamp(c, 0.0, 1.0); c = mix(c, cc * cc * (3.0 - 2.0 * cc) + (c - cc), gContrast); c = c * 0.97 + 0.006;   // S-curve on the LDR part only (values are still HDR here)
-    c *= 1.0 - smoothstep(0.25, 0.95, r2 * 2.6) * (0.55 + danger * 0.3);
+    c *= 1.0 - smoothstep(0.25, 0.95, r2 * 2.6) * (mix(0.55, 0.28, look) + danger * 0.3);
     c.r += danger * 0.08 * (1.0 - r2 * 2.0) + hurt * 0.25;
-    c *= 1.0 - 0.012 * (1.0 - calm) * sin(vUv.y * res.y * 1.3);
+    c *= 1.0 - 0.012 * (1.0 - calm) * film * sin(vUv.y * res.y * 1.3);
     float inkK = 0.0;
     if (look > 0.001) {   // retro TV set: magenta wash from the top left, teal from the bottom right, a warm haze lifting the blacks
       float wm = smoothstep(1.1, 0.0, length(vUv - vec2(0.0, 1.0))), wt = smoothstep(1.1, 0.0, length(vUv - vec2(1.0, 0.0)));
-      c *= mix(vec3(1.0), vec3(1.1, 0.93, 1.08), wm * 0.55 * look) * mix(vec3(1.0), vec3(0.9, 1.05, 1.1), wt * 0.55 * look);
-      c += vec3(0.014, 0.009, 0.016) * look;
-      inkK = ink(uv) * 0.78 * look;
+      c *= mix(vec3(1.0), vec3(1.1, 0.93, 1.08), wm * 0.35 * look) * mix(vec3(1.0), vec3(0.9, 1.05, 1.1), wt * 0.35 * look);
+      inkK = ink(uv, m4) * 0.97 * look;
     }
     gl_FragColor = vec4(max(c, 0.0), 1.0);
     #ifdef LINEAR_TONE_MAPPING
@@ -187,7 +231,7 @@ const FINAL_FRAG = `precision highp float;
     #elif defined( NEUTRAL_TONE_MAPPING )
       gl_FragColor.rgb = NeutralToneMapping(gl_FragColor.rgb);
     #endif
-    if (look > 0.001) { gl_FragColor.rgb = mix(gl_FragColor.rgb, bands(clamp(gl_FragColor.rgb, 0.0, 1.0)), look); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.025, 0.02, 0.035), inkK); }   // cel bands + ink, in display space
+    if (look > 0.001) { gl_FragColor.rgb = mix(gl_FragColor.rgb, inkOn(celPop(gl_FragColor.rgb), inkK), look); }   // paint colour + ink, in display space
     #ifdef SRGB_TRANSFER
       gl_FragColor = sRGBTransferOETF(gl_FragColor);
     #endif
@@ -200,7 +244,7 @@ export class FinalPass extends Pass {
   constructor() {
     super();
     this.uniforms = { tDiffuse: { value: null }, tBloom: { value: null }, bloomOn: { value: 1 }, time: { value: 0 }, danger: { value: 0 }, hurt: { value: 0 }, calm: { value: 0 },
-      res: { value: new THREE.Vector2(1, 1) }, texel: { value: new THREE.Vector2(1, 1) }, sharpen: { value: 0 }, dither: { value: 1 / 255 }, look: { value: 1 }, toneMappingExposure: { value: 1 },
+      res: { value: new THREE.Vector2(1, 1) }, texel: { value: new THREE.Vector2(1, 1) }, sharpen: { value: 0 }, dither: { value: 1 / 255 }, look: { value: 1 }, inkW: INK_WEIGHT, toneMappingExposure: { value: 1 },
       gLift: { value: new THREE.Vector3(...GRADE_BASE.lift) }, gGain: { value: new THREE.Vector3(...GRADE_BASE.gain) }, gSat: { value: 1 }, gContrast: { value: GRADE_BASE.contrast }, gExpo: { value: 1 } };
     this.material = new THREE.RawShaderMaterial({ name: 'FinalPass', uniforms: this.uniforms, vertexShader: FINAL_VERT, fragmentShader: FINAL_FRAG, depthTest: false, depthWrite: false });
     this._fsQuad = new FullScreenQuad(this.material); this._key = null;
@@ -223,21 +267,19 @@ export class FinalPass extends Pass {
 // ---------------------------------------------------------------- Low quality ink (cel + TV set look)
 // Low draws straight to the canvas, so the post chain's ink (FinalPass above) never ran there and props and walls had no outline. With the cel
 // look on, Low now draws the scene (and the held tool) into one plain colour target and this pass copies it to the canvas with the same
-// colour-aware Sobel ink, tone mapping and sRGB. It is one full-screen pass of 9 taps: no bloom, AO, bands or grade (the materials already band
+// colour-aware Sobel ink, tone mapping and sRGB. It is one full-screen pass of 9 taps (a few more on heavy lines and round people): no bloom, AO, bands or grade (the materials already band
 // the light and add the TV wash on Low, js/gi.js). The classic look skips it and draws straight to the canvas as before.
-const LOWINK_FRAG = `precision highp float;
+const LOWINK_FRAG = `precision highp float; precision highp sampler2D;
   uniform sampler2D tDiffuse; uniform vec2 texel;   // toneMappingExposure is declared by tonemapping_pars_fragment
   #include <tonemapping_pars_fragment>
   #include <colorspace_pars_fragment>
   varying vec2 vUv;
   ${COMP_GLSL}
-  vec3 src(vec2 uv){ return comp(clamp(texture2D(tDiffuse, uv).rgb, 0.0, 1000.0)); }
-  vec3 ll(vec2 uv){ vec3 c = src(uv); float l = dot(c, vec3(0.299,0.587,0.114)); vec3 n = c / (l + 0.06); return vec3(log2(l + 0.06), (n.r - n.g) * 0.9, (n.b - 0.5 * (n.r + n.g)) * 0.9); }
+  ${POP_GLSL}
+  ${INK_GLSL}
   void main(){
-    vec2 t = texel, uv = vUv; vec3 a = ll(uv + vec2(-t.x, t.y)), b = ll(uv + vec2(0.0, t.y)), c = ll(uv + t), d = ll(uv - vec2(t.x, 0.0)), e = ll(uv + vec2(t.x, 0.0)), f = ll(uv - t), g = ll(uv - vec2(0.0, t.y)), h = ll(uv + vec2(t.x, -t.y));
-    vec3 gx = (c + 2.0 * e + h) - (a + 2.0 * d + f), gy = (a + 2.0 * b + c) - (f + 2.0 * g + h);
-    float inkK = max(smoothstep(2.0, 4.0, length(vec2(gx.x, gy.x))), smoothstep(1.4, 2.6, length(vec4(gx.yz, gy.yz)))) * 0.78;
-    gl_FragColor = vec4(src(uv), 1.0);
+    vec4 m4 = texture2D(tDiffuse, vUv); float inkK = ink(vUv, m4) * 0.97;
+    gl_FragColor = vec4(comp(clamp(m4.rgb, 0.0, 1000.0)), 1.0);
     #ifdef LINEAR_TONE_MAPPING
       gl_FragColor.rgb = LinearToneMapping(gl_FragColor.rgb);
     #elif defined( REINHARD_TONE_MAPPING )
@@ -251,7 +293,7 @@ const LOWINK_FRAG = `precision highp float;
     #elif defined( NEUTRAL_TONE_MAPPING )
       gl_FragColor.rgb = NeutralToneMapping(gl_FragColor.rgb);
     #endif
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.025, 0.02, 0.035), inkK);
+    gl_FragColor.rgb = inkOn(celPop(gl_FragColor.rgb), inkK);
     #ifdef SRGB_TRANSFER
       gl_FragColor = sRGBTransferOETF(gl_FragColor);
     #endif
@@ -263,7 +305,7 @@ export class LowInk {
   _init(renderer) {
     this.renderer = renderer; const s = renderer.getDrawingBufferSize(new THREE.Vector2()), aa = !!renderer.getContext().getContextAttributes?.()?.antialias;
     this.rt = new THREE.WebGLRenderTarget(Math.max(1, s.x), Math.max(1, s.y), { type: THREE.HalfFloatType, samples: aa ? 4 : 0 });   // keeps the canvas's own anti-aliasing
-    this.uniforms = { tDiffuse: { value: this.rt.texture }, texel: { value: new THREE.Vector2(1 / Math.max(1, s.x), 1 / Math.max(1, s.y)) }, toneMappingExposure: { value: 1 } };
+    this.uniforms = { tDiffuse: { value: this.rt.texture }, inkW: INK_WEIGHT, texel: { value: new THREE.Vector2(1 / Math.max(1, s.x), 1 / Math.max(1, s.y)) }, toneMappingExposure: { value: 1 } };
     this.material = new THREE.RawShaderMaterial({ name: 'LowInk', uniforms: this.uniforms, vertexShader: FINAL_VERT, fragmentShader: LOWINK_FRAG, depthTest: false, depthWrite: false });
     this._quad = new FullScreenQuad(this.material); this._key = null;
   }
