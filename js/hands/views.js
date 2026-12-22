@@ -158,7 +158,7 @@ const SETS = {
   stack: { on: 'wall', back: 0.26, build: (K, a, p, s) => { const y = a.to[0][1] - s / 2; K.box(3, 0.5, 0.6, 0x5c6078, 0, y - 0.25, 0.04, undefined, { r: 0.001 }); K.box(0.56, 0.02, 0.4, C.yellow, 0.24, y + 0.002, 0.08); } },
   bags: { on: 'bench', build: (K, a, p, s) => { a.to.forEach(([x, y], i) => { K.box(s * 1.3, s * 1.45, 0.012, 0xdff0fa, x, y, 0.004, undefined, { r: 0.004, a: 0.75 }); K.box(s * 1.3, 0.022, 0.02, C.red, x, y + s * 0.72, 0.01, undefined, { r: 0.004 }); K.sign(s * 0.7, s * 0.22, 'BAG ' + (i + 1), { bg: '#f4e8cc', c: INK }, x, y - s * 0.56, 0.014); }); }, nomark: 1 },
 };
-const legs = (K, b) => { K.box(0.42, 0.14, 0.2, 0x2b3044, 0, -0.45, 0.05, b, { r: 0.06 }); for (const q of [-1, 1]) K.rod(V3(q * 0.115, -0.48, 0.05), V3(q * 0.135, -1.3, 0.05), 0.095, 0x2b3044, b); };
+const legs = (K, b) => { K.box(0.42, 0.14, 0.2, 0x2b3044, 0, -0.45, 0.05, b, { r: 0.06 }); for (const q of [-1, 1]) K.rod(V3(q * 0.115, -0.48, 0.05), V3(q * 0.16, -2.6, 0.05), 0.095, 0x2b3044, b); };
 const SKINS = [0xd9a47c, 0x8d5a3c, 0xf0c8a4, 0x6a4430];
 // what the sliders are doing to the ship, on the little screen above them. v: the levels, k: how near each is to where it should be (0..1), t: seconds
 const near1 = (a) => a.m.map((v, i) => clamp(1 - Math.max(0, Math.abs(v - a.to[i]) - a.half) * 2.6));
