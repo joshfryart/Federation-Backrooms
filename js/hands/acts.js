@@ -384,4 +384,6 @@ export const ACTS = { faders: Faders, keypad: Keypad, stamp: Stamp, spot: Spot, 
 export function make(kind, params, rnd, opts) { const C = ACTS[kind]; if (!C) throw new Error('no such motion: ' + kind); const a = new C(params, rnd, opts); a.kind = kind; return a; }
 /** play an act with its own auto() hand: { done, t, faults } (tests; the ghost finger uses the same moves) */
 export function autoStep(act, h, dt) { const q = act.auto(), v = (q.v || 1) * dt, d = dist(h.x, h.y, q.x, q.y); if (d <= v) { h.x = q.x; h.y = q.y; } else { h.x += (q.x - h.x) / d * v; h.y += (q.y - h.y) / d * v; } h.down = q.down; return h; }
+/** the same for a finger on glass: the screen only knows where it is while it touches, so the good worker is told where the finger hovers */
+export function autoFinger(act, h, dt) { const { x, y } = act; act.x = h.x; act.y = h.y; autoStep(act, h, dt); act.x = x; act.y = y; return h; }
 export function autoPlay(act, max = 90, dt = 1 / 30) { const h = { x: 0, y: -0.3, down: false }; let t = 0; while (!act.done && t < max) { autoStep(act, h, dt); act.tick(dt, h); act.ev.length = 0; t += dt; } return { done: act.done, t, faults: act.faults, why: act.why }; }

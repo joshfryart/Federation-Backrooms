@@ -159,7 +159,7 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
     const HH = await import('/js/handhelds.js'), g = __game, G = g.G, P = g.P, w = g.world, d = w.d, D = g.duty, l = D.loops[0]; if (D.busy) D.busy = null;
     const inRoom = (r) => { for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const [cx, cz] = w.center(x, y); if (__T.open(cx, cz, 0.3)) return [cx, cz]; } return null; };
     const room = d.rooms.find(r => r.w >= 3 && r.h >= 3 && inRoom(r)); if (!room) return { err: 'no room' };
-    Object.assign(l, { label: 'Scrub and sanitise the galley', room: room.type, spot: 'console', sys: '', state: 'due', dueAt: D.t }); D.setPlace(G.shipDeck + 1, room.type);
+    Object.assign(l, { billet: 'cook', jtype: 'loop', label: 'Scrub and sanitise the galley', room: room.type, spot: 'console', sys: '', state: 'due', dueAt: D.t }); D.setPlace(G.shipDeck + 1, room.type);
     if (!G.kit.belt.some(b => b.id === 'mop')) G.kit.belt.push(HH.newInstance('mop', 7));   // on the belt: the first Use at a site takes it out
     const [x, z] = inRoom(room); P.x = x; P.z = z; P.vx = P.vz = 0; g.step(1 / 30, (window.__tt += 1 / 30));
     const r = g.startJob(l), run = g.sites.run; if (!run) return { err: 'no run ' + JSON.stringify(r) };
@@ -169,13 +169,13 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
     __touch.sync(); return { i, act: s.act, at: g.sites.at, n: run.sites.length, def: run.def.id, mode: __touch.mode };
   });
   if (ck(!rj.err && rj.i >= 0, 'room job set up ' + JSON.stringify(rj))) {
-    const ub = await btn('use'); await td.tap(ub[0], ub[1]); await step(3); await ev(() => __touch.sync());
+    const ub = await btn('use'); for (let k = 0; k < 2 && !(await ev(() => __game.G.hands.open)); k++) { await td.tap(ub[0], ub[1]); await step(3); } await ev(() => __touch.sync());   // the first Use takes the mop off the belt
     const up = await ev(() => { const H = __game.G.hands; return { open: H.open, act: H.step?.act, mode: __touch.mode }; });
-    ck(up.open && up.mode === 'menu', 'Use at a site opens the hands-on close-up ' + JSON.stringify(up));
+    ck(up.open && up.mode === 'menu', 'Use at a site opens the hands-on close-up ' + JSON.stringify({ ...up, ...(await ev(() => ({ at: __game.sites.at, hint: __game.sites.hint(), inst: __game.G.kit.inst?.id, log: __game.sites.log?.slice(-4) }))) }));
     const at = (x, y) => ev(([x, y]) => { const [a, b] = __game.G.hands.K.toScreen(x, y); return [(a + 1) / 2 * innerWidth, (1 - b) / 2 * innerHeight]; }, [x, y]);
-    let down = false; const plan = await ev(async () => { const { autoStep } = await import('/js/hands/acts.js'); window.__auto = { autoStep, h: { x: 0, y: -0.25, down: false } }; return true; });
+    let down = false; const plan = await ev(async () => { const { autoFinger } = await import('/js/hands/acts.js'); window.__auto = { autoFinger, h: { x: 0, y: -0.25, down: false } }; return true; });
     let prog = null; for (let k = 0; k < 150; k++) {   // a real finger following what a good worker would do
-      const h = await ev(() => { const H = __game.G.hands, q = __auto; if (!H.act || H.act.done) return null; q.autoStep(H.act, q.h, 1 / 30); return q.h; }); if (!h) break;
+      const h = await ev(() => { const H = __game.G.hands, q = __auto; if (!H.act || H.act.done) return null; q.autoFinger(H.act, q.h, 1 / 30); return q.h; }); if (!h) break;
       const [x, y] = await at(h.x, h.y); if (h.down && !down) await td.down(6, x, y); else if (h.down) await td.move(6, x, y); else if (down) await td.up(6); down = h.down; await step(1); }
     if (down) await td.up(6); prog = await ev((i) => { const r = __game.sites.run; return r ? { p: r.sites[i].prog, done: r.sites[i].done, faults: r.faults } : { gone: true }; }, rj.i);
     ck(plan && !prog.gone && (prog.p > 0.05 || prog.done) && !prog.faults, `the finger does the work in the close-up (${rj.act}) ` + JSON.stringify(prog));

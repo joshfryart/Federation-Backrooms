@@ -433,6 +433,6 @@ export async function jobmoduleBrowser(page, fail) {
     chk(o.cancel.state === 'due' && !o.cancel.busy && !o.cancel.layer, `${k}: cancel -> still due, nothing performed`); }
   chk(R.core.caption.length > 0, 'captions: a module strike leaves a caption line');
   const o = R.room; chk(o.ok && o.mech && o.fetch && o.marks === o.n && o.panel && o.pill === 'Job', 'room module: markers, checklist, supply point first (no mop on the belt)');
-  chk(/toward the drain/.test(o.hints) && !o.done.active && o.done.busy && o.done.q === 'proper' && o.done.faults === 0 && o.done.marks === 0 && o.done.hand === 'mop', 'room module: the mop is issued, the one-way scrub plays through WorkSites to a proper result, markers gone');
+  chk(/Scrub the range/.test(o.hints) && !o.done.active && o.done.busy && o.done.q === 'proper' && o.done.faults === 0 && o.done.marks === 0 && o.done.hand === 'mop', 'room module: the mop is issued, the hands-on steps play through WorkSites to a proper result, markers gone');
   chk(R.rushed.ok && !R.rushed.active, 'rushing a module job opens nothing');
 }
