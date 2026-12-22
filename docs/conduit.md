@@ -1,6 +1,6 @@
 # Conduit: the console look
 
-The ship's own interface style for Systems Nominal. A painted pipe runs round the edge of the view and every box is bolted to it. It is an original design. `?mode=madness` does not use it.
+The ship's own interface style for Systems Nominal. A painted pipe runs round the edge of the view and every box is bolted to it. It is an original design.
 
 ## Rules
 

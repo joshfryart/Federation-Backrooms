@@ -65,7 +65,7 @@ export class Phases {
     if (to >= 3 && this.alerts && this.modeDef) this.alerts.raise(this.modeDef.alert, { source: 'auto', reason: this.modeDef.label });
     if (to >= 4 && this.alerts) { this.alerts.raise('red', { source: 'auto', reason: 'Collapse' }); }
   }
-  pickSaboteur() { const pool = this.roster.people.filter(p => !p.isPlayer && !['dead', 'crazed'].includes(p.status) && p.rank <= 3); this.saboteur = pool[hash('sab', this.seed) % Math.max(1, pool.length)] || null; }
+  pickSaboteur() { const pool = this.roster.people.filter(p => !p.isPlayer && !['dead'].includes(p.status) && p.rank <= 3); this.saboteur = pool[hash('sab', this.seed) % Math.max(1, pool.length)] || null; }
   pulse(def) {
     const sys = def.systems[Math.floor(hash01('pulse', this.seed, Math.floor(this.t)) * def.systems.length)];
     this.severity = Math.min(1, this.severity + def.rate * (0.6 + this.index * 0.35));

@@ -1,6 +1,6 @@
 // Room colours for the cel look: each room type has its own paint, the way an animated series gives every set a palette, so a room reads at a glance
 // from the door. Three cheap carriers, no extra light or texture: the wall stripe (js/world.js stripes), a tint on the floor and wall instances, and
-// painted deck markings (one merged mesh, one draw call a deck). Read once when a deck is built: the classic look and Madness keep the ship's own colours.
+// painted deck markings (one merged mesh, one draw call a deck). Read once when a deck is built: the classic look keeps the ship's own colours.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LOOK } from './look.js';
@@ -31,9 +31,8 @@ export const ROOM_PAINT = {
   brig: { stripe: 0xd84030, floor: 0x545868, wall: 0xc8ccd4, mark: 'border' },
   armory: { stripe: 0xd84030, floor: 0x484e58, wall: 0xc0c4ca, mark: 'border' },
 };
-export const madness = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('mode') === 'madness';
-/** the paint for a room type, or null (corridors, classic look, Madness) */
-export const roomPaint = (type) => (type && LOOK.value > 0 && !madness() && ROOM_PAINT[type]) || null;
+/** the paint for a room type, or null (corridors, classic look) */
+export const roomPaint = (type) => (type && LOOK.value > 0 && ROOM_PAINT[type]) || null;
 
 // ---- deck markings
 // three.js draws an id from Math.random for every object it makes: a private stream, so seeded runs are the same with and without the markings
@@ -47,7 +46,7 @@ export function deckMarks(rooms, TS, isOpen, halls, accent) { return ownRandom((
 function deckMarks0(rooms, TS, isOpen, halls = [], accent = 0x3f7fd0) {
   const parts = [];
   // corridors: a band in the ship's colour and a thin white line along every wall, turning the corners with it and stopping at doors and side passages
-  if (LOOK.value > 0 && !madness()) for (const [tx, ty] of halls) {
+  if (LOOK.value > 0) for (const [tx, ty] of halls) {
     const x = tx * TS, z = ty * TS, W = !isOpen(tx - 1, ty), E = !isOpen(tx + 1, ty), N = !isOpen(tx, ty - 1), S = !isOpen(tx, ty + 1);
     for (const [m, w, col, k] of [[0.3, 0.15, accent, 0.62], [0.51, 0.04, 0xffffff, 0.6]]) {
       const x0 = x + (W ? m : 0), x1 = x + TS - (E ? m : 0), z0 = z + (N ? m : 0), z1 = z + TS - (S ? m : 0), zi0 = z0 + (N ? w : 0), zi1 = z1 - (S ? w : 0);
@@ -96,7 +95,7 @@ function wainscotGeo(TS) {
 }
 /** faces: [{ px, pz, ry, room }] (2 cm off the wall); accent: the ship's colour, for corridors */
 export function wainscot(faces, TS, accent) { return ownRandom(() => {
-  if (!faces.length || !(LOOK.value > 0) || madness()) return null;
+  if (!faces.length || !(LOOK.value > 0)) return null;
   const m = new THREE.InstancedMesh(wainscotGeo(TS), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0 }), faces.length), o = new THREE.Object3D(), hall = new THREE.Color(accent).lerp(new THREE.Color(0x4a5568), 0.62);
   faces.forEach((f, i) => { const p = roomPaint(f.room); o.position.set(f.px - Math.sin(f.ry) * 0.009, 0, f.pz - Math.cos(f.ry) * 0.009); o.rotation.set(0, f.ry, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
     m.setColorAt(i, p ? new THREE.Color(p.floor).lerp(new THREE.Color(p.stripe), 0.16).multiplyScalar(0.8) : hall); });
@@ -110,7 +109,7 @@ const SG = { low: 1.2, high: 2.42, w: 0.13, n: 3, ink: 0.022, t: Math.SQRT2 - 1 
 const hash = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 /** faces: wall faces [{ px, pz, ry, room, tx, ty, dx, dy }]; hall: the ship's colour, for corridors; top: wall height */
 export function superGraphics(faces, TS, hall, top) { return ownRandom(() => {
-  if (!faces.length || !(LOOK.value > 0) || madness()) return null;
+  if (!faces.length || !(LOOK.value > 0)) return null;
   // straight runs: faces that look the same way, side by side, in the same room
   const key = (f) => `${f.dx},${f.dy},${f.tx},${f.ty}`, by = new Map(faces.map(f => [key(f), f])), step = (f, k) => by.get(`${f.dx},${f.dy},${f.tx + f.dy * k},${f.ty - f.dx * k}`), runs = [];   // +1 = to the right as you face the wall
   for (const f of faces) { const l = step(f, -1); if (l && l.room === f.room) continue; const r = [f]; for (let n; (n = step(r[r.length - 1], 1)) && n.room === f.room;) r.push(n); runs.push(r); }
@@ -156,7 +155,7 @@ export function stripeMat(len) {
 // ---- the holodeck with no programme running: a black room ruled in glowing yellow lines, on the floor, walls and ceiling (one draw call; the lines are drawn in the shader, with no texture)
 /** faces: wall faces of the room [{ px, pz, ry }]; tiles: its floor tiles [[x, y]]; ceil(x, y): ceiling height; wallH: height of the wall faces. uniforms.power dims it in a blackout */
 export function holoGrid(faces, tiles, TS, wallH, ceil) {
-  if (!tiles.length || !(LOOK.value > 0) || madness()) return null;
+  if (!tiles.length || !(LOOK.value > 0)) return null;
   const mat = new THREE.ShaderMaterial({ uniforms: { power: { value: 1 }, alert: { value: 0 } }, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8,
     vertexShader: `varying vec3 vW; varying vec3 vN;
       void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; vN = abs(mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,

@@ -294,7 +294,7 @@ const DOF_SHADER = {
 
 export class Talk {
   /**
-   * ctx: { G, P, THREE, camera, renderer, post, CFG, vmScene, world (getter), ents (getter), NOM(), speak(person, text) -> {dur, mode},
+   * ctx: { G, P, THREE, camera, renderer, post, CFG, vmScene, world (getter), ents (getter), speak(person, text) -> {dur, mode},
    *        commsData(), duties(), voiceBark(person, kind), canTalk() -> null | 'reason' }
    */
   constructor(ctx) {
@@ -403,7 +403,7 @@ export class Talk {
   /** E on a crew member. true = handled (a conversation started, or a refusal was said); false = caller falls back to the list menu */
   begin(e) {
     const G = this.G, H = e?.mesh?.userData?.human;
-    if (!this.c.NOM() || this.M.active || G.phase !== 'play' || !e?.person || e.fake || !H || !H.bones?.Head || e.turning !== undefined || e.cower || e.dead) return false;
+    if (this.M.active || G.phase !== 'play' || !e?.person || !H || !H.bones?.Head || e.cower || e.dead) return false;
     const why = this.c.canTalk?.(e); if (why) { G.say(why, 'warn'); return true; }
     try {
       const cam = this.c.camera; this._v = cam.position.clone(); this._q = cam.quaternion.clone();
@@ -537,7 +537,7 @@ export class Talk {
   watch() {
     const G = this.G, e = this.e;
     if (G.phase !== 'talk') { this.abort(); return true; }
-    const ents = this.c.ents || []; if (!ents.includes(e) || !e.mesh?.parent || ['dead', 'corpse', 'crazed', 'evacuated'].includes(e.person?.status) || e.turning !== undefined) { this.abort(); return true; }
+    const ents = this.c.ents || []; if (!ents.includes(e) || !e.mesh?.parent || ['dead', 'corpse', 'evacuated'].includes(e.person?.status)) { this.abort(); return true; }
     if (this.M.state !== 'out') {
       const sev = G.comms?.alerts?.top?.()?.def?.severity || 0, ph = G.phases?.phase;
       if ((sev >= 3 && sev > this.save.alert) || (ph && this.save.shipPhase && ph !== this.save.shipPhase) || G.hp < this.save.hp) { this.sayNow({ text: 'I have to go!', gesture: 'nod' }); this.end(true); }

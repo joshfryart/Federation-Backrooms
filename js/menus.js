@@ -2,7 +2,7 @@
 // LB on a pad), belt quick-slots on digits, P / Start script pause, the "Click to resume" chip, crew name tags, live
 // portraits and icon toasts. main.js creates it once and calls frame(dt) every animation frame; everything else is here.
 //
-// Key scheme (Nominal; ?mode=madness is untouched: Q stays the grapple there):
+// Key scheme:
 //   Q   hold = main wheel (8 sectors, release = choose; flick + release over a sector = its default), tap = pinned wheel
 //   J   tap = duty board, hold = duty wheel     H   tap = contact cards, hold = radio wheel     V   tap = cycle handheld, hold = tools wheel
 //   K   alert card     L   comm log     P / pad Start = pause     1-9 = belt slot (only when no menu / wheel / lift panel)
@@ -26,7 +26,7 @@ const BELT_CSS = `body.nominal #grap{display:none}
 #ui-belt span.in{border-color:var(--lc1,#f2a03d);background:rgba(242,160,61,.22);color:#fff}#ui-belt span.br{opacity:.45}#ui-belt .ico{width:18px;height:18px;fill:none}#ui-belt b{position:absolute;left:2px;top:0;color:#ffd9a0;font-size:8px}`;
 
 export class Menus {
-  /** ctx: { G, P, NOM, camera, renderer, canvas, world (getter), ents (getter), isLocked, requestLock, resumeGame, pause, interact, talkMenu, terminalMenu, dutyMenu, showStatus } */
+  /** ctx: { G, P, camera, renderer, canvas, world (getter), ents (getter), isLocked, requestLock, resumeGame, pause, interact, talkMenu, terminalMenu, dutyMenu, showStatus } */
   constructor(ctx) {
     this.c = ctx; const G = ctx.G; this.hold = null; this.pad = { prev: [], held: null }; this.t = 0;
     this.UI = createUIMode({ isLocked: () => ctx.isLocked(), exitLock: () => document.exitPointerLock?.(), requestLock: () => this.lock(), onChange: () => this.sync() });
@@ -41,10 +41,10 @@ export class Menus {
       addEventListener('keydown', (e) => this.keydown(e), true); addEventListener('keyup', (e) => this.keyup(e), true);
       document.addEventListener('pointerlockerror', () => this.UI.onLockError());
     }
-    // toasts: icon + 3-5 words in Systems Nominal; the old text toast stays for ?mode=madness
+    // toasts: icon + 3-5 words
     const oldSay = G.say; G.sayLog = []; let timer = 0;
     G.say = (msg, cls = '', o) => {
-      if (!ctx.NOM()) return oldSay(msg, cls); const t = toastOf(msg, cls, o), el = document.getElementById('toast'); G.sayLog.push({ t: G.time, msg: String(msg), cls }); if (G.sayLog.length > 80) G.sayLog.shift();
+       const t = toastOf(msg, cls, o), el = document.getElementById('toast'); G.sayLog.push({ t: G.time, msg: String(msg), cls }); if (G.sayLog.length > 80) G.sayLog.shift();
       if (!el) return; el.innerHTML = toastHTML(t); el.className = 'hud ' + cls; el.style.opacity = 1; clearTimeout(timer); timer = setTimeout(() => el.style.opacity = 0, 3200);
     };
   }
@@ -53,7 +53,7 @@ export class Menus {
   get comms() { return this.G.comms?.hud || null; }
   say(t, c = '') { this.G.say(t, c); }
   lock() { this.c.G.sound?.init?.(); try { return this.c.canvas.requestPointerLock?.(); } catch (e) { return Promise.reject(e); } }
-  active() { return this.c.NOM() && this.G.phase === 'play'; }
+  active() { return this.G.phase === 'play'; }
   sync() {
     const UI = this.UI, G = this.G;
     if (!UI.wheel && this.view.W) this.view.hide();
@@ -64,7 +64,7 @@ export class Menus {
   // ---------------------------------------------------------------- keyboard router (window capture: before main.js)
   keydown(e) {
     const G = this.G, UI = this.UI, code = e.code;
-    if (!this.c.NOM()) return;
+    
     if (G.phase === 'paused' && G.scriptPaused && (code === 'Escape' || code === 'KeyP') && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); G.scriptPaused = false; this.c.resumeGame(); return; }
     if (G.phase !== 'play') return;
     if (G.nav?.mapOpen) return;   // the big map owns the keys while open (js/nav-hud.js)
@@ -149,7 +149,7 @@ export class Menus {
   focus() {
     const { P, G } = this.c, world = this.c.world, ents = this.c.ents || [], fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     const front = (x, z, r, dot) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); return d < r && (dx * fx + dz * fz) / (d || 1) > dot ? d : null; };
-    let best = null, bd = 9; for (const e of ents) { if (e.kind !== 'crew' || !e.person || e.fake || !e.mesh) continue; const d = front(e.x, e.z, 2.6, 0.55); if (d != null && d < bd) { bd = d; best = e; } }
+    let best = null, bd = 9; for (const e of ents) { if (e.kind !== 'crew' || !e.person || !e.mesh) continue; const d = front(e.x, e.z, 2.6, 0.55); if (d != null && d < bd) { bd = d; best = e; } }
     if (best) return { type: 'crew', name: best.person.short, e: best, icon: 'person' };
     const hp = G.haul?.prompt?.() || ''; if (/cart/i.test(hp)) return { type: 'cart', name: 'Cart', icon: 'cart' };
     if (world?.raycast && this.c.camera) { const o = this.c.camera.position, dir = this.c.camera.getWorldDirection(o.clone()), h = world.raycast(o.x, o.y, o.z, dir.x, dir.y, dir.z, 3.0); const pr = h && h.kind === 'prop' ? world.d.props.find(p => p.tx === h.tx && p.ty === h.ty) : null; if (pr && (pr.kind === 'console' || pr.kind === 'servers')) return { type: 'console', name: 'Terminal', icon: 'console' }; }
@@ -221,7 +221,7 @@ export class Menus {
     K.hand = K.hand === i && !viaWheel ? -1 : i; const it = K.inst; this.say(it ? `In hand: ${it.name || it.id}` : 'Hands empty.'); this.renderBelt(true); return true;
   }
   renderBelt(force = false) {
-    const K = this.G.kit, el = this.belt; if (!el) return; const on = !!K && this.c.NOM() && this.G.phase === 'play' && K.belt.length > 0;
+    const K = this.G.kit, el = this.belt; if (!el) return; const on = !!K && this.G.phase === 'play' && K.belt.length > 0;
     const sig = on ? K.hand + ':' + K.belt.map(x => x.id + (x.dur <= 0 ? 'x' : '')).join(',') : ''; if (!force && sig === this._beltSig) return; this._beltSig = sig;
     el.classList.toggle('on', on); if (!on) return;
     el.innerHTML = K.belt.map((x, i) => `<span class="${K.hand === i ? 'in' : ''}${x.dur <= 0 ? ' br' : ''}" title="${x.name || x.id}"><b>${i + 1}</b>${iconSvg(HH_ICON(x.id))}</span>`).join('');
@@ -265,7 +265,7 @@ export class Menus {
   }
   // ---------------------------------------------------------------- per animation frame (runs while the world is paused)
   frame(dt) {
-    const G = this.G; if (!this.c.NOM()) return; this.t += dt;
+    const G = this.G;  this.t += dt;
     if (G.phase !== 'play' && this.UI.frozen && G.phase !== 'paused' && G.phase !== 'talk') { this.view.hide(); this.UI.stack.length = 0; this.UI.wheel = null; }   // lift / death / end: no layers survive
     this.sync(); this.gamepad();
     if (this.hold && !this.hold.opened && performance.now() - this.hold.t0 > HOLD_MS) this.holdTimeout();

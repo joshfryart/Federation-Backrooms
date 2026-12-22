@@ -1,6 +1,6 @@
 /* ==========================================================================================================
    Conduit: the ship's own console look (js/conduit.js, docs/conduit.md).  Loaded last; everything is scoped to body.cdt, which
-   js/conduit.js sets unless the page is the old roguelike (?mode=madness).  Delete the class and the older look returns.
+   js/conduit.js sets.  Delete the class and the older look returns.
 
    The idea: a painted pipe runs round the edge of the view and every box is bolted to it.  Panels have eight sides, a thick ink
    edge and flat fills, like the drawn world behind them.  The pipe takes the paint colour of the room (--kb band, --ks shade, --kh shine).
@@ -29,8 +29,8 @@ html body.cdt, html body.cdt :is(div, span, b, i, em, small, button, h1, h2, h3,
 html body.cdt { font-family: var(--f-d); font-weight: 600; }
 
 /* ---------------------------------------------------------------- 1. the panel art ---------------------------------------------- */
-html body.cdt:not(#lc-0) :is(#topleft, .cds .bx, #mapframe, #nv-card, #nv-legend, #faults div, #ac-pa, #cdt-ask, .cm-line, #toast .tst, #subs .sub, #bd-hint, .ac-card, #ui-belt span, #phaser, #cb-target, .cb-chip, #cb-hint, #cb-restrained,
-  #bd-panel, #cm-log, #cm-radio, #ac-details, #bd-menu, #liftui, #bd-brief .card, #bd-end .card, .report, .keys, .settings, .screen .card, #cm-radio .card, .dp-pop, #credits p, #winstats, #jobgame, #ws-result, #nv-turn, #ui-resume,
+html body.cdt:not(#lc-0) :is(#topleft, .cds .bx, #mapframe, #nv-card, #nv-legend, #faults div, #ac-pa, #cdt-ask, .cm-line, #toast .tst, #subs .sub, #bd-hint, .ac-card, #ui-belt span, #cb-target, .cb-chip, #cb-hint, #cb-restrained,
+  #bd-panel, #cm-log, #cm-radio, #ac-details, #bd-menu, #liftui, #bd-brief .card, #bd-end .card, .report, .keys, .settings, .screen .card, #cm-radio .card, .dp-pop, #credits p, #jobgame, #ws-result, #nv-turn, #ui-resume,
   .btn, #boot-go, #bd-brief button, #bd-end button, #jgreset, .bd-x, #bd-panel .x, .dp-pop .x, .lc-btn, .lc-tab, .lc-tile, .act, .ac-panel .chips button, #nv-map .dk, #nv-map .leg, #nv-map .tip, .lc-seg > button, .lc-seg > span, .pace > button, .pace > span, .pace select,
   #bd-menu .o, #liftui .lr, .lc-row, #tk .plate, #tk .subt, #tk .rel, #tk .tl button, #jobgame button, #tc button, .ntag) {
   border: 1px solid transparent; border-radius: 0; clip-path: none; box-shadow: none; background: none; -webkit-backdrop-filter: none; backdrop-filter: none;
@@ -190,7 +190,7 @@ html body.cdt :is(#tc-stick, #tc-hint) i { position: absolute; left: 50%; top: 5
 
 /* phones: the same boxes, fewer of them.  Next duty in full, the others as times; one message at a time; the map is the Map button */
 html body.cdt.touch .cdt-wait { display: none !important; }
-html body.cdt.touch :is(#mapframe, #nv-card, #nv-legend, #ui-belt, #phaser, #ac-badge, #cdt-r) { display: none; }
+html body.cdt.touch :is(#mapframe, #nv-card, #nv-legend, #ui-belt, #ac-badge, #cdt-r) { display: none; }
 html body.cdt.touch:not(#lc-0) #topleft { left: auto; top: auto; min-width: 0; margin-left: .35rem; padding: .5rem 1.1rem .55rem 1rem; } html body.cdt.touch #roomname { font-size: 1.6rem; line-height: 1; } html body.cdt.touch:not(#lc-0) #topleft .tm { display: none; }
 html body.cdt.touch #cdt-l { gap: .4rem; } html body.cdt.touch .cdu { gap: .3rem; }
 html body.cdt.touch .cds .bx, html body.cdt.touch .cds.tk .bx { width: max-content; min-height: 1.95rem; padding: .15rem .95rem .2rem; } html body.cdt.touch .cds:not(.nx) { --art: var(--cd-drk); } html body.cdt.touch .cds:not(.nx) .bx { --aw: .65rem; } html body.cdt.touch .cds:not(.nx) :is(.ico, b) { display: none; } html body.cdt.touch .cds:not(.nx) em { color: #fff; }
@@ -233,7 +233,7 @@ html body.cdt.touch:not(#lc-0) #tk .rel { height: 3.5rem; padding: .75rem 1.3rem
 }
 
 /* ---------------------------------------------------------------- 7. panels, menus and consoles ------------------------------------ */
-html body.cdt:not(#lc-0) :is(#bd-panel, #cm-log, #cm-radio, #ac-details, #bd-menu, #liftui, #bd-brief .card, #bd-end .card, .report, .keys, .settings, #credits p, #winstats, #jobgame) { --aw: 1.4rem; color: #fff; font-family: var(--f-d); font-weight: 600; }
+html body.cdt:not(#lc-0) :is(#bd-panel, #cm-log, #cm-radio, #ac-details, #bd-menu, #liftui, #bd-brief .card, #bd-end .card, .report, .keys, .settings, #credits p, #jobgame) { --aw: 1.4rem; color: #fff; font-family: var(--f-d); font-weight: 600; }
 html body.cdt:not(#lc-0) :is(#cm-log, #cm-radio, #ac-details) { padding: 1.4rem 1.7rem 1.5rem; font: 600 1.0625rem/1.35 var(--f-d); } html body.cdt:not(#lc-0) #bd-panel { padding: 1rem; font: 600 1rem/1.3 var(--f-d); } html body.cdt:not(#lc-0) #bd-menu { padding: 1.2rem 1.5rem 1.3rem; font: 600 1.0625rem/1.35 var(--f-d); } html body.cdt:not(#lc-0) #liftui { padding: 1.3rem 1.6rem; }
 html body.cdt :is(#bd-panel .ph h3, .ac-panel h3, #bd-menu h3, #liftui .lh b) { padding: 0; background: none; border-radius: 0; color: var(--ccream); font: 800 1.9rem/1 var(--f-t); } html body.cdt :is(.ac-panel h4, #bd-brief h4, #bd-end h4, .lanes .lh.grp, .dp-pop .lbl) { padding: 0; background: none; color: #ffc98a; font: 700 1.0625rem/1.2 var(--f-d); }
 html body.cdt :is(#bd-brief h2, #bd-end h2, .report h1) { padding: 0; background: none; color: var(--ccream); font: 800 2.4rem/1 var(--f-t); } html body.cdt :is(#bd-brief .sub, .ac-panel .hint, #bd-menu .hint) { font: 600 1rem/1.3 var(--f-d); color: var(--csoft); opacity: 1; }

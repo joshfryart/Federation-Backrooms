@@ -1,6 +1,5 @@
-// Procedural animation clips for the crew rig (no shipped clip exists for these in the free UAL set): `shamble` (space-madness gait), `vault` (hop over a low obstacle),
+// Procedural animation clips for the crew rig (no shipped clip exists for these in the free UAL set): `vault` (hop over a low obstacle),
 // `climb` (hand-over-hand ladder / wall climb). Built once per body kind from the clips that do exist:
-//   * shamble: the Walk clip with a stooped spine, a lolling head, arms hanging forward, a dragging left leg (swing damped toward the mean), slowed down.
 //   * vault / climb: keyframed bone rotations as local-axis deltas on the first frame of Idle (the neutral pose); +x on a spine / neck bone bends forward, -x on a thigh
 //     lifts the knee, +x on a calf bends the knee. Positions are metres on the UAL skeleton and are scaled by k (this body's pelvis scale) like every other pelvis track.
 // Pure three.js; used by js/humans.js info().
@@ -67,28 +66,10 @@ function climbClip(neutral, k) {
   ]);
 }
 
-function shambleClip(clips, neutral) {
-  const walk = clips.walk; if (!walk) return null;
-  const c = walk.clone(); c.name = 'shamble';
-  const off = { spine_01: [0.26, 0, 0.04], spine_02: [0.2, 0, -0.05], spine_03: [0.1, 0, 0], neck_01: [0.14, 0, 0.14], Head: [0.1, 0, 0.1], upperarm_l: [0.5, 0, 0.1], upperarm_r: [0.62, 0, -0.1], lowerarm_l: [0.35, 0, 0], lowerarm_r: [0.4, 0, 0] };
-  const drag = new Set(['thigh_l', 'calf_l', 'foot_l']);   // the left leg drags: its swing is damped toward its mean pose
-  const SLOW = 1.4;
-  for (const t of c.tracks) {
-    const [bone, prop] = t.name.split('.'); t.times = t.times.map(x => x * SLOW);
-    if (prop !== 'quaternion') continue;
-    const v = t.values, n = v.length / 4;
-    if (drag.has(bone)) { const m = new THREE.Quaternion(v[0], v[1], v[2], v[3]); for (let i = 0; i < n; i++) { Q.set(v[i * 4], v[i * 4 + 1], v[i * 4 + 2], v[i * 4 + 3]); Q.slerp(m, 0.5); v[i * 4] = Q.x; v[i * 4 + 1] = Q.y; v[i * 4 + 2] = Q.z; v[i * 4 + 3] = Q.w; } }
-    const o = off[bone]; if (o) { const d = deltaQ(o[0], o[1], o[2]); for (let i = 0; i < n; i++) { Q.set(v[i * 4], v[i * 4 + 1], v[i * 4 + 2], v[i * 4 + 3]).multiply(d); v[i * 4] = Q.x; v[i * 4 + 1] = Q.y; v[i * 4 + 2] = Q.z; v[i * 4 + 3] = Q.w; } }
-  }
-  c.duration *= SLOW; c.resetDuration?.();
-  return c;
-}
-
 /** the procedural clips for one body kind; `clips` = that kind's loaded clips (lowercase names), `k` = pelvis scale */
 export function procClips(clips, k) {
   const neutral = neutralOf(clips), out = {};
   if (!Object.keys(neutral.q).length) return out;
   out.vault = vaultClip(neutral, k); out.climb = climbClip(neutral, k);
-  const s = shambleClip(clips, neutral); if (s) out.shamble = s;
   return out;
 }

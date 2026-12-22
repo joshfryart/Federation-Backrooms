@@ -5,7 +5,7 @@
 //   'Hands' (js/menus.js);  onKitHit(e, r) = a phaser shot / thrown handheld from js/kit.js lands on a crew member.
 // Bodies: a crew member in a fight is taken over (opEnd / walk stopped / haul dropped / e.cower) and its Human.update is wrapped so the
 // clip, the additive struggle layer and the position at the player's hold point are set after the main loop's own animation code.
-// Afterwards they get up, walk back to their spot and resume (opStart). Madness mode never creates this (its zapper / Q hook stay).
+// Afterwards they get up, walk back to their spot and resume (opStart).
 import * as THREE from 'three';
 import * as CB from './combat.js';
 import { HANDHELDS, strike as hhStrike, isBroken, newInstance, loadoutFor } from './handhelds.js';
@@ -29,13 +29,13 @@ export class Melee {
     addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat && this.g && this.on()) this.subdue(); });
   }
   get C() { return hctx(); }
-  on() { const C = this.C; return !!C && C.G.mode !== 'madness' && C.G.phase === 'play' && !!C.G.player; }
+  on() { const C = this.C; return !!C && C.G.phase === 'play' && !!C.G.player; }
   reset(first = false) {
     if (!first) for (const e of [...this.active]) this.letGo(e, true);
     this.active = new Set(); this.g = null; this.act = null; this.cool = 0; this.guarding = false; this.grabbedBy = null; this.restrained = 0; this.ko = 0; this.stagger = 0; this.flashT = 0; this.sec = null; this.lastAssault = -99; this.lastTarget = null; this.secEnd = null; this.snapT = 120; this.combo = 0; this.lastStrike = -9; this.vmPose = null;
     const C = this.C; if (C?.P) { C.P.cbSlow = 1; } this.world = C?.world || null; this.who = C?.G?.player || null;
   }
-  crew() { return this.C.ents.filter(e => e.kind === 'crew' && e.person && e.mesh && !e.fake && e.person.status !== 'dead'); }
+  crew() { return this.C.ents.filter(e => e.kind === 'crew' && e.person && e.mesh && e.person.status !== 'dead'); }
   // the crew member in front of the player within range (line of sight), nearest first
   front(range, dot = 0.6) { const C = this.C, P = C.P, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); let best = null, bd = range; for (const e of this.crew()) { if (e === this.g?.e) continue; const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); if (d < bd && (dx * fx + dz * fz) / (d || 1) > dot && C.world.los(P.x, P.z, e.x, e.z)) { bd = d; best = e; } } return best; }
   pf() { const G = this.C.G; return CB.fighter(G.player, { player: true, stamina: G.stamina, hp: G.hp / G.maxHp, stress: Math.min(1, (G.comms?.alerts?.top()?.def.severity ?? 0) / 4), blocking: this.guarding, state: this.restrained > 0 || this.ko > 0 ? 'stunned' : 'ok', reaction: 'fight' }); }
@@ -45,7 +45,7 @@ export class Melee {
   // ---------------------------------------------------------------- the body: take over, wrap Human.update, hand back
   takeOver(e, { sim = true } = {}) {
     const c = this.cb(e), H = e.mesh.userData.human; this.active.add(e); c.fleeT = 0; if (c.ctl) return c; c.ctl = true;
-    if (e.op) opEnd(e); e.walk = null; e.turning = undefined; e.retT = 0; e.returnTo = null; e.dodgeCool = 1e9; e.cower = true; c.faceAt = e.faceAt; e.faceAt = null; c.face = e.mesh.rotation.y; e.v = 0;
+    if (e.op) opEnd(e); e.walk = null; e.retT = 0; e.returnTo = null; e.dodgeCool = 1e9; e.cower = true; c.faceAt = e.faceAt; e.faceAt = null; c.face = e.mesh.rotation.y; e.v = 0;
     if (H) { if (e.carrying) { dropItem(H, 'hand_r'); e.carrying = null; } if (e.repTool) { dropItem(H, 'hand_r'); e.repTool = false; } H.standing = false;
       if (!H._cbOrig) { const orig = H.update; H._cbOrig = orig; H.update = (dt) => { this.pre(e, H, dt); orig(dt); this.post(e, H, dt); }; } }
     if (sim) this.holdSim(e, true); return c;
@@ -98,7 +98,7 @@ export class Melee {
   }
 
   // ---------------------------------------------------------------- player controls
-  // left mouse. false = not ours (madness, a phaser with charge in hand: js/kit.js fires it)
+  // left mouse. false = not ours (a phaser with charge in hand: js/kit.js fires it)
   primary() {
     if (!this.on()) return false; const C = this.C, G = C.G, K = G.kit, it = K?.inst, h = it && HANDHELDS[it.id];
     if (h?.weapon.ranged && !isBroken(it) && it.charge > 0 && !this.g) return false;
@@ -358,7 +358,7 @@ export class Melee {
     if (c.fleeT > 0) { c.fleeT -= dt; if (!e.walk || c.fleeT <= 0) { c.fleeT = 0; c.ai = null; e.cower = false; this.holdSim(e, false); if (st === 'ok') this.active.delete(e); } return; }
     if (!c.ctl && CB.incapacitated(c.inj)) this.takeOver(e);
     if (!c.ctl) { if (e.walk && st === 'hurt') e.v = Math.min(e.v || 0, 1.3 * CB.speedMul(c.inj)); if (st === 'ok' || (st === 'hurt' && G.time - c.struck > 60)) { if (!c.ai) this.active.delete(e); } return; }
-    e.walk = null; e.turning = undefined; if (e.op) opEnd(e);
+    e.walk = null; if (e.op) opEnd(e);
     if (CB.incapacitated(c.inj)) { this.holdSim(e, true); return; }
     if (this.g?.e === e) return;   // in the player's hands: the grapple step moves it
     if (c.pend) { c.pend.t -= dt; if (c.pend.t <= 0) { const k = c.pend.kind; c.pend = null; this.start(e, k); } return; }
@@ -417,7 +417,7 @@ export class Melee {
   // ---------------------------------------------------------------- tick
   tick(dt) {
     const C = this.C; if (!C?.G) return; const G = C.G, P = C.P;
-    if (G.mode === 'madness') { this.hud.update(null); return; }
+    
     if (C.world !== this.world || G.player !== this.who) { this.reset(); }
     if (G.phase !== 'play') { this.hud.update(null); return; }
     this.cool = Math.max(0, this.cool - dt); this.stagger = Math.max(0, this.stagger - dt); this.flashT = Math.max(0, this.flashT - dt); this.ko = Math.max(0, this.ko - dt); if (this.restrained > 0 && this.sec?.phase !== 'restraining') this.restrained = Math.max(0, this.restrained - dt);

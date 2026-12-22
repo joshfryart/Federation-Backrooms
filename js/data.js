@@ -36,48 +36,6 @@ export const ROOMS = {
 // Fleet ranks: [title, solid pips, hollow pips] — worn on the right side of the collar
 export const RANKS = [['Crewman', 0, 0], ['Ensign', 1, 0], ['Lieutenant J.G.', 1, 1], ['Lieutenant', 2, 0], ['Lt. Commander', 2, 1], ['Commander', 3, 0], ['Captain', 4, 0]];
 
-export const PERKS = [
-  { id: 'boots',    name: 'Soft-Soled Boots',     desc: 'Your footsteps are much quieter.', max: 2 },
-  { id: 'hypo',     name: 'Hypospray Upgrade',    desc: '+25 max health and heal 25 now.', max: 3 },
-  { id: 'cell',     name: 'Extended Power Cell',  desc: '+1 max zapper charge.', max: 3 },
-  { id: 'overload', name: 'Zapper Overcharge',    desc: 'Stun lasts +3 seconds.', max: 3 },
-  { id: 'legs',     name: 'Cardio Regimen',       desc: 'Stamina lasts longer and regenerates faster.', max: 3 },
-  { id: 'tricorder',name: 'Scan-O-Matic Mk II',   desc: 'Scan-O-Matic reveals nearby chips and the lift from further away.', max: 3 },
-  { id: 'dampener', name: 'Inertial Dampener',    desc: 'Hostile lunges knock you back less and you recover 1s faster.', max: 1 },
-  { id: 'shield',   name: 'Personal Deflector',   desc: 'Absorb the next hit each deck.', max: 1 },
-  { id: 'scan',     name: 'Lifeform Scanner',     desc: 'The scan-o-matic shows hostiles when within 18m.', max: 1 },
-  { id: 'luck',     name: 'Supply Requisition',   desc: 'More batteries and medkits on each deck.', max: 2 },
-  { id: 'ghost',    name: 'Silent Running',       desc: 'Hunters only find you hiding from 1 m. With two Soft-Soled Boots: Ghost Protocol, much quieter still.', max: 1 },
-  { id: 'noisemaker', name: 'Distraction Kit',    desc: 'A thrown tool pulls hunters from 30% further away, per level.', max: 2 },
-  { id: 'tough',    name: 'Face Guard',           desc: 'Each E press tears a clinger off faster.', max: 2 },
-];
-
-export const REDSHIRT_LINES = [
-  'Ensign: "It came through the cargo bay. It was... green. Please, keep moving."',
-  'Crewman: "It hunts by sound! Walk quietly, hold C to creep."',
-  'Ensign: "I\'ve been walking these corridors for hours. They all look the same."',
-  'Crewman: "Logic chips power the tubelift. Find them all."',
-  'Lt. Torque: "A zapper will only stun it. Aim carefully and RUN."',
-  'Ensign: "Don\'t sprint unless you must. It can hear you across the deck."',
-  'Crewman: "The scan-o-matic shows where things are. It\'s the map, top right."',
-  'Ensign: "Is this the same corridor? Didn\'t we pass that sealed door already?"',
-  'Yeoman: "Captain says it\'s a Gronk. Captain isn\'t answering comms."',
-  'Crewman: "Furbles. In the vents. Of course there are furbles."',
-  'Ensign: "Don\'t trust the cheerful hologram. Don\'t look away from the cheerful hologram."',
-  'Crewman: "Check the ceiling. No. Don\'t. Actually, do."',
-  'Ensign: "If a crewman asks you for a hug, say no."',
-];
-
-export const DEATH_LINES = [
-  'The Gronk found you in the quiet.',
-  'Your last log entry will be a scream.',
-  'Fleet Command will list you as "missing, presumed lunch".',
-  'Another redshirt for the memorial wall.',
-  'Strange new corridors. Strange new teeth.',
-  'You were assimilated. Gently. With paperwork.',
-  'Compliance was not optional.',
-];
-
 export function pick(arr, rnd = Math.random) { return arr[Math.floor(rnd() * arr.length)]; }
 
 // Seedable PRNG

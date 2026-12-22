@@ -41,7 +41,7 @@ function info(kind) {
     for (const t of cc.tracks) if (t.name === 'pelvis.position') { t.values = t.values.slice(); for (let i = 0; i < t.values.length; i++) t.values[i] *= k; }
     clips[c.name.replace(/_Loop$/, '').toLowerCase()] = cc;
   }
-  Object.assign(clips, procClips(clips, k));   // shamble / vault / climb (js/proc-anims.js)
+  Object.assign(clips, procClips(clips, k));   // vault / climb (js/proc-anims.js)
   // paint a dark undershirt onto the torso skin (vertex colours from skin weights) so cropped tops read as uniforms
   if (kind !== 'suit') src.scene.traverse(o => {
     if (!o.isSkinnedMesh || o.material.name !== 'body') return;
@@ -749,44 +749,6 @@ export function makeSurvivor(rnd = Math.random, person = null) {
   const pose = pickOf(['idle', 'idle', 'idle_talking', 'crouch_idle', 'sitting_idle', 'idle_torch'], rnd);
   H.play(pose, { fade: 0 }); H.standing = pose.startsWith('idle'); H.face({ LeftInnerBrowUp: 0.8, RightInnerBrowUp: 0.8 });
   return g;
-}
-// corpses: on their back (end of death01), face-down, or slumped where they sat down
-export function makeCorpse(rnd = Math.random, person = null, pose = null) {
-  const g = makeHuman({ rnd, person, bloody: 1, pale: 0.5, shadow: false, rank: person ? person.rank : Math.floor(rnd() * 4), kind: person ? person.body : pickOf([...CREW_KINDS, 'crew_heavy'], rnd), ...(person ? { uniform: person.uniform } : {}) }); if (!g) return null; const H = g.userData.human;
-  pose = pose || pickOf(['back', 'back', 'facedown', 'facedown', 'slumped'], rnd); g.userData.pose = pose;
-  const B = (n) => H.inner.getObjectByName(n);
-  if (pose === 'slumped') {
-    H.pose('sitting_idle', 1); H.mixer.setTime(4 + rnd() * 2);   // past the cross-fade from idle
-    for (const [n, x, z] of [['spine_01', 0.3, 0.1], ['spine_02', 0.3, 0.08], ['spine_03', 0.25, 0.1], ['neck_01', 0.45, 0.2], ['Head', 0.35, -0.25]]) { const b = B(n); if (b) { b.rotateX(x); b.rotateZ(z * (rnd() < 0.5 ? -1 : 1)); } }
-    for (const n of ['upperarm_l', 'upperarm_r']) B(n)?.rotateX(0.25 + rnd() * 0.3);
-    const rest = get(H.kind).scene; for (const n of ['calf_l', 'calf_r', 'foot_l', 'foot_r']) { const b = B(n), r = rest.getObjectByName(n); if (b && r) b.quaternion.copy(r.quaternion); }   // legs straight out: sitting on the deck, not on a chair
-    B('calf_l')?.rotateX(0.12); B('thigh_r')?.rotateZ(0.18);
-  } else {
-    H.pose('death01', 0.86 + rnd() * 0.14); H.mixer.update(0);
-  }
-  H.face({ JawDrop: 0.3 + rnd() * 0.5, LeftUpperLidClosed: rnd(), RightUpperLidClosed: rnd() });
-  // settle the body on the deck: roll it over for the face-down pose, then drop the lowest skinned point to the floor
-  H.inner.updateMatrixWorld(true); const pel = B('pelvis').getWorldPosition(new THREE.Vector3());
-  if (pose === 'facedown') {
-    const head = B('Head').getWorldPosition(new THREE.Vector3()), axis = head.sub(pel).setY(0).normalize(), q = new THREE.Quaternion().setFromAxisAngle(axis, Math.PI + (rnd() - 0.5) * 0.3);
-    const piv = new THREE.Group(); piv.position.copy(pel); g.add(piv); piv.attach(H.inner); piv.quaternion.copy(q); piv.updateMatrixWorld(true);
-  }
-  let lowY = Infinity; const v = new THREE.Vector3();
-  H.inner.traverse(o => { if (!o.isSkinnedMesh || !/^(body|garment)/.test(o.material.name || '')) return; o.skeleton.update(); const n = o.geometry.attributes.position.count; for (let i = 0; i < n; i += 7) { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); if (v.y < lowY) lowY = v.y; } });
-  if (isFinite(lowY)) (H.inner.parent === g ? H.inner : H.inner.parent).position.y -= lowY - 0.015;
-  g.rotation.y = rnd() * 6.28; return g;
-}
-// a Slimeling wearing someone: the tell is small — eyes that catch the light green, skin a little too glossy, a bead of slime at the nape
-let tellMat = null;
-export function markImpostor(g) {
-  const H = g?.userData?.human; if (!H || g.userData.impostor) return; g.userData.impostor = true;
-  if (H.mats.eyes) { H.mats.eyes.emissive = new THREE.Color(0x30ff60); H.mats.eyes.emissiveIntensity = 0.22; }
-  if (H.mats.body) { H.mats.body.roughness = 0.4; H.mats.body.color.lerp(new THREE.Color(0x9ab58a), 0.12); }
-  tellMat = tellMat || new THREE.MeshStandardMaterial({ color: 0x4f9a52, roughness: 0.12, emissive: 0x0c5a1c, emissiveIntensity: 0.6 });
-  H.inner.updateMatrixWorld(true); const neck = H.bones.neck_01; if (!neck) return;
-  const p = neck.getWorldPosition(new THREE.Vector3()), s = H.height / 1.75, gw = g.matrixWorld.clone().invert();
-  const b = new THREE.Mesh(new THREE.SphereGeometry(0.016 * s, 8, 6), tellMat); b.scale.set(1, 1.7, 0.6); b.position.copy(p).applyMatrix4(gw); b.position.z -= 0.062 * s; b.position.y += 0.005 * s; b.castShadow = false;
-  g.add(b); neck.attach(b);
 }
 export function makeMedHolo() {
   const g = makeHuman({ kind: 'crew_f2', height: 1.7, material: holoMaterial(0x6ad8ff, 0.8), shadow: false }); if (!g) return null;

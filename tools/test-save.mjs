@@ -28,10 +28,7 @@ export async function saveTests(fail) {
     ck(a.rank === 1 && b.rank === 1 && S.board('nominal')[0].review === 90 && S.board('nominal')[1].review === 50, 'nominal board sorted by review');
     for (let i = 0; i < 15; i++) S.recordRun(run({ review: i }));
     ck(S.board('nominal').length === BOARD_SIZE && S.recordRun(run({ review: 0, proper: 0 })).rank === 0, 'board capped at 10; a worse run misses it');
-    const m = S.recordRun({ mode: 'madness', ship: 'X', decks: 6, kills: 3, time: 90, won: false, cause: 'Gronk' });
-    ck(m.rank === 1 && S.board('madness').length === 1 && S.best() === 6 && S.meta().kills === 3 && S.meta().wins === 0, 'madness board separate; best + meta updated');
-    S.recordRun({ mode: 'madness', decks: 6, kills: 5, time: 200 }); ck(S.board('madness')[0].kills === 5, 'madness ties on deck broken by kills');
-    ck(S.recordRun({ mode: 'bogus' }).entry === null, 'unknown mode rejected');
+    ck(S.recordRun({ mode: 'madness' }).entry === null, 'a mode that no longer exists is rejected');
     const e = S.recordRun(run({ cause: '<img onerror=x>', ship: 'A&B' })).entry; ck(!/[<>&]/.test(e.cause + e.ship), 'markup characters stripped from text fields'); }
   { // export / import round trip + validation
     const st = fake({ fb_pace: '{"preset":"crunch"}', fb_voicemode: 'subs' }); const S = createSave(st); S.setCfg({ ...S.cfg(), vol: 0.3 }); S.recordRun(run());
@@ -52,17 +49,17 @@ export async function saveBrowser(page, fail) {
   const r = await page.evaluate(async () => {
     const g = __game, S = g.SAVE, out = {}; S.reset(); g.titleBoard();
     out.emptyTitle = !!document.querySelector('#svtitle.sv-board');
-    g.G.mode = 'madness'; g.G.deck = 4; g.G.kills = 2; g.G.time = 123; const rr = g.recordRun({ cause: 'Gronk' }); out.rank = rr.rank;
-    g.titleBoard(); out.rows = document.querySelectorAll('#svtitle li').length; out.best = document.getElementById('best').textContent;
+    g.G.time = 123; const rr = g.recordRun({ cause: 'a test' }); out.rank = rr.rank;
+    g.titleBoard(); out.rows = document.querySelectorAll('#svtitle li').length;
     out.ctl = ['sv-export', 'sv-import', 'sv-reset'].map((i) => document.getElementById(i)?.classList.contains('lc-btn'));
     const txt = S.exportJSON(); out.legacy = JSON.parse(localStorage.getItem('fb_meta')).runs;
-    document.getElementById('sv-reset').click(); document.getElementById('sv-reset').click(); out.afterReset = S.board('madness').length;
+    document.getElementById('sv-reset').click(); document.getElementById('sv-reset').click(); out.afterReset = S.board('nominal').length;
     const f = new File([txt], 'save.json', { type: 'application/json' }), dt = new DataTransfer(); dt.items.add(f); const inp = document.getElementById('sv-file'); inp.files = dt.files; inp.dispatchEvent(new Event('change'));
-    await new Promise((res) => setTimeout(res, 300)); out.afterImport = S.board('madness').length; out.msg = document.getElementById('sv-msg').textContent;
-    S.reset(); g.G.mode = 'nominal'; g.G.kills = 0; g.G.time = 0; g.titleBoard(); return out;
+    await new Promise((res) => setTimeout(res, 300)); out.afterImport = S.board('nominal').length; out.msg = document.getElementById('sv-msg').textContent;
+    S.reset(); g.G.time = 0; g.titleBoard(); return out;
   });
   console.log('save:', JSON.stringify(r));
-  if (!(r.emptyTitle && r.rank === 1 && r.rows === 1 && /Deck 4/.test(r.best) && r.ctl.every(Boolean) && r.legacy === 1 && r.afterReset === 0 && r.afterImport === 1 && /imported/.test(r.msg))) fail('save browser');
+  if (!(r.emptyTitle && r.rank === 1 && r.rows === 1 && r.ctl.every(Boolean) && r.legacy === 1 && r.afterReset === 0 && r.afterImport === 1 && /imported/.test(r.msg))) fail('save browser');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) { let bad = 0; await saveTests((m) => { bad++; console.error('FAIL', m); }); console.log(bad ? 'FAILED' : 'OK'); process.exit(bad ? 1 : 0); }

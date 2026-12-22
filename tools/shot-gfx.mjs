@@ -5,8 +5,8 @@
 //                  and exit 3 on a missing/size-mismatched file. With --only and no shooting needed use --no-shoot to just compare --out against DIR.
 // Golden baseline: shots/gfx-baseline-r2 (shot with the re-seeding below, two consecutive runs < 1.5% apart per view). shots/gfx-baseline is stale: it was
 // shot before Math.random was re-seeded around newRun / loadDeck (__rs) and has different game state from every later run; do not compare against it.
-// Views: corridor, bridge, engineering (tall), sickbay, crowd, talk, blackout, madness-torch (game pages, ship 1 / seed 1, Math.random seeded),
-//        viewer-wear, viewer-medical, viewer-stations1, models-enemies (static viewer pages, fixed camera).
+// Views: corridor, bridge, engineering (tall), sickbay, crowd, talk, blackout (game pages, ship 1 / seed 1, Math.random seeded),
+//        viewer-wear, viewer-medical, viewer-stations1 (static viewer pages, fixed camera).
 // PNGs are decoded with a tiny built-in decoder (zlib from node), no extra dependencies.
 import { createServer } from 'node:http';
 import { readFile, mkdir, access } from 'node:fs/promises';
@@ -18,7 +18,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), argv = process
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i < 0 ? d : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true); };
 const OUT = resolve(ROOT, opt('out', 'shots/gfx')), CMP = opt('compare', null) && resolve(ROOT, opt('compare')), THR = +opt('thr', 24), ONLY = opt('only', null) ? String(opt('only')).split(',') : null;
 const SEED = 1, SHIP = 1, W = 960, H = 540;
-const VIEWS = ['corridor', 'bridge', 'engineering', 'sickbay', 'crowd', 'talk', 'blackout', 'madness-torch', 'viewer-wear', 'viewer-medical', 'viewer-stations1', 'models-enemies'];
+const VIEWS = ['corridor', 'bridge', 'engineering', 'sickbay', 'crowd', 'talk', 'blackout', 'viewer-wear', 'viewer-medical', 'viewer-stations1'];
 const TALK_PICK = +opt('talk-pick', 0);   // --talk-pick N: the talk view picks the Nth eligible crew member (deck order; another person / seed), saved as talk-N.png (N > 0)
 if (argv.includes('--list')) { console.log(VIEWS.join('\n')); process.exit(0); }
 const want = VIEWS.filter(v => !ONLY || ONLY.includes(v));
@@ -66,7 +66,6 @@ async function shoot() {
     await page.evaluate(({ seed, ship }) => { const g = __game, G = g.G; G.manual = true; G.forceShip = ship; G.forceSeed = seed; __rs(); g.newRun(); __rs(); document.querySelectorAll('.screen').forEach(s => s.classList.remove('show')); G.phase = 'play'; G.hp = G.maxHp = 1e6; document.exitPointerLock?.(); if (G.menus) G.menus.lock = () => null; g.setQuality?.('high');
       window.__sg = {   // helpers shared by every game view
         settle(n = 6) { let t = G.time || 0; for (let i = 0; i < n; i++) { t += 1 / 30; G.phase = G.phase === 'talk' ? 'talk' : 'play'; g.advance(1 / 30, t); } },
-        hideEnemies() { for (const e of (g.enemies || [])) if (e.mesh) e.mesh.visible = false; },
         stand(x, z, yaw, pitch = -0.1) { const P = g.P; P.x = x; P.z = z; P.vx = P.vz = 0; P.yaw = yaw; P.pitch = pitch; },
         findRoom(match) { const order = []; for (let d = 1; d <= G.ship.decks; d++) order.push(d); for (const dn of order) { __rs(); g.loadDeck(dn); __rs(); G.phase = 'play'; const r = g.world.d.rooms.find(match); if (r) return { dn, r }; } return null; },
         // far corner of a room looking at its centre (as tools/shot-room.mjs)
@@ -77,7 +76,7 @@ async function shoot() {
     await hud(page, true); return page;
   };
   const room = async (page, name, pred, extra) => {
-    const ok = await page.evaluate(({ pred }) => { const S = __sg, f = new Function('r', 'return ' + pred), hit = S.findRoom(f); if (!hit) return false; const g = __game, r = g.world.d.rooms.find(q => q.x === hit.r.x && q.y === hit.r.y); S.hideEnemies(); S.settle(4); const k = S.roomView(r); S.settle(4); S.roomView(r); S.frame(); return k; }, { pred });
+    const ok = await page.evaluate(({ pred }) => { const S = __sg, f = new Function('r', 'return ' + pred), hit = S.findRoom(f); if (!hit) return false; const g = __game, r = g.world.d.rooms.find(q => q.x === hit.r.x && q.y === hit.r.y); S.settle(4); const k = S.roomView(r); S.settle(4); S.roomView(r); S.frame(); return k; }, { pred });
     if (!ok) { console.log('FAIL', name, 'no such room'); failed.push(name); return; } await save(page, name);
   };
   const run = async (name, fn) => { if (!want.includes(name)) return; try { await fn(); } catch (e) { console.log('FAIL', name, e.message); failed.push(name); } };
@@ -92,7 +91,7 @@ async function shoot() {
         const ok = await page.evaluate(() => { const S = __sg, g = __game, G = g.G; __rs(); g.loadDeck(1); __rs(); G.phase = 'play'; const w = g.world, d = w.d, inRoom = (x, y) => d.rooms.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
           const ys = d.grid.length, xs = d.grid[0].length, open = (x, y) => x >= 0 && y >= 0 && x < xs && y < ys && d.grid[y][x] === 0; let best = null;
           for (let y = 0; y < ys; y++) for (let x = 0; x < xs; x++) { if (!open(x, y) || inRoom(x, y)) continue; for (const [dx, dy] of [[1, 0], [0, 1]]) { if (open(x - dx, y - dy)) continue; let n = 0; while (open(x + dx * n, y + dy * n) && !inRoom(x + dx * n, y + dy * n)) n++; if (!best || n > best.n) best = { x, y, dx, dy, n }; } }
-          if (!best) return false; S.hideEnemies(); const [px, pz] = w.center(best.x, best.y), [tx, tz] = w.center(best.x + best.dx * (best.n - 1), best.y + best.dy * (best.n - 1)); const yaw = Math.atan2(-(tx - px), -(tz - pz)); S.stand(px, pz, yaw, -0.03); S.settle(6); S.stand(px, pz, yaw, -0.03); S.frame(); return best.n; });
+          if (!best) return false; const [px, pz] = w.center(best.x, best.y), [tx, tz] = w.center(best.x + best.dx * (best.n - 1), best.y + best.dy * (best.n - 1)); const yaw = Math.atan2(-(tx - px), -(tz - pz)); S.stand(px, pz, yaw, -0.03); S.settle(6); S.stand(px, pz, yaw, -0.03); S.frame(); return best.n; });
         if (!ok) throw new Error('no corridor run'); await save(page, 'corridor');
       });
       await run('crowd', async () => {   // up to 11 of the deck's people fanned 2-20 m in front of the camera (as tools/perf.mjs)
@@ -112,22 +111,17 @@ async function shoot() {
         await page.evaluate(() => { __game.talk.end?.(); __game.G.phase = 'play'; });
       });
       await run('blackout', async () => {
-        await page.evaluate(() => { const S = __sg, g = __game, G = g.G; __rs(); g.loadDeck(1); __rs(); G.phase = 'play'; S.hideEnemies(); const hit = S.findRoom(r => r.type === 'corridor' || r.type === 'mess' || r.type === 'lounge') || S.findRoom(() => true); const r = g.world.d.rooms.find(q => q.x === hit.r.x && q.y === hit.r.y); S.roomView(r); S.settle(4);
+        await page.evaluate(() => { const S = __sg, g = __game, G = g.G; __rs(); g.loadDeck(1); __rs(); G.phase = 'play'; const hit = S.findRoom(r => r.type === 'corridor' || r.type === 'mess' || r.type === 'lounge') || S.findRoom(() => true); const r = g.world.d.rooms.find(q => q.x === hit.r.x && q.y === hit.r.y); S.roomView(r); S.settle(4);
           G.blackout = 1e6; g.world.setPower(false); let t = G.time || 0; for (let i = 0; i < 120; i++) { t += 1 / 30; G.phase = 'play'; G.blackout = 1e6; g.advance(1 / 30, t); } S.roomView(r); S.frame(); });
         await save(page, 'blackout');
       });
       await page.close();
     }
-    await run('madness-torch', async () => {   // roguelike page, torch on (it is the only strong light there)
-      const page = await gamePage('index.html?mode=madness&brief=0');
-      await page.evaluate(() => { const S = __sg, g = __game, G = g.G; __rs(); g.loadDeck?.(1); __rs(); G.phase = 'play'; S.hideEnemies(); const d = g.world.d, w = g.world, open = d.openTiles || []; if (open.length) { const [x, y] = open[Math.floor(open.length * 0.3)], [px, pz] = w.center(x, y); S.stand(px, pz, 0.8, -0.05); } g.P.torch = true; S.settle(10); S.frame(); });
-      await save(page, 'madness-torch'); await page.close();
-    });
     const viewer = async (name, url, settleMs = 4000) => run(name, async () => {
       const page = await newPage(); await page.goto(base + url); await page.waitForLoadState('load'); await page.waitForTimeout(settleMs);
       await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await save(page, name); await page.close();
     });
-    await viewer('viewer-wear', 'viewer-wear.html'); await viewer('viewer-medical', 'viewer-medical.html'); await viewer('viewer-stations1', 'viewer-stations1.html'); await viewer('models-enemies', 'models.html?set=enemies');
+    await viewer('viewer-wear', 'viewer-wear.html'); await viewer('viewer-medical', 'viewer-medical.html'); await viewer('viewer-stations1', 'viewer-stations1.html');
   } finally { await browser.close(); server.close(); }
   return failed;
 }

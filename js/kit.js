@@ -1,9 +1,9 @@
 // Player handheld kit (belt slots + one in hand) and NPC worn kit — the game glue for js/handhelds.js.
-//   new Kit(person)     belt from loadoutFor(person); hand = index into belt or -1 (empty hand; in madness the zapper)
+//   new Kit(person)     belt from loadoutFor(person); hand = index into belt or -1 (empty hand)
 //   kit.cycle()  [V]    next item in hand;   kit.useJob() [X]  the item's job;   kit.attack()  left mouse: shoot (phasers) or swing;   kit.throwIt() [T]
 //   kit.repairMul()     multiplier on hold-E repair speed from the item in hand (and a carried toolbox);  kit.tick(dt) / prompt()
 //   wearKit(e)          NPC: hang the billet's handhelds on the body (hip / back) once
-// Uses the context handed to initHaul (js/haul.js) plus { gorns, killMad, nearestRepair } from js/main.js.
+// Uses the context handed to initHaul (js/haul.js) plus { nearestRepair } from js/main.js.
 import * as THREE from 'three';
 import { HANDHELDS, newInstance, isBroken, useJob, strike, cycleSetting, displayName, loadoutFor } from './handhelds.js';
 import { DIVISION, DEPT } from './crew.js';
@@ -45,7 +45,7 @@ export class Kit {
       case 'vitals': if (near) { G.duty?._bump(near.person, r.heal); say(`${near.person.short}: pulse ${62 + (near.person.id % 30)}, stress ${near.cower ? 'high' : 'normal'}.`); } else say(`you: ${Math.round(G.hp)}% — ${G.hp < 50 ? 'see a medic' : 'fit for duty'}.`); break;
       case 'heal': if (near) { G.duty?._bump(near.person, r.heal); near.stunT = 0; say(`you treat ${near.person.short}. (+trust)`, 'good'); } else { G.hp = Math.min(G.maxHp, G.hp + r.selfHeal); say(`+${r.selfHeal} health.`, 'good'); } break;
       case 'room': { C.world.reveal(P.x, P.z, 9); const [tx, ty] = C.world.tile(P.x, P.z), room = C.world.d.room[ty]?.[tx]; const items = (C.world.clutter || []).filter(c => Math.hypot(c.x - P.x, c.z - P.z) < 9).map(c => c.name); say(`${room || 'corridor'}: ${items.length ? items.slice(0, 4).join(', ') : 'nothing loose'}${items.length > 4 ? '…' : ''}. Map updated.`); break; }
-      case 'people': { const c = this.crew(), fake = c.filter(e => e.fake && Math.hypot(e.x - P.x, e.z - P.z) < 14); say(`${c.length} life signs on this deck${fake.length ? ` — one ${Math.round(Math.hypot(fake[0].x - P.x, fake[0].z - P.z))} m away does not read human` : ''}.`, fake.length ? 'warn' : 'comp'); break; }
+      case 'people': { const c = this.crew(), fake = c.filter(e => false); say(`${c.length} life signs on this deck${fake.length ? ` — one ${Math.round(Math.hypot(fake[0].x - P.x, fake[0].z - P.z))} m away does not read human` : ''}.`, fake.length ? 'warn' : 'comp'); break; }
       case 'hull': { const ph = G.phases?.status?.(); say(ph?.mode === 'hull_fatigue' ? `microfractures — ${Math.round((ph.severity || 0) * 100)}% fatigue.` : 'hull plating within tolerance.'); break; }
       case 'air': { const core = G.shipCore; if (core) { say(`life support ${S?.status?.('life') || 'nominal'}; O2 ${core.o2().toFixed(1)}%, CO2 ${Math.round(core.atmo.co2)} ppm.`, core.atmo.co2 >= 5000 ? 'warn' : 'comp'); break; }
         say(`life support ${S?.status?.('life') || 'nominal'}; O2 ${S?.status?.('life') === 'nominal' ? '20.9' : '18.4'}%.`); break; }
@@ -81,17 +81,13 @@ export class Kit {
     const t = this.target(r.range, 0.9); if (t) this.apply(t, r);
     const W = C.world; let x = P.x, z = P.z; for (let d = 0.5; d <= (t ? Math.hypot(t.x - P.x, t.z - P.z) : r.range); d += 0.25) { const nx = P.x - Math.sin(P.yaw) * d, nz = P.z - Math.cos(P.yaw) * d; if (W.solidAt(nx, nz)) break; x = nx; z = nz; }
     this.belt.splice(this.hand, 1); this.hand = -1; const mesh = makeItemMesh(h.model); mesh.position.set(x, mesh.userData.rest || 0.03, z); if (mesh.userData.lie) mesh.rotation.z = Math.PI / 2; C.scene.add(mesh);
-    G.haul?.dropped.push({ mesh, x, z, carry: null, inst: it, name: displayName(it) }); G.distract?.(x, z, 24);   // a thrown tool clatters: hunters that are not on you go to look G.say(`You throw the ${h.name}${t ? '' : '.'}${r.broke ? ' It breaks.' : ''}`, r.broke ? 'warn' : ''); return true;
+    G.haul?.dropped.push({ mesh, x, z, carry: null, inst: it, name: displayName(it) });
+    G.say(`You throw the ${h.name}${t ? '' : '.'}${r.broke ? ' It breaks.' : ''}`, r.broke ? 'warn' : ''); return true;
   }
-  target(range, dot = 0.8) { const C = this.C, G = C.G, hostile = (C.gorns || []).filter(g => g.active && !g.dead && g.mesh?.visible !== false); return this.front([...hostile, ...this.crew().filter(e => !e.fake || G.mode !== 'madness')], range, dot); }
-  // apply a hit profile to a hostile (madness: stun, hit points via the existing killMad path) or a crew member (nominal: stunned, trust)
+  target(range, dot = 0.8) { return this.front(this.crew(), range, dot); }
+  // apply a hit profile to a crew member (stunned, trust)
   apply(t, r) {
     const C = this.C, G = C.G, P = C.P, dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz) || 1;
-    if (t.stunFor) {   // a hostile from js/enemies.js
-      if (r.stun > 0 && t.state !== undefined) t.stunFor(r.stun, G); if (r.knock) { t.x += dx / d * r.knock * 0.15; t.z += dz / d * r.knock * 0.15; }
-      if (t.mad && r.dmg > 0) { t.hp = (t.hp ?? 2) - (r.dmg >= 1 ? Math.round(r.dmg) : 1); if (t.hp <= 0) C.killMad?.(t); }
-      G.say(`${r.mode === 'ranged' ? 'Hit' : 'You strike'} ${t.name || 'it'}${r.stun ? ` — stunned ${r.stun.toFixed(1)} s` : ''}.`, 'good'); this.last = { target: t.name || t.kind, ...r }; return;
-    }
     if (G.combat?.onKitHit?.(t, r)) { this.last = { target: t.person?.short, ...r }; return; }   // Nominal: phaser shots / throws on crew go through the injury + consequence model (js/grapple.js)
     const H = t.mesh.userData.human, pr = t.person; if (t.op) opEnd(t); t.walk = null; t.stunT = Math.max(t.stunT || 0, r.sedate ? 20 : r.stun * 3); t.cower = true; if (H) { H.play('hit_chest', { fade: 0.1, loop: false }); H.standing = false; }
     if (r.knock) { t.x += dx / d * r.knock * 0.12; t.z += dz / d * r.knock * 0.12; t.mesh.position.x = t.x; t.mesh.position.z = t.z; }
@@ -103,7 +99,7 @@ export class Kit {
   arm(r, it) { const C = this.C, P = C.P, x = P.x - Math.sin(P.yaw) * 3, z = P.z - Math.cos(P.yaw) * 3; this.belt.splice(this.belt.indexOf(it), 1); this.hand = -1; this.timers.push({ t: r.fuse, x, z, r }); C.G.say(`The ${HANDHELDS[it.id].name} whines up to overload — ${r.fuse} s!`, 'warn'); }
   tick(dt) {
     const C = this.C; this.cd = Math.max(0, this.cd - dt); this.swing = Math.max(0, this.swing - dt * 3.5);
-    for (const tm of [...this.timers]) { tm.t -= dt; if (tm.t <= 0) { this.timers.splice(this.timers.indexOf(tm), 1); C.sound?.zap?.(); for (const g of [...(C.gorns || []), ...this.crew()]) if (Math.hypot(g.x - tm.x, g.z - tm.z) < tm.r.radius) this.apply(g, { ...tm.r, mode: 'ranged' }); C.G.say('The overloaded phaser goes off.', 'warn'); } }
+    for (const tm of [...this.timers]) { tm.t -= dt; if (tm.t <= 0) { this.timers.splice(this.timers.indexOf(tm), 1); C.sound?.zap?.(); for (const g of this.crew()) if (Math.hypot(g.x - tm.x, g.z - tm.z) < tm.r.radius) this.apply(g, { ...tm.r, mode: 'ranged' }); C.G.say('The overloaded phaser goes off.', 'warn'); } }
     for (const e of this.crew()) if (e.stunT > 0) { e.stunT -= dt; const H = e.mesh.userData.human; if (H && H.current === 'hit_chest' && e.stunT > 0.5) H.play('crouch_idle', { fade: 0.4 }); if (e.stunT <= 0) { e.cower = false; e.stunT = 0; opStart(e) || H?.play('idle', { fade: 0.4 }); } }
     this.vmStep();
   }

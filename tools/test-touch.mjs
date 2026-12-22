@@ -48,7 +48,7 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
 
   const s0 = await ev(() => {
     const g = __game, G = g.G; G.manual = true; G.forceShip = 1; g.newRun(); document.querySelectorAll('.screen').forEach(s => s.classList.remove('show')); g.setQuality('low');
-    G.phase = 'play'; G.hp = G.maxHp = 1e6; g.CFG.learned = {}; g.CFG.calm = false; __T.hideEnemies(); window.__tq = __T.quiet();
+    G.phase = 'play'; G.hp = G.maxHp = 1e6; g.CFG.learned = {}; g.CFG.calm = false; window.__tq = __T.quiet();
     const a = __T.arena(); if (a) { g.P.x = a[0]; g.P.z = a[1]; g.P.vx = g.P.vz = 0; }
     __touch.sync(); const vp = { w: innerWidth, h: innerHeight };
     return { on: __touch.on, mode: __touch.mode, body: document.body.classList.contains('touch'), shown: getComputedStyle(document.getElementById('tc')).display, vp, arena: !!a, dpr: devicePixelRatio, lock: document.getElementById('view').requestPointerLock() instanceof Promise };

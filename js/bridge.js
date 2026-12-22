@@ -13,7 +13,7 @@ export const SYSTEM_PARTY = { id: 'ship', short: 'Ship Computer', title: 'Ship C
 const RESPONDER_ORDER = ['comms', 'xo', 'ops', 'helm', 'chair', 'nav', 'sensors'];
 const SPEAKER_ORDER = ['chair', 'xo', 'ops', 'comms', 'helm', 'nav', 'sensors'];
 export const REPLY_DELAY = { routine: 3.2, urgent: 1.6, emergency: 0.7 };
-const DEAD = new Set(['dead', 'corpse', 'crazed', 'evacuated']);
+const DEAD = new Set(['dead', 'corpse', 'evacuated']);
 export const MISSIONS = {
   quiet_watch: 'a quiet patrol watch, keeping the ship in good order and on schedule',
   survey: 'a survey of the sector, with sensors, charts and a steady course',

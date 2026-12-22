@@ -20,7 +20,7 @@ export const Q_LABEL = { proper: 'Do it properly', rushed: 'Rush it', faked: 'Fa
 export const SHIP_SEC_PER_MIN = 10 / 3;
 export const JOB_WAIT = 120;   // an ordered / delegated job's clock waits this long for the person to walk (or ride) to the job room (Duty.atJob)
 export const MISSION_ORDER = ['quiet_watch', 'survey', 'cargo_run', 'medical_relief', 'shakedown'];
-const LIVE = (p) => p && !['dead', 'corpse', 'crazed', 'evacuated'].includes(p.status);
+const LIVE = (p) => p && !['dead', 'corpse', 'evacuated'].includes(p.status);
 
 export function pickBillet(roster, seed, forceBillet = null) {
   const pool = roster.people.filter(p => LIVE(p) && p.billet !== 'player' && (!forceBillet || p.billet === forceBillet));

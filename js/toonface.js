@@ -1,7 +1,7 @@
 // The drawn face of the toon heads (js/toonhead.js): who has which face, and how it moves. Cel + TV set only.
 //   personaOf():   one face per person from their seed: eye size and slant, brows, lips, 80s eye paint and blush, freckles, beards, wrinkles, a resting expression
 //   noseRows() / shapeHead(): real noses and jaws, a few of each, built once per body kind and combination and shared by everyone who has it
-//   faceDriver():  the expression weights the game already sets for the realistic head (js/faceanim.js: blinks, speech, moods, fear, madness) drive the drawing
+//   faceDriver():  the expression weights the game already sets for the realistic head (js/faceanim.js: blinks, speech, moods, fear) drive the drawing
 //   FACE_GLSL:     the drawing itself, in face space (metres, origin between the eyes, y up, z forward, x to the person's left)
 import * as THREE from 'three';
 

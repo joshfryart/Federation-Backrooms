@@ -93,4 +93,3 @@ State list (each exists as `docs/hud/before/<state>-1280x720.png`, `-1920x1080.p
 - The condensed face is a system-font stack (no webfont): on a machine without Avenir Next Condensed / Roboto Condensed / Arial Narrow the labels are wider (the layout allows for it). Vendoring an OFL condensed face (and crediting it in `CREDITS.md`) would make the look identical everywhere.
 - The briefing flythrough map renders blank in the headless screenshots (it needs the live animation loop); it is not changed.
 - Name tags still overlap when two crew stand close to each other (pre-existing; needs a de-overlap pass in `js/nametags.js`).
-- Left unchanged on purpose: `?mode=madness` HUD pieces other than what shares ids (objective, phaser cells get the new look through the shared rules).

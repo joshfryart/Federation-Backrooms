@@ -14,7 +14,7 @@ export function renderBoard(el, save, mode, highlight = 0) {
   if (!el) return; css(el.ownerDocument);
   const rows = save.board(mode), esc = (s) => String(s).replace(/[&<>]/g, '');
   el.className = 'sv-board'; el.dataset.mode = mode;
-  el.innerHTML = `<h4>${mode === 'madness' ? 'Roguelike' : 'Systems Nominal'} · local top 10</h4>` + (rows.length ? '<ol>' + rows.map((r, i) => { const t = rowText(mode, r); return `<li${i + 1 === highlight ? ' class="me"' : ''}><b>${i + 1}.</b><span>${esc(t.main)}</span><i>${esc(t.sub)}</i></li>`; }).join('') + '</ol>' : '<em>No runs recorded yet.</em>');
+  el.innerHTML = `<h4>Systems Nominal · local top 10</h4>` + (rows.length ? '<ol>' + rows.map((r, i) => { const t = rowText(mode, r); return `<li${i + 1 === highlight ? ' class="me"' : ''}><b>${i + 1}.</b><span>${esc(t.main)}</span><i>${esc(t.sub)}</i></li>`; }).join('') + '</ol>' : '<em>No runs recorded yet.</em>');
 }
 
 export function mountSaveControls(doc, save, hooks = {}) {

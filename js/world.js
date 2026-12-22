@@ -4,13 +4,12 @@ import { giPatch, CEL_ART } from './gi.js';
 import { LOOK } from './look.js';
 import { lampArt } from './lampart.js';   // the cel look's lamp reflections and halos
 import { doorArt, crateMat } from './doorart.js';   // the cel look's drawn sliding doors
-import { roomPaint, deckMarks, wainscot, superGraphics, stripeMat, holoGrid, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
+import { roomPaint, deckMarks, wainscot, superGraphics, stripeMat, holoGrid, ownRandom } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
 import { backArt } from './backart.js';
 import { shuttleHull } from './shuttleart.js';
 import { SEARCHABLE, clutterFor } from './items.js';
 import { buildInstanced, kindForName } from './itemart.js';
 import { ROOMS, mulberry32 } from './data.js';
-import { inRun, shiftedSign } from './liminal.js';   // madness liminal dressing: unlit runs, signs that change when the corridor loops
 import { tubeStep, tubeBoxes } from './tube.js';
 import { TALL_LIGHT, tallLightMul } from './rooms/_tall.js';   // tall-room panel light: hang height, range, intensity match (updatePanelLights in main.js)
 const TALL_MUL = tallLightMul();
@@ -238,10 +237,10 @@ roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( meta
   vec2 eUV = eX ? vEnvW.zy : eY ? vEnvW.xz : vEnvW.xy;
   float eDist = length( vViewPosition );
   // grime: dirt blotches + streaks, more toward the deck on walls (a soft 0.9 m ramp broken up by the blotch mask, so it never reads as a band)
-  vec3 eW = vec3( 0.5 ); ${paintOff() ? '' : 'if ( uCel < 0.999 ) '}eW = texture2D( uEnvWear, eUV * 0.3125 ).rgb;
+  vec3 eW = vec3( 0.5 ); ${'if ( uCel < 0.999 ) '}eW = texture2D( uEnvWear, eUV * 0.3125 ).rgb;
   float eLow = ( 1.0 - eA.y ) * ( 1.0 - smoothstep( 0.0, 0.9, vEnvW.y ) ); eLow *= eLow;
   float eDirt = clamp( uEnvP.y * ( eW.r * 0.8 + eLow * 0.45 * eW.r ), 0.0, 1.0 );
-  eDirt *= 1.0 - uCel * ${paintOff() ? '0.0' : '1.0'};   // cel look: painted surfaces, next to no grime (Madness keeps its dirt)
+  eDirt *= 1.0 - uCel * ${'1.0'};   // cel look: painted surfaces, next to no grime 
   diffuseColor.rgb *= 1.0 - eDirt * 0.5;
   roughnessFactor = clamp( mix( roughnessFactor, 1.0, eDirt * 0.4 ) + ( eW.g - 0.5 ) * 0.3 * uEnvP.y * ( 1.0 - uCel ), 0.05, 1.0 );
   // edge wear: curvature (1/m) of the interpolated normal; only tight edges (r under ~2 cm) of painted / coated metal (own metalness 0.15+)
@@ -345,7 +344,7 @@ function screenTex(kind) {
 const PROP_CEL = { dark: 0x2c3a5a, panel: 0xc6d6ea, metal: 0x8ea2bc, fabric: 0xa8322c, crate: 0x4f7a4a, crate2: 0xc0702a, wood: 0x8a5228, pipe: 0x5f87a0, sheet: 0x86a8cc };
 let propCel = null; const propOwn = {};
 function propColors() {
-  const on = LOOK.value > 0 && !paintOff(); if (on === propCel) return; propCel = on; setCelProps(on);
+  const on = LOOK.value > 0; if (on === propCel) return; propCel = on; setCelProps(on);
   for (const k in PROP_CEL) { propOwn[k] ??= M[k].color.getHex(); M[k].color.set(on ? PROP_CEL[k] : propOwn[k]); }
 }
 function mats() {
@@ -486,7 +485,7 @@ export function buildProp(kind) {
         for (const [x, z] of [[-0.4, -0.35], [0.42, -0.3], [0.0, 0.42]]) if (R() < 0.85) g.add(model('ph_barrel', 0.95, x, z, R() * 6));
         g.add(box(1.7, 0.08, 1.7, m.crate2, 0, -0.02, 0)); g.userData.top = 0.95;
       } else {
-        const lime = R() < 0.5, mt = LOOK.value > 0 && !paintOff() ? crateMat(lime ? 0x4f7a4a : 0xb8642a, lime ? 0 : 1) : lime ? m.crate : m.crate2; const h = 0.8 + R() * 0.9;
+        const lime = R() < 0.5, mt = LOOK.value > 0 ? crateMat(lime ? 0x4f7a4a : 0xb8642a, lime ? 0 : 1) : lime ? m.crate : m.crate2; const h = 0.8 + R() * 0.9;
         g.userData.top = h; g.add(rbox(1.5, h, 1.5, mt, 0, 0, 0, 0.05)); if (R() < 0.5) g.add(rbox(0.8, 0.6, 0.8, m.crate2, 0.1, h, 0.1, 0.04));
         g.add(box(1.53, 0.1, 1.53, m.dark, 0, h * 0.5, 0)); g.add(box(0.5, 0.2, 0.02, m.hazard, 0, h * 0.7, 0.756));
       }
@@ -894,13 +893,6 @@ export class World {
 
   tile(x, z) { return [Math.floor(x / TS), Math.floor(z / TS)]; }
   center(tx, ty) { return [(tx + 0.5) * TS, (ty + 0.5) * TS]; }
-  // madness liminal dressing: a tile of the loop corridor or of an empty stretch (d.loopRun / d.emptyRuns, js/liminal.js) gets no light panel and no corridor sign
-  darkRun(tx, ty) { const d = this.d; return inRun(d.loopRun, tx, ty) || !!d.emptyRuns?.some(r => inRun(r, tx, ty)); }
-  // the k-th loop through the impossible corridor changes the deck: about 45 % of its signs (room and corridor) read something else, a different set each loop
-  loopShift(k) {
-    let n = 0; for (const s of this.signs || []) { const t = shiftedSign(s.text, s.tx, s.ty, this.d.deck, k); if (t === s.shown) continue; s.shown = t; s.m.material.map = this._signTex(t); s.m.material.needsUpdate = true; n++; }
-    this.loopShifts = k; return n;
-  }
   solid(tx, ty) { return tx < 0 || ty < 0 || tx >= this.W || ty >= this.H || this.grid[ty][tx] !== 0; }
   solidAt(x, z) { const [tx, ty] = this.tile(x, z); return this.solid(tx, ty); }
   // parkour helpers: climbable prop height on a tile (Infinity = not climbable / not a prop)
@@ -966,7 +958,7 @@ export class World {
 
   // distance field from a tile (lower = closer), over walkable tiles. Weighted: tubes cost 2, ladders/upper runs 3,
   // vaulting over a climbable prop 4, so hostiles prefer the floor. Tubes are entered end-on only.
-  // noTube = too big to crawl; climb = can vault props and use ladders / upper runs (crazed crew).
+  // noTube = too big to crawl; climb = can vault props and use ladders / upper runs.
   field(tx, ty, noTube = false, climb = false) {
     const W = this.W, H = this.H, g = this.grid, T = this.d.tubeAxis, L = this.d.tubeLevel;
     const d = new Int16Array(W * H).fill(-1);
@@ -1091,7 +1083,7 @@ export class World {
       const m = mats();
       const shell = new THREE.MeshStandardMaterial({ map: T.wall, normalMap: T.d.wall.normal, roughness: 0.8, metalness: 0.3, color: wallCol.clone().multiplyScalar(0.8) });
       const inner = new THREE.MeshStandardMaterial({ color: 0x4a4f57, metalness: 0.7, roughness: 0.5, normalMap: T.d.deck.normal, normalScale: new THREE.Vector2(0.4, 0.4) });
-      envSurface(shell, { detail: 0.35, grime: 0.6 }); if (shell.userData.envU && !paintOff()) { const c = new THREE.Color(ship.accent).lerp(new THREE.Color(0x4a5568), 0.5); shell.userData.envU.uDado.value.set(c.r, c.g, c.b, 1); } envSurface(inner, { detail: 0.35, grime: 0.4, wear: 0.4 });
+      envSurface(shell, { detail: 0.35, grime: 0.6 }); if (shell.userData.envU) { const c = new THREE.Color(ship.accent).lerp(new THREE.Color(0x4a5568), 0.5); shell.userData.envU.uDado.value.set(c.r, c.g, c.b, 1); } envSurface(inner, { detail: 0.35, grime: 0.4, wear: 0.4 });
       const amber = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.75, 0.2) });
       const red = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 0.2, 0.12) });
       const grilleMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 0.95, 0.7) });   // the lit room glowing through a tube-wall vent
@@ -1177,7 +1169,6 @@ export class World {
       for (const [x, y] of open) {
         const r = d.room[y][x];
         if (r === 'jefferies') continue;   // tubes are lit only by their floor strips
-        if (!r && this.darkRun(x, y)) continue;   // the looping corridor (js/liminal.js findLoopRun) and the empty stretches (findEmptyRuns): long unlit runs
         const lit = r ? true : ((x + y) % 2 === 0);
         if (!lit) continue;
         { const hz = Math.sin((x >> 2) * 91.7 + (y >> 2) * 17.3 + d.deck * 5.7) * 9871.3; if (!r && hz - Math.floor(hz) < 0.2) continue; } // pitch-black stretches
@@ -1402,16 +1393,10 @@ export class World {
       });
       return signTex[key];
     };
-    // liminal: from the second visit to a deck some room signs no longer say what the room is (hash of deck, tile and visit: stable within a visit, different between visits)
-    const visit = d.visit || 1, mutate = (f, text) => { if (visit < 2) return text; const h = Math.sin((f.tx * 12.9898 + f.ty * 78.233 + d.deck * 3.7 + visit * 41.3)) * 43758.5453, u = h - Math.floor(h); if (u > 0.3) return text;
-      const alt = ['NO EXIT', 'DECK ' + ((d.deck + visit) % 9 + 1), 'YOU WERE\nHERE', 'DO NOT\nRETURN', text.split('\n').map(s => s.split('').reverse().join('')).join('\n')]; return alt[Math.floor(u / 0.3 * alt.length) % alt.length]; };
     const place = (f, text, y = 2.6, w = 1.4) => {
-      text = mutate(f, text);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshBasicMaterial({ map: sign(text, ship.accent), color: 0xdddddd }));
       m.scale.set(1, 0.3, 1); m.position.set(f.px + f.dx * 0.01, y, f.pz + f.dy * 0.01); m.rotation.y = f.ry; g.add(m); f.sign = true;
-      this.signs.push({ m, tx: f.tx, ty: f.ty, text, shown: text });
     };
-    this.signs = []; this._signTex = (text) => sign(text, ship.accent);   // World.loopShift relabels these
     for (const r of d.rooms) {
       const fs = this.wallFaces.filter(f => f.room === r.type && f.tx + f.dx >= r.x && f.tx + f.dx < r.x + r.w && f.ty + f.dy >= r.y && f.ty + f.dy < r.y + r.h);
       if (fs.length) { const f = fs[Math.floor(rnd() * fs.length)]; place(f, ROOMS[r.type].label.toUpperCase().replace(' ', '\n'));
@@ -1430,7 +1415,7 @@ export class World {
       if (f) { const b = buildDirectory(d.rooms, { deck: d.deck + 1, here: { x: lx, y: ly }, accent: '#' + new THREE.Color(ship.accent).getHexString() }); b.position.set(f.px + f.dx * 0.01, 1.5, f.pz + f.dy * 0.01); b.rotation.y = f.ry; g.add(b); f.deco = true; this.directory = b; }
     }
     const corr = ['SECTION ' + (10 + Math.floor(rnd() * 40)) + '-' + 'ABCD'[Math.floor(rnd() * 4)], 'DECK ' + (d.deck + 1), 'MAINTENANCE\nDUCT ' + (1 + Math.floor(rnd() * 9)), 'EMERGENCY\nBULKHEAD', 'TUBELIFT →', '← AUX CONTROL', 'DO NOT\nENTER', 'RADIATION\nHAZARD'];
-    for (const f of this.wallFaces) if (!f.room && rnd() < 0.045) { const t = corr[Math.floor(rnd() * corr.length)]; if (!this.darkRun(f.tx + f.dx, f.ty + f.dy)) place(f, t, 2.55, 1.2); }   // no signs in the dark runs (same draws either way)
+    for (const f of this.wallFaces) if (!f.room && rnd() < 0.045) { const t = corr[Math.floor(rnd() * corr.length)]; place(f, t, 2.55, 1.2); }
     // --- handrails and floor light strips along walls
     {
       const rails = [], strips = [];
@@ -1562,7 +1547,7 @@ export class World {
     // --- puddles / wet carpet, or the whole deck flooded
     const puddleGeo = new THREE.CircleGeometry(1, 20); puddleGeo.rotateX(-Math.PI / 2);
     const wet = new THREE.MeshStandardMaterial({ color: 0x0a1218, roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-    if (LOOK.value > 0 && !paintOff()) { wet.color.set(0x16344a); wet.opacity = 0.45; wet.envMapIntensity = 0.12; }   // cel look: a flat blue pool that the lamps are mirrored in (js/lampart.js), not a pale disc of sky
+    if (LOOK.value > 0) { wet.color.set(0x16344a); wet.opacity = 0.45; wet.envMapIntensity = 0.12; }   // cel look: a flat blue pool that the lamps are mirrored in (js/lampart.js), not a pale disc of sky
     const pl = [];
     const np = this.flooded ? 0 : 6 + d.deck * 2;
     for (let i = 0; i < np; i++) { const t = d.openTiles[Math.floor(rnd() * d.openTiles.length)]; if (d.grid[t[1]][t[0]] === 1) continue; pl.push([(t[0] + 0.5) * TS + (rnd() - 0.5) * 1.5, (t[1] + 0.5) * TS + (rnd() - 0.5) * 1.5, 0.4 + rnd() * 0.9]); }
@@ -1712,9 +1697,9 @@ export class World {
       const lamp = inst(new Kit().box(0.02, 0.05, 1.3, 0, 0, 0xffffff, -0.65).done().solid, m.kitGlow, fr.flatMap(f => [-1, 1].map(s => ({ f, s }))), ({ f, s }, o) => { o.position.set(f.x + (f.ax ? s * 0.16 : 0), WH - 0.13, f.z + (f.ax ? 0 : s * 0.16)); o.rotation.y = f.ax ? 0 : Math.PI / 2; return new THREE.Color(ROOM_LIGHT[f.room] || 0xffffff).multiplyScalar(1.7); });
       if (lamp) lamp.receiveShadow = false;
       // sliding door leaves: two panels per doorway that part when someone walks up (World.slideDoors, driven by main.js)
-      { const dm = new THREE.MeshStandardMaterial({ color: 0x8a94a2, metalness: 0.7, roughness: 0.4 }); { const hp = pbr('hull'); if (hp) { dm.map = hp.c; dm.normalMap = hp.n; dm.roughnessMap = hp.r; dm.metalnessMap = hp.r; dm.roughness = 1; dm.metalness = 0.6; dm.color.set(0xb0b8c4); if (LOOK.value > 0 && !paintOff()) dm.color.lerp(new THREE.Color(this.ship.accent), 0.3);   /* cel look: doors carry a little of the ship's colour */  } } envSurface(dm, { detail: 0.45, grime: 0.4 });   // metalness 0.6 x map (was 1): the closed leaves read near-black (all mirror, little diffuse)
+      { const dm = new THREE.MeshStandardMaterial({ color: 0x8a94a2, metalness: 0.7, roughness: 0.4 }); { const hp = pbr('hull'); if (hp) { dm.map = hp.c; dm.normalMap = hp.n; dm.roughnessMap = hp.r; dm.metalnessMap = hp.r; dm.roughness = 1; dm.metalness = 0.6; dm.color.set(0xb0b8c4); if (LOOK.value > 0) dm.color.lerp(new THREE.Color(this.ship.accent), 0.3);   /* cel look: doors carry a little of the ship's colour */  } } envSurface(dm, { detail: 0.45, grime: 0.4 });   // metalness 0.6 x map (was 1): the closed leaves read near-black (all mirror, little diffuse)
         const hw = (TS - 0.52) / 2, pg = new THREE.BoxGeometry(0.07, 2.42, hw); let pgR = pg, doorMat = () => dm;
-        if (LOOK.value > 0 && !paintOff()) {   // cel look: a drawn door (js/doorart.js). u runs from the frame (0) to the seam (1) on both leaves and both sides
+        if (LOOK.value > 0) {   // cel look: a drawn door (js/doorart.js). u runs from the frame (0) to the seam (1) on both leaves and both sides
           pgR = pg.clone(); const by = {};   // one painted door per room type: the band is the colour of the room behind it
           doorMat = (room) => by[room] ||= (() => { const t = doorArt(this.ship.accent, roomPaint(room)?.stripe); this.own.push(t); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }); })();
           for (const [q, s] of [[pg, 1], [pgR, -1]]) for (let i = 0, P = q.attributes.position; i < P.count; i++) q.attributes.uv.setXY(i, s * P.getZ(i) / hw + 0.5, P.getY(i) / 2.42 + 0.5);
@@ -1727,7 +1712,7 @@ export class World {
       kit('winframe', K => { const y = 1.7, W2 = 0.85, H2 = 0.5, c = 0x3a3f48; K.box(1.86, 0.1, 0.12, 0, y + H2 + 0.03, c).box(1.92, 0.08, 0.16, 0, y - H2 - 0.03, 0x4a4f58).box(0.1, 1.06, 0.12, -W2 - 0.03, y, c).box(0.1, 1.06, 0.12, W2 + 0.03, y, c).box(0.03, 1.0, 0.05, 0, y, c).box(0.3, 0.04, 0.006, 0.6, y - H2 - 0.03, 0xe0d8c0, 0.16); for (const sx of [-0.9, 0.9]) for (const sy of [-0.52, 0.52]) K.cyl(0.018, 0.02, sx, y + sy, MT, 0.12, 'z', false, 6); }, wins);
       const gl = inst(new THREE.PlaneGeometry(1.7, 1.0), new THREE.MeshStandardMaterial({ color: 0x9fc8ff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false }), wins, (f, o) => onFace(f, o, 1.7, 0.035));
     }
-    const GRIME = LOOK.value > 0 && !paintOff() ? 0.18 : 1;   // cel look: a kept ship in a drawn world, so only a trace (Madness keeps its dirt)
+    const GRIME = LOOK.value > 0 ? 0.18 : 1;   // cel look: a kept ship in a drawn world, so only a trace 
     // --- grime: drips under the ceiling line, scuffs at the kick plate, burnt panels, floor and ceiling stains
     {
       const drip = [], scuff = [], burn = [];
@@ -1741,14 +1726,6 @@ export class World {
       const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-Math.PI / 2); const cg = new THREE.PlaneGeometry(1, 1); cg.rotateX(Math.PI / 2);
       inst(pg, decal(T.stain, 0.7 * GRIME), fl.filter(t => d.room[t[1]][t[0]] !== 'holodeck'), ([x, y, a, b, c], o) => { o.position.set((x + 0.3 + a * 0.4) * TS, 0.011, (y + 0.3 + b * 0.4) * TS); o.rotation.y = c * 6.28; o.scale.setScalar(1.1 + a * 1.3); });
       inst(cg, decal(T.cstain, 0.8 * GRIME), cl, ([x, y, a, b, c], o) => { o.position.set((x + 0.3 + a * 0.4) * TS, this.ceilAt(x, y) - 0.008, (y + 0.3 + b * 0.4) * TS); o.rotation.y = c * 6.28; o.scale.setScalar(1.0 + b * 1.2); });
-    }
-    // --- loop corridor (main.js findLoopRun): chalk tally strokes on one wall, one more every third tile along the run, so the 2nd pass reads as "I have been here"
-    if (d.loopRun) {
-      const L = d.loopRun, lr = mulberry32(d.deck * 6151 + L.a * 31 + L.b * 17 + L.fixed + 3), chalkMat = new THREE.MeshBasicMaterial({ color: 0xe8e4d4, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-      const inRun = (f) => { const ox = f.tx + f.dx, oy = f.ty + f.dy; if (d.room[oy]?.[ox]) return -1; const u = L.ax === 'x' ? ox : oy, v = L.ax === 'x' ? oy : ox; return v === L.fixed && u >= L.a && u <= L.b ? u : -1; };
-      const marks = faces.filter(f => inRun(f) >= 0 && f.dx + f.dy > 0 && (inRun(f) - L.a) % 3 === 1).map(f => ({ f, n: 1 + Math.min(4, Math.floor((inRun(f) - L.a) / 3)), j: lr() }));
-      const sg = new THREE.PlaneGeometry(0.012, 0.22);
-      for (let k = 0; k < 5; k++) inst(sg, chalkMat, marks.filter(m => m.n > k), (m, o) => { onFace(m.f, o, 1.25 + m.j * 0.2, 0.009); o.translateX(-0.12 + k * 0.06); o.rotateZ(k === 4 ? 1.1 : 0.05 * (m.j - 0.5)); });
     }
     // --- way-finding painted on corridor floors: chevrons that follow the shortest route to the tubelift
     {

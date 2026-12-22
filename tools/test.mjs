@@ -7,11 +7,10 @@
 //                   so `--only <section> --seed N` replays the section with the same random draws as in a full run
 //   --ship i        pin G.forceShip to SHIPS[i] for the whole run (sections that pick a ship themselves are overridden)
 // Pages run on the test clock: G.manual = true stops main.js frame() from stepping or drawing the world; sections tick with __game.step / __game.advance
-// (game timers such as the madness lift's perk screen run on that clock too; env TEST_REALTIME=1 brings back the wall-clock loop for comparison).
+// (game timers run on that clock too; env TEST_REALTIME=1 brings back the wall-clock loop for comparison).
 // ?test=1 gives a cheap renderer (no antialias / shadow maps, pixel ratio 1) and no background portrait rendering (js/menus.js).
 // A FAIL prints ship / run seed / deck and a replay line. Each section prints its wall time and JS heap.
-// Sections (in order): node unit suites (tools/test-*.mjs), room props, generator, ship decks, inventory rooms, director cascade, crew voices, pace presets;
-//   madness page: bot run (chips, lift, perk, to the win screen), parkour, director repairer, fixture search, inventory in game, prop models, madness zapper;
+// Sections (in order): node unit suites (tools/test-*.mjs), room props, generator, ship decks, inventory rooms, fault cascade, crew voices, pace presets;
 //   nominal page: Systems Nominal ship / turbolift / billet / duty / NPC walking / equipment / handhelds / doors, voices speech, NPC lift riders;
 //   voices.html; nominal page 3: nav HUD, NPC walking, comms HUD, UI, talk, combat, wiring, job mini-games, pace / crew repair / shift end; smoke on the seed set (tools/seed-scan.mjs).
 import { createServer } from 'node:http';
@@ -48,7 +47,7 @@ import { handheldTests } from './test-handhelds.mjs';   // handheld job equipmen
 import { navTests, navBrowser } from './test-nav.mjs';   // routing / cross-deck plans / pins + nav HUD (tools/test-nav.mjs)
 import { uiTests, uiBrowser } from './test-ui.mjs';   // UI layer stack / Esc / pointer lock, wheel maths, toasts, icons (tools/test-ui.mjs)
 import { talkTests, talkBrowser } from './test-talk.mjs';   // conversation close-up: state machine, framing, pause rules, intents (tools/test-talk.mjs)
-import { combatTests, combatBrowser, combatMadness } from './test-combat.mjs';   // grapple + melee rules / bodies / security (tools/test-combat.mjs)
+import { combatTests, combatBrowser } from './test-combat.mjs';   // grapple + melee rules / bodies / security (tools/test-combat.mjs)
 import { wiringTests, wiringBrowser } from './test-wiring.mjs';   // art wiring pass: system hosts, art carts, wear glue, animations, stretcher, icons (tools/test-wiring.mjs)
 import { padBrowser } from './test-gamepad.mjs';   // gamepad: mocked navigator.getGamepads (tools/test-gamepad.mjs)
 import { jobgameTests, jobgameBrowser, jobsiteBrowser, jobmoduleBrowser } from './test-jobgames.mjs';   // job mini-games + first-use tool instructions (tools/test-jobgames.mjs)
@@ -62,7 +61,7 @@ import { voyageTests } from './test-voyage.mjs';
 import { trafficTests } from './test-traffic.mjs';   // other ships: traders, science ships, distress calls, raiders (js/traffic.js)
 import { soundTests } from './test-sound.mjs';   // music bars, mixer settings (js/music.js, js/save.js)   // voyage and career (js/voyage.js)   // away teams, sites, tractor beam (js/away.js)
 import { researchTests } from './test-research.mjs';   // research missions + the mission board (js/research.js, tools/test-research.mjs)   // crowd LOD simplifier + distance hysteresis (js/meshlod.js, tools/test-lod.mjs)
-import { installHelpers } from './test-helpers.mjs';   // in-page __T helpers: standNear / openSideOf / nearestProp / farFrom / clearSite / hideEnemies / quiet / arena (tools/test-helpers.mjs)
+import { installHelpers } from './test-helpers.mjs';   // in-page __T helpers: standNear / openSideOf / nearestProp / farFrom / clearSite / quiet / arena (tools/test-helpers.mjs)
 for (const [n, f] of [['comms', commsUnit], ['sim', simTests], ['walk-unit', walkTests], ['duty', dutyTests], ['social', socialTests], ['gait', gaitTests], ['movement', movementTests],
   ['equipment-unit', equipmentTests], ['repair-unit', repairTests], ['role', roleTests], ['handhelds-unit', handheldTests], ['nav-unit', navTests], ['ui-unit', uiTests], ['conduit-unit', conduitTests], ['talk-unit', talkTests], ['combat-unit', combatTests], ['wiring-unit', wiringTests], ['jobgames-unit', jobgameTests], ['save-unit', saveTests], ['touch-unit', touchTests], ['crowd-lod', lodTests], ['research', researchTests], ['events', eventsTests], ['away', awayTests], ['voyage', voyageTests], ['sound', soundTests], ['traffic', trafficTests]]) S(n, null, () => f(fail));
 
@@ -133,11 +132,11 @@ const gen = (() => {
   return { n, bad, tubes, withTubes, ladders, bigRooms, masked, minOpen, bends, bendLadders, twoBends, junctions, xJunctions };
 })();
 console.log(`generator: ${gen.n} levels, ${gen.bad.length} unreachable, ${gen.tubes} Jiffy tubes on ${gen.withTubes} levels (${gen.ladders} with ladders, ${gen.bends} with a bend (${gen.twoBends} with two), ${gen.junctions} junction branches (${gen.xJunctions} on X junctions), ${gen.bendLadders} bent + laddered), ${gen.bigRooms} large rooms, ${gen.masked} hull-shaped decks, smallest deck ${gen.minOpen} open tiles`); if (gen.withTubes < gen.n * 0.5) fail('too few tubes'); if (gen.bends < gen.tubes * 0.15) fail('too few bent tubes'); if (gen.bad.length) fail('generator: ' + gen.bad.slice(0, 5).join('; '));
-{ // liminal twins (opts.liminal): two identically furnished rooms, every chip and the exit still reachable; catwalks and atria generate
-  const { generate: gen2 } = await import('../js/gen.js'); let n = 0, bad = 0, twins = 0, catwalks = 0, atria = 0;
-  for (let d = 2; d < 11; d++) for (let s = 1; s <= 40; s++) { const g = gen2(d, s * 31, { liminal: true, weights: { atrium: 2, lounge: 3, lab: 3, quarters: 3, cargo: 2, engineering: 2, shuttlebay: 2 } }); n++; if (g.rooms.some(r => r.twin)) twins++; catwalks += g.props.filter(p => p.kind === 'catwalk').length; atria += g.rooms.filter(r => r.type === 'atrium').length;
+{ // tall rooms: catwalks and atria generate, everything still reachable
+  const { generate: gen2 } = await import('../js/gen.js'); let n = 0, bad = 0, catwalks = 0, atria = 0;
+  for (let d = 2; d < 11; d++) for (let s = 1; s <= 40; s++) { const g = gen2(d, s * 31, { weights: { atrium: 2, lounge: 3, lab: 3, quarters: 3, cargo: 2, engineering: 2, shuttlebay: 2 } }); n++; catwalks += g.props.filter(p => p.kind === 'catwalk').length; atria += g.rooms.filter(r => r.type === 'atrium').length;
     if (g.chips.some(c => !(g.dist[(c.x ?? c[0]) + (c.y ?? c[1]) * g.W] >= 0))) bad++; }
-  console.log(`liminal: ${n} decks, ${twins} with twin rooms, ${catwalks} catwalks, ${atria} atria, ${bad} with unreachable chips`); if (bad || !twins || !catwalks || !atria) fail('liminal / tall rooms');
+  console.log(`tall rooms: ${n} decks, ${catwalks} catwalks, ${atria} atria, ${bad} with unreachable chips`); if (bad || !catwalks || !atria) fail('tall rooms');
 }
 { // catwalk ship ladders (js/rooms/_tall.js): beside their module on the same wall, pulled to the deck's end, foot pointing away, room still walkable
   const { generate: gen3 } = await import('../js/gen.js'); const { isTall, LADDER_PULL } = await import('../js/rooms/_tall.js'); let n = 0, rooms = 0, lads = 0, bad = [];
@@ -187,16 +186,10 @@ S('inventory-rooms', null, async () => {   // the new room types turn up across 
     for (let i = 0; i < 120; i++) { const ship = SHIPS[i % SHIPS.length], sd = i % ship.decks, d = generate(sd, i * 7919 + 3, deckOptions(ship, sd)); for (const r of d.rooms) if (NEW.has(r.type)) seen.add(r.type); } }
   const newRooms = [...seen]; console.log('inventory rooms:', JSON.stringify(newRooms)); if (!(newRooms.length >= 12)) fail('inventory in game: new room types ' + newRooms.length);
 });
-S('director-cascade', null, async () => {   // Director pacing + ShipState cascade (the module half of "director"; the crew repairer stays in the browser)
-  const { Director } = await imp('js/director.js'); const { ShipState } = await imp('js/crew.js'); const { SHIPS } = SHIPSM;
-  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const D = new Director(rnd); D.reset(3); const acts = {}, phases = new Set(); let t = 0;
-  const run = (secs, tension) => { for (let i = 0; i < secs * 10; i++) { t += 0.1; const a = D.update(0.1, { tension, deckTime: t, faults: 1, dormant: 1, active: 1, madPending: 20 }); if (a) acts[a] = (acts[a] || 0) + 1; phases.add(D.phase); } };
-  run(240, 0); const quietActs = Object.values(acts).reduce((a, b) => a + b, 0);
-  run(60, 1); const peaked = phases.has('peak'); run(90, 0);
+S('fault-cascade', null, async () => {   // ShipState: a dead coolant loop drags the reactor down with it
+  const { ShipState } = await imp('js/crew.js'), { SHIPS } = SHIPSM;
   const SS = new ShipState(SHIPS[0], 5); SS.repair('reactor'); SS.damage('coolant', 1); for (let i = 0; i < 450; i++) SS.tick(0.1, { deckTime: 0, tension: 0, deck: 1 });
-  const dir = { quietActs, acts, peaked, relaxed: phases.has('relax'), backToBuild: D.phase === 'build', cascadeReactor: SS.status('reactor') };
-  console.log('director:', JSON.stringify(dir)); if (!(dir.quietActs >= 4 && dir.peaked && dir.relaxed && dir.cascadeReactor !== 'nominal')) fail('director');
+  console.log('fault cascade: reactor', SS.status('reactor')); if (SS.status('reactor') === 'nominal') fail('fault-cascade');
 });
 S('ship-core', null, async () => {   // flight, power, alert and shields (js/shipcore.js) on top of ShipState, in node
   const { ShipCore, POWER_GROUPS } = await imp('js/shipcore.js'), { ShipState, SYSTEMS } = await imp('js/crew.js'), { SAINT_JOHN } = SHIPSM, bad = [], ck = (c, m) => { if (!c) bad.push(m); };
@@ -735,7 +728,6 @@ const openPage = async (path, tag = '', viewport = { width: 320, height: 180 }, 
   }
 };
 const PAGES = {   // page kinds: how to open one
-  madness: () => openPage('index.html?mode=madness&test=1'),
   nominal: () => openPage('index.html?test=1', 'nominal: '),
   soundboard: () => openPage('soundboard.html', 'soundboard.html: ', { width: 900, height: 600 }, (p) => p.waitForFunction(() => window.__ready, null, { timeout: 60000 })),
   voices: () => openPage('voices.html?ship=3&seed=2', 'voices.html: ', { width: 900, height: 600 }, (p) => p.waitForFunction(() => window.__ready, null, { timeout: 60000 })),
@@ -744,49 +736,17 @@ const PAGES = {   // page kinds: how to open one
   touch: () => openPage('index.html?test=1', 'touch: ', { device: require('playwright').devices['Pixel 7 landscape'] }),   // phone profile: coarse pointer, touch events   // no ?test=1: the one high-quality render runs on the real renderer settings
 };
 
-// ---- madness page (?mode=madness, the old roguelike) ----
-S('madness-mode', 'madness', async (page) => { if (await page.evaluate(() => __game.G.mode) !== 'madness') fail('?mode=madness did not select madness mode'); });
-S('bot-run', 'madness', async (page) => {   // collect chips, ride the lift, pick a perk, through to the win screen, with every enemy type ticking
-const run = await page.evaluate(async () => {
-  const g = __game, kinds = new Set(); g.newRun(); g.setQuality('low');
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('show'));
-  const key = (code) => { for (const t of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(t, { code, key: code.replace('Key', '').replace('Digit', '').toLowerCase(), bubbles: true })); };
-  let t = 0; const tick = (n) => { for (let i = 0; i < n; i++) { t += 1 / 30; g.step(1 / 30, t); } }, adv = (secs) => { for (let i = 0; i < Math.round(secs * 30); i++) { t += 1 / 30; g.advance(1 / 30, t); } };   // adv: test-clock frames (the lift fade and the perk screen run on game timers)
-  const log = [];
-  for (let guard = 0; guard < 14 && g.G.phase !== 'win'; guard++) {
-    if (g.G.phase === 'paused') g.G.phase = 'play';
-    const deck = g.G.deck; g.G.hp = g.G.maxHp = 1e6;
-    for (const e of g.gorns) { e.delay = 0; kinds.add(e.kind); }
-    tick(90);                                              // let every enemy wake, move and animate
-    for (const e of g.ents.filter(e => e.kind === 'crew' || e.kind === 'body' || e.kind === 'emh')) { g.P.x = e.x + 0.6; g.P.z = e.z; tick(3); key('KeyE'); tick(3); }
-    for (const e of g.gorns) kinds.add(e.kind);
-    for (const c of g.world.d.chips) { const [x, z] = g.world.center(c[0], c[1]); g.P.x = x; g.P.z = z; tick(4); }
-    const need = g.world.d.chips.length; if (g.G.chips < need) return { err: `deck ${deck}: chips ${g.G.chips}/${need}`, log };
-    if (g.shipState.status('lifts') === 'offline') g.shipState.repair('lifts');
-    for (const r of g.repairPts) if (Math.hypot(r.x - g.world.liftPos.x, r.z - g.world.liftPos.z) < r.reach + 0.5 && g.shipState.status(r.sys) !== 'nominal') g.shipState.repair(r.sys);   // a damaged system in reach of the lift (the lift controls themselves when 'lifts' is only degraded, or a junction beside the car) turns E into hold-to-repair (js/main.js interact): the bot would press E forever
-    for (let k = 0; k < 4 && g.G.phase === 'play'; k++) { g.P.clung = 0; g.P.kbx = g.P.kbz = 0; g.P.x = g.world.liftPos.x; g.P.z = g.world.liftPos.z; tick(2); key('KeyE'); tick(1); }
-    adv(2.6); tick(4);
-    for (let w = 0; w < 36 && g.G.deck === deck && g.G.phase !== 'win' && g.G.phase !== 'perk'; w++) { adv(0.5); tick(4); }   // keep waiting for the lift transition (up to ~20 s of game time)
-    if (g.G.phase === 'perk') { key('Digit1'); adv(0.3); }
-    if (g.G.phase === 'paused') { document.querySelectorAll('.screen').forEach(s => s.classList.remove('show')); g.G.phase = 'play'; }   // no pointer lock in headless
-    log.push(`${deck}→${g.G.deck}:${g.G.phase}`);
-    if (g.G.deck === deck && g.G.phase !== 'win') return { err: `deck ${deck} did not advance (phase ${g.G.phase})`, log };
-  }
-  return { phase: g.G.phase, deck: g.G.deck, kinds: [...kinds], log };
-});
-console.log('bot run:', JSON.stringify(run)); if (run.err || run.phase !== 'win') fail('bot run');
-});
-S('parkour', 'madness', async (page) => {   // jump, mantle, grapple, Jiffy tube, space madness, crazed crew climbing, ship-system repair
+S('parkour', 'nominal', async (page) => {   // jump, mantle, grapple, Jiffy tube, ship-system repair
 await installHelpers(page);
 const park = await page.evaluate(async () => {
-  const g = __game, P = g.P, r = {}; g.newRun(); const w = g.world; g.setQuality('low'); document.querySelectorAll('.screen').forEach(s => s.classList.remove('show')); g.G.phase = 'play'; g.G.hp = 1e6; for (const e of g.gorns) { e.dead = true; e.delay = 1e9; e.mesh.visible = false; } g.gorns.length = 0; P.clung = 0;
+  const g = __game, P = g.P, r = {}; g.newRun(); const w = g.world; g.setQuality('low'); document.querySelectorAll('.screen').forEach(s => s.classList.remove('show')); g.G.phase = 'play'; g.G.hp = 1e6;
   const key = (code) => { g.G.phase = 'play'; for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code })); };
   let t = 100; const tick = (n) => { for (let i = 0; i < n; i++) { t += 1 / 60; g.step(1 / 60, t); } };
   const c = w.center(w.d.start[0], w.d.start[1]); P.x = c[0]; P.z = c[1]; tick(5);
   // jump: leaves the floor, comes back
   key('Space'); let peak = 0; for (let i = 0; i < 80; i++) { tick(1); peak = Math.max(peak, P.y); } r.jumpPeak = +peak.toFixed(2); r.landed = P.grounded && P.y === 0;
   // mantle: stand next to a climbable prop, face it, jump
-  const reset = () => { P.y = 0; P.vx = P.vz = P.vy = 0; P.mode = 'ground'; P.grounded = true; P.grapCd = 0; P.clung = 0; g.G.stamina = 100; };
+  const reset = () => { P.y = 0; P.vx = P.vz = P.vy = 0; P.mode = 'ground'; P.grounded = true; P.grapCd = 0; g.G.stamina = 100; };
   const NB = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const prop = w.d.props.find(p => isFinite(w.topAt(p.tx, p.ty)) && NB.some(([a, b]) => w.grid[p.ty + b]?.[p.tx + a] === 0));
   if (prop) { const [a, b] = NB.find(([a, b]) => w.grid[prop.ty + b]?.[prop.tx + a] === 0); const pc = w.center(prop.tx, prop.ty);
@@ -795,88 +755,40 @@ const park = await page.evaluate(async () => {
   // grapple: aim down the longest straight run from the start tile, slightly upward; expect to be reeled off the floor
   const [sx, sy] = w.d.start; let best = null;
   for (const [dx, dy, yaw] of [[1, 0, -Math.PI / 2], [-1, 0, Math.PI / 2], [0, 1, Math.PI], [0, -1, 0]]) { let n = 0; while (w.grid[sy + dy * (n + 1)]?.[sx + dx * (n + 1)] === 0) n++; if (!best || n > best.n) best = { n, yaw }; }
-  reset(); P.x = c[0]; P.z = c[1]; P.yaw = best.yaw; P.pitch = 0.12; tick(3); key('KeyQ'); let gp = 0, modes = new Set();
+  reset(); P.x = c[0]; P.z = c[1]; P.yaw = best.yaw; P.pitch = 0.12; tick(3); g.fireGrapple(); let gp = 0, modes = new Set();
   for (let i = 0; i < 150; i++) { tick(1); gp = Math.max(gp, P.y); modes.add(P.mode); } r.grapplePeak = +gp.toFixed(2); r.modes = [...modes]; r.run = best.n; P.pitch = 0;
   // Jiffy tube: walk in from one mouth holding W; must auto-crouch and come out the other end
   let tw = null; for (let d = 2; d < 9 && !tw; d++) { g.loadDeck(d); if (g.world.d.tubes.some(t => t.ladder > 0 && t.bend < 0)) tw = g.world; }   // straight + laddered: W held along the axis
-  if (tw) { for (const e of g.gorns) { e.dead = true; e.mesh.visible = false; } g.gorns.length = 0;
+  if (tw) {
     const t = tw.d.tubes.find(t => t.ladder > 0 && t.bend < 0), ca = tw.center(t.a[0], t.a[1]), cb = tw.center(t.b[0], t.b[1]); reset(); P.x = ca[0]; P.z = ca[1]; P.yaw = Math.atan2(ca[0] - cb[0], ca[1] - cb[1]); g.G.phase = 'play';
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); let ducked = false, minD = 1e9, topY = 0;
-    for (let i = 0; i < 60 * 12; i++) { tick(1); g.G.phase = 'play'; P.clung = 0; if (tw.isTube(...tw.tile(P.x, P.z)) && P.crouch) ducked = true; topY = Math.max(topY, P.y); minD = Math.min(minD, Math.hypot(P.x - cb[0], P.z - cb[1])); }
+    for (let i = 0; i < 60 * 12; i++) { tick(1); g.G.phase = 'play'; if (tw.isTube(...tw.tile(P.x, P.z)) && P.crouch) ducked = true; topY = Math.max(topY, P.y); minD = Math.min(minD, Math.hypot(P.x - cb[0], P.z - cb[1])); }
     window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); r.tube = { len: t.tiles.length, ladder: t.ladder, ducked, climbed: +topY.toFixed(2), reached: minD < 0.8 && topY > 1.6 }; }
   // Jiffy tube bend: crawl a bent, ladder-free tube end to end (yaw steered at each tile centre in turn, W held): must duck, stay inside the L, and come out of the far mouth
   { let bw = null, bt = null; for (const need of [1, 0]) for (let d = 1; d < 10 && !bt; d++) { g.loadDeck(d); const t = g.world.d.tubes.find(t => t.bend >= need && t.ladder < 0); if (t) { bw = g.world; bt = t; } }   // prefer a corner with straight tiles on both sides
-    if (bt) { for (const e of g.gorns) { e.dead = true; e.mesh.visible = false; } g.gorns.length = 0;
+    if (bt) {
       const pts = [bt.a, ...bt.tiles, bt.b].map(([x, y]) => bw.center(x, y)), ok = new Set([bt.a, ...bt.tiles, bt.b].map(([x, y]) => x + ',' + y)); reset(); P.x = pts[0][0]; P.z = pts[0][1]; g.G.phase = 'play';
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); let k = 1, ducked = false, strayed = 0, secs = 0, cornerDucked = false;
-      for (let i = 0; i < 60 * 40 && k < pts.length; i++) { const [tx, tz] = pts[k]; P.yaw = Math.atan2(P.x - tx, P.z - tz); tick(1); g.G.phase = 'play'; P.clung = 0; secs++;
+      for (let i = 0; i < 60 * 40 && k < pts.length; i++) { const [tx, tz] = pts[k]; P.yaw = Math.atan2(P.x - tx, P.z - tz); tick(1); g.G.phase = 'play'; secs++;
         const [px, py] = bw.tile(P.x, P.z); if (bw.isTube(px, py)) { if (P.crouch) ducked = true; if (px === bt.tiles[bt.bend][0] && py === bt.tiles[bt.bend][1] && P.crouch) cornerDucked = true; } if (!ok.has(px + ',' + py)) strayed++; if (Math.hypot(P.x - tx, P.z - tz) < 0.45) k++; }
       window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); r.bend = { len: bt.tiles.length, corner: bt.bend, ducked, cornerDucked, strayed, secs: +(secs / 60).toFixed(1), reached: k >= pts.length }; r.bend.ok = r.bend.reached && ducked && cornerDucked && strayed === 0; } }
-  // space madness: deck 1 opener turns when you approach, hunts the other crew, dies to two hits, and the next-lowest rank turns
-  { g.newRun(); g.setQuality('low'); g.G.phase = 'play'; g.G.hp = 1e6; for (const e of g.gorns) { e.dead = true; e.mesh.visible = false; } g.gorns.length = 0;
-    const w2 = g.world, op = g.ents.find(e => e.opener), m = { opener: !!op };
-    if (op) { reset(); P.x = op.x + 3; P.z = op.z; tick(1);
-      for (let i = 0; i < 60 * 6 && !g.gorns.some(h => h.mad); i++) { g.G.phase = 'play'; tick(1); }
-      const mad = g.gorns.find(h => h.mad); m.turned = !!mad;
-      if (mad) { const low = Math.min(...g.roster.people.map(p => p.rank)); m.rank = mad.person.rank; m.lowest = mad.person.rank === low; m.red = mad.person.uniform === 0xa3231c;
-        const crew0 = g.ents.filter(e => e.kind === 'crew').length;
-        // hide far away from it and let it work
-        const far = w2.d.openTiles.map(t => w2.center(t[0], t[1])).sort((a, b) => Math.hypot(b[0] - mad.x, b[1] - mad.z) - Math.hypot(a[0] - mad.x, a[1] - mad.z))[0]; P.x = far[0]; P.z = far[1];
-        for (let i = 0; i < 60 * 90 && g.ents.filter(e => e.kind === 'crew').length >= crew0; i++) { g.G.phase = 'play'; g.G.hp = 1e6; tick(1); }
-        m.killedCrew = crew0 - g.ents.filter(e => e.kind === 'crew').length;
-        g.killMad(mad); m.deadStatus = mad.person.status;
-        for (let i = 0; i < 60 * 30 && !(g.gorns.some(h => h.mad && !h.dead) || g.G.mad.pending); i++) { g.G.phase = 'play'; tick(1); }
-        const nxt = g.G.mad.pending?.person || g.gorns.find(h => h.mad && !h.dead)?.person; m.next = !!nxt; m.nextRank = nxt?.rank; m.nextLowest = nxt ? nxt.rank === Math.min(...g.roster.people.filter(p => ['unknown', 'seen', 'alive', 'crazed'].includes(p.status) || p === nxt).map(p => p.rank)) : false; } }
-    r.mad = m; }
-  // crazed crew climb: vault onto a prop you are standing on; follow you up a ladder into a tube's upper run
-  { const Sx = g.S, NB = [[1, 0], [-1, 0], [0, 1], [0, -1]], c = {};
-    const wd_up = (w, en) => w.tubeKind(...w.tile(en.x, en.z)) === 'up';
-    const chase = (wd, from, secs, until) => {   /* until(en, hits, maxY): the chase ends on a result (reached height), the seconds are only the bail-out */ for (const e of g.gorns) { e.dead = true; e.mesh.visible = false; } g.gorns.length = 0;
-      const en = g.makeEnemy('crazed', wd, from, 3, 0, g.scene, g.sound); en.state = Sx.PATROL; en.mesh.visible = true; g.gorns.push(en); g.G.hp = 1e6; let maxY = 0, byEn = 0;
-      const hp = g.G.hitPlayer, dd = g.G.dragDown; g.G.hitPlayer = (e, n) => { if (e === en) byEn++; return hp(e, n); }; g.G.dragDown = (e) => { if (e === en) byEn++; return dd(e); };
-      let up = false; for (let i = 0; i < 60 * secs && !until(en, byEn, maxY); i++) { g.G.phase = 'play'; en.state = Sx.CHASE; en.timer = 5; en.setTarget(...wd.tile(P.x, P.z)); tick(1); maxY = Math.max(maxY, en.y); if (wd.tubeKind(...wd.tile(en.x, en.z)) === 'up') up = true; }
-      g.G.hitPlayer = hp; g.G.dragDown = dd;
-      return { maxY: +maxY.toFixed(2), upperRun: up, dist: +Math.hypot(en.x - P.x, en.z - P.z).toFixed(2), hit: byEn > 0 }; };
-    for (let d = 1; d < 9 && !(c.prop && c.tube); d++) { g.loadDeck(d); const w = g.world;
-      if (!c.prop) { __T.hideEnemies(); const low = w.d.props.filter(p => isFinite(w.topAt(p.tx, p.ty)) && w.topAt(p.tx, p.ty) < 1.1).map(p => p.kind), np = low.length ? __T.nearestProp(low, w.center(...w.d.start)[0], w.center(...w.d.start)[1], 1.4) : null;   // nearest climbable prop to the start with an open side (tools/test-helpers.mjs), not the first in the list
-        if (np) { const pr = np.p, top = w.topAt(pr.tx, pr.ty); __T.clearSite(np.x, np.z, 6); const fld = w.field(...w.tile(np.side.x, np.side.z)); const from = w.d.openTiles.find(([x, y]) => fld[x + y * w.W] >= 3 && fld[x + y * w.W] <= 6 && !w.isTube(x, y)) || w.tile(np.side.x, np.side.z);
-          reset(); P.x = np.x; P.z = np.z; P.y = top; P.grounded = true; tick(2);
-          c.prop = { top: +top.toFixed(2), playerY: +P.y.toFixed(2), ...chase(w, from, 20, (en, b, my) => my >= top - 0.05 && b > 0) }; } }
-      if (!c.tube) { const t = w.d.tubes.find(t => t.ladder >= 1 && t.ladder < t.tiles.length - 2) || w.d.tubes.find(t => t.ladder >= 1 && t.ladder < t.tiles.length - 1);
-        if (t) { const up = t.tiles[t.ladder + 1]; reset(); const [px, pz] = w.center(up[0], up[1]); P.x = px; P.z = pz; P.y = 1.7; P.grounded = true; tick(2);
-          c.tube = { playerY: +P.y.toFixed(2), ...chase(w, t.a, 40, en => en.y > 1.6 && wd_up(w, en)) }; } } }
-    r.climb = c; }
   // ship systems: break life support, walk to its repair point on this deck, hold E until it is fixed
-  { const S = g.shipState; for (const e of g.gorns) { e.dead = true; e.mesh.visible = false; } g.gorns.length = 0; reset(); g.G.hp = 100; g.G.phase = 'play';
-    g.G.mad.t = 1e9; g.G.mad.pending = null; S.damage('life', 0.9); tick(2);   /* no new madman mid-repair: being mauled while holding E cost 100 HP and the repair */ const fx = g.G.fx; const rp = g.repairPts.find(p => p.sys === 'life');
+  { const S = g.shipState; reset(); g.G.hp = 100; g.G.phase = 'play';
+    S.damage('life', 0.9); tick(2); const fx = g.G.fx; const rp = g.repairPts.find(p => p.sys === 'life');
     r.sys = { status: S.status('life'), suffocate: fx.suffocate, points: g.repairPts.length, junctions: g.repairPts.filter(p => !p.main).length };
     if (rp) { P.x = rp.x; P.z = rp.z; const hp0 = g.G.hp; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); let i = 0; for (; i < 60 * 15 && S.status('life') !== 'nominal'; i++) { g.G.phase = 'play'; tick(1); } window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' }));
       r.sys.repaired = S.status('life') === 'nominal'; r.sys.secs = +(i / 60).toFixed(1); r.sys.hpLost = +(hp0 - g.G.hp).toFixed(1); }
     r.sys.roster = g.roster.people.length; r.sys.ship = g.G.ship.name; }
   return r;
 });
-console.log('parkour:', JSON.stringify(park)); if (!(park.jumpPeak > 0.5 && park.landed && park.mantled !== false && (park.run < 2 || park.grapplePeak > 0.4) && park.modes.includes('grapple') && (!park.tube || (park.tube.ducked && park.tube.reached)) && park.bend?.ok && (!park.climb.prop || (park.climb.prop.maxY >= park.climb.prop.top - 0.05 && park.climb.prop.hit)) && (!park.climb.tube || (park.climb.tube.maxY > 1.6 && park.climb.tube.upperRun) || park.climb.tube.hit)   /* climbed in after you, or dragged you out of the high mouth */ && park.mad.turned && park.mad.lowest && park.mad.red && park.mad.killedCrew > 0 && park.mad.next && park.mad.nextLowest && park.sys.repaired && park.sys.suffocate > 0 && park.sys.points >= 20)) fail('parkour');
+console.log('parkour:', JSON.stringify(park)); if (!(park.jumpPeak > 0.5 && park.landed && park.mantled !== false && (park.run < 2 || park.grapplePeak > 0.4) && park.modes.includes('grapple') && (!park.tube || (park.tube.ducked && park.tube.reached)) && park.bend?.ok && park.sys.repaired && park.sys.suffocate > 0 && park.sys.points >= 20)) fail('parkour');
 });
-S('director', 'madness', async (page) => {   // a crew member is dispatched to a lighting junction and fixes it (the Director / cascade half is the node section director-cascade)
-await installHelpers(page);
-const dir = await page.evaluate(async () => {
-  const g = __game; g.newRun(); g.setQuality('low'); __T.hideEnemies();
-  const sys = g.repairPts.some(p => p.sys === 'lighting') ? 'lighting' : g.repairPts.find(p => !p.main)?.sys || g.repairPts[0]?.sys;   // lighting junction, or (a deck with no wall space for one) the first junction this deck has
-  g.shipState.damage(sys, 0.9, { quiet: true }); for (const e of g.ents.filter(e => e.repairing)) e.repairing = null; g.spawnRepairer(sys);
-  const rep = g.ents.find(e => e.repairing?.sys === sys); let tt = 500, secs = 0;
-  const budget = rep ? rep.repairing.need + 2 : 0;   // js/main.js spawnRepairer: they appear at the point and need 35-55 s (no hostile about to scare them off)
-  if (rep) { g.P.x = rep.x + 30; for (let i = 0; i < 60 * budget && g.shipState.status(sys) !== 'nominal'; i++) { g.G.phase = 'play'; g.G.hp = 1e6; tt += 1 / 60; g.step(1 / 60, tt); secs = i / 60; } }
-  return { sys, repairer: !!rep, crewFixed: g.shipState.status(sys) === 'nominal', secs: +secs.toFixed(0), budget };
-});
-console.log('director repairer:', JSON.stringify(dir)); if (!(dir.repairer && dir.crewFixed)) fail('director');
-});
-S('liminal', 'madness', async (page) => {   // tall rooms + catwalk climb (E at a module), walk-under collision, and the impossible corridor loop (two loops, then through)
+S('catwalk', 'nominal', async (page) => {   // tall rooms + catwalk climb (E at a module, the ship ladder), walk-under collision
 await installHelpers(page);
 const lim = await page.evaluate(async () => {
-  const g = __game; g.setQuality('low'); __T.hideEnemies(); const out = { catwalk: null, loop: null, empty: null, scanned: 0, withCat: 0, withLoop: 0, withEmpty: 0 };
-  const lit = (w, r) => { const k = new Set(w.panels.map(p => Math.floor(p.x / 2.5) + ',' + Math.floor(p.z / 2.5))); let n = 0, t = 0; for (let u = r.a; u <= r.b; u++) { t++; if (k.has(r.ax === 'x' ? u + ',' + r.fixed : r.fixed + ',' + u)) n++; } return [n, t]; };   // light panels on a run's tiles
-  for (let run = 0; run < 12 && !(out.catwalk && out.loop); run++) { g.G.forceSeed = 4000 + run * 977; g.G.forceShip = run % 10; g.newRun(); __T.hideEnemies();
-    for (let n = 1; n <= 8 && !(out.catwalk && out.loop); n++) { g.loadDeck(n); __T.hideEnemies(); const w = g.world, P = g.P; out.scanned++; if (w.d.props.some(q => q.kind === 'catwalk')) out.withCat++; if (g.G.liminal) out.withLoop++;
+  const g = __game; g.setQuality('low'); const out = { catwalk: null, scanned: 0, withCat: 0 };
+  for (let run = 0; run < 12 && !out.catwalk; run++) { g.G.forceSeed = 4000 + run * 977; g.G.forceShip = run % 10; g.newRun();
+    for (let n = 1; n <= 8 && !out.catwalk; n++) { g.loadDeck(n); const w = g.world, P = g.P; out.scanned++; if (w.d.props.some(q => q.kind === 'catwalk')) out.withCat++;
       const cw = !out.catwalk && w.d.props.find(q => q.kind === 'catwalk');
       if (cw) { const top = w.topAt(cw.tx, cw.ty), spot = [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].map(([a, b]) => [(cw.tx + 0.5) * 2.5 + a * 1.2, (cw.ty + 0.5) * 2.5 + b * 1.2]).find(([x, z]) => { const q = { x, z, y: 0 }; w.resolve(q, 0.3); return Math.hypot(q.x - x, q.z - z) < 0.02 && !w.solidAt(x, z); });
         if (spot) { P.x = spot[0]; P.z = spot[1]; P.y = 0; P.yaw = Math.atan2(-((cw.tx + 0.5) * 2.5 - P.x), -((cw.ty + 0.5) * 2.5 - P.z)); P.pitch = 0; g.G.phase = 'play'; g.step(0.05, 1);
@@ -888,17 +800,12 @@ const lim = await page.evaluate(async () => {
           const ux = Math.sign(Math.round(spot[0] / 2.5 - 0.5) - cw.tx), uz = Math.sign(Math.round(spot[1] / 2.5 - 0.5) - cw.ty), lad = { kind: 'ship_ladder', tx: cw.tx + ux, ty: cw.ty + uz, cw: [cw.tx, cw.ty] };
           const started = g.G.climbCatwalkLadder(lad); for (let i = 0; i < 70; i++) { g.G.phase = 'play'; g.step(0.05, 7 + i * 0.05); }
           const [ptx, pty] = w.tile(P.x, P.z); out.ladderClimb = { started, y: +P.y.toFixed(2), onDeck: ptx === cw.tx && pty === cw.ty, far: g.G.climbCatwalkLadder({ ...lad, tx: cw.tx + ux * 3, ty: cw.ty + uz * 3 }) }; } }
-      if (w.d.emptyRuns?.length) { out.withEmpty++; if (!out.empty) { const c = w.d.emptyRuns.map(r => lit(w, r)); out.empty = { deck: n, runs: c.length, tiles: c.reduce((a, b) => a + b[1], 0), lit: c.reduce((a, b) => a + b[0], 0), panels: w.panels.length }; } }
-      const L = g.G.liminal;
-      if (L && !out.loop) { const [litN, litT] = lit(w, L.run), before = w.signs.map(s => s.shown), sameRun = { ...L.run }; const r = L.run, ctr = (u) => r.ax === 'x' ? w.center(u, r.fixed) : w.center(r.fixed, u), [x0, z0] = ctr(r.a + 1); P.x = x0; P.z = z0; P.y = 0; let loops = 0;
-        for (let i = 0; i < 400 && L.count < 3; i++) { const px = P.x, pz = P.z; g.G.phase = 'play'; if (r.ax === 'x') { P.x += 0.2; P.vx = 4; P.vz = 0; } else { P.z += 0.2; P.vz = 4; P.vx = 0; } g.step(0.05, 10 + i * 0.05); if ((r.ax === 'x' ? P.x - px : P.z - pz) < -0.5) loops++; if (i > 300 && loops >= 2) break; }
-        const after1 = w.signs.map(s => s.shown);
-        out.loop = { loops, count: L.count, len: r.b - r.a + 1, lit: litN, tiles: litT, signs: w.signs.length, changed: after1.filter((t, i) => t !== before[i]).length, shifts: w.loopShifts || 0, mapsOk: w.signs.every(s => s.m.material.map && s.m.material.map.image), runKept: JSON.stringify(L.run) === JSON.stringify(sameRun) }; } } }
+    } }
   return out;
 });
-console.log('liminal:', JSON.stringify(lim));
-if (!(lim.catwalk && lim.catwalk.y >= lim.catwalk.top - 0.05 && lim.catwalk.tall && lim.catwalk.under)) fail('liminal: catwalk climb / tall room / walk-under ' + JSON.stringify(lim.catwalk));
-if (!(lim.ladderClimb && lim.ladderClimb.started && lim.ladderClimb.y >= 2.55 && lim.ladderClimb.onDeck && lim.ladderClimb.far === false)) fail('liminal: catwalk ladder climb ' + JSON.stringify(lim.ladderClimb));
+console.log('catwalk:', JSON.stringify(lim));
+if (!(lim.catwalk && lim.catwalk.y >= lim.catwalk.top - 0.05 && lim.catwalk.tall && lim.catwalk.under)) fail('catwalk: climb / tall room / walk-under ' + JSON.stringify(lim.catwalk));
+if (!(lim.ladderClimb && lim.ladderClimb.started && lim.ladderClimb.y >= 2.55 && lim.ladderClimb.onDeck && lim.ladderClimb.far === false)) fail('catwalk: ladder climb ' + JSON.stringify(lim.ladderClimb));
 { // a built catwalk ladder (gen deck 1 seed 333 has one): mesh pulled to the deck end, collision box follows it, tall-room panel lights carry the high-bay range / gain,
   // the thin rails cast no shadow, and the wall extensions / headers above 3.2 m are not shadow casters
   const b = await page.evaluate(async () => {
@@ -916,11 +823,8 @@ if (!(lim.ladderClimb && lim.ladderClimb.started && lim.ladderClimb.y >= 2.55 &&
   console.log('catwalk ladder build:', JSON.stringify(b));
   if (!(b.mesh && Math.abs(b.dx - b.off[0]) < 1e-6 && Math.abs(b.dz - b.off[1]) < 1e-6 && Math.sign(b.along) === -Math.sign(b.ax || b.az) && b.tallPanels > 0 && b.tallOk && b.lowOk && b.railShadow > 0 && b.deckShadow > 0 && b.tallWallsCast === 0)) fail('catwalk ladder build ' + JSON.stringify(b));
 }
-if (!(lim.loop && lim.loop.loops === 2 && lim.loop.count === 2)) fail('liminal: corridor loop ' + JSON.stringify(lim.loop));
-if (!(lim.loop && lim.loop.lit === 0 && lim.loop.shifts === 2 && lim.loop.signs > 0 && lim.loop.changed > 0 && lim.loop.mapsOk && lim.loop.runKept)) fail('liminal: loop corridor unlit / signs change when it loops ' + JSON.stringify(lim.loop));
-if (!(lim.empty && lim.empty.runs > 0 && lim.empty.tiles >= 4 && lim.empty.lit === 0 && lim.empty.panels > 0)) fail('liminal: empty unlit stretches ' + JSON.stringify(lim.empty));
 });
-S('windows', 'madness', async (page) => {   // windows sit only on the hull edge (open space behind the bulkhead, gen.js inHull), every deck gets some, and the space shader (nebula + escort ship) renders
+S('windows', 'nominal', async (page) => {   // windows sit only on the hull edge (open space behind the bulkhead, gen.js inHull), every deck gets some, and the space shader (nebula + escort ship) renders
 const win = await page.evaluate(() => {
   const g = __game; g.setQuality('low'); const out = { decks: 0, withWin: 0, wins: 0, inner: [], render: false };
   for (let run = 0; run < 6; run++) { g.G.forceSeed = 6100 + run * 389; g.G.forceShip = (run * 3) % 10; g.newRun();
@@ -936,17 +840,17 @@ if (win.inner.length) fail('windows: window on an inner wall (ship, deck, tx, ty
 if (win.withWin < win.decks) fail(`windows: only ${win.withWin} / ${win.decks} decks have a window`);
 if (!win.render) fail('windows: no window to render');
 });
-S('tube-bends2', 'madness', async (page) => {   // a two-bend (S / U) ladder-free Jiffy tube is crawled end to end: ducks, stays inside the chain, comes out of the far mouth
+S('tube-bends2', 'nominal', async (page) => {   // a two-bend (S / U) ladder-free Jiffy tube is crawled end to end: ducks, stays inside the chain, comes out of the far mouth
 await installHelpers(page);
 const tb = await page.evaluate(async () => {
   const g = __game, G = g.G, P = g.P; g.setQuality('low'); let bw = null, bt = null;
-  for (let run = 0; run < 12 && !bt; run++) { G.forceSeed = 9000 + run * 131; G.forceShip = run % 10; g.newRun(); __T.hideEnemies(); for (let d = 1; d <= 9 && !bt; d++) { g.loadDeck(d); const t = g.world.d.tubes.find(t => (t.bends || []).length === 2 && t.ladder < 0); if (t) { bw = g.world; bt = t; } } }
+  for (let run = 0; run < 12 && !bt; run++) { G.forceSeed = 9000 + run * 131; G.forceShip = run % 10; g.newRun(); for (let d = 1; d <= 9 && !bt; d++) { g.loadDeck(d); const t = g.world.d.tubes.find(t => (t.bends || []).length === 2 && t.ladder < 0); if (t) { bw = g.world; bt = t; } } }
   if (!bt) return { found: false };
-  __T.hideEnemies(); for (const e of g.gorns) { e.dead = true; e.mesh.visible = false; } g.gorns.length = 0;
+ 
   const pts = [bt.a, ...bt.tiles, bt.b].map(([x, y]) => bw.center(x, y)), ok = new Set([bt.a, ...bt.tiles, bt.b].map(([x, y]) => x + ',' + y));
   P.x = pts[0][0]; P.z = pts[0][1]; P.y = 0; P.vx = P.vz = 0; G.phase = 'play'; dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
   let k = 1, ducked = false, strayed = 0, secs = 0; const cornersHit = new Set();
-  for (let i = 0; i < 60 * 50 && k < pts.length; i++) { const [tx, tz] = pts[k]; P.yaw = Math.atan2(P.x - tx, P.z - tz); G.phase = 'play'; P.clung = 0; g.step(1 / 60, 20 + i / 60); secs++;
+  for (let i = 0; i < 60 * 50 && k < pts.length; i++) { const [tx, tz] = pts[k]; P.yaw = Math.atan2(P.x - tx, P.z - tz); G.phase = 'play'; g.step(1 / 60, 20 + i / 60); secs++;
     const [px, py] = bw.tile(P.x, P.z); if (bw.isTube(px, py)) { if (P.crouch) ducked = true; bt.bends.forEach(b => { if (px === bt.tiles[b][0] && py === bt.tiles[b][1] && P.crouch) cornersHit.add(b); }); } if (!ok.has(px + ',' + py)) strayed++; if (Math.hypot(P.x - tx, P.z - tz) < 0.45) k++; }
   dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
   return { found: true, len: bt.tiles.length, bends: bt.bends, ducked, corners: cornersHit.size, strayed, secs: +(secs / 60).toFixed(1), reached: k >= pts.length };
@@ -954,18 +858,18 @@ const tb = await page.evaluate(async () => {
 console.log('tube bends (two):', JSON.stringify(tb));
 if (!(tb.found && tb.reached && tb.ducked && tb.corners === 2 && tb.strayed === 0)) fail('two-bend tube crawl ' + JSON.stringify(tb));
 });
-S('tube-junction', 'madness', async (page) => {   // a T junction: crawl from the branch mouth through the junction and out of the parent tube's near mouth, staying inside the tube tiles
+S('tube-junction', 'nominal', async (page) => {   // a T junction: crawl from the branch mouth through the junction and out of the parent tube's near mouth, staying inside the tube tiles
 await installHelpers(page);
 const tj = await page.evaluate(async () => {
   const g = __game, G = g.G, P = g.P; g.setQuality('low'); let bw = null, br = null, parent = null;
-  for (let run = 0; run < 16 && !br; run++) { G.forceSeed = 12000 + run * 211; G.forceShip = run % 10; g.newRun(); __T.hideEnemies(); for (let d = 1; d <= 9 && !br; d++) { g.loadDeck(d); const w = g.world, b = w.d.tubes.find(t => t.branch); if (b) { const par = w.d.tubes.find(t => !t.branch && t.tiles.some(([x, y]) => x === b.a[0] && y === b.a[1])); if (par) { bw = w; br = b; parent = par; } } } }
+  for (let run = 0; run < 16 && !br; run++) { G.forceSeed = 12000 + run * 211; G.forceShip = run % 10; g.newRun(); for (let d = 1; d <= 9 && !br; d++) { g.loadDeck(d); const w = g.world, b = w.d.tubes.find(t => t.branch); if (b) { const par = w.d.tubes.find(t => !t.branch && t.tiles.some(([x, y]) => x === b.a[0] && y === b.a[1])); if (par) { bw = w; br = b; parent = par; } } } }
   if (!br) return { found: false };
-  __T.hideEnemies(); for (const e of g.gorns) { e.dead = true; e.mesh.visible = false; } g.gorns.length = 0;
+ 
   const ji = parent.tiles.findIndex(([x, y]) => x === br.a[0] && y === br.a[1]);
   const chain = [br.b, ...br.tiles.slice().reverse(), br.a, ...parent.tiles.slice(0, ji).reverse(), parent.a], pts = chain.map(([x, y]) => bw.center(x, y)), ok = new Set([...parent.tiles, ...br.tiles, parent.a, parent.b, br.b].map(([x, y]) => x + ',' + y));
   P.x = pts[0][0]; P.z = pts[0][1]; P.y = 0; P.vx = P.vz = 0; G.phase = 'play'; dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
   let k = 1, ducked = false, strayed = 0, secs = 0;
-  for (let i = 0; i < 60 * 50 && k < pts.length; i++) { const [tx, tz] = pts[k]; P.yaw = Math.atan2(P.x - tx, P.z - tz); G.phase = 'play'; P.clung = 0; g.step(1 / 60, 20 + i / 60); secs++;
+  for (let i = 0; i < 60 * 50 && k < pts.length; i++) { const [tx, tz] = pts[k]; P.yaw = Math.atan2(P.x - tx, P.z - tz); G.phase = 'play'; g.step(1 / 60, 20 + i / 60); secs++;
     const [px, py] = bw.tile(P.x, P.z); if (bw.isTube(px, py) && P.crouch) ducked = true; if (!ok.has(px + ',' + py)) strayed++; if (Math.hypot(P.x - tx, P.z - tz) < 0.45) k++; }
   dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
   return { found: true, branchLen: br.tiles.length, parentLen: parent.tiles.length, junction: ji, ducked, strayed, secs: +(secs / 60).toFixed(1), reached: k >= pts.length };
@@ -973,47 +877,31 @@ const tj = await page.evaluate(async () => {
 console.log('tube junction:', JSON.stringify(tj));
 if (!(tj.found && tj.reached && tj.ducked && tj.strayed === 0)) fail('tube junction crawl ' + JSON.stringify(tj));
 });
-S('anims', 'madness', async (page) => {   // authored clips (js/proc-anims.js): shamble / vault / climb exist on every body and visibly move the bones away from the idle pose
+S('anims', 'nominal', async (page) => {   // authored clips (js/proc-anims.js): vault / climb exist on every body and visibly move the bones away from the idle pose
 const an = await page.evaluate(async () => {
   await __game.ready; const m = await import('/js/humans.js'), out = { kinds: {} }, ang = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a.dot(b))));
-  for (const kind of ['crew_m', 'crew_f', 'crew_f2', 'crew_heavy']) { const h = m.makeHuman({ kind, kit: false }); if (!h) { out.kinds[kind] = null; continue; } const H = h.userData.human, r = { has: ['shamble', 'vault', 'climb'].every(k => H.has(k)) };
+  for (const kind of ['crew_m', 'crew_f', 'crew_f2', 'crew_heavy']) { const h = m.makeHuman({ kind, kit: false }); if (!h) { out.kinds[kind] = null; continue; } const H = h.userData.human, r = { has: ['vault', 'climb'].every(k => H.has(k)) };
     H.pose('idle', 0.3); H.mixer.update(0.001); const base = { th: H.bones.thigh_l.quaternion.clone(), sp: H.bones.spine_02.quaternion.clone(), ua: H.bones.upperarm_l.quaternion.clone() };
-    for (const [k, at] of [['vault', 0.5], ['climb', 0.02], ['shamble', 0.4]]) { H.pose(k, at); H.mixer.update(0.001); r[k] = { thigh: +ang(base.th, H.bones.thigh_l.quaternion).toFixed(2), spine: +ang(base.sp, H.bones.spine_02.quaternion).toFixed(2), arm: +ang(base.ua, H.bones.upperarm_l.quaternion).toFixed(2) }; }
+    for (const [k, at] of [['vault', 0.5], ['climb', 0.02]]) { H.pose(k, at); H.mixer.update(0.001); r[k] = { thigh: +ang(base.th, H.bones.thigh_l.quaternion).toFixed(2), spine: +ang(base.sp, H.bones.spine_02.quaternion).toFixed(2), arm: +ang(base.ua, H.bones.upperarm_l.quaternion).toFixed(2) }; }
     out.kinds[kind] = r; }
   return out;
 });
 console.log('anims:', JSON.stringify(an));
-for (const [kind, r] of Object.entries(an.kinds)) { if (!r || !r.has) fail('anims: ' + kind + ' lacks shamble / vault / climb'); else if (!(r.vault.thigh > 0.6 && r.vault.spine > 0.3 && r.climb.arm > 0.6 && r.shamble.spine > 0.1)) fail('anims: ' + kind + ' clips do not move the rig ' + JSON.stringify(r)); }
+for (const [kind, r] of Object.entries(an.kinds)) { if (!r || !r.has) fail('anims: ' + kind + ' lacks vault / climb'); else if (!(r.vault.thigh > 0.6 && r.vault.spine > 0.3 && r.climb.arm > 0.6)) fail('anims: ' + kind + ' clips do not move the rig ' + JSON.stringify(r)); }
 });
-S('mechanics', 'madness', async (page) => {   // hiding (and Silent Running), thrown-tool distraction, sound captions, career bonuses, first-person hands
+S('mechanics', 'nominal', async (page) => {   // sound captions, first-person hands
 await installHelpers(page);
 const mech = await page.evaluate(async () => {
-  const g = __game, G = g.G, P = g.P, out = {}; g.setQuality('low'); try { localStorage.removeItem('fb_meta'); } catch (e) { /* private */ }
-  g.newRun(); __T.hideEnemies(); G.phase = 'play'; const E = await import('/js/enemies.js');
-  // a hunter placed in the open in sight of the player
-  const h = g.makeEnemy('gronk', g.world, g.world.tile(P.x, P.z), 1, 0, g.scene, g.sound); g.gorns.push(h); h.active = true; h.state = E.S.PATROL;
-  const spot = __T.standNear({ x: h.x, z: h.z, mesh: { rotation: { y: 0 } } }, 6); h.yaw = Math.atan2(P.x - h.x, P.z - h.z);
-  if (spot) { out.sightFar = h.seesPlayer(P, 30);                       // unhidden at 6 m: seen
-    g.enterHide({ tx: 0, ty: 0 }); out.hiddenFar = h.seesPlayer(P, 30); out.hideR = P.hideR;   // hidden at 6 m: not seen
-    const dx = h.x - P.x, dz = h.z - P.z, d = Math.hypot(dx, dz); P.x += dx / d * (d - 1.2); P.z += dz / d * (d - 1.2); out.hiddenNear = h.seesPlayer(P, 30);   // hidden at 1.2 m: seen
-    g.exitHide(); G.perks.ghost = 1; g.enterHide({ tx: 0, ty: 0 }); out.ghostR = P.hideR; g.exitHide(); G.perks.ghost = 0; }
-  // distraction: a patrolling hunter within range goes to investigate the noise
-  const s2 = __T.standNear(h, 8); h.state = E.S.PATROL; h.active = true; const n = G.distract(P.x, P.z, 24); out.distract = { n, state: h.state, investigate: h.state === E.S.INVESTIGATE };
+  const g = __game, G = g.G, P = g.P, out = {}; g.setQuality('low');
+  g.newRun(); G.phase = 'play';
   // captions
-  g.CFG.caps = true; G.caption('test roar', P.x + 5, P.z); const capEl = document.getElementById('caps'); out.caption = capEl?.lastChild?.textContent || null;
-  G.phase = 'play'; g.step(0.02, 50); h.x = P.x - 3; h.z = P.z; h.sound.giggle(0.1); out.emitCap = capEl?.lastChild?.textContent || null; out.emitter = typeof h.sound.at === 'function' && !!g.sound.lis; g.CFG.caps = false;   // positional emitter caption (js/audio.js)
-  // career bonuses: milestones grant starting perks on the next madness run
-  g.SAVE.setMeta({ runs: 9, bestDeck: 5, kills: 20, wins: 1 }); g.newRun(); out.meta = { perks: Object.keys(G.perks).sort(), bonus: (G.metaBonus || []).length }; g.SAVE.setMeta({});
+  g.CFG.caps = true; G.caption('test roar', P.x + 5, P.z); const capEl = document.getElementById('caps'); out.caption = capEl?.lastChild?.textContent || null; g.CFG.caps = false;
   // hands: shown for parkour verbs, hidden otherwise
   const A = await import('/js/actors.js'), hd = A.makeHands(); for (let i = 0; i < 30; i++) hd.pose('mantle', 0.8, 0.05, { time: i * 0.05 }); const shown = hd.group.visible; for (let i = 0; i < 60; i++) hd.pose('none', 0, 0.05); out.hands = { shown, hiddenAgain: !hd.group.visible };
   return out;
 });
 console.log('mechanics:', JSON.stringify(mech));
-if (mech.sightFar !== undefined && !(mech.sightFar === true && mech.hiddenFar === false && mech.hiddenNear === true && mech.hideR === 1.8 && mech.ghostR === 1)) fail('mechanics: hiding ' + JSON.stringify(mech));
-if (!(mech.distract?.n >= 1 && mech.distract.investigate)) fail('mechanics: distraction ' + JSON.stringify(mech.distract));
 if (!/^\[test roar\]/.test(mech.caption || '')) fail('mechanics: caption ' + JSON.stringify(mech.caption));
-if (!(mech.emitter && /^\[giggling\]/.test(mech.emitCap || ''))) fail('mechanics: enemy emitter caption ' + JSON.stringify({ c: mech.emitCap, e: mech.emitter }));
-if (!(mech.meta && ['boots', 'cell', 'hypo', 'legs'].every(p => mech.meta.perks.includes(p)) && mech.meta.bonus === 4)) fail('mechanics: career bonuses ' + JSON.stringify(mech.meta));
 if (!(mech.hands?.shown && mech.hands.hiddenAgain)) fail('mechanics: hands ' + JSON.stringify(mech.hands));
 });
 S('breach', 'nominal', async (page) => {   // a hull breach pulls and hurts, and holding E at it seals it
@@ -1233,56 +1121,6 @@ S('smoke-unit', null, async () => {   // alert smoke maths (js/smoke.js): per-de
   const e = M.smokeEffects(1, 3, {}), eb = M.smokeEffects(1, 3, { breather: true }), ec = M.smokeEffects(1, 3, { calm: true }), e0 = M.smokeEffects(0.2, 3, {});
   if (!(e.dense && e.drain > 2 && e.slow < 0.8 && e.cough && eb.drain < e.drain / 2 && !eb.cough && ec.fog < e.fog && ec.fog > 1 && !e0.dense && e0.drain === 0 && e0.slow === 1)) fail('smoke-unit: effects ' + JSON.stringify({ e, eb, ec, e0 }));
 });
-S('liminal-unit', null, async () => {   // madness liminal dressing (js/liminal.js) on real madness decks: the loop corridor run, its loop state machine (2 loops then through, both ways), empty unlit stretches, sign shifts per loop
-  const LM = await import('../js/liminal.js'), { generate } = await import('../js/gen.js'), { SHIPS, deckOptions, shipDeckFor } = await import('../js/ships.js');
-  const bad = []; let decks = 0, withLoop = 0, withEmpty = 0, emptyRuns = 0, minLen = 99, maxLen = 0;
-  const walk = (run, dir) => {   // tile by tile along the run like the player (speed 4 along the axis), counting jumps back; true when it loops twice and then lets you out at the far end
-    const L = { run, count: 0, walked: 0 }; let u = dir > 0 ? run.a : run.b, jumps = 0, through = false;
-    for (let i = 0; i < 200; i++) { const nu = LM.loopCheck(L, u, run.fixed, 4 * dir); if (nu != null) { if ((nu - u) * dir >= 0 || nu < run.a || nu > run.b) return { bad: 'jump not backward / off the run' }; u = nu; jumps++; continue; } u += dir; if (u > run.b || u < run.a) { through = true; break; } }
-    const L2 = { run, count: 0, walked: 0 }, mid = (run.a + run.b) >> 1, slow = LM.loopCheck(L2, dir > 0 ? run.b : run.a, run.fixed, 0.2 * dir), side = LM.loopCheck(L2, mid, run.fixed + 1, 4 * dir);   // standing still / off the run: nothing
-    const L3 = { run, count: 0, walked: 0 }, spawnAtEnd = LM.loopCheck(L3, dir > 0 ? run.b : run.a, run.fixed, 4 * dir);   // arriving at the trigger end without walking the run toward it: no loop
-    return { jumps, through, count: L.count, idle: slow == null && side == null && spawnAtEnd == null };
-  };
-  for (const len of [5, 6, 9, 14]) for (const ax of ['x', 'y']) {   // synthetic decks: one enclosed straight corridor of `len` tiles between two rooms, so the loop machine is always exercised whatever the generator makes
-    const W = len + 6, H = 7, grid = [], room = []; for (let y = 0; y < H; y++) { grid.push(Array(W).fill(1)); room.push(Array(W).fill(null)); }
-    for (let y = 1; y <= 5; y++) for (const x of [1, 2, W - 3, W - 2]) { grid[y][x] = 0; room[y][x] = 'lab'; } for (let x = 3; x < W - 3; x++) grid[3][x] = 0;
-    const tr = (m) => ax === 'x' ? m : m[0].map((_, i) => m.map(r => r[i]));
-    const d = { grid: tr(grid), room: tr(room), W: ax === 'x' ? W : H, H: ax === 'x' ? H : W, tubeAxis: null }, r = LM.findLoopRun(d);
-    if (!r || r.ax !== ax || r.b - r.a + 1 !== len) { bad.push(`synthetic ${ax} ${len}: findLoopRun ` + JSON.stringify(r)); continue; }
-    for (const dir of [1, -1]) { const w = walk(r, dir); if (w.bad || w.jumps !== 2 || !w.through || !w.idle) bad.push(`synthetic ${ax} ${len} dir ${dir}: ` + JSON.stringify(w)); }
-    d.grid[ax === 'x' ? 2 : 5][ax === 'x' ? 5 : 2] = 0; const r2 = LM.findLoopRun(d); if (r2 && r2.b - r2.a + 1 >= len) bad.push(`synthetic ${ax} ${len}: a side opening still counts as enclosed`);
-  }
-  for (let s = 0; s < 30; s++) for (let n = 3; n <= 10; n++) {
-    const ship = SHIPS[s % SHIPS.length], seed = 1000 + s * 7717, d = generate(n - 1, seed + n * 7919, { ...deckOptions(ship, shipDeckFor(ship, n)), liminal: n >= 3 }); decks++;   // as js/main.js loadDeck builds a madness deck
-    const where = `ship ${ship.name} seed ${seed} deck ${n}`, open = (x, y) => d.grid[y]?.[x] === 0 && !d.room[y]?.[x] && !d.tubeAxis?.[x + y * d.W];
-    const loop = n >= 4 ? LM.findLoopRun(d) : null;
-    if (loop) { withLoop++; const len = loop.b - loop.a + 1; minLen = Math.min(minLen, len); maxLen = Math.max(maxLen, len);
-      for (const [x, y] of LM.runTiles(loop)) { const side = loop.ax === 'x' ? [[x, y - 1], [x, y + 1]] : [[x - 1, y], [x + 1, y]]; if (!open(x, y) || side.some(([a, b]) => d.grid[b]?.[a] !== 1)) { bad.push(where + ': loop run not an enclosed corridor at ' + [x, y]); break; } }
-      if (len < 5) bad.push(where + ': loop run shorter than 5');
-      for (const dir of [1, -1]) { const w = walk(loop, dir); if (w.bad || w.jumps !== 2 || w.count !== 2 || !w.through || !w.idle) bad.push(where + ` (len ${len}, dir ${dir}): loop walk ` + JSON.stringify(w)); } }
-    const empty = LM.findEmptyRuns(d, loop); if (empty.length) withEmpty++; emptyRuns += empty.length;
-    if (empty.length > 2) bad.push(where + ': more than 2 empty runs');
-    for (const r of empty) { const tl = LM.runTiles(r);
-      if (tl.length < 4) bad.push(where + ': empty run shorter than 4');
-      if (tl.some(([x, y]) => !open(x, y))) bad.push(where + ': empty run on a room / tube / prop / wall tile');
-      if (loop && tl.some(([x, y]) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => LM.inRun(loop, x + a, y + b)))) bad.push(where + ': empty run on or beside the loop run');
-      if (tl.some(([x, y]) => Math.abs(x - d.exit[0]) + Math.abs(y - d.exit[1]) <= 2)) bad.push(where + ': empty run next to the lift');
-      if (empty.some(o => o !== r && tl.some(([x, y]) => LM.runTiles(o).some(([a, b]) => Math.abs(x - a) + Math.abs(y - b) <= 1)))) bad.push(where + ': two empty runs touch'); }
-    if (JSON.stringify(LM.findEmptyRuns(d, loop)) !== JSON.stringify(empty)) bad.push(where + ': empty runs not stable');
-  }
-  // sign shifts: no change before a loop, stable per loop, different between loops, a fair share changes, never "changes" to the same text
-  const T = ['BRIDGE', 'SICKBAY', 'MESS\nHALL', 'DECK 3', 'TUBELIFT →']; let changed = [0, 0, 0], diff12 = 0, total = 0;
-  for (let tx = 0; tx < 40; tx++) for (let ty = 0; ty < 10; ty++) { const t = T[(tx + ty) % T.length]; total++;
-    if (LM.shiftedSign(t, tx, ty, 4, 0) !== t) bad.push('shiftedSign: changed with no loop');
-    const s1 = LM.shiftedSign(t, tx, ty, 4, 1), s2 = LM.shiftedSign(t, tx, ty, 4, 2); if (s1 !== LM.shiftedSign(t, tx, ty, 4, 1)) bad.push('shiftedSign: not stable');
-    if (s1 !== t) changed[1]++; if (s2 !== t) changed[2]++; if (s1 !== s2) diff12++; }
-  const share = changed[1] / total;
-  console.log(`liminal-unit: ${decks} madness decks, loop run on ${withLoop} (len ${minLen}-${maxLen}), empty stretches on ${withEmpty} (${emptyRuns} runs); signs changed after loop 1 ${(share * 100).toFixed(0)} %, loop 2 ${(changed[2] / total * 100).toFixed(0)} %, differ between loops ${diff12}`);
-  if (share < 0.3 || share > 0.6 || diff12 < total * 0.3) bad.push('shiftedSign: share ' + share.toFixed(2) + ' / diff ' + diff12);
-  if (!withLoop) bad.push(`no loop run on any of ${decks} decks`);   // rare on real hull-shaped decks (~3 % of deck 4+; long straight corridors mostly have doorways off them), see TODO.md
-  if (withEmpty < decks * 0.5) bad.push(`empty stretches on only ${withEmpty} of ${decks} decks`);
-  if (bad.length) fail('liminal-unit: ' + bad.slice(0, 6).join('; ') + (bad.length > 6 ? ` (+${bad.length - 6})` : ''));
-});
 S('audio-unit', null, async () => {   // positional audio for enemies (js/audio.js spatial / at / emitter): pan by bearing, falloff, occlusion, captions
   const A = await import('../js/audio.js'), L = { x: 0, z: 0, yaw: 0 };   // facing -z (forward is (-sin yaw, -cos yaw))
   const ahead = A.spatial(L, 0, -6), left = A.spatial(L, -6, 0), right = A.spatial(L, 6, 0), behind = A.spatial(L, 0, 6), far = A.spatial(L, 0, -30), occ = A.spatial(L, 0, -6, true);
@@ -1351,44 +1189,43 @@ const lc = await page.evaluate(() => {
 console.log('ladder well lights:', JSON.stringify(lc));
 if (!lc.hadWell || lc.withWell !== lc.without) fail('deck light count differs without a ladder well ' + JSON.stringify(lc));
 });
-S('search', 'madness', async (page) => {   // search a wall fixture: this run's deck, the player in front of a fixture with a clear stand point, crew moved off, no damaged system in reach
+S('search', 'nominal', async (page) => {   // open a wall fixture: this run's deck, the player in front of a fixture with a clear stand point, crew moved off, no damaged system in reach
 await installHelpers(page);
 const srch = await page.evaluate(async () => {
-  const g = __game, P = g.P, T = __T, out = { sites: 0, kinds: {}, searched: false, prompt: '', say: '' };
+  const g = __game, P = g.P, T = __T, out = { sites: 0, kinds: {}, opened: false, prompt: '' };
   g.newRun(); g.setQuality('low'); out.sites = g.world.searchSites?.length || 0;
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('show')); g.G.phase = 'play'; g.G.hp = g.G.maxHp = 1e6;
-  T.hideEnemies(); T.quiet(); for (const r of g.repairPts) if (g.shipState.status(r.sys) !== 'nominal') g.shipState.repair(r.sys);   // a damaged system's [Hold E] Repair outranks Search by design (js/main.js prompt order)
+  T.quiet(); for (const r of g.repairPts) if (g.shipState.status(r.sys) !== 'nominal') g.shipState.repair(r.sys);   // a damaged system's [Hold E] Repair outranks Open by design (js/main.js prompt order)
   for (const s of g.world.searchSites) out.kinds[s.kind] = (out.kinds[s.kind] || 0) + 1;
   const stand = (s) => [s.x + s.nx * 0.9, s.z + s.nz * 0.9], site = g.world.searchSites.find(s => T.open(...stand(s), 0.25)) || g.world.searchSites[0]; if (site) {
     const [sx, sz] = stand(site); out.moved = T.clearSite(sx, sz, 3);   // nobody standing by (the prompt would offer a talk instead)
     P.x = sx; P.z = sz; P.yaw = Math.atan2(site.nx, site.nz); P.vx = P.vz = 0;   // stand in front, look at the wall
     g.step(1 / 60, 900); out.prompt = document.getElementById('prompt').textContent;
-    const before = document.getElementById('msgs')?.textContent || '';
     for (const t of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(t, { code: 'KeyE', key: 'e', bubbles: true }));
-    out.searched = site.used; out.say = (document.getElementById('msgs')?.textContent || '').slice(-160) !== before.slice(-160) ? 'changed' : 'same';
+    out.opened = !!g.stowUI?.open; g.G.menus?.UI?.closeAll?.();
   }
   return out;
 });
-console.log('search:', JSON.stringify(srch)); if (!(srch.sites > 0 && srch.searched && /Search/.test(srch.prompt))) fail('fixture search ' + JSON.stringify(srch));
+console.log('search:', JSON.stringify(srch)); if (!(srch.sites > 0 && srch.opened && /Open/.test(srch.prompt))) fail('fixture search ' + JSON.stringify(srch));
 });
-S('inventory', 'madness', async (page) => {   // look-at examine text on a prop, clutter prompts (the room-type scan is the node section inventory-rooms)
+S('inventory', 'nominal', async (page) => {   // look-at examine text on a prop, clutter prompts (the room-type scan is the node section inventory-rooms)
 await installHelpers(page);
 const inv = await page.evaluate(async () => {
   const g = __game, P = g.P, T = __T, out = { clutter: 0, examine: '', examineKind: '', clutterPrompt: '' };
   for (let i = 0; i < 4; i++) { g.newRun(); g.setQuality('low'); out.clutter += g.world.clutter?.length || 0; }   // clutter count over 4 runs (not a retry: every run counts)
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('show')); g.G.phase = 'play'; g.G.hp = g.G.maxHp = 1e6;   // the probes run on the last of those runs
-  T.hideEnemies(); T.quiet(); for (const r of g.repairPts) if (g.shipState.status(r.sys) !== 'nominal') g.shipState.repair(r.sys);
+  T.quiet(); for (const r of g.repairPts) if (g.shipState.status(r.sys) !== 'nominal') g.shipState.repair(r.sys);
   const w = g.world, K4 = ['crate', 'table', 'bunk', 'biobed'];   // look at a crate / table / bunk / biobed from its open side (any floor prop with examine text when the deck has none of them)
   const look = (x, z, yaw, pitch) => { P.x = x; P.z = z; P.y = 0; P.yaw = yaw; P.pitch = pitch; P.vx = P.vz = 0; g.step(1 / 60, 950); g.step(1 / 60, 950.02); return document.getElementById('prompt').textContent; };
   for (const pr of [...w.d.props.filter(p => K4.includes(p.kind)), ...w.d.props.filter(p => !K4.includes(p.kind))]) { const [cx, cz] = w.center(pr.tx, pr.ty), sd = T.openSideOf(cx, cz, 1.7, 1.3); if (!sd) continue;
     T.clearSite(sd.x, sd.z, 3.5); const t = look(sd.x, sd.z, sd.yaw, -0.6); if (t && !/Search|\[E\]|\[Hold E\]|— nominal|Tubelift/.test(t)) { out.examine = t; out.examineKind = pr.kind; break; } if ((out.tried ||= []).length < 6) out.tried.push(pr.kind + ': ' + t); }
   const cands = (w.clutter || []).filter(c => !(w.searchSites || []).some(s => Math.hypot(s.x - c.x, s.z - c.z) < 3) && Math.hypot(w.liftPos.x - c.x, w.liftPos.z - c.z) > 4);   // away from search fixtures and the lift (their prompts outrank it)
-  for (const c of cands) { const sd = T.openSideOf(c.x, c.z, 0.9); if (!sd) continue; T.clearSite(sd.x, sd.z, 3.5); const t = look(sd.x, sd.z, sd.yaw, 0); if (t && !/\[E\]|nominal|Repair/.test(t)) { out.clutterPrompt = t; break; } }
+  for (const c of cands) { const sd = T.openSideOf(c.x, c.z, 0.9); if (!sd) continue; T.clearSite(sd.x, sd.z, 3.5); const t = look(sd.x, sd.z, sd.yaw, 0); if (/^\[E\] Take /.test(t)) { out.clutterPrompt = t; break; } }
   return out;
 });
-console.log('inventory in game:', JSON.stringify(inv)); if (!(inv.clutter > 20 && inv.examine && inv.clutterPrompt && !/\[E\]/.test(inv.clutterPrompt))) fail('inventory in game ' + JSON.stringify(inv));
+console.log('inventory in game:', JSON.stringify(inv)); if (!(inv.clutter > 20 && inv.examine && inv.clutterPrompt)) fail('inventory in game ' + JSON.stringify(inv));
 });
-S('props', 'madness', async (page) => {   // prop models: footprints, use points, tris, item art, shuttle cradle / bay door
+S('props', 'nominal', async (page) => {   // prop models: footprints, use points, tris, item art, shuttle cradle / bay door
 const propsOk = await page.evaluate(async () => {
   if (!__game.world) { __game.newRun(); __game.setQuality('low'); }   // --only props on a fresh page
   const { PROP_KINDS, PROP_GALLERY, PROP_ART_FIXTURES, buildProp } = await import('./js/world.js'), { PROP_ART } = await import('./js/propart.js'), bad = []; let maxTris = 0, art = 0;
@@ -1422,7 +1259,6 @@ const propsOk = await page.evaluate(async () => {
 });
 console.log('props:', JSON.stringify(propsOk)); if (propsOk.bad.length || propsOk.n < 56 || propsOk.art < 34) fail('prop models');
 });
-S('combat-madness', 'madness', (page) => combatMadness(page, fail));   // madness mode: no hand-to-hand, the zapper still fires (tools/test-combat.mjs)
 // ---- Systems Nominal (default mode) ----
 S('nominal', 'nominal', async (page2) => {   // calm start, lift doors, rides down / up / one deck, locked lift, billet / duty / phases / death, NPC walk, tubes, dodge, evacuation, equipment, handhelds, doors, terminal
 await installHelpers(page2);
@@ -1431,9 +1267,9 @@ const nom = await page2.evaluate(async () => {
   const key = (code) => { for (const t of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(t, { code, key: code, bubbles: true })); };
   let t = 0; const tick = (n) => { for (let i = 0; i < n; i++) { t += 1 / 30; g.step(1 / 30, t); } };
   const G = g.G, D = G.ship.decks;
-  out.start = { mode: G.mode, deck: G.deck, shipDeck: G.shipDeck, inCar: g.inCarTile(), decks: G.shipDecks.length, D, director: g.director, auto: g.shipState.auto, objective: getComputedStyle(document.getElementById('objective')).display };
-  tick(900);   // 30 s: nothing hostile, no madness, no faults
-  out.calm = { gorns: g.gorns.length, mad: G.mad, faults: g.shipState.faulted().length, hostileEnts: g.ents.filter(e => e.fake || e.kind === 'body').length, simBodies: g.ents.filter(e => e.simmed && !e.board && !e.walk?.vanish).length, simHere: g.sim.bodies(G.shipDeck + 1).size };   // bodies on their way into the lift have already left in the sim
+  out.start = { mode: G.mode, deck: G.deck, shipDeck: G.shipDeck, inCar: g.inCarTile(), decks: G.shipDecks.length, D, auto: g.shipState.auto, };
+  tick(900);   // 30 s: nothing goes wrong by itself
+  out.calm = { faults: g.shipState.faulted().length, simBodies: g.ents.filter(e => e.simmed && !e.board && !e.walk?.vanish).length, simHere: g.sim.bodies(G.shipDeck + 1).size };   // bodies on their way into the lift have already left in the sim
   if (out.calm.simBodies > out.calm.simHere || (out.calm.simHere && !out.calm.simBodies)) out.simBad = out.calm;
   // walk out and back in: doors open as you approach, the panel opens when you step into the car
   const w = g.world, c = w.car; const far = (k) => { P.x = c.x + c.dx * k; P.z = c.z + c.dy * k; P.vx = P.vz = 0; };
@@ -1546,7 +1382,7 @@ const nom = await page2.evaluate(async () => {
     }
     g.shipState.repair('lifts'); ph.enabled = false;
   }
-  out.tabs = { hud: ['phaser', 'perks'].map(i => getComputedStyle(document.getElementById(i)).display), gun: G.phase };
+  out.tabs = { gun: G.phase };
   return out;
 });
 console.log('nominal:', JSON.stringify(nom));
@@ -1556,9 +1392,7 @@ console.log('nominal:', JSON.stringify(nom));
     ["n.start.shipDeck === 0", () => n.start.shipDeck === 0],
     ["n.start.inCar", () => n.start.inCar],
     ["n.start.decks === D", () => n.start.decks === D],
-    ["n.start.director === null", () => n.start.director === null],
     ["n.start.auto === false", () => n.start.auto === false],
-    ["n.start.objective === 'none'", () => n.start.objective === 'none'],
     ["!n.simBad", () => !n.simBad],
     ["n.billet.isPlayer", () => n.billet.isPlayer],
     ["n.billet.loops > 0", () => n.billet.loops > 0],
@@ -1598,10 +1432,7 @@ console.log('nominal:', JSON.stringify(nom));
     ["n.term.open", () => n.term.open],
     ["n.term.rows >= 4", () => n.term.rows >= 4],
     ["(!n.talk || (n.talk.open && n.talk.rows >= 4))", () => (!n.talk || (n.talk.open && n.talk.rows >= 4))],
-    ["n.calm.gorns === 0", () => n.calm.gorns === 0],
-    ["n.calm.mad === null", () => n.calm.mad === null],
     ["n.calm.faults === 0", () => n.calm.faults === 0],
-    ["n.calm.hostileEnts === 0", () => n.calm.hostileEnts === 0],
     ["n.doors.nearOpen", () => n.doors.nearOpen],
     ["n.doors.farShut", () => n.doors.farShut],
     ["n.walkIn.phase === 'select'", () => n.walkIn.phase === 'select'],
@@ -1697,7 +1528,7 @@ S('comms-hud', 'nominal3', (p) => commsHud(p, fail));
 S('gamepad', 'nominal3', (p) => padBrowser(p, fail));   // gamepad on a mocked navigator.getGamepads (tools/test-gamepad.mjs)
 S('ui', 'nominal3', (p) => uiBrowser(p, fail));   // Esc closes a layer without pausing, wheel select, portraits, belt digits (tools/test-ui.mjs)
 S('talk', 'nominal3', (p) => talkBrowser(p, fail));   // E -> close-up conversation, frozen world, trust, Esc restores (tools/test-talk.mjs)
-S('combat', 'nominal3', (p) => combatBrowser(p, null, fail));   // strike / grab / drag / release, witnesses, security, player HP (the madness zapper is combat-madness)
+S('combat', 'nominal3', (p) => combatBrowser(p, null, fail));   // strike / grab / drag / release, witnesses, security, player HP
 S('wiring', 'nominal3', (p) => wiringBrowser(p, fail));
 S('save', 'nominal3', (p) => saveBrowser(p, fail));
 S('jobgames', 'nominal3', (p) => jobgameBrowser(p, fail));

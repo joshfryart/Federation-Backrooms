@@ -89,7 +89,7 @@ export class NavHUD {
     setInterval(() => this.poll(), 300);
   }
   get G() { return this.c.G; } get P() { return this.c.P; } get world() { return this.c.world; } get TS() { return this.c.TS || 2.5; }
-  on() { return this.c.NOM ? this.c.NOM() : this.G.mode === 'nominal'; }
+  on() { return this.c.NOM ? true : this.G.mode === 'nominal'; }
   locked() { return !!document.pointerLockElement; }
   decks() { const S = this.G.shipDecks; if (S !== this._sd) { this._sd = S; this._dd = S ? S.map(s => s.data) : null; } return this._dd; }
   from() { return { x: this.P.x / this.TS, y: this.P.z / this.TS }; }

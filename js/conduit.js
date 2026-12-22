@@ -1,5 +1,5 @@
 // Conduit: the ship's own console look (css/conduit.css, docs/conduit.md). A pipe runs round the edge of the view and every box is bolted to it.
-// Presentation only: this file reads the DOM the game already writes and never changes game state. The old roguelike (?mode=madness) keeps its own look.
+// Presentation only: this file reads the DOM the game already writes and never changes game state.
 //   - body.cdt switches the look on; css/conduit.css is scoped to it
 //   - setRoom(id, stripe) (js/main.js, every frame): the pipes take the room's paint colour, so the frame belongs to the room you stand in
 //   - the eight-sided panels are nine-slice SVG pictures (border-image), rebuilt when the colour changes
@@ -60,7 +60,6 @@ export function setRoom(id, stripe) {
 }
 
 function mount() {
-  if (new URLSearchParams(location.search).get('mode') === 'madness') return;
   document.body.classList.add('cdt'); const S = document.documentElement.style;
   for (const [n, f] of [['key', CREAM], ['yel', YELLOW], ['red', CORAL], ['ink', INK], ['drk', PANEL], ['mut', '#4b4262'], ['wht', '#fbfbf7'], ['grn', '#58d68d'], ['blu', '#7cc8ff']]) S.setProperty(`--cd-${n}`, signArt(f));
   paint(HALL);
