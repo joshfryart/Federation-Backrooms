@@ -11,6 +11,7 @@ import * as CB from './combat.js';
 import { HANDHELDS, strike as hhStrike, isBroken, newInstance, loadoutFor } from './handhelds.js';
 import { ctx as hctx, opStart, opEnd } from './haul.js';
 import { holdItem, dropItem } from './carry.js';
+import { fireZap } from './zap.js';
 import { CombatHUD } from './combat-hud.js';
 import { hash01 } from './clock.js';
 import { toBones } from './movement.js';
@@ -32,7 +33,7 @@ export class Melee {
   reset(first = false) {
     if (!first) for (const e of [...this.active]) this.letGo(e, true);
     this.active = new Set(); this.g = null; this.act = null; this.cool = 0; this.guarding = false; this.grabbedBy = null; this.restrained = 0; this.ko = 0; this.stagger = 0; this.flashT = 0; this.sec = null; this.lastAssault = -99; this.lastTarget = null; this.secEnd = null; this.snapT = 120; this.combo = 0; this.lastStrike = -9; this.vmPose = null;
-    const C = this.C; if (C?.P) { C.P.cbSlow = 1; } this.world = C?.world || null; this.who = C?.G?.player || null; this.beam = null;
+    const C = this.C; if (C?.P) { C.P.cbSlow = 1; } this.world = C?.world || null; this.who = C?.G?.player || null;
   }
   crew() { return this.C.ents.filter(e => e.kind === 'crew' && e.person && e.mesh && !e.fake && e.person.status !== 'dead'); }
   // the crew member in front of the player within range (line of sight), nearest first
@@ -304,8 +305,7 @@ export class Melee {
   }
   zap(sec, x, y, z, gun) {
     const C = this.C, H = sec.mesh.userData.human; C.sound?.phaser?.(); if (gun && H && !H.held?.hand_r) { holdItem(H, HANDHELDS[gun].model, 'hand_r'); sec.cb.gun = true; }
-    const a = new THREE.Vector3(sec.x, 1.3, sec.z), b = new THREE.Vector3(x, y, z); if (!this.beam) { this.beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: 0xff9a3a, transparent: true })); this.beam.frustumCulled = false; C.scene.add(this.beam); } else this.beam.geometry.setFromPoints([a, b]);
-    this.beam.visible = true; this.beamT = 0.18;
+    fireZap(new THREE.Vector3(sec.x, 1.3, sec.z), new THREE.Vector3(x, y, z), 0.24);
   }
   endSec(done) {
     const C = this.C, G = C.G, s = this.sec; if (!s) return; this.sec = null; if (s.suspect === 'player') this.secEnd = G.time;
@@ -421,7 +421,6 @@ export class Melee {
     if (C.world !== this.world || G.player !== this.who) { this.reset(); }
     if (G.phase !== 'play') { this.hud.update(null); return; }
     this.cool = Math.max(0, this.cool - dt); this.stagger = Math.max(0, this.stagger - dt); this.flashT = Math.max(0, this.flashT - dt); this.ko = Math.max(0, this.ko - dt); if (this.restrained > 0 && this.sec?.phase !== 'restraining') this.restrained = Math.max(0, this.restrained - dt);
-    if (this.beamT > 0) { this.beamT -= dt; if (this.beamT <= 0 && this.beam) this.beam.visible = false; }
     // the player's strike: windup -> contact -> recover
     const a = this.act; if (a) { a.t -= dt; if (a.phase === 'windup' && a.t <= 0) { this.contact(a); a.phase = 'recover'; a.t = a.a.recover; } else if (a.phase === 'recover' && a.t <= 0) { this.act = null; this.cool = 0.05; } }
     // the grapple: hold point, struggle, drag
