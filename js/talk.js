@@ -14,6 +14,7 @@
 // clearance candidates, the state machine (createTalkMachine), the pause rules (PAUSE / runsInTalk), jawAt(), moodOf(),
 // relLabel(), buildIntents() (availability + lock reasons), lineFor() (what they say), effectFor() (trust deltas).
 // The Talk class is the glue (DOM + camera rig + speaker driver); main.js gives it a ctx (see constructor).
+import { LOOK } from './look.js';
 import { SYSTEMS, SYS, DEPT, DIVISION, RANK_SHORT } from './crew.js';
 import { Fidgeter } from './movement.js';
 import { babblePlan, NEUTRAL_VOICE, getMode } from './speech.js';
@@ -274,14 +275,14 @@ const MOOD_COL = { warm: '#5fd38d', edge: '#ffb347', neutral: '#8fa0b6' };
 
 // soft depth of field + vignette for the High quality composer: blur grows with the distance from the face on screen
 const DOF_SHADER = {
-  uniforms: { tDiffuse: { value: null }, center: { value: null }, aspect: { value: 1.6 }, radius: { value: 0.16 }, amount: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, center: { value: null }, aspect: { value: 1.6 }, radius: { value: 0.16 }, amount: { value: 0 }, look: LOOK },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 center; uniform float aspect, radius, amount; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 center; uniform float aspect, radius, amount, look; varying vec2 vUv;
     const vec2 K[12] = vec2[12](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
     void main(){
       vec2 d = (vUv - center) * vec2(aspect, 1.0); float m = smoothstep(radius, radius * 2.6, length(d)) * amount;
       vec4 c = texture2D(tDiffuse, vUv); if (m < 0.01) { gl_FragColor = c; return; }
-      vec4 acc = c; vec2 r = vec2(0.011 / aspect, 0.011) * m;
+      vec4 acc = c; vec2 r = vec2(1.0 / aspect, 1.0) * mix(0.011, 0.005, look) * m;   // the cel look keeps its lines: a hint of softness only
       for (int i = 0; i < 12; i++) acc += texture2D(tDiffuse, vUv + K[i] * r);
       gl_FragColor = vec4((acc / 13.0).rgb * (1.0 - 0.18 * m), c.a);
     }`,
@@ -611,7 +612,7 @@ export class Talk {
     this._dofLoading = true; const T = this.c.THREE;
     import('three/addons/postprocessing/ShaderPass.js').then(({ ShaderPass }) => {
       const sh = { ...DOF_SHADER, uniforms: { ...DOF_SHADER.uniforms, center: { value: new T.Vector2(0.33, 0.55) } } };
-      const pass = new ShaderPass(sh); pass.enabled = false; const C = this.c.post.composer, i = C.passes.indexOf(this.c.post.final); C.insertPass(pass, i >= 0 ? i : C.passes.length - 1); this.dof = pass;
+      const pass = new ShaderPass(sh); pass.enabled = false; pass.uniforms.look = LOOK;   /* ShaderPass clones the uniforms: share the live one */  const C = this.c.post.composer, i = C.passes.indexOf(this.c.post.final); C.insertPass(pass, i >= 0 ? i : C.passes.length - 1); this.dof = pass;
     }).catch((er) => console.warn('talk: no depth of field', er));
   }
   typeStep(dt) {

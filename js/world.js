@@ -195,7 +195,7 @@ const PAINT_FRAG = `#ifdef USE_MAP
     vec3 pB = textureLod( map, vMapUv, 7.0 ).rgb; float pR = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / max( dot( pB, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-3 );
     float pT = mix( 0.36, 0.86, smoothstep( 0.4, 0.5, pR ) );   // deep shapes (kick plates, gaps in a grating) against the whole texture
     float pN = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / max( dot( textureLod( map, vMapUv, 4.5 ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-3 );
-    pT *= 1.0 + 0.16 * smoothstep( 0.72, 0.84, pN );   // seams against what is right beside them: a wide stain is no seam, so it goes
+    pT *= 1.0 + 0.16 * smoothstep( 0.78, 0.9, pN );   // seams against what is right beside them: a wide stain is no seam, so it goes
     if ( vEnvN.y < -0.5 ) pT = mix( pT, 1.0, 0.5 );   // ceilings stay quiet
     vec2 pW = fwidth( vMapUv ); float pF = smoothstep( 0.006, 0.022, max( pW.x, pW.y ) );   // where the pattern gets finer than a drawn line could be (gratings and tiles across a room) it settles into one flat tone
     pT = mix( pT, clamp( mix( 1.0, pR, 0.3 ), 0.75, 1.05 ), pF );
