@@ -1017,7 +1017,7 @@ function titleKeys() { const el = document.querySelector('#title .keys'); if (!e
 function titleBoard() { titleKeys(); let el = $('svtitle'); if (!el) { el = document.createElement('div'); el.id = 'svtitle'; $('best').after(el); } el.hidden = $('best').hidden = G.mode === 'roam'; if (G.mode !== 'roam') renderBoard(el, SAVE, G.mode); }
 function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 'loading' and return enter() (the loading screen's button calls it from a click, so pointer lock is allowed)
   try { if (G.ui?.frozen) G.ui.closeAll(); } catch { /* nothing open */ }   // a new shift starts with no radio, panel or wheel left open from the last one
-  G.visits = {}; G.nomDeaths = 0; G.recorded = false;
+  G.visits = {}; G.nomDeaths = 0; G.recorded = false; G.carry = null;   // empty hands: whatever was carried stayed on the last ship
   Object.assign(G, { hp: 100, maxHp: 100, stamina: 100, tribbles: 0, time: 0, runSeed: G.forceSeed ?? (G.mode === 'roam' ? G.roam?.seed : null) ?? Math.floor(Math.random() * 1e6) });   // G.forceSeed: tools/test.mjs seed-set smoke runs
   
   G.shipOrder = shuffle(SHIPS.map((_, i) => i));
