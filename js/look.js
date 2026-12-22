@@ -12,7 +12,7 @@ export const CREW_TAG = 16;
 const TONE = {   // shadow: the paint is multiplied by this; edge: where the shadow starts (dot with the key); rim: strength
   skin: { shadow: [0.71, 0.5, 0.52], edge: 0.12, rim: 0.1 },
   hair: { shadow: [0.55, 0.43, 0.56], edge: 0.2, rim: 0.22 },
-  cloth: { shadow: [0.56, 0.5, 0.7], edge: 0.02, rim: 0.14 },
+  cloth: { shadow: [0.56, 0.5, 0.7], edge: 0.42, rim: 0.14 },
 };
 const v3 = (a) => `vec3(${a.map(x => x.toFixed(3)).join(', ')})`;
 export function lookPatch(sh, part) {
@@ -31,9 +31,11 @@ export function lookPatch(sh, part) {
       vec3 lkC = mix(vec3(1.0), lkH, 0.35) * lkV;   // the room's light: its level (compressed), and about a third of its colour
       float lkD = dot(lkN, vec3(-0.5, 0.52, 0.692)), lkW = clamp(fwidth(lkD), 0.004, 0.06);
       float lkLit = smoothstep(${T.edge.toFixed(2)} - lkW, ${T.edge.toFixed(2)} + lkW, lkD) * (1.0 - lkS);
-      totalDiffuse = diffuseColor.rgb * lkC * mix(${v3(T.shadow)}, vec3(1.06, 1.02, 0.97), lkLit);
+      // black cloth is never black in a cartoon: it is painted deep navy, with a clear lit side and a brighter rim, so the body keeps its form
+      vec3 lkP = diffuseColor.rgb; float lkK = ${part === 'cloth' ? '1.0 - smoothstep(0.02, 0.08, dot(lkP, LW))' : '0.0'}; lkP += lkK * mix(vec3(0.006, 0.007, 0.02), vec3(0.026, 0.034, 0.078), lkLit);
+      totalDiffuse = lkP * lkC * mix(${v3(T.shadow)}, vec3(1.06, 1.02, 0.97), lkLit);
       float lkR = 1.0 - clamp(dot(lkN, normalize(vViewPosition)), 0.0, 1.0), lkRW = clamp(fwidth(lkR), 0.01, 0.2);
-      totalDiffuse += vec3(0.55, 0.85, 1.0) * lkV * ${T.rim.toFixed(2)} * (0.2 + diffuseColor.rgb) * smoothstep(0.7 - lkRW, 0.7 + lkRW, lkR) * smoothstep(0.15, 0.3, lkN.x) * step(0.0, lkN.z);
+      totalDiffuse += vec3(0.55, 0.85, 1.0) * lkV * ${T.rim.toFixed(2)} * (0.2 + diffuseColor.rgb) * (1.0 + 1.6 * lkK) * smoothstep(0.7 - lkRW, 0.7 + lkRW, lkR) * smoothstep(0.15, 0.3, lkN.x) * step(0.0, lkN.z);
       reflectedLight.directSpecular = reflectedLight.indirectSpecular = vec3(0.0); }`);
 }
 // Where the toon hair ends (js/toonhair.js cuts the shell with it, js/toonhead.js paints its shadow on the forehead with it). f: face space (js/toonhead.js),
