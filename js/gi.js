@@ -110,8 +110,14 @@ if ( giAmt.x > 0.5 ) {
 export const CEL_STEPS = 1.0, CEL_KEEP = 0.05, CEL_SAT = 1.2;
 // shadow bands lean toward this cool violet and lit bands toward this warm white (relative to the light's own colour)
 export const CEL_SHADE = [0.84, 0.88, 1.24], CEL_LIT = [1.05, 1.0, 0.94];
+// Drawn finish on rooms and objects (never on people: js/look.js drops their specular, and CEL_PEOPLE turns the dots off), all in world space so nothing swims over the picture:
+//  dots   comic halftone where one light band meets the next, on a grid that doubles with distance (about the same size on screen everywhere)
+//  metal  two slanted streaks of shine on upright metal, sliding as you walk past
+export const CEL_ART = { value: new THREE.Vector4(1, 0, 1, 0.032) };
 export const CEL_FRAG = /* glsl */`
 if ( uCel > 0.001 ) {
+  vec3 caW = ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz, caN = inverseTransformDirection( nonPerturbedNormal, viewMatrix ), caA = abs( caN );
+  float caD = max( vViewPosition.z, 0.3 ), caOn = step( 0.5, giAmt.x ) * uCel;
   vec3 celT = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   float celA = max( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 0.02 );
   float celE = dot( celT, vec3( 0.2126, 0.7152, 0.0722 ) ) / celA;
@@ -119,6 +125,13 @@ if ( uCel > 0.001 ) {
     float celL = log2( celE ) * ${CEL_STEPS.toFixed(2)};
     float celQ = exp2( ( floor( celL ) + smoothstep( 0.46, 0.54, fract( celL ) ) ) / ${CEL_STEPS.toFixed(2)} );
     celQ = min( celQ, 1.3 );   // the brightest band is full paint colour: a lit wall never burns out to white or blooms, only lamps do
+#ifndef CEL_PEOPLE
+    { // halftone: dots of the darker band grow into the lighter one until they touch
+      vec2 q = caA.y > 0.6 ? caW.xz : caA.x > caA.z ? caW.zy : caW.xy; float lv = log2( caD * uArt.w ), g = exp2( floor( lv ) );
+      q = mat2( 0.7071, -0.7071, 0.7071, 0.7071 ) * q / g; float f2 = fract( celL ), r = 0.6 * smoothstep( 0.86, 0.54, f2 ) * step( 0.5, f2 ); float d = length( fract( q ) - 0.5 ), w = clamp( fwidth( q.x ) + fwidth( q.y ), 0.02, 0.5 );
+      float dot1 = ( 1.0 - smoothstep( r - w, r + w * 0.3, d ) ) * step( 0.06, r ) * ( 1.0 - smoothstep( 0.3, 0.5, w ) );
+      celQ = mix( celQ, celQ * 0.66, dot1 * uArt.x * caOn ); }
+#endif
     float celS = mix( 1.0, celQ / celE, ${(1 - CEL_KEEP).toFixed(2)} * uCel );
     vec3 celT2 = mix( vec3( 1.0 ), mix( vec3( ${CEL_SHADE.join(', ')} ), vec3( ${CEL_LIT.map(v => v.toFixed(2)).join(', ')} ), smoothstep( -2.5, 1.0, log2( celE * celS ) ) ), uCel );
     reflectedLight.directDiffuse *= celS * celT2; reflectedLight.indirectDiffuse *= celS * celT2;
@@ -128,6 +141,19 @@ if ( uCel > 0.001 ) {
   if ( celR > 1e-4 ) { float cl = log2( celR ) * 1.5; reflectedLight.indirectSpecular *= mix( 1.0, exp2( ( floor( cl ) + smoothstep( 0.44, 0.56, fract( cl ) ) ) / 1.5 ) / celR, 0.9 * uCel ); }
   float celH = dot( reflectedLight.directSpecular, vec3( 0.2126, 0.7152, 0.0722 ) );
   if ( celH > 1e-4 ) reflectedLight.directSpecular *= mix( 1.0, 0.34 * smoothstep( 0.22, 0.3, celH ) / celH, uCel );
+#ifndef CEL_PEOPLE
+  if ( caOn > 0.5 ) {
+    if ( caN.y > 0.9 && caW.y < 0.12 ) reflectedLight.directSpecular *= 0.0;   // the deck mirrors the lamps themselves (js/lampart.js), not a round glare
+#ifdef STANDARD
+    float me = smoothstep( 0.15, 0.3, metalnessFactor ) * ( 1.0 - smoothstep( 0.3, 0.6, caA.y ) );
+    if ( me > 0.0 ) {
+      float al = ( caA.x > caA.z ? caW.z - cameraPosition.z * 0.55 : caW.x - cameraPosition.x * 0.55 ) + caW.y * 0.55, k = fract( al * 0.42 ), w = clamp( fwidth( al * 0.42 ), 0.002, 0.05 );
+      float st = smoothstep( 0.1 - w, 0.1 + w, k ) * smoothstep( 0.26 + w, 0.26 - w, k ) + smoothstep( 0.31 - w, 0.31 + w, k ) * smoothstep( 0.35 + w, 0.35 - w, k );
+      reflectedLight.indirectDiffuse += ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) * st * me * 0.22 * uArt.z; reflectedLight.indirectSpecular *= 1.0 + 0.5 * st * me * uArt.z;
+    }
+#endif
+  }
+#endif
   // a little more colour in the light (the animated-series palette): saturation CEL_SAT around the light's own luminance
   vec3 celD = reflectedLight.directDiffuse, celI = reflectedLight.indirectDiffuse; float celK = 1.0 + ${(CEL_SAT - 1).toFixed(2)} * uCel;
   reflectedLight.directDiffuse = max( mix( vec3( dot( celD, vec3( 0.2126, 0.7152, 0.0722 ) ) ), celD, celK ), 0.0 );
@@ -158,8 +184,8 @@ if ( uCel > 0.001 && giAmt.x > 0.5 ) { vec3 eGN = inverseTransformDirection( non
 // the hook: patch a built-in lit material's shader (call it from your own onBeforeCompile; anything without <lights_fragment_maps> is left alone)
 export function giPatch(shader) {
   if (!shader.fragmentShader.includes('#include <lights_fragment_maps>') || shader.fragmentShader.includes('uniform vec4 giAmt;')) return shader;
-  Object.assign(shader.uniforms, GI.u); shader.uniforms.uCel = LOOK; shader.uniforms.uWash = CEL_WASH;
-  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + GI_PARS + 'uniform float uCel; uniform vec3 uWash;\n').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + GI_FRAG)
+  Object.assign(shader.uniforms, GI.u); shader.uniforms.uCel = LOOK; shader.uniforms.uWash = CEL_WASH; shader.uniforms.uArt = CEL_ART;
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + GI_PARS + 'uniform float uCel; uniform vec3 uWash; uniform vec4 uArt;\n').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + GI_FRAG)
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + CEL_FRAG).replace('#include <opaque_fragment>', WASH_FRAG + '#include <opaque_fragment>\n' + EDGE_FRAG);
   return shader;
 }

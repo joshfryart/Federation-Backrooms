@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { giPatch } from './gi.js';
 import { LOOK } from './look.js';
+import { lampArt } from './lampart.js';   // the cel look's lamp reflections and halos
 import { roomPaint, deckMarks, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
 import { SEARCHABLE, clutterFor } from './items.js';
 import { buildInstanced, kindForName } from './itemart.js';
@@ -1105,6 +1106,12 @@ export class World {
         if (roll < 0.06) continue; // dead panel
         (roll < 0.14 ? flick : steady).push([x, y]);
       }
+      const lamps = [];   // for js/lampart.js: each lamp with the walls its reflection stops at (its room, or the straight run of corridor it hangs in)
+      const lampRect = (x, y) => {
+        const q = d.rooms.find(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h); if (q) return [q.x * TS, q.y * TS, (q.x + q.w) * TS, (q.y + q.h) * TS];
+        const go = (dx, dy) => { let n = 0; while (n < 12 && d.grid[y + dy * (n + 1)]?.[x + dx * (n + 1)] === 0) n++; return n; }, l = go(-1, 0), r = go(1, 0), u = go(0, -1), b = go(0, 1);
+        return l + r >= u + b ? [(x - l) * TS, y * TS, (x + r + 1) * TS, (y + 1) * TS] : [x * TS, (y - u) * TS, (x + 1) * TS, (y + b + 1) * TS];
+      };
       const mkPanels = (list, name) => {
         if (!list.length) return null;
         const mat = new THREE.MeshBasicMaterial({ color: lightCol.clone(), map: T.lens || null });
@@ -1114,13 +1121,14 @@ export class World {
           // room-specific light colour; corridor tubes vary a little in age (some yellowed, some dim)
           const r = d.room[y][x], col = new THREE.Color(ROOM_LIGHT[r] || 0xffffff); if (!r) col.lerp(new THREE.Color(0xffdfae), rndv() * 0.55).multiplyScalar(0.78 + rndv() * 0.22);
           const tall = this.isTall(x, y);   // high-bay panel: the pooled light hangs lower with a longer range and more intensity, so the floor 5.6 m down is lit like a normal room's (js/rooms/_tall.js TALL_LIGHT)
-          im.setColorAt(i, col); this.panels.push({ x: (x + 0.5) * TS, y: tall ? TALL_LIGHT.y : ch - 0.3, z: (y + 0.5) * TS, flick: name === 'flick', col, room: r, ...(tall ? { dist: TALL_LIGHT.dist, mul: TALL_MUL } : {}) });
+          im.setColorAt(i, col); lamps.push({ x: (x + 0.5) * TS, y: ch, z: (y + 0.5) * TS, col, flick: name === 'flick', room: r, rect: lampRect(x, y) }); this.panels.push({ x: (x + 0.5) * TS, y: tall ? TALL_LIGHT.y : ch - 0.3, z: (y + 0.5) * TS, flick: name === 'flick', col, room: r, ...(tall ? { dist: TALL_LIGHT.dist, mul: TALL_MUL } : {}) });
         });
         g.add(im); return mat;
       };
       this.steadyMat = mkPanels(steady, 'steady'); this.alertCol = new THREE.Color(0xff1808);
       const fm = mkPanels(flick, 'flick');
       if (fm) this.flickMat = fm;
+      { const art = ownRandom(() => lampArt(lamps, this.steadyMat?.color, fm?.color)); if (art) g.add(art); }
       this.lightCol = lightCol;
     }
     yield;

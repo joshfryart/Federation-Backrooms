@@ -20,7 +20,7 @@ export function lookPatch(sh, part) {
   if (part === 'cloth') sh.fragmentShader = sh.fragmentShader.replaceAll('uHWDetail > 0.5', 'uHWDetail > 0.5 && uLook < 0.5');   // no weave folds, pilling or wear in the paint (js/hairwear.js clothPatch)
   sh.fragmentShader = sh.fragmentShader.replace('+ 0.3 * dot( eGN', '+ 0.06 * dot( eGN');   // js/gi.js EDGE_FRAG: the outline pass draws people where the depth jumps, not on every dip of a cheek or wrinkle of a sleeve
   sh.fragmentShader = sh.fragmentShader.replace('gl_FragColor.a = 1.5 +', `gl_FragColor.a = ${(1.5 - CREW_TAG).toFixed(1)} +`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'uniform float uLook; float lkS = 0.0;\n#include <common>')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#define CEL_PEOPLE\nuniform float uLook; float lkS = 0.0;\n#include <common>')
     .replace('#include <lights_physical_fragment>', `vec3 lkN = normal; if (uLook > 0.5) { ${part === 'cloth' ? 'lkN = nonPerturbedNormal; ' : ''}normal = vec3(0.0, 0.5, 0.866); }
     #include <lights_physical_fragment>`)
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nvec3 lkE = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;   // before the bands')
