@@ -33,7 +33,7 @@ export function lookPatch(sh, part) {
       reflectedLight.directSpecular = reflectedLight.indirectSpecular = vec3(0.0); }`);
 }
 // Where the toon hair ends (js/toonhair.js cuts the shell with it, js/toonhead.js paints its shadow on the forehead with it). f: face space (js/toonhead.js),
-// st = (part angle, height at the part, lowest y of the long hair, style: 0 long, 1 swept, 2 crew cut, 3 curls, 4 pixie, 5 tied back). Returns > 0 inside the hair (metres in y, roughly); lk = (across a lock 0..1, -).
+// st = (part angle, height at the part, lowest y of the long hair, style: 0 long, 1 swept, 2 crew cut, 3 curls, 4 pixie, 5 bun, 6 ponytail). Returns > 0 inside the hair (metres in y, roughly); lk = (across a lock 0..1, -).
 export const HAIR_EDGE = `
 float hrAng(vec3 f) { return atan(f.x, f.z + 0.085); }   // 0 = front, only jumps at the back
 float hrSaw(float x) { float f = fract(x); return f < 0.8 ? pow(f / 0.8, 1.7) : (1.0 - f) / 0.2; }   // one lock: a long sweep down to a point, a quick way back up
@@ -44,10 +44,15 @@ float hairIn(vec3 f, vec4 st) {
     if (st.w < 1.5) y = 0.066 + 0.012 * clamp(a / 0.6, -1.0, 1.0) - 0.007 * hrSaw(a * 1.9 + 0.3);   // swept to one side
     else if (st.w < 2.5) { y = 0.068 - 0.006 * smoothstep(0.1, 0.4, b); tm = 0.054; sb = 0.012; }   // crew cut: a clean square line
     else if (st.w < 3.5) { y = 0.062 - 0.007 * abs(sin(a * 7.0 + 0.6)); tm = 0.045; }   // curls: scalloped
-    else if (st.w < 4.5) { y = 0.053 + 0.014 * clamp(a / 0.5, -1.0, 1.0) - 0.021 * hrSaw(a * 2.1 + 0.35); tm = 0.03 + 0.008 * sign(a); sb = -0.026 + 0.05 * abs(b - 1.12); }   // pixie: a slanted fringe, points in front of the ear
-    else { y = 0.07 - 0.005 * b; tm = 0.047; sb = 0.01; }   // tied back: a smooth high line
+    else if (st.w < 4.5) { y = 0.055 + 0.014 * clamp(a / 0.5, -1.0, 1.0) - 0.024 * hrSaw(a * 2.1 + 0.35); tm = 0.03 + 0.008 * sign(a); sb = -0.03 + 0.05 * abs(b - 1.12); }   // pixie: a slanted fringe, points in front of the ear
+    else { float d = a - st.x * 0.55, e = abs(d); y = 0.063 + 0.013 * exp(-e * e * 60.0) + 0.004 * smoothstep(0.1, 0.3, e) - 0.012 * smoothstep(0.3, 0.75, e); tm = 0.043; sb = 0.004; }   // tied back: a notch at the part, falling away in a curve to the temples
     y = mix(y, tm, smoothstep(0.45, 0.8, b)); y = mix(y, sb, smoothstep(0.92, 1.2, b)); y = mix(y, 0.008, smoothstep(1.3, 1.42, b)); y = mix(y, st.w > 4.5 ? -0.05 : -0.078, smoothstep(1.95, 2.2, b));
-    return f.y - y; }
+    float h = f.y - y;
+    if (st.w > 4.5) {   // loose locks: one curling in front of each ear (one longer), and a thin one across the forehead from the part
+      float sd = st.x >= 0.0 ? 1.0 : -1.0, lo = a * sd > 0.0 ? -0.066 : -0.036, q = clamp((0.05 - f.y) / (0.05 - lo), 0.0, 1.0);
+      h = max(h, min(0.0075 * (1.0 - q * q) + 0.0006 - abs(b - 0.93 - 0.13 * sin(q * 3.6) + 0.1 * q) * 0.085, min(f.y - lo, 0.068 - f.y)));
+      float g = clamp((0.074 - f.y) / 0.042, 0.0, 1.0); h = max(h, min(0.0048 * (1.0 - g * g) + 0.0003 - abs(a - st.x * 0.55 - sd * (0.03 + 0.42 * g * g)) * 0.07, min(f.y - 0.032, 0.086 - f.y))); }
+    return h; }
   float d = a - st.x, u = abs(d) * 3.3 + 0.12, n = floor(u), am = 0.012 + 0.006 * fract(sin(n * 12.9 + st.x * 7.0) * 43.7);
   float y = mix(st.y, 0.037, smoothstep(0.0, 0.62, abs(d))) - am * hrSaw(u) * smoothstep(0.0, 0.2, abs(d));
   float side = (b - 0.76 - 0.07 * smoothstep(0.0, -0.07, f.y)) * 0.1;   // the long hair beside the face

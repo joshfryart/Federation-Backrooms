@@ -1,7 +1,7 @@
 // Solid sculpted toon hair for the cel + TV set look (crew design target, Dec 20): one smooth shell over the head instead of the hair cards,
 // shaped from them. A radial height field around the centre of the head (azimuth x polar angle): where the cards are, the shell sits on their
 // outer envelope (smoothed); elsewhere it tucks just under the scalp, so the hairline is where shell and skin meet. Male bodies get a little
-// lift on the crown. Each body kind has three cuts (men swept, crew cut, curls; women long, pixie, tied back), built once on the bind pose, skinned to the head bone of the
+// lift on the crown. Each body kind has three cuts (men swept, crew cut, curls; women long, pixie, bun, ponytail), built once on the bind pose, skinned to the head bone of the
 // hair mesh, so every clone carries it. The cards stay for the classic look (LOOK.value 0); the shell shows in cel + TV set.
 import * as THREE from 'three';
 import { LOOK, lookPatch, HAIR_EDGE } from './look.js';
@@ -65,13 +65,14 @@ function buildHairShell(kind, root) {
   const dirW = (t, p) => { const th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX; return new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); };
   const fyOf = (t, p, r) => ff ? (c.y + dirW(t, p).y * r - ff.E.y) * ff.k : 0.12 - p / NP * 0.25;
   // short cuts are fitted on the drawn head, which is narrower than the real one at the temples: there the hair stood off like a bowl
+  const RT = RE.slice();   // tied hair: on the drawn cheek itself, where the loose locks lie
   { const surf = ff && toonHeadOf(kind, root)?.userData.surf, f = new THREE.Vector3(); if (surf) for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const d = dirW(t, p), i = at(t, p); let lo = 0.02 * u, hi = 0.25 * u;
-    for (let k = 0; k < 16; k++) { const m = (lo + hi) / 2; f.copy(c).addScaledVector(d, m).sub(ff.E).multiplyScalar(ff.k); if (surf(f) < 0) lo = m; else hi = m; } RE[i] = Math.min(RE[i] + 0.004 * u, lo); } }
+    for (let k = 0; k < 16; k++) { const m = (lo + hi) / 2; f.copy(c).addScaledVector(d, m).sub(ff.E).multiplyScalar(ff.k); if (surf(f) < 0) lo = m; else hi = m; } RE[i] = Math.min(RE[i] + 0.004 * u, lo); const thf = Math.min(t, NT - t) / NT * 2 * Math.PI; RT[i] = RE[i] + (lo + 0.005 * u - RE[i]) * (1 - ss(1.15, 1.35, thf)) * ss(0.055, 0.035, fyOf(t, p, lo)); } }
   const out = {}; for (const st of stylesOf(kind)) out[st] = shape(st); return out;
-  function shape(style) { const RS = style > 0 ? RE : RS0;   // one cut (style numbers: js/look.js HAIR_EDGE); everything above is shared by the cuts of a body kind
+  function shape(style) { const RS = style > 4 ? RT : style > 0 ? RE : RS0;   // one cut (style numbers: js/look.js HAIR_EDGE); everything above is shared by the cuts of a body kind
   const male = style > 0, R = new Float32Array(F), SM = new Float32Array(F);   // male: any short cut
   // HL: the hairline the shape follows; HG: how far down the shell itself reaches. It goes past the hairline, and the shader cuts the locks out of it (js/look.js HAIR_EDGE).
-  const HG = male ? [[0, 0.022], [0.6, 0.012], [0.85, -0.01], [1, -0.038], [1.35, -0.038], [1.5, -0.004], [1.85, -0.004], [2.1, -0.09], [Math.PI, -0.09]] : [[0, 0.004], [0.45, 0.002], [0.62, -0.32], [Math.PI, -0.32]];
+  const HG = style > 4 ? [[0, 0.026], [0.55, 0.022], [0.7, -0.085], [1.25, -0.085], [1.4, -0.004], [1.85, -0.004], [2.1, -0.09], [Math.PI, -0.09]] : male ? [[0, 0.022], [0.6, 0.012], [0.85, -0.01], [1, -0.038], [1.35, -0.038], [1.5, -0.004], [1.85, -0.004], [2.1, -0.09], [Math.PI, -0.09]] : [[0, 0.004], [0.45, 0.002], [0.62, -0.32], [Math.PI, -0.32]];
   const HL = male ? [[0, 0.054], [0.45, 0.056], [0.8, 0.038], [1.05, 0.018], [1.35, 0.012], [1.75, -0.03], [2.3, -0.07], [Math.PI, -0.08]]
     : [[0, 0.038], [0.55, 0.039], [0.7, 0.028], [0.86, -0.32], [Math.PI, -0.32]];
   for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const i = at(t, p), th = t / NT * 2 * Math.PI;
@@ -85,18 +86,19 @@ function buildHairShell(kind, root) {
       else if (style === 2) out += u * (-0.0025 + 0.005 * top);   // crew cut: close to the skull, a little flat top
       else if (style === 3) out += u * (0.003 + 0.017 * ss(0.035, 0.085, fy));   // curls: a round cap, bumps below
       else if (style === 4) out += u * (0.003 - 0.007 * ss(0.5, 0.9, thf) * (1 - ss(1.4, 1.7, thf)) * ss(0.06, 0.02, fy) + 0.01 * top + 0.007 * ss(1.5, 2.2, thf) * ss(-0.05, 0.02, fy));   // pixie: full at the back of the crown, short at the nape
-      else out += u * (-0.001 + 0.003 * top);   // tied back: pulled tight over the skull
+      else out += u * (0.001 + 0.013 * ss(0.05, 0.1, fy) * (1 - 0.5 * ss(1.6, 2.4, thf)) + 0.004 * ss(0.5, 0.9, thf) * ss(0.02, 0.06, fy));   // tied back: swept up with some body over the crown and the temples
     } else { const sd = ss(0.75, 1.1, thf); out += 0.013 * u * sd * ss(0.03, -0.07, fy) + 0.004 * u * (1 - sd) + 0.004 * u * ss(0.07, 0.11, fy); }   // fuller towards the ends; the fringe stands off the brow
     SM[i] = sm; R[i] = (RS[i] - 0.007 * u) + (out - (RS[i] - 0.007 * u)) * sm; }
   blur(R, 2);
   if (style === 3) for (let p = 2; p <= NP; p++) for (let t = 0; t < NT; t++) { const i = at(t, p), th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX; R[i] += 0.0065 * u * SM[i] * Math.sin(th * 8 + (Math.floor(ph / 0.36) % 2) * Math.PI) * Math.sin(ph / 0.36 * Math.PI) * Math.min(1, Math.sin(ph) * 1.4); }   // rows of curls
+  if (style === 4) for (let p = 3; p <= NP; p++) for (let t = 0; t < NT; t++) { const i = at(t, p), th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX, w = th * 4 + ph * 5; R[i] += 0.006 * u * SM[i] * ss(0.05, 0.09, fyOf(t, p, RS[i])) * (((w / 6.283) % 1 + 1) % 1 - 0.4); }   // tousled: a few overlapping tufts on the crown
   if (!male) for (let t = 0; t < NT; t++) for (let p = 2; p <= NP; p++) {   // long hair hangs straight down from the widest point (no hugging the neck)
     const i = at(t, p), j = at(t, p - 1), ph = p / NP * PHI_MAX, pj = (p - 1) / NP * PHI_MAX; if (ph < 1.35 || SM[i] < 0.02) continue;
     const hang = R[j] * Math.sin(pj) / Math.max(0.2, Math.sin(ph)); R[i] = Math.max(R[i], R[i] + (Math.min(hang, R[j] * 1.25) - R[i]) * SM[i]); }
   // mesh: pole + NP rings of NT, positions in the hair mesh's own (quantised, skinned) space through the head bone's bind skin
   const bi = hair.skeleton.bones.findIndex(b => b.name === 'Head'); if (bi < 0) return null;
   const Mw = new THREE.Matrix4().multiplyMatrices(hair.matrixWorld, hair.bindMatrixInverse).multiply(hair.skeleton.bones[bi].matrixWorld).multiply(hair.skeleton.boneInverses[bi]).multiply(hair.bindMatrix), Mi = Mw.clone().invert();
-  const NX = male ? 0 : 9, NR = NP + NX, bun = style === 5 ? { c: c.clone().add(new THREE.Vector3(0, 0.052 * u, -0.118 * u)), r: 0.04 * u, a: 14, b: 9 } : null, drop = 0.026 * u;   // women: extra rings below the shell, hanging straight down to the shoulders
+  const NX = male ? 0 : 9, NR = NP + NX, bun = style > 4 ? { a: 14, b: style === 5 ? 10 : 18 } : null, drop = 0.026 * u;   // women: extra rings below the shell, hanging straight down to the shoulders
   const n0v = 1 + NR * NT, nv = n0v + (bun ? (bun.a + 1) * (bun.b + 1) : 0), P = new Float32Array(nv * 3), FP = new Float32Array(nv * 3), toFace = (w, i) => { if (ff) v.copy(w).sub(ff.E).multiplyScalar(ff.k).toArray(FP, i * 3); }, dir = (t, p) => { const th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX; return new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); };
   let r0 = 0; for (let t = 0; t < NT; t++) r0 += R[at(t, 0)]; r0 /= NT;
   { const w = c.clone().addScaledVector(new THREE.Vector3(0, 1, 0), r0); toFace(w, 0); w.applyMatrix4(Mi).toArray(P, 0); }
@@ -110,19 +112,24 @@ function buildHairShell(kind, root) {
     const a = ring(p, t), b = ring(p, t + 1), cc = ring(p + 1, t), d = ring(p + 1, t + 1); idx.push(a, cc, b, b, cc, d); }
   const HA = new Float32Array(nv * 3); HA[0] = 1; HA[2] = 0;
   for (let p = 1; p <= NR; p++) for (let t = 0; t < NT; t++) { const j = 1 + (p - 1) * NT + t; HA[j * 3] = sm(t, p); HA[j * 3 + 1] = t / NT; HA[j * 3 + 2] = Math.min(p, NP) / NP * PHI_MAX + Math.max(0, p - NP) * 0.12; }
-  if (bun) { const H = Math.PI; for (let y = 0; y <= bun.b; y++) for (let x = 0; x <= bun.a; x++) { const i = n0v + y * (bun.a + 1) + x, ph = y / bun.b * H, th = x / bun.a * 2 * H, w = bun.c.clone().add(new THREE.Vector3(Math.sin(ph) * Math.sin(th) * 1.05, Math.cos(ph), Math.sin(ph) * Math.cos(th) * 0.9).multiplyScalar(bun.r));
-    FP.set([0, 0.09, -0.2], i * 3); w.applyMatrix4(Mi).toArray(P, i * 3); HA[i * 3] = 1; HA[i * 3 + 1] = 0; HA[i * 3 + 2] = 1;   // a face-space point well inside the hair: never cut
+  // the bun sits high on the back of the crown, so it shows over the head from the front; the ponytail springs from the same place and swings out past one side of the neck
+  const kp = style === 5 ? 0.14 : 0.62, crownR = R[at(NT / 2, Math.round(kp / PHI_MAX * NP))], knot = c.clone().add(new THREE.Vector3(0, Math.cos(kp), -Math.sin(kp)).multiplyScalar(crownR)), TP = [[0, 0.004, 0.004], [0.01, 0.024, -0.028], [0.04, 0.008, -0.06], [0.078, -0.055, -0.066], [0.09, -0.125, -0.05], [0.104, -0.185, -0.04]].map(q => new THREE.Vector3(...q).multiplyScalar(u).add(knot)), curve = new THREE.CatmullRomCurve3(TP);
+  const tied = (s, ph, th) => { if (style === 5) return knot.clone().add(new THREE.Vector3(Math.sin(ph) * Math.sin(th) * 0.052, 0.03 + Math.cos(ph) * 0.041, -0.008 + Math.sin(ph) * Math.cos(th) * 0.045).multiplyScalar(u));
+    const q = curve.getPoint(s), d = curve.getTangent(s), e = new THREE.Vector3(0, 0, 1).addScaledVector(d, -d.z).normalize(), f = new THREE.Vector3().crossVectors(d, e), r = u * (0.003 + 0.025 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + 0.9 * Math.pow(s, 0.75))), 0.6)); return q.addScaledVector(e, Math.cos(th) * r).addScaledVector(f, Math.sin(th) * r); };
+  if (bun) { const H = Math.PI; for (let y = 0; y <= bun.b; y++) for (let x = 0; x <= bun.a; x++) { const i = n0v + y * (bun.a + 1) + x, ph = y / bun.b * H, th = x / bun.a * 2 * H, w = tied(y / bun.b, ph, th);
+    FP.set([0, 0.14, -0.2], i * 3); w.applyMatrix4(Mi).toArray(P, i * 3); HA[i * 3] = 1; HA[i * 3 + 1] = x / bun.a; HA[i * 3 + 2] = 10 + y / bun.b;   // a face-space point well inside the hair: never cut
     if (y < bun.b && x < bun.a) { const a = i, b = i + 1, cc = i + bun.a + 1; idx.push(a, cc, b, b, cc, cc + 1); } } }
   const g = new THREE.BufferGeometry(); g.userData.male = male; g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aHair', new THREE.BufferAttribute(HA, 3)); g.setAttribute('aFace', new THREE.BufferAttribute(FP, 3)); g.setIndex(idx);
   // winding: make the triangles face out (the mesh space may be mirrored / z-up)
   g.computeVertexNormals(); { const n0 = new THREE.Vector3().fromBufferAttribute(g.attributes.normal, ring(NP >> 2, NT >> 1)), p0 = new THREE.Vector3().fromBufferAttribute(g.attributes.position, ring(NP >> 2, NT >> 1)).applyMatrix4(Mw), q0 = p0.clone().add(n0.clone().transformDirection(Mw));
     if (q0.distanceTo(c) < p0.distanceTo(c)) { for (let i = 0; i < idx.length; i += 3) { const x = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = x; } g.setIndex(idx); g.computeVertexNormals(); } }
+  if (male) { const N = g.attributes.normal, cm = c.clone().applyMatrix4(Mi), a = new THREE.Vector3(), b = new THREE.Vector3(), k = style === 3 ? 0.72 : 0.4; for (let i = 0; i < n0v; i++) { a.fromBufferAttribute(N, i); b.fromArray(P, i * 3).sub(cm).normalize(); a.lerp(b, k).normalize(); N.setXYZ(i, a.x, a.y, a.z); } }   // short cuts are shaded nearly as a ball: one shadow edge, no dark specks between the curls
   const SI = new Uint16Array(nv * 4), SW = new Float32Array(nv * 4); for (let i = 0; i < nv; i++) { SI[i * 4] = bi; SW[i * 4] = 1; }
   g.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4));
   return g;
   }
 }
-const stylesOf = (kind) => /crew_m|crew_heavy/.test(kind) ? [1, 2, 3] : [0, 4, 5];
+const stylesOf = (kind) => /crew_m|crew_heavy/.test(kind) ? [1, 2, 3] : [0, 4, 5, 6];
 // The shell's geometries per body kind, one per cut (built once, on the source's bind pose). Made on a private random stream, like the ink hulls (js/ink.js):
 // three draws Math.random for uuids, and a seeded run's page stream must stay exactly what it was without the shell.
 const shells = {};
@@ -145,7 +152,7 @@ const CUTS = [[0.62, 0.05], [0, 0.066], [0.34, 0.07], [-0.34, 0.07], [-0.62, 0.0
 export function hairCutOf(kind, seed = 0) {
   const h = Math.imul((seed >>> 0) ^ 0x5bd1e995, 2654435761) >>> 0;
   if (/crew_m|crew_heavy/.test(kind)) return new THREE.Vector4(0, 0, 0, 1 + (h >>> 9) % 3);
-  const c = CUTS[h % CUTS.length], w = [0, 4, 5, 0, 5][(h >>> 17) % 5]; return new THREE.Vector4(c[0], c[1], (h >>> 12) % 5 < 2 ? -0.1 : -0.17, w);
+  const c = CUTS[h % CUTS.length], w = [0, 4, 5, 0, 6][(h >>> 17) % 5]; return new THREE.Vector4(c[0], c[1], (h >>> 12) % 5 < 2 ? -0.1 : -0.17, w);
 }
 // The hair paint: the roster's hair multiplier on the dark card texture's tint, then pushed away from the skin tone, so hair never reads as more skin.
 export function toonHairColour(rgb, skin) {
@@ -162,8 +169,8 @@ function hairShellLook(m, col, cut) {
   Object.defineProperty(m, 'visible', { get: () => LOOK.value > 0.5, set() {}, configurable: true });
   m.onBeforeCompile = (sh) => { giPatch(sh); lookPatch(sh, 'hair'); sh.uniforms.uCut = { value: cut };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aHair, aFace; varying vec3 vH, vHF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = aHair; vHF = aFace;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vH, vHF; uniform vec4 uCut;\n' + HAIR_EDGE)
-      .replace('#include <clipping_planes_fragment>', `float hIn = hairIn(vHF, uCut); if (hIn < 0.0 || vH.x < 0.5) discard;   // the fringe, the sides and the ends in locks
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vH, vHF; uniform vec4 uCut;\n' + HAIR_EDGE + 'float hrTie(vec3 f) { vec3 p = f - vec3(0.0, 0.02, -0.085); return atan(p.x, dot(p.yz, vec2(0.66, 0.75))); }\n')   // the angle round the axis from the middle of the head to the knot
+      .replace('#include <clipping_planes_fragment>', `float hIn = vH.z > 9.0 ? 0.1 : hairIn(vHF, uCut); if (hIn < 0.0 || vH.x < 0.5) discard;   // the fringe, the sides and the ends in locks
       #include <clipping_planes_fragment>`)
       .replace('#include <metalnessmap_fragment>', `{ float a = hrAng(vHF), b = abs(a), px = max(fwidth(vHF.x) + fwidth(vHF.y), 1e-5), L = 0.0, sh2 = 0.0;
         if (uCut.w < 0.5) {   // a few drawn strokes: up from the gaps between the fringe locks, and long ones down the sides
@@ -171,7 +178,11 @@ function hairShellLook(m, col, cut) {
           L = (1.0 - smoothstep(0.0, px, g - 0.0011 * (1.0 - hIn / 0.03))) * step(hIn, 0.03) * step(0.0, vHF.y) * step(b, 0.8);
           float s = abs(b - 1.12 - 0.05 * sin(vHF.y * 26.0)) * 0.1, s2 = abs(b - 1.6 + 0.05 * sin(vHF.y * 22.0)) * 0.1, dn = smoothstep(0.03, -0.12, vHF.y);
           L = max(L, (1.0 - smoothstep(0.0, px, min(s, s2 + 0.0004) - 0.0012 * dn)) * step(0.01, dn)); }
-        else if (uCut.w > 4.5) { float u = a * 2.6 + 0.5 - sign(a) * hIn * 3.0, g = abs(fract(u) - 0.5) / 2.6 * 0.1; L = (1.0 - smoothstep(0.0, px, g - 0.0011 * (1.0 - hIn / 0.05))) * step(hIn, 0.05) * step(b, 1.3) * step(0.2, b); }   // pulled back from the hairline
+        else if (uCut.w > 4.5) {   // swept from the part and the hairline up to the knot: strokes of uneven length, and the part itself
+          if (vH.z > 9.0) { float s = vH.z - 10.0, u = uCut.w > 5.5 ? vH.y * 5.0 + 0.25 * sin(s * 7.0) : s * 3.2 + vH.y * 2.0, w = max(fwidth(u), 1e-4), g = abs(fract(u) - 0.5); L = w < 0.4 ? 1.0 - smoothstep(0.0, w, g - 0.035) : 0.0; }
+          else { float t = hrTie(vHF), d = t - uCut.x * 0.55, u = d * 2.9 + 0.5 + 0.12 * sin(hIn * 60.0), n = floor(u), len = 0.03 + 0.06 * fract(sin(n * 12.9 + 1.7) * 43.7), g = abs(fract(u) - 0.5) / 2.9 * 0.1;
+            L = (1.0 - smoothstep(0.0, px, g - 0.0013 * (1.0 - hIn / len))) * step(hIn, len) * step(0.1, abs(d)) * step(abs(t), 1.9);
+            L = max(L, (1.0 - smoothstep(0.0, px, abs(d) * 0.1 - 0.0021 * (1.0 - hIn / 0.075))) * step(hIn, 0.075) * step(b, 1.2) * 1.3); } }
         else if (uCut.w > 1.5 && uCut.w < 2.5) L = 0.0;
         else { if (uCut.w < 1.5) L = (1.0 - smoothstep(0.0, px, abs(vHF.x + 0.036) - 0.0014)) * smoothstep(-0.09, -0.06, vHF.z) * step(0.05, vHF.y);   // the part
           float u = a * 2.3 + 0.45 + hIn * 3.0, g = abs(fract(u + 0.5) - 0.5) / 2.3 * 0.1; L = max(L, (1.0 - smoothstep(0.0, px, g - 0.0011 * (1.0 - hIn / 0.045))) * step(hIn, 0.045) * step(b, 0.8)); }
@@ -180,9 +191,9 @@ function hairShellLook(m, col, cut) {
         diffuseColor.rgb *= mix(1.0, 0.5, L * uLook);
         if (!gl_FrontFacing) lkS = 1.0; }
       #include <metalnessmap_fragment>`)
-      .replace('#include <opaque_fragment>', `if (gl_FrontFacing) { float a = hrAng(vHF), z = 0.03 * abs(fract(a * 3.1) - 0.5) + 0.016 * abs(fract(a * 7.3 + 0.2) - 0.5), y = normal.y + z, w = clamp(fwidth(y), 0.004, 0.05);
-        float sb = smoothstep(0.62 - w, 0.62 + w, y) * smoothstep(0.735 + w, 0.735 - w, y + 2.0 * z) * smoothstep(0.1, 0.14, normal.z);
+      .replace('#include <opaque_fragment>', `if (gl_FrontFacing) { float tie = step(4.5, uCut.w) * step(vH.z, 9.0), a = mix(hrAng(vHF), hrTie(vHF) * 1.3, tie), z = (0.03 + 0.05 * tie) * abs(fract(a * 3.1) - 0.5) + 0.016 * abs(fract(a * 7.3 + 0.2) - 0.5), y = normal.y + z, w = clamp(fwidth(y), 0.004, 0.05);
+        float sb = smoothstep(0.62 - w, 0.62 + w, y) * smoothstep(0.735 + w, 0.735 - w, y + 2.0 * z) * smoothstep(0.1, 0.14, normal.z) * (1.0 - step(3.5, uCut.w) * step(vH.z, 9.0) * step(abs(fract(a * 1.55 + 0.1) - 0.5), 0.2));   // broken into pieces on tied and cropped hair: a full band across it read as the rim of a cap
         outgoingLight += (outgoingLight * 0.55 + 0.03) * sb * uLook; }   // the shine: one hard-edged zigzag band across the crown
     #include <opaque_fragment>`); };
-  m.customProgramCacheKey = () => 'hairshell4'; m.needsUpdate = true;
+  m.customProgramCacheKey = () => 'hairshell5'; m.needsUpdate = true;
 }

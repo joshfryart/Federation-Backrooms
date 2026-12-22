@@ -73,6 +73,7 @@ function info(kind) {
       z[i * 3] = l / tot; z[i * 3 + 1] = c / tot; z[i * 3 + 2] = ua ? Math.max(0, Math.min(1, 0.5 + d / (0.4 * u))) : 0;   // linear over +-20 cm: the edge is cut per pixel, not per vertex
     }
     g.setAttribute('zone', new THREE.BufferAttribute(z, 3));
+    if (ua) ownRandom(() => celCloth(o, { capX, u, idle: clips.idle }));
   });
   if (kind !== 'suit') addFaceShapes(kind, src.scene);   // face shape targets (js/faceshape.js): before the LODs, so every LOD carries the same morph count
   const height = box.max.y - box.min.y;
@@ -449,6 +450,30 @@ export function skinShader(m, { wound = 0, seed = 0, pale = 0, kind = null } = {
 // a human taken out of the scene for good: free its skeletons' bone textures (SkeletonUtils.clone gives every body its own Skeleton, and each one
 // uploads a bone DataTexture that nothing else frees: ~10-20 GPU textures leaked per body / portrait). Safe on a mesh that is shown again: three.js rebuilds the texture.
 export function releaseHuman(obj) { if (!obj?.traverse) return; const seen = new Set(); obj.traverse(o => { const sk = o.isSkinnedMesh && o.skeleton; if (sk && !seen.has(sk)) { seen.add(sk); sk.dispose(); } }); }
+// Cel look, uniforms: `yoke` = the place of each vertex on a person at ease ( x / shoulder cap, y over the yoke line, z in front of the neck, yoke line over the collar insert's foot; the last
+// three in metres), so the yoke edge is cut per pixel from plain planes and comes out clean on any mesh; `softN` = the normals averaged over a few centimetres of cloth, so a dimple
+// at the armpit or a rolled hem leaves no dark island in the two-tone paint. The classic look reads neither.
+function celCloth(o, { capX, u, idle }) {
+  const g = o.geometry, n = g.attributes.position.count, W = new Float32Array(n * 3), Y = new Float32Array(n * 4), v = new THREE.Vector3(), id = new Int32Array(n), keys = new Map();
+  for (let i = 0; i < n; i++) { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); v.toArray(W, i * 3);
+    const k = `${Math.round(v.x / u * 4000)}|${Math.round(v.y / u * 4000)}|${Math.round(v.z / u * 4000)}`; if (!keys.has(k)) keys.set(k, keys.size); id[i] = keys.get(k); }   // UV seams double their vertices: weld them
+  const m = keys.size, I = g.index ? g.index.array : null, nt = I ? I.length : n, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); let N = new Float32Array(m * 3);
+  for (let t = 0; t < nt; t += 3) { const q = [0, 1, 2].map(k => I ? I[t + k] : t + k); a.fromArray(W, q[0] * 3); b.fromArray(W, q[1] * 3).sub(a); c.fromArray(W, q[2] * 3).sub(a); b.cross(c); for (const j of q) { const w = id[j] * 3; N[w] += b.x; N[w + 1] += b.y; N[w + 2] += b.z; } }
+  const unit = () => { for (let i = 0; i < m; i++) { const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; N[i * 3] /= l; N[i * 3 + 1] /= l; N[i * 3 + 2] /= l; } }; unit();
+  for (let it = 0; it < 14; it++) { const B = N.slice(); for (let t = 0; t < nt; t += 3) for (let k = 0; k < 3; k++) { const p = id[I ? I[t + k] : t + k] * 3, q = id[I ? I[t + (k + 1) % 3] : t + (k + 1) % 3] * 3; for (let x = 0; x < 3; x++) { B[p + x] += N[q + x]; B[q + x] += N[p + x]; } } N = B; unit(); }
+  const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, S = new Float32Array(n * 3), M = new THREE.Matrix4(), inv = new Map();   // back into the mesh's own space, the way the skinning in the shader turns a normal
+  for (let i = 0; i < n; i++) { let k = 0; for (let j = 1; j < 4; j++) if (sw.getComponent(i, j) > sw.getComponent(i, k)) k = j; const bi = si.getComponent(i, k);
+    if (!inv.has(bi)) inv.set(bi, M.clone().multiplyMatrices(o.matrixWorld, o.bindMatrixInverse).multiply(o.skeleton.bones[bi].matrixWorld).multiply(o.skeleton.boneInverses[bi]).multiply(o.bindMatrix).invert());
+    v.fromArray(N, id[i] * 3).transformDirection(inv.get(bi)).toArray(S, i * 3); }
+  // measured in the idle pose, not the T pose: the garment's skin weights jump along a line over the chest and round the armpit, and a line drawn straight in the T pose broke into steps there
+  const root = o.parent && (() => { let q = o; while (q.parent) q = q.parent; return q; })(), saved = [];
+  if (idle) { root.traverse(q => saved.push([q, q.position.clone(), q.quaternion.clone(), q.scale.clone()])); const mx0 = new THREE.AnimationMixer(root); mx0.clipAction(idle).play(); mx0.setTime(0.5); root.updateMatrixWorld(true); o.skeleton.update(); }
+  const at = (nm) => o.skeleton.bones.find(q => q.name === nm).getWorldPosition(new THREE.Vector3()), L = at('upperarm_l'), Rt = at('upperarm_r'), nk = at('neck_01'), side = L.clone().sub(Rt).setY(0).normalize(), fwd = new THREE.Vector3(-side.z, 0, side.x), y0 = (L.y + Rt.y) / 2 - 0.115 * u, up = nk.y - 0.058 * u;
+  if (side.x < 0) { side.negate(); fwd.negate(); }
+  for (let i = 0; i < n; i++) { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld).sub(nk); Y.set([v.dot(side) / capX, (v.y + nk.y - y0) / u, v.dot(fwd) / u, (y0 - up) / u], i * 4); }
+  if (idle) { for (const [q, p, r, k] of saved) { q.position.copy(p); q.quaternion.copy(r); q.scale.copy(k); } root.updateMatrixWorld(true); o.skeleton.update(); }
+  g.setAttribute('yoke', new THREE.BufferAttribute(Y, 4)); g.setAttribute('softN', new THREE.BufferAttribute(S, 3));
+}
 // Uniform styles on top of the division colour, driven by the per-vertex `zone` mask baked in info(): duty = darker trousers, trim = contrast cuffs, yoke = darker shoulders / collar.
 const BODY_COL = new THREE.Color(0x35333a);   // the jumpsuit under the yoke: near black with a cool cast
 const STYLE_MIX = { plain: [0, 0, 0], duty: [1, 0, 0], trim: [0, 1, 0], yoke: [0, 0, 1], 'trim-duty': [1, 1, 0] };
@@ -461,14 +486,19 @@ function styleGarment(m, style, uniform, cu = null) {   // cu: js/hairwear.js cl
   m.onBeforeCompile = (sh) => {
     m.userData.styleCompiled = true;
     sh.uniforms.uStyleMix = { value: new THREE.Vector3(...mix) }; sh.uniforms.uTrim = { value: trim }; sh.uniforms.uDark = { value: dark }; sh.uniforms.uBody = { value: BODY_COL };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 zone; varying vec3 vZone;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = zone;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 zone, softN; attribute vec4 yoke; varying vec3 vZone; varying vec4 vYoke; uniform float uLook;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (uLook > 0.5 && dot(softN, softN) > 0.1) objectNormal = softN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = zone; vYoke = yoke;');
     if (cu) clothPatch(sh, cu);
     sh.fragmentShader = directHook(sh.fragmentShader, 'Cloth', CLOTH_FUZZ).replace('#include <lights_fragment_end>', FUZZ_AMBIENT)
-      .replace('#include <common>', '#include <common>\nvarying vec3 vZone; uniform vec3 uStyleMix, uTrim, uDark, uBody;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = mix(uBody, diffuseColor.rgb, smoothstep(0.494, 0.506, vZone.z));   // the division colour on the yoke, the dark jumpsuit everywhere else');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vZone; varying vec4 vYoke; uniform vec3 uStyleMix, uTrim, uDark, uBody;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  float yk = smoothstep(0.494, 0.506, vZone.z);   // the division colour on the yoke, the dark jumpsuit everywhere else
+  if (uLook > 0.5) { float yx = abs(vYoke.x), yc = vYoke.y + vYoke.w, d = vYoke.y;
+    if (vYoke.z > 0.0) d = min(d, max(yx * 0.25 - 0.021 - 0.36 * max(0.0, yc), -yc));   // the dark collar insert
+    float yw = clamp(fwidth(vYoke.y) + fwidth(vYoke.x) * 0.25, 1e-4, 0.01) * 0.7; yk = smoothstep(-yw, yw, d); }
+  diffuseColor.rgb = mix(uBody, diffuseColor.rgb, yk);`);
     giPatch(sh); lookPatch(sh, 'cloth');
   };
-  m.customProgramCacheKey = () => cu ? 'garstyle4' : 'garstyle5'; m.needsUpdate = true;
+  m.customProgramCacheKey = () => cu ? 'garstyle6' : 'garstyle7'; m.needsUpdate = true;
 }
 // eyeball centres for eyeShader, per body kind: split the eye mesh at its middle in x, each eyeball (a closed low-poly sphere) centred in its box. The GLBs are
 // quantised (positions normalised per axis, the scale lives in the bone inverses), so only box centres are meaningful here: an affine map keeps them; the
@@ -572,7 +602,7 @@ export function makeHuman(opts = {}) {
     H_shape = applyFaceShape(inner, kind, opts.faceShape || faceShapeFor(fk, { kind, skin, rank: opts.rank ?? per?.rank })); }
   const hairCut = hairCutOf(kind, seed ?? skin.getHex());
   if (!opts.material && kind !== 'suit' && !opts.slime) attachHairShell(inner, hairShellOf(kind, src.scene), hair, hairCut, skin);
-  const TH = (!opts.material && kind !== 'suit' && !opts.slime) ? attachToonHead(inner, toonHeadOf(kind, src.scene), skin, { cut: hairCut, female: !/crew_m|crew_heavy/.test(kind),   // drawn toon head (cel + TV set); the realistic one shows in classic
+  const TH = (!opts.material && kind !== 'suit' && !opts.slime) ? attachToonHead(inner, toonHeadOf(kind, src.scene), skin, { kind, cut: hairCut, seed: seed ?? skin.getHex(), female: !/crew_m|crew_heavy/.test(kind),   // drawn toon head (cel + TV set); the realistic one shows in classic
     iris: H_iris ? new THREE.Color(Math.min(1, H_iris.x * 3.2), Math.min(1, H_iris.y * 3.2), Math.min(1, H_iris.z * 3.2)) : null,
     brow: toonHairColour(hair, skin).multiplyScalar(0.5).lerp(new THREE.Color(0.05, 0.025, 0.02), 0.45) }) : null;   // solid toon hair (cel + TV set); the cards show in classic
   if (!opts.material && kind !== 'suit' && opts.kit !== false) addKit(kind, inner, height, uniform, opts.name ?? per?.family ?? '');
