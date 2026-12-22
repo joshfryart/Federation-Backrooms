@@ -2,7 +2,7 @@
 // words the player reads. PLAN = one line per job module id (js/jobs/, tools/job-human.json has the real steps they come from):
 //   id  steps at site 1 ; steps at site 2 ; ...      a + b = one after the other at that site. One group only = the same at every site.
 //   stepsFor(jobId) -> [[{ act, p, name }]] per site | null (no plan: the job keeps its own mechanic)
-import { DESK, DESK_TEXT } from './plan-desk.js';   // the console and desk jobs
+import { DESK, DESK_TEXT, REPAIRS, JUNCTION } from './plan-desk.js';   // the console and desk jobs
 const r = (act, name, p = {}) => ({ act, name, p });
 export const R = {
   // floor
@@ -301,6 +301,7 @@ j28598a0f handshake ; roster ; notes ; roster
 `;
 export const PLAN = Object.fromEntries((PLAN_TEXT.trim() + '\n' + DESK_TEXT.trim()).split('\n').map(l => { const i = l.indexOf(' '); return [l.slice(0, i), l.slice(i + 1).split(';').map(s => s.trim().split(/\s*\+\s*/))]; }));
 /** the steps at each site of a job, or null when it has no plan */
+for (const k in REPAIRS) { PLAN['repair:' + k] = [REPAIRS[k].split(' + ')]; PLAN['repair:' + k + ':jct'] = [['screwsout', JUNCTION[k] || JUNCTION[''], 'screwsin']]; }   // broken ship systems (main.js mendByHand)
 export function stepsFor(id) { const P = PLAN[id]; if (!P) return null; return P.map((g, i) => g.map(k => { const q = R[k]; if (!q) throw new Error(`plan ${id}: no recipe ${k}`); return { act: q.act, name: q.name, key: k, p: { who: i % 4, ...q.p } }; })); }
 /** every step of the jobs whose id contains q ('' = one of every recipe): the gallery (viewer-hands.html ?job=) */
 export function stepsOf(q) { const [q0, from = 0, n = 999] = q.split(':'); if (q0.startsWith('recipes')) return Object.entries(R).filter(([k]) => !q.includes('=') || q.split('=')[1].split(',').some(m => k.startsWith(m))).slice(+from || 0, (+from || 0) + (+n || 999)).map(([k, v]) => ({ act: v.act, p: { who: 0, ...v.p }, name: k })); return Object.keys(PLAN).filter(k => k.includes(q)).flatMap(k => stepsFor(k).flat().map(s => ({ ...s, name: k + ' ' + s.key }))); }

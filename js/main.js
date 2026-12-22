@@ -1385,7 +1385,7 @@ function interact() {
   if (G.phase === 'play' && P.y < 0.5 && !P.mant && P.mode !== 'mantle') { const lp = lookedPropObj(); if (lp && lp.kind === 'ship_ladder' && lp.cw && climbCatwalkLadder(lp)) return; }   // E at a catwalk's ship ladder (tall rooms): up its rungs to the deck's end
   if (G.phase === 'play' && P.y < 0.5 && !P.mant && P.mode !== 'mantle') { const lp = lookedPropObj(), top = lp && lp.kind === 'catwalk' ? world.topAt(lp.tx, lp.ty) : 0;   // E at a catwalk module: climb the ladder rungs up onto its deck (a scripted 1.8 s mantle; step off an edge to come down)
     if (top > 1 && Math.hypot((lp.tx + 0.5) * 2.5 - P.x, (lp.ty + 0.5) * 2.5 - P.z) < 3.4) { P.mode = 'mantle'; P.grap = null; P.mant = { x0: P.x, z0: P.z, y0: P.y, x: (lp.tx + 0.5) * 2.5, z: (lp.ty + 0.5) * 2.5, top, dx: 0, dz: 0, t: 0, dur: 1.8, exit: 0, fast: false }; G.say('You climb onto the catwalk.', 'good'); return; } }
-  if (nearestRepair()) return;   // E is held to repair; handled in step()
+  { const rp = nearestRepair(); if (rp) { mendByHand(rp); return; } }
   if (G.phase === 'play' && !P.cart && !G.carry) { const du1 = dutyHere(); if (du1) { const r1 = goJob(du1); if (!r1.ok) G.say(r1.why, 'warn'); return; } }   // a due duty here beats grabbing a cart
   if (G.haul?.interact()) return;   // grab / let go of a cart, pick a put-down item back up
   if (G.combat?.interact()) return;   // the armory arms locker (draw a phaser) / someone knocked down or in a fight (js/grapple.js)
@@ -1411,7 +1411,7 @@ function interact() {
   { const du = dutyHere(); if (du && !(world && Math.hypot(P.x - world.liftPos.x, P.z - world.liftPos.z) < 2.8)) { const r = goJob(du); if (!r.ok) G.say(r.why, 'warn'); return; } }
   // lift
   if (world && Math.hypot(P.x - world.liftPos.x, P.z - world.liftPos.z) < 2.8) {
-    if (G.fx.liftLocked) { sound.denied(); G.say('Tubelift controller OFFLINE — repair it at the lift controls (hold E)', 'warn'); }
+    if (G.fx.liftLocked) { sound.denied(); G.say('Tubelift controller OFFLINE — repair it at the lift controls ([E])', 'warn'); }
     else if (inCarTile()) openLiftPanel();
   }
 }
@@ -1648,7 +1648,7 @@ function step(dt, t) {
   if (G.away) prompt = awayPrompt(); else {
   const npc = nearest(2.2, e => ['crew', 'emh'].includes(e.kind) && !e.used);
   const rp = nearestRepair(true);
-  if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[Hold E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
+  if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
   else if (npc) prompt = npc.kind === 'emh' ? '[E] Speak to hologram' : `[E] Talk to ${npc.mesh.userData.rank || 'crewman'}`;
   else if (G.hud2 && stowTarget()) { const so = stowTarget(); prompt = `[E] Open ${stowName(so.kind)}${G.stow.map.has(so.key) ? ` (${G.stow.count(so.key)} items)` : ''}`; }
   else if (G.hud2 && fixtureAt()) prompt = `[E] ${fixtureAt().verb}`;
@@ -1796,6 +1796,13 @@ function nearestRepair(any = false) {
   let best = null, bd = 1e9;
   for (const r of repairPts) { const d = Math.hypot(r.x - P.x, r.z - P.z); if (d < r.reach && d < bd && (any || SHIP().status(r.sys) !== 'nominal')) { bd = d; best = r; } }
   return best;
+}
+// E at broken hardware: mend it with your own hands in the close-up (js/hands/, plan-desk.js REPAIRS). A clean job restores it fully; a botched one is a patch.
+function mendByHand(rp) {
+  if (G.hands?.open || !P.grounded) return; const sys = SYS[rp.sys], main = !!rp.main, id = 'repair:' + rp.sys + (main ? '' : ':jct'), steps = stepsFor(id) || stepsFor('repair:eps:jct'); G.mend = rp; keys.KeyE = false;
+  G.hands.desk({ id, title: 'Repair ' + sys.name, dept: sys.dept }, steps, { seed: hash('mend', G.runSeed || 1, rp.sys, G.jobSeq++), paint: roomPaint(world?.d.room[world.tile(P.x, P.z)[1]]?.[world.tile(P.x, P.z)[0]]) || {},
+    apply: (res) => { G.mend = null; if (SHIP().status(rp.sys) === 'nominal') return; const ok = res.quality === 'proper'; SHIP().repair(rp.sys, ok ? {} : { hp: 0.85 }); if (!ok) G.say(`${sys.name}: patched. It will hold, but it is not pretty.`, 'warn'); },
+    cancelled: () => { G.mend = null; G.say(`${sys.name}: you step away. It still needs mending.`, 'warn'); } });
 }
 function placeRepairPoints(data) {
   repairPts = []; const rnd = mulberry32(G.runSeed * 7 + G.deck * 131);
@@ -2126,9 +2133,10 @@ function onShipEvent(ev) {
 function updateShipSystems(dt) {
   const S = SHIP(); if (!worldPaused()) { S.tick(dt, { deckTime: G.deckTime, tension: 0, deck: G.deck }); G.shipCore?.tick(dt, G.comms?.alerts?.condition()); } bridgeTick(dt); G.fx = shipFx();
   const t = performance.now() / 1000;
-  // repair: hold E at a faulted point. 
+  // repair: E at a faulted point opens the close-up (mendByHand); the key held without it (tests) still fills the bar
   const rp = nearestRepair();
-  if (rp && keys.KeyE && P.grounded) {
+  if (G.mend && G.hands?.bench) { const m = G.mend; G.repair?.assist(m.sys, dt); if (S.status(m.sys) === 'nominal') { G.mend = null; const b = G.hands.bench; G.hands.close(true); b.cancel(); G.hands.bench = null; G.say(`${SYS[m.sys].name}: the repair crew finished it with you.`, 'good'); } }
+  if (rp && keys.KeyE && P.grounded && !G.hands?.open) {
     G.repairT += dt; G.repair?.assist(rp.sys, dt);   // a crew member already working it: your hands add speed to theirs
     G.repSparkT = (G.repSparkT || 0) - dt; if (G.repSparkT <= 0) { G.repSparkT = 0.35; for (let i = 0; i < 6; i++) sparks.add(rp.x, rp.y, rp.z, (Math.random() - 0.5) * 2, Math.random() * 2, (Math.random() - 0.5) * 2, SPARK, 0.4); sound.zap(); }
     if (G.repairT >= repairTime(rp)) { G.repairT = 0; S.repair(rp.sys); }
@@ -2137,7 +2145,7 @@ function updateShipSystems(dt) {
   // faulted hardware sparks, steams and blinks
   for (const r of repairPts) {
     const st = S.status(r.sys); if (r.lamp) setLamp(r.lamp, st, t);
-    if (r.door) { const want = (rp === r && G.repairT > 0) || G.repair?.workingOn(r.sys) ? 1 : 0; if (want || r.open > 0.001) { r.open += (want - r.open) * Math.min(1, dt * 3); setJunctionDoor(r, r.open); } }   // the junction door opens while someone works at it (docs/propart-integration.md request 2)
+    if (r.door) { const want = (rp === r && G.repairT > 0) || G.mend === r || G.repair?.workingOn(r.sys) ? 1 : 0; if (want || r.open > 0.001) { r.open += (want - r.open) * Math.min(1, dt * 3); setJunctionDoor(r, r.open); } }   // the junction door opens while someone works at it (docs/propart-integration.md request 2)
     if (!r.lamp) { r.obj.visible = st !== 'nominal'; r.obj.rotation.y = t * 2; r.obj.material.color.set(G.repair?.workingOn(r.sys) && Math.sin(t * 6) > 0 ? 0x40e0ff : st === 'offline' ? 0xff3020 : 0xffa020); }   // cyan blink: being worked
     if (st === 'nominal') continue;
     r.fxT = (r.fxT || Math.random() * 2) - dt;
@@ -2204,7 +2212,7 @@ function renderLiftPanel() {
 $('liftrows').onclick = (e) => { const r = e.target.closest('.lr'); if (r && G.phase === 'select') chooseDeck(+r.dataset.i); };
 function openLiftPanel() {
   if (!world?.car || G.phase !== 'play') return;
-  if (G.fx.liftLocked) { sound.denied(); G.say('Tubelift controller OFFLINE — repair it at the lift controls (hold E)', 'warn'); return; }
+  if (G.fx.liftLocked) { sound.denied(); G.say('Tubelift controller OFFLINE — repair it at the lift controls ([E])', 'warn'); return; }
   G.phase = 'select'; G.lift.state = 'select'; world.setLiftOpen(false, true); sound.clang(0.2); sound.thud(0.3);
   P.vx = P.vz = 0; P.kbx = P.kbz = 0; $('prompt').textContent = ''; renderLiftPanel(); document.exitPointerLock?.();
 }

@@ -30,6 +30,9 @@ export async function handsBrowser(page, fail) {
     o = out.keys = {}; set('co', 'loop', 'Department status review'); g.startJob(l); step(2); const q0 = H.q.x; key('ArrowRight', true); step(8); key('ArrowRight', false); o.moved = H.q.x - q0; key('KeyE', true); step(2); o.grip = H.q.down; key('KeyE', false); step(1); o.let = !H.q.down; o.second = g.startJob(l).ok; key('Escape', true); key('Escape', false); step(2); o.left = !H.open && l.state === 'due' && !D.busy;
     // three mistakes: still done, logged as rushed
     o = out.rush = {}; set('co', 'loop', 'Department status review'); g.startJob(l); const b = H.bench; for (let i = 0; i < 3; i++) { H.act.fault('Test.'); step(1); } byFinger(o); o.state = b.state; o.q = D.busy?.q; if (D.busy) D.busy = null;
+    // broken hardware: E opens the repair, done by finger it is restored; a crew fix in the middle closes it
+    o = out.mend = {}; const S = G.shipState, rp = g.repairPts.find(r => r.sys && r.reach); o.sys = rp?.sys; if (rp) { S.sys[rp.sys].hp = 0.2; for (let i = 0; i < 48; i++) { const a = i * Math.PI / 8, q = rp.reach * (0.45 + 0.2 * (i >> 4)), x = rp.x + Math.cos(a) * q, z = rp.z + Math.sin(a) * q; if (__T.open(x, z, 0.25)) { P.x = x; P.z = z; o.d = +q.toFixed(2); break; } } P.vx = P.vz = 0; P.grounded = true; o.bad = S.status(rp.sys); g.interact(); o.open = H.open; o.id = H.bench?.def.id; byFinger(o); o.after = S.status(rp.sys); o.hp = S.sys[rp.sys].hp;
+      S.sys[rp.sys].hp = 0.2; g.interact(); o.again = H.open; S.repair(rp.sys, { hp: 0.85, by: 'npc' }); step(2); o.crew = !H.open && !G.mend; }
     // the shift ends / you are called away in the middle: the layer never stays up
     o = out.phase = {}; set('co', 'loop', 'Department status review'); g.startJob(l); G.phase = 'paused'; H.tick(1 / 30); o.closed = !H.open; G.phase = 'play';
     restore(); if (D.busy) D.busy = null; return out;
@@ -37,6 +40,7 @@ export async function handsBrowser(page, fail) {
   await page.evaluate(() => { __game.G.menus.lock = window.__jmLock; }); console.log('hands:', JSON.stringify(R));
   const chk = (c, m) => { if (!c) fail('hands-on: ' + m + ' ' + JSON.stringify(R)); };
   chk(R.desk.ok && R.desk.open && R.desk.layer, 'a desk job opens the close-up straight away'); chk(R.desk.closed && !R.desk.faults && R.desk.q === 'proper' && R.desk.stood, 'played by finger to a proper result, standing still');
+  chk(!R.mend.sys || (R.mend.bad !== 'nominal' && R.mend.open && R.mend.after === 'nominal' && R.mend.hp > 0.95 && R.mend.again && R.mend.crew), 'E at broken hardware: mended by hand, restored; a crew fix in the middle closes the close-up');
   chk(R.keys.moved > 0.08 && R.keys.grip && R.keys.let && !R.keys.second && R.keys.left, 'arrow keys move the hand, E grips, Esc steps away and the job stays due'); chk(R.rush.state === 'fail' && R.rush.q === 'rushed', 'three mistakes: done but rushed'); chk(R.phase.closed, 'a phase change closes it');
 }
 if (process.argv[1]?.endsWith('test-hands.mjs')) { const r = handsTests(); console.log(r.n, 'plays'); for (const k in r.times) console.log(k.padEnd(8), (r.times[k].reduce((a, b) => a + b) / r.times[k].length).toFixed(1), 's'); }

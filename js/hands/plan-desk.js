@@ -453,3 +453,10 @@ ja9588ba2 acks + rounds
 j13994705 assign + spros
 jf378e001 shifts + logged
 `;
+// Broken ship systems, mended by hand: the steps at the system's own hardware, and the one fix behind a wall junction's cover
+export const REPAIRS = {
+  alert: 'screwsout + cables + testlamp', helm: 'screwsout + swapcard + stickaim', dampers: 'bolts3 + fdamp', computer: 'swapcard + sequence6', comms: 'cables4 + dialsig', transport: 'swapcoil + fbeam', reactor: 'valveclose + swapcoil + valveopen + fcool',
+  eps: 'breakers + swaptap + meteramp', gravity: 'bolts + dialfield', lifts: 'swapcell + handcrank + testlamp', life: 'swapfilter + slides + dialo2', coolant: 'valveclose + weldring + pump', lighting: 'breakers + diallamp', security: 'cable2 + swipe1 + teststuds',
+  armory: 'swapcell + metercell', sensors: 'wipelens + farray', hydro: 'capoff + nutrient + dialflow', sickbay: 'swapcell + monitor', emh: 'swapcoil + fgrid', replicators: 'swapcart + cleanport + testlamp', holo: 'swapcoil + fgrid + release',
+};
+export const JUNCTION = { eps: 'breakers', lighting: 'feedbreaker', coolant: 'bolts2', life: 'swapfilter', computer: 'swapcard', reactor: 'swaptap', transport: 'swapcoil', gravity: 'fourbreak', armory: 'swapcell', lifts: 'fourbreak', sensors: 'swapcard', replicators: 'swapcart', '': 'cables' };
