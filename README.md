@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme/hero.svg" width="100%" alt="Starfarers: The Backdecks. A first-person ship-life sim aboard a fully working starship. Do your job, cut corners or ignore it. The ship answers back.">
+  <img src="docs/readme/hero.svg" width="100%" alt="Starfarers: The Backdecks. A free first-person ship-life sim. Do your job, cut corners or ignore it. The ship answers back.">
 </p>
 
 <p align="center">
@@ -8,71 +8,63 @@
 
 <p align="center">
   <b><a href="https://joshfryart.github.io/Federation-Backrooms/">Play in your browser: joshfryart.github.io/Federation-Backrooms</a></b><br>
-  <sub><a href="docs/press-kit.md">Share kit</a> · Free, no install. Desktop browser with a mouse and keyboard recommended.</sub>
+  <sub><a href="docs/press-kit.md">Share kit</a> · Free, no install. A computer with a mouse and keyboard is recommended; phones have touch controls.</sub>
 </p>
 
 <p align="center">
   <a href="https://github.com/joshfryart/Federation-Backrooms/actions/workflows/ci.yml"><img src="https://github.com/joshfryart/Federation-Backrooms/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
 </p>
 
-You are dealt a random billet aboard a working starship of the United Starfarers' Fleet, anyone from Captain down
-to Cargo Handler, and 60 to 90 named crew go about their day around you. Do that person's job properly, rush it,
-fake it or skip it: the ship and the people on it notice. A parody / homage built with three.js, no build step.
+You are one crew member aboard a working starship of the United Starfarers' Fleet, anyone from Captain down to Cargo
+Handler, and 45 or so named crew go about their day around you. Do that person's job properly, rush it, fake it or
+skip it: the ship and the people on it notice. The whole thing is drawn like a cel-shaded cartoon, with 1980s hair to match.
+A parody / homage built with three.js, no build step.
 
 <h2 align="center"><img src="docs/readme/h-gallery.svg" width="100%" alt="Gallery"></h2>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/readme/shots/play.webp" alt="First-person view down a corridor with the LCARS HUD: deck plate, duty rings, compass, deck plan"><br><sub><b>On deck.</b> The HUD wears the ship's own console style.</sub></td>
-    <td width="50%"><img src="docs/readme/shots/crowd.webp" alt="Crew in the galley: people walking, sitting and talking at tables"><br><sub><b>The crew.</b> Everyone aboard has a name, a post and a schedule.</sub></td>
+    <td width="50%"><img src="docs/readme/shots/play.webp" alt="First-person view of the galley, with an orange pipe round the screen holding the duty list, compass, deck plan, health and stamina"><br><sub><b>On deck.</b> The pipe round the view takes the room's own paint colour.</sub></td>
+    <td width="50%"><img src="docs/readme/shots/talk-1.webp" alt="Close-up conversation with the first officer: a list of things to say and a bar from Cold to Trusted"><br><sub><b>Talk.</b> The camera moves in, the world pauses, trust shifts.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/readme/shots/talk-1.webp" alt="Conversation close-up with the first officer, the talk wheel and the relationship bar"><br><sub><b>Talk.</b> The camera moves in, the world pauses, trust shifts.</sub></td>
-    <td><img src="docs/readme/shots/talk-2.webp" alt="Conversation close-up with the captain"><br><sub><b>Faces.</b> Distinct face shapes, skin detail, eyes and hair.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/readme/shots/engineering.webp" alt="Engineering: a tall room with catwalk decks and the reactor"><br><sub><b>Engineering.</b> Tall rooms with catwalks, lit by the baked bounce light.</sub></td>
-    <td><img src="docs/readme/shots/duty-board.webp" alt="The duty board: rounds and mission tasks on a timeline across the watch"><br><sub><b>Duty board (J).</b> Rounds and mission tasks across the watch.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/readme/shots/job-console.webp" alt="A console mini-game inside the LCARS elbow frame"><br><sub><b>Console jobs</b> play inside the LCARS frame.</sub></td>
-    <td><img src="docs/readme/shots/ship-status.webp" alt="Ship status schematic: every system on a hull outline, all green"><br><sub><b>Ship status (Tab).</b> Every system, every department.</sub></td>
+    <td><img src="docs/readme/shots/crew-close.webp" alt="Four crew members in gold, blue and red uniforms with huge 1980s hair"><br><sub><b>The crew.</b> Everyone aboard has a name, a post and a schedule.</sub></td>
+    <td><img src="docs/readme/shots/who-face.webp" alt="The character builder: nose, jaw, eyes, usual look, beard, eye paint and marks"><br><sub><b>Make your own</b> crew member in Free roam.</sub></td>
   </tr>
 </table>
 
 <details>
-<summary><b>More screenshots</b>: title, briefing, bridge, sickbay, work sites, map</summary>
+<summary><b>More screenshots</b>: phones, hair, uniforms</summary>
 <br>
 <table>
   <tr>
-    <td width="50%"><img src="docs/readme/shots/title.webp" alt="Title screen with shift length and role pickers"><br><sub>Title: pick a shift length and a role.</sub></td>
-    <td width="50%"><img src="docs/readme/shots/briefing.webp" alt="Briefing: who you are, your mission, your duty rounds and a map of your first deck"><br><sub>Briefing: who you are and what is due.</sub></td>
+    <td width="50%"><img src="docs/readme/shots/phone-play.webp" alt="Phone held sideways: stick on the left, Use, Run, Grab, Crouch, Tool, Jump and Strike on the right"><br><sub>On a phone, held sideways.</sub></td>
+    <td width="50%"><img src="docs/readme/shots/phone-talk.webp" alt="A conversation on a phone held sideways"><br><sub>Talking, on a phone.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/readme/shots/bridge.webp" alt="The bridge with its stations"><br><sub>The bridge.</sub></td>
-    <td><img src="docs/readme/shots/sickbay.webp" alt="Sickbay with biobeds"><br><sub>Sickbay.</sub></td>
+    <td><img src="docs/readme/shots/phone-free-roam.webp" alt="Four phone screens: the title screen, a random crew member, and two pages of the character builder"><br><sub>Title screen and "Who are you?", on a phone.</sub></td>
+    <td><img src="docs/readme/shots/who-hair.webp" alt="The character builder's hair page: cut, colour, dye"><br><sub>Hair: cut, colour and dye.</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/readme/shots/job-card.webp" alt="LCARS instruction card for a new tool"><br><sub>First-use instruction card.</sub></td>
-    <td><img src="docs/readme/shots/worksites.webp" alt="Ward round work sites: numbered bed markers and the LCARS checklist"><br><sub>Hands-on work sites: a ward round.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/readme/shots/map.webp" alt="Full deck map with the deck list"><br><sub>Map (M) with every deck.</sub></td>
-    <td><img src="docs/readme/shots/corridor.webp" alt="A long corridor without the HUD"><br><sub>A corridor, HUD hidden.</sub></td>
+    <td><img src="docs/readme/shots/crew.webp" alt="Four crew members shown full length"><br><sub>Uniforms, full length.</sub></td>
+    <td align="center"><img src="docs/readme/shots/phone-upright.webp" width="50%" alt="Phone held upright"><br><sub>On a phone, held upright.</sub></td>
   </tr>
 </table>
 </details>
 
+<sub>All pictures are drawn by the game itself. The phone pictures come from phone-sized browser windows, not a real phone, and the crew line-ups from the crew viewer page (`viewer-crew.html`).</sub>
+
 <h2 align="center"><img src="docs/readme/h-about.svg" width="100%" alt="The game"></h2>
 
-At the start of a watch the game picks a ship, a mission, and one crew member to be **you**: name, rank, uniform,
-superior, subordinates and duty card. The ship runs normally. Every duty you do properly, rush, fake or skip feeds a
-ledger that moves system health, crew trust and what your superior thinks of you. Nothing is scripted to fail: a
-ship whose duties are done stays nominal for a long time.
+You pick a ship and a role on the title screen (or leave the role to chance). The game gives you a mission and makes you
+that person: name, rank, uniform, superior, subordinates and duty card.
 
-Systems Nominal boards USF Saint John, lead ship of the Saint John Class Research Vessel: about 155 m, 5 decks
-(Command, Habitat, Science, Services, Engineering) and a crew of about 48, with the same rooms on the same decks
-every run. Its stations work: press E at the helm, navigation, operations, communications, science, the command
+| Ship | What she is |
+|---|---|
+| **USF Saint John** | Research vessel, 155 m, 5 decks (Command, Habitat, Science, Services, Engineering), crew of 48 |
+| **USF Fredericton** | Scout, 92 m, 3 decks (Command, Habitat, Engineering), crew of 45. Less floor to walk. |
+
+The rooms are in the same place every run, and each ship keeps its own save. The stations work: press E at the helm, navigation, operations, communications, science, the command
 chair, reactor control, an engineering console or the coolant loop and a control panel opens while the ship keeps
 running (course, impulse, warp, condition, shields, sensors, viewscreen, ship-wide calls, six power breakers, reactor
 setting, coolant valve, scram). Engineering adds the field generators (structural integrity field, inertial dampers,
@@ -93,37 +85,72 @@ ride the tubelifts, eat, work and gather in groups.
 
 | Mode | What it is |
 |---|---|
-| **Systems Nominal** (default) | The ship-life sim above, and the focus of development. Pick a shift length on the title screen: **First watch** (about 50 min, guided first task), **Standard** (about 20 min) or **Crunch** (about 14 min). |
-| **Free roam** | No set tasks and no end of shift. Take a random crew member or make your own (name, face, hair, build, department and position), then go where you like. Everyone else keeps doing their jobs, and the mission and the state of the ship move on with their work, or with yours when you pick a job up. Guide: [docs/free-roam.md](docs/free-roam.md). |
+| **Systems Nominal** (default) | A watch with your own duty rounds and mission tasks. The ship depends on them. Pick a length: **First watch** (about 50 min, calm, with a guided start), **Standard** (about 20 min) or **Crunch** (about 14 min). |
+| **Free roam** | No set tasks, no score and no end of watch. Take a random crew member or make your own (name, position, body, hair, face), then go where you like. The crew run the ship and its missions, and you join in when you want. Guide: [docs/free-roam.md](docs/free-roam.md). |
+
+<h2 align="center"><img src="docs/readme/h-rules.svg" width="100%" alt="The rules"></h2>
+
+**A watch in Systems Nominal**
+
+1. **Duty rounds** come due at stations around the ship and come round again. **Mission tasks** open during the watch and
+   can be done any time before it ends. You have to be in the right room.
+2. **You choose how to do each one.**
+
+   | | What it does |
+   |---|---|
+   | **Properly** | Takes longest. Full score, pays off a little neglect, and anyone watching trusts you more. |
+   | **Rushed** | Faster, for about half the score. Adds some neglect. |
+   | **Faked** | You sign the log and do nothing. Little score and as much neglect as skipping. People may see you, and an audit can find it later. |
+   | **Skipped** | No score and a lot of neglect. If somebody notices, they tell others, and your superior may hear. |
+
+3. **Neglect breaks things.** It builds up per system, and enough of it damages that system. Broken systems drag others down.
+   A round you never got to counts as half a skip.
+4. **The ship gets harder to run as the watch goes on**: anomalies, then degraded, crisis and collapse. The clock moves it along,
+   and neglect and unrepaired faults move it faster. The crew patch faults, but only you and they together keep up.
+5. **Orders and favours.** You can order people who report to you and ask others for help. Whether they agree depends on their
+   trust in you, their nature and your rank.
+6. **If you die**, you carry on as another crew member. The ship stays as you left it, but you start at the new person's own rank.
+7. **The watch ends when its time is up.** Unfinished mission tasks count against you. The end card shows your score, what went wrong
+   and why, and what the crew think of you.
+
+**Between watches** the voyage goes on: same ship, same crew, and their trust in you carries over. Good watches earn merit, and
+merit earns promotions, up to Commander. The captain's log keeps the story. You can start a new voyage at the end of any watch.
+
+**Free roam** has none of the scoring. The crew work through missions and upkeep themselves, trouble starts when they fall behind and
+settles when they catch up, and **J** lists work anyone could do. It never touches your Systems Nominal voyage.
 
 <h2 align="center"><img src="docs/readme/h-features.svg" width="100%" alt="What you can do"></h2>
 
-- **Do your job.** Duty rounds come due at stations around the ship; mission tasks must be done by the end of the
-  shift. Do each one **properly** (slower, no debt) or **rushed** (faster, quietly adds duty debt). **J** opens the
-  duty board: pick **Properly** and the route is pinned (minimap ribbon, floor chevrons, compass, lift panel); the
-  job opens by itself when you arrive.
-- **701 jobs, one mechanic each.** Every job has a small module in `js/jobs/` with its own rules, input, win
+- **Do your job.** **J** opens the duty board: pick **Properly** and the route is pinned (deck plan, floor chevrons, compass,
+  lift panel); the job opens by itself when you arrive.
+- **701 jobs, one module each.** Every job has a small file in `js/jobs/` with its own rules, input, win
   condition and failure mode: a reactor watch where you call real temperature crossings and ignore spikes, a fuel
   hose that keeps flowing after you let go, a counsellor coaching a panicking crewman's breathing.
 - **Work with your hands.** Physical jobs happen in the room with the real tool: scan patients with the medical
   tricorder, charge a hypospray inside the dose band, mop the galley, ratchet cargo straps, weld hull seams, crank
   valves, reset breakers.
 - **Talk to people.** **E** on a crew member: greet, ask about duty, small talk, ask for help, give orders (rank
-  permitting), swap items. Trust shifts with what you say and what you have done.
-- **Keep the ship running.** Systems (reactor, life support, gravity, comms, hydroponics...) degrade and cascade into
-  each other; a pacing director decides when things go wrong and when you get a breather.
+  permitting), hand over items. Trust shifts with what you say and what you have done.
+- **Fly the ship.** Set course, impulse and warp from the helm, or press **V** there to fly her from outside. The star chart at
+  Navigation holds 40 star systems joined by warp lanes.
+- **Take on missions.** The mission board on the bridge offers surveys, samples, rescues, escorts and anomalies.
+- **Lead away teams.** Beam down or take the shuttle with up to three crew, to caves, derelict ships and relay stations.
+- **Meet other ships.** Hail and trade with traders, swap sensor logs with science ships, help ships in distress, and give in to
+  raiders or fight them off.
+- **Handle emergencies.** Ion storms, hull breaches, outbreaks, power cascades, first contacts and the captain's drills.
 - **Find your way.** Deck plan in the corner, a compass along the top, **M** for the full map, **G** to pin a
   destination with floor chevrons.
 - **Fix, carry, push and fight (a little).** Hold **E** to repair. Pick up tools, trays and boxes, push carts, climb
-  catwalks and service ladders. Fights are grappling and melee, not gunplay.
-- **Accessibility.** The pause menu has **Calm visuals**, **Sound captions** and a **Colour-blind palette**.
+  catwalks and service ladders. Fights aboard are mostly grappling and fists, not gunplay.
+- **Listen.** Every sound, the music and the crew's babble are made live in the browser, with separate sliders for effects,
+  ambience, music and voices.
+- **Make it comfortable.** Options has text size (four steps), reduce motion, calm visuals, sound captions and a colour-blind palette.
 
 <details>
 <summary><b>More on the jobs</b>: console games, work sites, the audit</summary>
 
-**Consoles.** Desk and console work plays a short mini-game about *that* job, in the ship's console style (elbow
-frame, station pill and ship time, a rail of status blocks, a segmented timer). The first time you meet each tool an
-instruction card in the same frame tells you how it works. Sickbay reads patient monitors, counts controlled meds
+**Consoles.** Desk and console work plays a short mini-game about *that* job, in the ship's console style. The first time
+you meet each tool an instruction card tells you how it works. Sickbay reads patient monitors, counts controlled meds
 and runs counselling sessions; engineering routes power and bench-tests parts; science sweeps for a signal and
 classifies contacts; security checks badges; the helm plots courses, keeps station against a current and takes star
 fixes; the transporter dials drifting beam coordinates. Paperwork is themed by the job (an engineering status report
@@ -131,11 +158,11 @@ reads core temperature and EPS load; a medical one, beds and hypo stock). Report
 turn to them, most urgent first, catch the wrong figure in their read-back.
 
 **Work sites.** Every site gets a glowing ring, a beam and a numbered tag with a progress ring; the next one is
-pinned, and an LCARS checklist on the left shows the sites, the item and a meter for the current action. Each job
+pinned, and a checklist shows the sites, the item and a meter for the current action. Each job
 needs the right item in your hand: if it is on your belt the first **E** takes it out, and if you do not carry one
 the room's supply point is marked first.
 
-**Rules.** Each round is seeded, and two jobs of the same kind get different content. A clean job is faster; a
+**Fair play.** Each round is seeded, and two jobs of the same kind get different content. A clean job is faster; a
 fumbled one still gets done and is logged as rushed. Rushing is always one key and never a game. **Esc** (or
 **J → Stop working**) cancels, and the job stays due.
 
@@ -152,33 +179,28 @@ Since then every one of the 701 jobs got its own module. [docs/procedures.md](do
 guide and `node tools/check-jobs.mjs` validates modules. None of them has been play-tested by hand yet.
 </details>
 
-<h2 align="center"><img src="docs/readme/h-graphics.svg" width="100%" alt="Graphics and characters"></h2>
+<h2 align="center"><img src="docs/readme/h-graphics.svg" width="100%" alt="The look"></h2>
 
-The latest passes rebuilt the look of the ship and its people, mostly by patching three.js's own materials rather
-than adding render passes:
+The game is drawn like an animation cel: flat paint, a few crisp steps of shade, and an ink line round every shape.
 
-- **Lighting.** A per-deck bounce-light grid is baked on the CPU while the lift rides (one diffuse bounce of every
-  panel light, plus floor-contact and wall-corner occlusion), a real HDRI, soft torch shadows and optional ambient
-  occlusion (GTAO).
-- **Surfaces.** Detail normals, grime, edge wear, emissive screens and dark-hull walls; a per-room colour grade and a
-  single merged post pass (bloom, grade, vignette, grain, AgX tone mapping).
-- **Faces.** Face-shape morphs so every crew member looks different, refined face geometry, skin detail and
-  red-tinted wrap lighting, eyes with a cornea glint, lid line and gaze, and facial animation: blinks, brows,
-  lip-sync visemes, mood and micro-expressions.
-- **Hair and uniforms.** Strand-style hair shading with a feathered hairline, cloth weave on the uniforms.
-- **Crowds.** Per-person decimated LOD meshes for bodies, hair and garments, distance culling of small face parts,
-  and an **auto-quality governor** that steps render scale, shadows and effects down when frames run long.
+- **Rooms.** Each kind of room has its own paint colour, on the stripes, bands and floor.
+- **Crew.** Painted faces, big eyes, division uniforms and a long list of oversized 1980s hairdos, in natural colours and dyes.
+- **Away sites.** Caves are rock and crystal, derelicts are dark until you get the power on. From outside, the ship and planets
+  are painted the same way.
+- **Conduit, the console look.** A painted pipe runs round the edge of the view and every box is bolted to it. It takes the colour
+  of the room you are in, and a red alert turns the whole pipe red. Cream boxes are what matters now, and yellow is the one thing to
+  press. Nothing is told by colour alone. More: [docs/conduit.md](docs/conduit.md).
+- **Classic.** The older, more realistic look is still there: pause menu, **Look**, **Classic**.
 
 <h2 align="center"><img src="docs/readme/h-performance.svg" width="100%" alt="Performance"></h2>
 
-To be honest about it: **everything has been measured on headless Chromium with software WebGL (SwiftShader), not on a
-real GPU.** On that renderer, which is far slower than any graphics card, boarding (Begin to "Enter the ship") takes
-about 9 to 10 seconds and the crowd culling and LOD work cut the average scene from about 363k to 67k triangles. Real
-frame times on real hardware are unmeasured.
+To be honest about it: **everything has been measured in Chromium with software graphics, not on a real graphics card or a real
+phone.** On that slow setup the title shows in about 3 seconds and the ship is playable in about 13. Real frame rates are
+unmeasured.
 
-- **Graphics** in the pause menu: *High* (bloom, shadows) or *Performance*, plus an opt-in *Ambient occlusion* box.
+- **Graphics** in Options and the pause menu: *High* (bloom, shadows) or *Performance*, plus an opt-in *Ambient occlusion* box.
   On High the governor steps down by itself when frames get slow: render scale 100 % → 85 % (ambient occlusion off)
-  → 70 % (smaller shadow map) → 55 % (no light cones) → Performance.
+  → 70 % (smaller shadow map) → 55 % (no light cones) → Performance. Phones start at the 70 % step.
 - The first load shows a loading screen and prerenders every crew portrait; press **Enter the ship** when it is ready.
 - Touch controls and gamepad support exist, tested only with an emulated phone and a mocked pad.
 
@@ -196,7 +218,7 @@ python3 -m http.server 8000    # also works, but can be very slow on some machin
 ```
 
 `tools/serve.mjs` is a small async static server; `http.server` answers one request at a time, and the game loads
-about 260 module files.
+a lot of small module files.
 
 No build step: three.js and its addons are vendored in `vendor/`; models, textures and the HDRI are in `assets/`.
 
@@ -207,11 +229,18 @@ No build step: three.js and its addons are vendored in `vendor/`; models, textur
 | **W A S D** | move | | **J** | duty board (hold: duty wheel) |
 | **Mouse** | look | | **Tab** (hold) | ship status |
 | **Shift** | sprint (loud) | | **M** | map |
-| **Space** | jump / climb props / wall-jump | | **G** | pin the next duty / cycle pins |
+| **Space** | jump / climb props / wall-jump | | **G** | pin the next duty / cycle pins · put down what you carry |
 | **C** | creep, or slide while sprinting | | **Q** (hold) | quick wheel |
 | **E** | interact · talk · hold to repair | | **H** | radio (hold: radio wheel) |
-| **F** | flashlight | | **V** · **1–9** | tools · belt |
+| **Left / right mouse** | strike / grab | | **V** · **1–9** | tools · belt (**V** at the helm: outside view) |
+| **F** | flashlight | | **X** · **T** | use · throw the tool in hand |
 | **P** · **Esc** | pause · close the top menu layer | | **K** · **L** | alerts · comm log |
+| **?** | show the controls | | **U** | beam home from an away site |
+
+**Outside view:** **W S** impulse, **A D** turn, **R F** pitch, **1–7** warp, **0** all stop, **Q** follow the plotted course, **T** flight
+assist, drag to look, **V** back to the bridge.
+
+**Phone:** stick on the left, buttons on the right, drag anywhere else to look. Map, Pause and More are at the top, and More holds the rest.
 
 <h2 align="center"><img src="docs/readme/h-tests.svg" width="100%" alt="Tests"></h2>
 
@@ -227,13 +256,13 @@ Open these from the same server (or on the Pages site):
 | Page | What it shows |
 |---|---|
 | `crew.html` | chain of command, department loadouts; break and repair any system and see its effects |
-| `ships.html` | fleet schematics: profile and deck plans for USF Saint John and the ten province ships |
+| `ships.html` | fleet schematics: profile and deck plans for the Saint John, the Fredericton and the other fleet ships |
 | `social.html` | the social tracker: groups, friendships, rivalries |
 | `models.html` | model viewer (`?set=crew\|enemies\|misc\|props\|moves\|styles`, `?clip=<name>`) |
 | `voices.html` | crew voice sampler |
-| `docs/buttons.html` | the LCARS button specimen |
+| `soundboard.html` | the sound board: play any of the game's sounds |
 
-Design notes live in `docs/`: start with [docs/DESIGN-systems-nominal.md](docs/DESIGN-systems-nominal.md). Open work
+Design notes live in `docs/`: start with [docs/DESIGN-systems-nominal.md](docs/DESIGN-systems-nominal.md) and [docs/conduit.md](docs/conduit.md). Open work
 and handoff notes are in [TODO.md](TODO.md).
 
 <h2 align="center"><img src="docs/readme/h-credits.svg" width="100%" alt="Credits and licenses"></h2>
@@ -244,6 +273,6 @@ Loewald), **Quaternius**, **Poly Haven**, **ambientCG**. Code libraries: **three
 
 *Starfarers: The Backdecks* is a parody / homage. It is not affiliated with, endorsed by, or connected to any
 television or film franchise; all ship, species and technology names are original jokes. The README art in
-`docs/readme/` is generated by `tools/build-readme-art.mjs`.
+`docs/readme/` uses the game's own typefaces and room colours.
 
 <p align="center"><img src="docs/readme/footer.svg" width="100%" alt="United Starfarers' Fleet. All decks reporting. Systems nominal."></p>
