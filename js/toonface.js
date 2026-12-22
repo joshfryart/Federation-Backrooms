@@ -123,7 +123,8 @@ void toonFace(inout vec3 col, vec3 f, vec3 skin) {
     float jawl = -(f.y - (uTF.x + 0.012 + 0.034 * smoothstep(0.030, 0.056, ax) + 0.004 * smoothstep(0.02, 0.03, ax))) * 1.0, beardD = -jawl - jag * 1.2; float keep = length(vec2(q.x / 1.25, (q.y - mY + 0.002 + 0.4 * opn) / (0.8 + opn * 40.0))) - 0.0165;   // clear of the lips
     float back = -0.088 - f.z;
     float full = min(max(max(beardD, -keep), back), mus), goat = min(max(max(length(vec2(q.x / 0.95, (f.y - uTF.x + 0.030) / 1.35)) - 0.0205 - jag, -keep), f.y - uTF.x + 0.006), mus);
-    float chops = max(max(max(f.y - 0.004, uTF.x - 0.030 - f.y + 0.4 * (0.05 - ax)), 0.044 - ax - 0.012 * smoothstep(-0.03, -0.075, f.y) - jag * 1.4), max(back, uEar.z + 0.0175 - 0.12 * (f.y - uEar.y) - f.z));
+    float blob = (length(vec2((ax - 0.050) / 0.019, (f.y - uTF.x - 0.004) / 0.021)) - 1.0) * 0.019, chops = min(blob, max(max(f.y - 0.006, uTF.x - f.y), 0.0545 - ax)) + jag * 1.2;   // narrow in front of the ear, a rounded bush on the jaw
+    chops = max(chops, max(back, uEar.z + 0.0175 - 0.12 * (f.y - uEar.y) - f.z));
     d = st < 1.5 ? mus : st < 2.5 ? curl : st < 3.5 ? full : st < 4.5 ? goat : st < 5.5 ? chops : 1.0;
     if (st > 5.5) { float g = max(max(beardD, back), -max(keep + 0.004, -0.02)); g = min(g, mus); float dots = step(0.35, hs1(floor(f.xy / 0.0021 + f.z * 90.0))); col = mix(col, mix(skin, uBeard * 0.6 + skin * vec3(0.3, 0.26, 0.3), 0.42), tAA(g, 0.0012) * mix(dots * 0.5 + 0.5, 0.75, smoothstep(0.0003, 0.0008, px))); }
     float w = max(px, 1e-5) * 1.2, in1 = tAA(d, w), wh = fract((q.x * (0.6 + 6.0 * max(0.0, -q.y - 0.05)) + (st < 3.0 ? 0.35 * s * q.y : 0.0)) / 0.0052);
