@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { giPatch } from './gi.js';
+import { roomPaint, deckMarks } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
 import { SEARCHABLE, clutterFor } from './items.js';
 import { buildInstanced, kindForName } from './itemart.js';
 import { ROOMS, mulberry32 } from './data.js';
@@ -191,7 +192,7 @@ const PAINT_FRAG = `#ifdef USE_MAP
   vec4 sampledDiffuseColor = texture2D( map, vMapUv, 1.8 * uCel );
   if ( uCel > 0.001 ) {
     vec3 pB = textureLod( map, vMapUv, 7.0 ).rgb; float pR = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / max( dot( pB, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-3 );
-    float pT = mix( 0.36, 0.8, smoothstep( 0.4, 0.5, pR ) ) + 0.2 * smoothstep( 0.68, 0.8, pR ) + 0.14 * smoothstep( 1.28, 1.42, pR );
+    float pT = mix( 0.36, 0.86, smoothstep( 0.4, 0.5, pR ) ) + 0.14 * smoothstep( 0.68, 0.8, pR ) + 0.14 * smoothstep( 1.28, 1.42, pR );
     vec2 pW = fwidth( vMapUv ); float pF = smoothstep( 0.006, 0.022, max( pW.x, pW.y ) );   // where the pattern gets finer than a drawn line could be (gratings and tiles across a room) it settles into one flat tone
     pT = mix( pT, clamp( mix( 1.0, pR, 0.3 ), 0.75, 1.05 ), pF );
     sampledDiffuseColor.rgb = mix( sampledDiffuseColor.rgb, pB * pT, uCel );
@@ -210,7 +211,7 @@ function envCompile(sh) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEnvW;\nvarying vec3 vEnvN;\nuniform sampler2D uEnvDetail;\nuniform sampler2D uEnvWear;\nuniform vec4 uEnvP;')
     .replace('#include <map_fragment>', PAINT_FRAG)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-roughnessFactor = mix( roughnessFactor, 0.62, 0.9 * uCel ); normal = normalize( mix( normal, nonPerturbedNormal, 0.88 * uCel ) );   // cel look: the relief only hints, no photographic sparkle
+roughnessFactor = mix( roughnessFactor, 0.62, 0.9 * uCel ); normal = normalize( mix( normal, nonPerturbedNormal, uCel ) );   // cel look: flat planes, so the light bands have clean edges; seams come from the paint and the crease shading below
 {
   vec3 eA = abs( vEnvN ); bool eX = eA.x > eA.y && eA.x > eA.z, eY = !eX && eA.y > eA.z;
   vec2 eUV = eX ? vEnvW.zy : eY ? vEnvW.xz : vEnvW.xy;
@@ -241,6 +242,7 @@ roughnessFactor = mix( roughnessFactor, 0.62, 0.9 * uCel ); normal = normalize( 
   }
 }`);
   giPatch(sh);   // keep the baked deck GI (js/gi.js) on these: this onBeforeCompile replaces the shared prototype hook
+  sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace('* aoMapIntensity + 1.0;', '* aoMapIntensity + 1.0; ambientOcclusion = mix( ambientOcclusion, 0.55 + 0.45 * smoothstep( 0.5, 0.66, ambientOcclusion ), uCel );'));   // cel look: only the deep creases, as one flat shade (the photo's soft shading would fray the light bands)
 }
 function envSurface(mat, { detail = 0.5, grime = 0.5, wear = 0, floor = 0.04 } = {}) {
   const dt = surfaceMap('detail'), wt = surfaceMap('wear'); if (!dt || !wt || !mat?.isMeshStandardMaterial || mat.userData.envU) return mat;
@@ -961,13 +963,14 @@ export class World {
       list.forEach(([x, y], i) => {
         dummy.position.set((x + 0.5) * TS, 0, (y + 0.5) * TS); dummy.rotation.y = kind === 'holo' ? 0 : Math.floor(rndv() * 4) * Math.PI / 2; dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
         const r = d.room[y][x]; const c = kind === 'holo' ? new THREE.Color(0xffffff) : floorCol.clone();
-        if (r && kind !== 'holo') c.lerp(new THREE.Color(ROOMS[r].floor), 0.6);
+        const rp = kind !== 'holo' && roomPaint(r); if (rp) c.set(rp.floor); else if (r && kind !== 'holo') c.lerp(new THREE.Color(ROOMS[r].floor), 0.6);
         if (kind === 'tile' || fm.white) c.lerp(new THREE.Color(0xffffff), fm.white || 0.35);
         if (kind !== 'holo') c.multiplyScalar(((r ? 0.9 : 0.82) + rndv() * 0.2) * (fm.gain || 1));
         im.setColorAt(i, c);
       });
       im.receiveShadow = true; g.add(im);
     }
+    { const marks = deckMarks(d.rooms, TS, (x, y) => this.grid[y]?.[x] !== undefined && this.grid[y][x] !== 1); if (marks) g.add(marks); }
     dummy.rotation.set(0, 0, 0);
     yield;
     // ceiling: per-room variants (acoustic tile, riveted metal, slatted baffle, clinical light panel, felt coffers); corridors follow the hull class
@@ -1128,7 +1131,10 @@ export class World {
         const im = new THREE.InstancedMesh(geo, mat, list.length), base = kind === 'wallq' ? paintCol(wallCol.clone().lerp(new THREE.Color(ship.accent), 0.14), 0.54) : kind === 'wallg' ? wallCol.clone().multiplyScalar(0.92) : kind === 'wallp' ? paintCol(wallCol.clone(), 0.58) : wallCol;
         list.forEach(([x, y], i) => {
           dummy.position.set((x + 0.5) * TS, WH / 2, (y + 0.5) * TS); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
-          im.setColorAt(i, base.clone().multiplyScalar(0.82 + rndv() * 0.22));
+          const wc = base.clone(); let own = null;   // a block that faces one room only takes that room's wall paint
+          for (const [dx, dy] of DIRS) { const c = this.grid[y + dy]?.[x + dx]; if (c === undefined || c === 1) continue; const q = d.room[y + dy][x + dx] || ''; own = own === null || own === q ? q : ''; }
+          const wp = roomPaint(own); if (wp) wc.lerp(new THREE.Color(wp.wall), 0.7);
+          im.setColorAt(i, wc.multiplyScalar(0.82 + rndv() * 0.22));
         });
         im.castShadow = true; im.receiveShadow = true; g.add(im);
         // above 3.2 m: walls touching a tall room continue up to its ceiling
@@ -1163,7 +1169,7 @@ export class World {
         const px = (x + 0.5) * TS + dx * (TS / 2 + 0.02), pz = (y + 0.5) * TS + dy * (TS / 2 + 0.02), ry = Math.atan2(dx, dy);
         const roomT = d.room[y + dy][x + dx];
         const roll = rndv();
-        stripes.push({ px, pz, ry });
+        stripes.push({ px, pz, ry, room: roomT });
         const face = { tx: x, ty: y, dx, dy, px, pz, ry, room: roomT, wall: this.wallKind[x + y * W] }; this.wallFaces.push(face);   // .deco = something already hangs here
         if (this.grid[y + dy][x + dx] === 2) face.deco = true;   // a prop stands against this wall (gen.js wall placements): no fixture, search site or junction behind it
         if (roll < 0.18) { lcars.push(face.lc = { px, pz, ry, n: 1 + Math.floor(rndv() * 3) }); face.deco = true; }
@@ -1181,7 +1187,7 @@ export class World {
       }
       const sg = new THREE.PlaneGeometry(TS, 0.14);
       const sm = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial({ color: 0xffffff }), stripes.length || 1);
-      stripes.forEach((s, i) => { dummy.position.set(s.px, 1.05, s.pz); dummy.rotation.set(0, s.ry, 0); dummy.updateMatrix(); sm.setMatrixAt(i, dummy.matrix); sm.setColorAt(i, new THREE.Color(ship.accent).multiplyScalar(0.55)); });
+      stripes.forEach((s, i) => { dummy.position.set(s.px, 1.05, s.pz); dummy.rotation.set(0, s.ry, 0); dummy.updateMatrix(); sm.setMatrixAt(i, dummy.matrix); sm.setColorAt(i, new THREE.Color(roomPaint(s.room)?.stripe ?? ship.accent).multiplyScalar(0.55)); });
       sm.count = stripes.length; g.add(sm);
       const pal = [ship.accent, 0xcc99cc, 0x9999ff, 0xff9966, 0xffcc99].map(c => new THREE.Color(c).multiplyScalar(0.8));
       const items = []; lcars.forEach(l => { for (let k = 0; k < l.n; k++) items.push({ ...l, k }); });
