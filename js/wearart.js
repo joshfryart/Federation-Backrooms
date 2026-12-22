@@ -337,19 +337,23 @@ export function wearOutfit(human, id, opts = {}) {
   if (!e) return null; const meshes = attachParts(human, e), hidden = [];
   if (!opts.keepGarment && ['coverall', 'scrubs', 'whites'].includes(id)) { const gm = garmentOf(human.userData.human.inner); if (gm) { gm.visible = false; hidden.push(gm); } }
   let helmet = null; if (id === 'suit') { helmet = meshes.find(m => m.material === MAT.glass()) || null; if (helmet) helmet.visible = !!opts.helmetShown; }
+  const hat = id === 'whites' && opts.cap !== false ? hatHair(human) : () => { }; hat(true);
   const w = { id, meshes, hidden, tris: e.tris, helmet,
-    setVisible(v) { for (const m of meshes) if (m !== helmet) m.visible = v; for (const m of hidden) m.visible = !v; },
+    setVisible(v) { hat(v); for (const m of meshes) if (m !== helmet) m.visible = v; for (const m of hidden) m.visible = !v; },
     showHelmet(v) { if (helmet) helmet.visible = v; },
-    remove() { detachParts(meshes); for (const m of hidden) m.visible = true; const l = human.userData.worn, i = l ? l.indexOf(w) : -1; if (i >= 0) l.splice(i, 1); } };
+    remove() { hat(false); detachParts(meshes); for (const m of hidden) m.visible = true; const l = human.userData.worn, i = l ? l.indexOf(w) : -1; if (i >= 0) l.splice(i, 1); } };
   (human.userData.worn || (human.userData.worn = [])).push(w); return w;
 }
+// headgear on: the toon hair (js/toonhair.js) swaps its spikes, puffs and rolls for the plain shell, so nothing pokes through
+function hatHair(human) { let on = false, sm = null; human.traverse(o => { if (o.userData.underHat) sm = o; }); return (v) => { if (v !== on && sm) { on = v; sm.userData.underHat(v); } }; }
 /** wearHeadgear(human, 'mask' | 'hood' | 'headset' | 'cap', opts) -> same handle as wearOutfit */
 export function wearHeadgear(human, id, opts = {}) {
   if (!head[id]) return null;
   const e = wornParts(human, `head:${id}:${JSON.stringify(opts)}`, (A) => { const B = new Build(A); head[id](B, A, opts); return B; }); if (!e) return null;
   const meshes = attachParts(human, e);
-  const w = { id, meshes, hidden: [], tris: e.tris, setVisible(v) { for (const m of meshes) m.visible = v; }, showHelmet() { },
-    remove() { detachParts(meshes); const l = human.userData.worn, i = l ? l.indexOf(w) : -1; if (i >= 0) l.splice(i, 1); } };
+  const hat = hatHair(human); hat(true);
+  const w = { id, meshes, hidden: [], tris: e.tris, setVisible(v) { hat(v); for (const m of meshes) m.visible = v; }, showHelmet() { },
+    remove() { hat(false); detachParts(meshes); const l = human.userData.worn, i = l ? l.indexOf(w) : -1; if (i >= 0) l.splice(i, 1); } };
   (human.userData.worn || (human.userData.worn = [])).push(w); return w;
 }
 // ---- cache: a garment is built ONCE per body kind and outfit (+ opts). The geometry is stored in the space of the human's `inner` group (the GLB scene, before the per-person
