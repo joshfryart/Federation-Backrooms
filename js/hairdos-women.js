@@ -1,5 +1,5 @@
 // The hairdos of the women (crew_f, crew_f2): the 1980s had an accident and all their hairstyles got loose. Entry: see js/hairkit.js. How often each is worn: WOMEN_WORN.
-import { cloud, jit, curlBump, FRO_FROM, TOP_FROM } from './hairkit.js';
+import { cloud, jit, FRO_FROM, TOP_FROM } from './hairkit.js';
 import * as THREE from 'three';
 const cyl = (a, r, y, z = -0.012) => [Math.sin(a) * r, y, Math.cos(a) * r + z], rnd = (a, b) => a + Math.random() * (b - a), BOTH = [-1, 1];
 const LOCK = [0.5, 1, 1.15, 0.95, 0.52, 0];
@@ -39,7 +39,7 @@ const loose = (K, P, w, o = {}) => K.path(P, w, { th: 0.7, prof: [0.7, 1, 1.1, 0
 // a great backcombed lock: up off the scalp by `up`, out to r, down to y, and a round flip out (f) and up (fy) at the end
 const flip = (K, a, { ph = 0.3, up = 0.06, r = 0.18, y = -0.12, f = 0.09, fy = 0.05, tw = 0, w = 0.055, top = 0.05, ...o } = {}) => K.path([K.on(a, ph, -0.012), K.on(a, ph + 0.4, up), cyl(a + tw * 0.2, r, top), cyl(a + tw * 0.5, r * 1.04, top + (y - top) * 0.6), cyl(a + tw * 0.8, r + f * 0.25, y + fy * 0.5), cyl(a + tw, r + f * 0.68, y), cyl(a + tw * 1.15, r + f * 1.25, y + fy)], w, { th: 0.55, prof: [0.6, 1, 1.15, 1.05, 0.8, 0.42, 0], rings: 14, sides: 6, smooth: 1, ...o });
 // == end
-const froBand = (th) => 1.0 + 0.56 * (1 - Math.cos(th)) / 2, froBall = cloud(0.137, 0.07, 32, 0.06, -0.014);
+const froBand = (th) => 1.0 + 0.56 * (1 - Math.cos(th)) / 2, froBall = cloud(0.142, 0.085, 20, 0.105, -0.02);
 
 export const WOMEN = {
   // glam metal: three layers of teased locks all round, no two alike
@@ -102,10 +102,11 @@ export const WOMEN = {
     { const q = K.on(Math.PI, 1.66, -0.012), z = q[2]; K.path([[0, q[1], z], [0.008, -0.075, z - 0.018], [-0.012, -0.14, z - 0.026], [0.02, -0.24, z - 0.055], [-0.02, -0.33, z - 0.09], [0.045, -0.38, z - 0.13]], 0.03, { th: 0.85, prof: [1.1, 1, 0.95, 0.95, 0.75, 0], rings: 16, sides: 6, smooth: 1, dye: 1 });
       ring(K, [0.0, -0.145, z - 0.028], [0.05, 1, 0.3], 0.022, 0.014); } } },
   // the afro, with a sweatband that is losing
-  fro: { w: 3, field: { r: (d) => { const g = (Math.acos(Math.max(-1, Math.min(1, d.y))) - froBand(Math.atan2(d.x, d.z))) / 0.17; return g > 0 ? 0.09 : froBall(d) * (1 - 0.4 * Math.exp(-g * g)); }, from: FRO_FROM, soft: 0.018, bump: (th, ph) => 1.3 * curlBump(th, ph) }, locks: (K) => { band(K, froBand, 0.024, 0.0);
-    for (let i = 0; i < 23; i++) { const a = i * 2.39996 + 0.4, p = 0.1 + (froBand(a) - 0.3) * Math.sqrt((i + 0.5) / 23), q = K.on(a, p, -0.012), l = Math.hypot(...q); tuft(K, q, q.map((x) => x / l), rnd(0.043, 0.06)); }
-    for (const s of BOTH) for (const [a, r, y, z] of [[1.28, 0.112, 0.04, 0.036], [1.55, 0.125, 0.0, 0.042], [1.95, 0.135, 0.015, 0.046], [1.85, 0.125, -0.055, 0.036], [2.4, 0.135, -0.015, 0.05], [2.35, 0.115, -0.085, 0.04], [2.88, 0.135, -0.03, 0.05], [2.85, 0.11, -0.105, 0.042]]) { const q = s * a + jit(0.12), b = [Math.sin(q) * 0.92, y < -0.04 ? -0.4 : -0.1, Math.cos(q) * 0.92]; tuft(K, cyl(q, r - 0.012, y), b, z * rnd(0.95, 1.12)); }   // what the band could not hold, down to the ears and the nape
-    for (let i = 0; i < 4; i++) { const a = i * 2.4 + 1, p = 0.3 + 0.2 * i; K.curl([K.on(a, p, 0), K.on(a + 0.1, p + 0.05, 0.045), K.on(a + 0.3, p + 0.15, 0.055), K.on(a + 0.4, p + 0.35, 0.05)], 0.01, 2, 0.009, { sides: 4, rings: 12 }); } } },
+  fro: { w: 3, field: { r: (d) => { const th = Math.atan2(d.x, d.z), g = (Math.acos(Math.max(-1, Math.min(1, d.y))) - froBand(th)) / 0.13, k = 1 - Math.exp(-g * g), side = Math.min(1, Math.max(0, (Math.abs(th) - 1.05) / 0.5)); return g > 0 ? 0.108 + 0.06 * k * side * Math.max(0.2, 1 - 0.12 * g * g) : 0.108 + (froBall(d) - 0.108) * k; }, from: FRO_FROM, soft: 0.018 }, locks: (K) => { band(K, (a) => froBand(a) - 0.02, 0.032, 0.009);
+    for (const s of BOTH) for (const [a, r, y, w] of [[1.45, 0.13, -0.02, 0.056], [2.0, 0.145, -0.05, 0.07], [2.75, 0.145, -0.075, 0.074]]) { const q = s * a, b = [Math.sin(q) * 0.95, -0.25, Math.cos(q) * 0.95]; tuft(K, cyl(q, r - 0.012, y), b, w * rnd(0.97, 1.08)); }   // what the band could not hold, down to the ears and the nape
+    for (const [a, w] of [[-0.6, 0.06], [0.02, 0.066], [0.66, 0.062], [1.35, 0.066], [-1.3, 0.068], [2.1, 0.066], [-2.05, 0.064], [2.85, 0.068], [-2.8, 0.064]]) { const q = K.on(a, froBand(a) - 0.36, -0.03), l = Math.hypot(...q); tuft(K, q, q.map((x) => x / l), w * rnd(0.97, 1.06)); }   // and what bulges over the top of it
+    for (const [a, p, l] of [[0.75, 0.55, 0.11], [-1.2, 0.75, 0.13], [-0.3, 0.12, 0.12], [2.5, 0.6, 0.12], [-2.4, 0.95, 0.11]]) K.curl([K.on(a, p, -0.02), K.on(a + 0.05, p + 0.03, l * 0.4), K.on(a + 0.15, p + 0.1, l * 0.8), K.on(a + 0.25, p + 0.25, l)], 0.026, 2.6, 0.017, { th: 1, sides: 5, rings: 24, prof: [1, 1, 1, 0.9, 0.7, 0], dye: 0 });   // the springs that got away
+    } },
   // two great puffs, tied off with scrunchies
   puffs: { w: 5, locks: (K) => { for (const s of BOTH) { const y = s > 0 ? 0.15 : 0.137, x = s * 0.155; ring(K, [s * 0.082, 0.088, -0.022], [s, 0.75, 0], 0.03, 0.017); K.puff([x, y, -0.03], [0.09, 0.088, 0.088], 0.003, 0, 0);
       for (let i = 0; i < 12; i++) { const v = 1 - (i + 0.5) / 12 * 1.8, c = Math.sqrt(1 - v * v), b = i * 2.39996 + 0.5, e = [s * Math.sin(b) * c, v, Math.cos(b) * c]; tuft(K, [x + e[0] * 0.078, y + e[1] * 0.078, -0.03 + e[2] * 0.078], e, rnd(0.032, 0.044)); }
