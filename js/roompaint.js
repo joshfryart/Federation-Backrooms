@@ -69,3 +69,28 @@ function deckMarks0(rooms, TS, isOpen) {
   Object.defineProperty(mesh.material, 'visible', { get: () => LOOK.value > 0, set() {} });   // gone at once when the player switches to the classic look
   mesh.name = 'deckMarks'; mesh.receiveShadow = true; mesh.userData.noAO = true; return mesh;
 }
+
+// ---- lower walls: under the stripe every room has a skirt in the deep colour of its floor, panelled in flat shapes (one draw call a deck, one small quad set a wall face)
+export const WAINSCOT_H = 0.99;
+function wainscotGeo(TS) {
+  const P = [], C = [], N = [], I = [], poly = (k, z, pts) => { const b = P.length / 3; for (const [x, y] of pts) { P.push(x, y, z); N.push(0, 0, 1); C.push(k, k, k); } for (let i = 1; i < pts.length - 1; i++) I.push(b, b + i, b + i + 1); };
+  const w = TS / 2, box = (k, z, x0, y0, x1, y1) => poly(k, z, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+  box(0.3, 0, -w, 0, w, 0.15); box(1, 0, -w, 0.15, w, WAINSCOT_H);
+  const n = 3, s = TS / n;
+  for (let i = 0; i < n; i++) {
+    const x0 = -w + i * s, a = x0 + 0.11, b = x0 + s - 0.11, y0 = 0.27, y1 = WAINSCOT_H - 0.13, c = 0.16;
+    box(0.4, 0.001, x0 - 0.014, 0.15, x0 + 0.014, WAINSCOT_H);   // seam
+    const oct = (g) => [[a - g, y0 - g], [b - c + g * 0.4, y0 - g], [b + g, y0 + c - g * 0.4], [b + g, y1 + g], [a + c - g * 0.4, y1 + g], [a - g, y1 - c + g * 0.4]];
+    poly(0.5, 0.001, oct(0.022)); poly(1.3, 0.002, oct(0));
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); return g;
+}
+/** faces: [{ px, pz, ry, room }] (2 cm off the wall); accent: the ship's colour, for corridors */
+export function wainscot(faces, TS, accent) { return ownRandom(() => {
+  if (!faces.length || !(LOOK.value > 0) || madness()) return null;
+  const m = new THREE.InstancedMesh(wainscotGeo(TS), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0 }), faces.length), o = new THREE.Object3D(), hall = new THREE.Color(accent).lerp(new THREE.Color(0x4a5568), 0.62);
+  faces.forEach((f, i) => { const p = roomPaint(f.room); o.position.set(f.px - Math.sin(f.ry) * 0.009, 0, f.pz - Math.cos(f.ry) * 0.009); o.rotation.set(0, f.ry, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+    m.setColorAt(i, p ? new THREE.Color(p.floor).lerp(new THREE.Color(p.stripe), 0.16).multiplyScalar(0.8) : hall); });
+  Object.defineProperty(m.material, 'visible', { get: () => LOOK.value > 0, set() {} });
+  m.name = 'wainscot'; m.receiveShadow = true; m.userData.noAO = true; return m;
+}); }

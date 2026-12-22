@@ -3,7 +3,7 @@ import { giPatch } from './gi.js';
 import { LOOK } from './look.js';
 import { lampArt } from './lampart.js';   // the cel look's lamp reflections and halos
 import { doorArt } from './doorart.js';   // the cel look's drawn sliding doors
-import { roomPaint, deckMarks, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
+import { roomPaint, deckMarks, wainscot, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
 import { SEARCHABLE, clutterFor } from './items.js';
 import { buildInstanced, kindForName } from './itemart.js';
 import { ROOMS, mulberry32 } from './data.js';
@@ -1242,6 +1242,7 @@ export class World {
       const sm = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial({ color: 0xffffff }), stripes.length || 1);
       stripes.forEach((s, i) => { dummy.position.set(s.px, 1.05, s.pz); dummy.rotation.set(0, s.ry, 0); dummy.updateMatrix(); sm.setMatrixAt(i, dummy.matrix); sm.setColorAt(i, new THREE.Color(roomPaint(s.room)?.stripe ?? ship.accent).multiplyScalar(0.55)); });
       sm.count = stripes.length; g.add(sm);
+      { const wc = wainscot(stripes.filter(s => s.room !== 'jefferies'), TS, ship.accent); if (wc) g.add(wc); }
       const pal = [ship.accent, 0xcc99cc, 0x9999ff, 0xff9966, 0xffcc99].map(c => new THREE.Color(c).multiplyScalar(0.8));
       const items = []; lcars.forEach(l => { for (let k = 0; k < l.n; k++) items.push({ ...l, k }); });
       const lg = new THREE.PlaneGeometry(0.42, 0.26);
