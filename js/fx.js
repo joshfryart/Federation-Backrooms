@@ -202,7 +202,7 @@ const INKDRAW_GLSL = `uniform sampler2D tInk; uniform float inkSoft;
     vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, a = w0 + w1, b = 1.0 - a;
     vec2 u0 = (i - 0.5 + w1 / a) * texel, u1 = (i + 1.5 + w3 / b) * texel;
     vec2 s = (texture2D(tInk, u0).rg * a.x + texture2D(tInk, vec2(u1.x, u0.y)).rg * b.x) * a.y + (texture2D(tInk, vec2(u0.x, u1.y)).rg * a.x + texture2D(tInk, u1).rg * b.x) * b.y;
-    return smoothstep(0.4 - inkSoft, 0.4 + inkSoft, s.r) * s.g / max(s.r, 0.01); }`;
+    return smoothstep(0.4 - inkSoft, 0.4 + inkSoft, s.r) * min(1.0, 1.35 * s.g / max(s.r, 0.01)); }`;   // 1.35: pressed a little harder than the plain filter had it, now that the lines are clean enough to be dark
 export class InkMask {
   constructor() { ownRandom(() => {
     this.rt = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
