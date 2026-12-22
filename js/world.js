@@ -225,7 +225,7 @@ roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( meta
   vec3 eW = texture2D( uEnvWear, eUV * 0.3125 ).rgb;
   float eLow = ( 1.0 - eA.y ) * ( 1.0 - smoothstep( 0.0, 0.9, vEnvW.y ) ); eLow *= eLow;
   float eDirt = clamp( uEnvP.y * ( eW.r * 0.8 + eLow * 0.45 * eW.r ), 0.0, 1.0 );
-  eDirt *= 1.0 - uCel;   // cel look: painted surfaces, next to no grime
+  eDirt *= 1.0 - uCel * ${paintOff() ? '0.0' : '1.0'};   // cel look: painted surfaces, next to no grime (Madness keeps its dirt)
   diffuseColor.rgb *= 1.0 - eDirt * 0.5;
   roughnessFactor = clamp( mix( roughnessFactor, 1.0, eDirt * 0.4 ) + ( eW.g - 0.5 ) * 0.3 * uEnvP.y * ( 1.0 - uCel ), 0.05, 1.0 );
   // edge wear: curvature (1/m) of the interpolated normal; only tight edges (r under ~2 cm) of painted / coated metal (own metalness 0.15+)
@@ -1617,7 +1617,7 @@ export class World {
       const lamp = inst(new Kit().box(0.02, 0.05, 1.3, 0, 0, 0xffffff, -0.65).done().solid, m.kitGlow, fr.flatMap(f => [-1, 1].map(s => ({ f, s }))), ({ f, s }, o) => { o.position.set(f.x + (f.ax ? s * 0.16 : 0), WH - 0.13, f.z + (f.ax ? 0 : s * 0.16)); o.rotation.y = f.ax ? 0 : Math.PI / 2; return new THREE.Color(ROOM_LIGHT[f.room] || 0xffffff).multiplyScalar(1.7); });
       if (lamp) lamp.receiveShadow = false;
       // sliding door leaves: two panels per doorway that part when someone walks up (World.slideDoors, driven by main.js)
-      { const dm = new THREE.MeshStandardMaterial({ color: 0x8a94a2, metalness: 0.7, roughness: 0.4 }); { const hp = pbr('hull'); if (hp) { dm.map = hp.c; dm.normalMap = hp.n; dm.roughnessMap = hp.r; dm.metalnessMap = hp.r; dm.roughness = 1; dm.metalness = 0.6; dm.color.set(0xb0b8c4); if (LOOK.value > 0) dm.color.lerp(new THREE.Color(this.ship.accent), 0.3);   /* cel look: doors carry a little of the ship's colour */  } } envSurface(dm, { detail: 0.45, grime: 0.4 });   // metalness 0.6 x map (was 1): the closed leaves read near-black (all mirror, little diffuse)
+      { const dm = new THREE.MeshStandardMaterial({ color: 0x8a94a2, metalness: 0.7, roughness: 0.4 }); { const hp = pbr('hull'); if (hp) { dm.map = hp.c; dm.normalMap = hp.n; dm.roughnessMap = hp.r; dm.metalnessMap = hp.r; dm.roughness = 1; dm.metalness = 0.6; dm.color.set(0xb0b8c4); if (LOOK.value > 0 && !paintOff()) dm.color.lerp(new THREE.Color(this.ship.accent), 0.3);   /* cel look: doors carry a little of the ship's colour */  } } envSurface(dm, { detail: 0.45, grime: 0.4 });   // metalness 0.6 x map (was 1): the closed leaves read near-black (all mirror, little diffuse)
         const hw = (TS - 0.52) / 2, pg = new THREE.BoxGeometry(0.07, 2.42, hw);
         this.doors = fr.map(f => { const g = new THREE.Group(); g.position.set(f.x, 1.25, f.z); if (!f.ax) g.rotation.y = Math.PI / 2; const L = new THREE.Mesh(pg, dm), R = new THREE.Mesh(pg, dm); L.position.z = -hw / 2; R.position.z = hw / 2; g.add(L, R); this.group.add(g); return { f, g, L, R, hw, open: 0, near: false, mat: doorMaterial(f.room) }; }); }
     }

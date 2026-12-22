@@ -36,12 +36,15 @@ export const madness = () => typeof location !== 'undefined' && new URLSearchPar
 export const roomPaint = (type) => (type && LOOK.value > 0 && !madness() && ROOM_PAINT[type]) || null;
 
 // ---- deck markings
+// three.js draws an id from Math.random for every object it makes: a private stream, so seeded runs are the same with and without the markings
+function ownRandom(fn) { const R = Math.random; let s = 0x3a7c15; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; try { return fn(); } finally { Math.random = R; } }
 const H = 0.007;   // just over the deck, under the way-finding decals (0.012)
 const paint = (geo, hex, k) => { const c = new THREE.Color(hex).multiplyScalar(k), n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); return geo; };
 const slab = (x0, z0, x1, z1) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, H, (z0 + z1) / 2); return g; };
 const ring = (x, z, r0, r1, a0 = 0, a = Math.PI * 2) => { const g = new THREE.RingGeometry(r0, r1, Math.max(6, Math.round(56 * a / 6.283)), 1, a0, a); g.rotateX(-Math.PI / 2); g.translate(x, H, z); return g; };
 /** one mesh with the painted markings of every room on the deck, or null. rooms: d.rooms (tile rects), TS: tile size, isOpen(x, y): walkable tile */
-export function deckMarks(rooms, TS, isOpen) {
+export function deckMarks(rooms, TS, isOpen) { return ownRandom(() => deckMarks0(rooms, TS, isOpen)); }
+function deckMarks0(rooms, TS, isOpen) {
   const parts = [];
   for (const r of rooms) {
     const p = roomPaint(r.type); if (!p?.mark) continue;
@@ -63,5 +66,6 @@ export function deckMarks(rooms, TS, isOpen) {
   if (!parts.length) return null;
   const g = mergeGeometries(parts); parts.forEach(q => q.dispose());
   const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  Object.defineProperty(mesh.material, 'visible', { get: () => LOOK.value > 0, set() {} });   // gone at once when the player switches to the classic look
   mesh.name = 'deckMarks'; mesh.receiveShadow = true; mesh.userData.noAO = true; return mesh;
 }

@@ -42,7 +42,7 @@ export const GRADES = {
     engineering: { lift: [0.95, 0.99, 1.06], gain: [1.05, 1.0, 0.93], contrast: 0.06, sat: 1.04 },   // warm highlights over cool shadows: the darkest, warmest working room
     plant: { lift: [0.96, 1.0, 1.05], gain: [1.05, 1.0, 0.93], contrast: 0.06 },
     workshop: { gain: [1.03, 1.0, 0.95], contrast: 0.03 },
-    sickbay: { lift: [0.98, 1.01, 1.03], gain: [0.98, 1.01, 1.03], sat: 0.98, expo: 1.05 },          // clean, cool, the brightest room
+    sickbay: { lift: [0.98, 1.01, 1.03], gain: [0.98, 1.01, 1.03], sat: 0.93, expo: 1.02 },          // clean, cool, the brightest room
     morgue: { lift: [0.96, 1.0, 1.06], gain: [0.97, 1.0, 1.04], sat: 0.9, contrast: 0.02 },          // cold but not drained (was sat 0.75: alert lamps went brown)
     lab: { lift: [0.98, 1.0, 1.03], gain: [0.99, 1.01, 1.02], sat: 0.95 },
     arboretum: { lift: [0.98, 1.03, 0.98], gain: [1.02, 1.03, 0.95], sat: 1.08 },
@@ -143,7 +143,7 @@ const INK_GLSL = `vec4 inkA(vec2 uv){ return texture2D(tDiffuse, uv); }
 // ---------------------------------------------------------------- the merged final pass
 const FINAL_VERT = `precision highp float; uniform mat4 modelViewMatrix, projectionMatrix; attribute vec3 position; attribute vec2 uv; varying vec2 vUv;
   void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const FINAL_FRAG = `precision highp float;
+const FINAL_FRAG = `precision highp float; precision highp sampler2D;
   uniform sampler2D tDiffuse, tBloom; uniform float time, danger, hurt, calm, bloomOn, sharpen, dither, look; uniform vec2 res, texel;
   uniform vec3 gLift, gGain; uniform float gSat, gContrast, gExpo;
   #include <tonemapping_pars_fragment>
@@ -237,7 +237,7 @@ export class FinalPass extends Pass {
 // look on, Low now draws the scene (and the held tool) into one plain colour target and this pass copies it to the canvas with the same
 // colour-aware Sobel ink, tone mapping and sRGB. It is one full-screen pass of 9 taps: no bloom, AO, bands or grade (the materials already band
 // the light and add the TV wash on Low, js/gi.js). The classic look skips it and draws straight to the canvas as before.
-const LOWINK_FRAG = `precision highp float;
+const LOWINK_FRAG = `precision highp float; precision highp sampler2D;
   uniform sampler2D tDiffuse; uniform vec2 texel;   // toneMappingExposure is declared by tonemapping_pars_fragment
   #include <tonemapping_pars_fragment>
   #include <colorspace_pars_fragment>

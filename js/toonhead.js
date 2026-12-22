@@ -167,7 +167,8 @@ void toonFace(inout vec3 col, vec3 f, vec3 skin) {
     col = mix(col, skin * vec3(0.42, 0.26, 0.25), tip * 0.9 * fr); }
   // lips: full, a cupid's bow on the upper, a fuller lower lip, a darker line between and an outline
   { float lx = q.x / (mix(0.022, 0.0205, fem) * (1.0 + 0.07 * uTP.y)); mY += (0.0014 + 0.0018 * uTP.z) * min(lx * lx, 1.2) - 0.0008;   // the corners turn up a touch
-    float up = step(mY, q.y), bow = 0.0016 * exp(-pow(abs(q.x) / 0.004 - 1.0, 2.0) * 2.0) - 0.0012 * exp(-pow(q.x / 0.0022, 2.0));
+    float b1 = abs(q.x) / 0.004 - 1.0, b2 = q.x / 0.0022;   // squared by hand: pow() of a negative number is undefined and some phone drivers return NaN
+    float up = step(mY, q.y), bow = 0.0016 * exp(-b1 * b1 * 2.0) - 0.0012 * exp(-b2 * b2);
     float hu = mix(0.0062, 0.0075, fem) * (1.0 + 0.14 * uTP.w) * pow(max(0.0, 1.0 - lx * lx), 0.55) + bow, hl = mix(0.0074, 0.0092, fem) * pow(max(0.0, 1.0 - lx * lx), 0.65);
     float dy = q.y - mY, inL = tAA(abs(lx) - 1.0, px / 0.024) * (up > 0.5 ? tAA(dy - hu, px) : tAA(-dy - hl, px));
     vec3 lc = mix(skin * vec3(0.72, 0.46, 0.43), mix(skin * vec3(0.78, 0.26, 0.28), vec3(0.42, 0.05, 0.08), 0.4), fem);
