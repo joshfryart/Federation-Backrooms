@@ -3,10 +3,11 @@
 // bind pose, weighted by each vertex's skin weights so the joints blend smoothly and every mesh of the body (skin, uniform, hair, eyes, teeth,
 // lashes) moves together. Bones and clips are untouched: limb lengths and animation stay exactly as before.
 //   head:      vertices on the head and its children scale TOON.head about the neck joint (grows up and out from the collar); morph deltas too
+//   neck:      the same vertices then move up along the neck by TOON.neck of its length: the chin clears the collar
 //   shoulders: vertices on the clavicles (and the top of the upper arms, half) move out sideways, TOON.shoulder of their distance from the spine
 //   waist:     vertices on spine_01 (and the pelvis, half) pull in toward the spine axis by TOON.waist in x and z
 import * as THREE from 'three';
-export const TOON = { head: 1.16, shoulder: 0.22, waist: 0.12, eye: 0.5, muscle: 1, bulk: { upperarm: 1.28, lowerarm: 1.14, neck_01: 1.18, spine_03: 1.1, spine_02: 1.07, thigh: 1.08, calf: 1.05 } };
+export const TOON = { head: 1.16, neck: 0.3, shoulder: 0.22, waist: 0.12, eye: 0.5, muscle: 1, bulk: { upperarm: 1.28, lowerarm: 1.14, neck_01: 1.18, spine_03: 1.1, spine_02: 1.07, thigh: 1.08, calf: 1.05 } };
 //   bulk:      the muscular action-hero build (Joshua, Dec 20: "overly muscular", everyone): vertices on these bones push out from the bone's own
 //              line (bone -> its child) by the factor, blended by skin weight, before the shoulder / waist moves: thick arms, neck, chest and thighs
 //   eyes:      design target (Dec 20), big painted eyes: everything on the head within ~3 eye radii of each eyeball (lids, lashes, brows, the ball)
@@ -38,6 +39,7 @@ export function toonBody(root, t = TOON) {
     const bones = o.skeleton.bones, F = boneFactors(bones), idx = (n) => bones.findIndex(b => b.name === n);
     const iNeck = idx('Head') >= 0 ? idx('Head') : idx('neck_01'), iSp = idx('spine_01'), iPel = idx('pelvis'); if (iNeck < 0 || iPel < 0) return;
     const neck = boneAt(o, iNeck, new THREE.Vector3()), pel = boneAt(o, iPel, new THREE.Vector3()), axis = boneAt(o, iSp >= 0 ? iSp : iPel, new THREE.Vector3());
+    const iN1 = idx('neck_01'), lift = iN1 >= 0 ? neck.clone().sub(boneAt(o, iN1, new THREE.Vector3())).multiplyScalar(t.neck || 0) : new THREE.Vector3();
     floatPositions(o.geometry);   // the GLB positions are quantised to each mesh's own bounds: a grown head pushed brows / lashes / hair past them and they clamped into long streaks
     const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = pos.count;
     // bulk segments: bone origin -> first child bone origin, in mesh space
@@ -57,7 +59,7 @@ export function toonBody(root, t = TOON) {
           const L2 = S.d.lengthSq() || 1, f = Math.max(0, Math.min(1, _q.copy(_v).sub(S.A).dot(S.d) / L2)); _q.copy(S.A).addScaledVector(S.d, f);   // nearest point on the bone line
           const e = (S.k - 1) * wk / tot; dx += (_v.x - _q.x) * e; dy += (_v.y - _q.y) * e; dz += (_v.z - _q.z) * e; }
         _v.x += dx; _v.y += dy; _v.z += dz; }
-      if (h) { const k = 1 + (t.head - 1) * h; _v.sub(neck).multiplyScalar(k).add(neck); for (const m of morphs) { if (rel) m.setXYZ(i, m.getX(i) * k, m.getY(i) * k, m.getZ(i) * k); } }
+      if (h) { const k = 1 + (t.head - 1) * h; _v.sub(neck).multiplyScalar(k).add(neck).addScaledVector(lift, h); for (const m of morphs) { if (rel) m.setXYZ(i, m.getX(i) * k, m.getY(i) * k, m.getZ(i) * k); } }
       if (s) _v.x = axis.x + (_v.x - axis.x) * (1 + t.shoulder * s);
       if (w) { const k = 1 - t.waist * w; _v.x = axis.x + (_v.x - axis.x) * k; _v.z = pel.z + (_v.z - pel.z) * k; }
       if (!rel) for (const m of morphs) m.setXYZ(i, m.getX(i) + _v.x - x0, m.getY(i) + _v.y - y0, m.getZ(i) + _v.z - z0);   // absolute morphs follow the base

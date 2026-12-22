@@ -197,7 +197,7 @@ export function eyeRig(u, eyes, seed) {
   const build = (out, c) => { _e.set(-st.pitch, st.yaw, 0, 'YXZ'); _r.makeRotationFromEuler(_e); _t.makeTranslation(c.x, c.y, c.z); _m.makeTranslation(-c.x, -c.y, -c.z);
     out.copy(Mi).multiply(_t).multiply(_r).multiply(_m).multiply(M); };
   return {
-    u,
+    u, get yaw() { return st.yaw; }, get pitch() { return st.pitch; },
     // gaze: a held direction (rad, + = the person's left / up) the saccades play around; amp scales the saccades (0 = still eyes)
     gaze(yaw = 0, pitch = 0, amp = 1) { st.gy = yaw; st.gp = pitch; st.amp = amp; },
     // hold (integration C3 + C4): an already-smoothed gaze from js/faceanim.js setEyes (talk eye contact, idle darts). Applied at once (no second smoothing), and the

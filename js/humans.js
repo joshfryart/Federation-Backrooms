@@ -12,7 +12,7 @@ import { giPatch } from './gi.js';
 import { LOOK, lookPatch } from './look.js';
 import { addInk, inkMaterial, INK_COLOR } from './ink.js';
 import { toonBody, TOON } from './toonbody.js';   // round 3 crew proportions (larger head, broader shoulders, narrower waist): js/toonbody.js   // cel + TV set ink outlines (inverted hull, every graphics level): js/ink.js   // cel + TV set crew finish (rim, warm skin shadows, hair shine): js/look.js   // baked deck GI on the custom crew programs too (same programs: code added, no new cache key)
-import { hairShellOf, hairCutOf, attachHairShell, toonHairColour } from './toonhair.js';   // solid sculpted toon hair in cel + TV set (design target Dec 20): js/toonhair.js
+import { hairShellOf, hairCutOf, attachHairShell, toonHairColour, toonBeardColour } from './toonhair.js';   // solid sculpted toon hair in cel + TV set (design target Dec 20): js/toonhair.js
 import { toonHeadOf, attachToonHead } from './toonhead.js';   // drawn toon heads in cel + TV set (design target Dec 20): js/toonhead.js
 import { addFaceShapes, faceShapeFor, applyFaceShape } from './faceshape.js';   // per-person face shape morphs (stream C1)
 import { skinFaceOf, skinDetailFor, skinDetailPatch, toonFacePatch, TOON_EYE } from './skin-detail.js';   // stream C2: face-space skin detail in the skin program (pores, blush, lips, stubble, freckles, ...)
@@ -604,6 +604,7 @@ export function makeHuman(opts = {}) {
   if (!opts.material && kind !== 'suit' && !opts.slime) attachHairShell(inner, hairShellOf(kind, src.scene), hair, hairCut, skin);
   const TH = (!opts.material && kind !== 'suit' && !opts.slime) ? attachToonHead(inner, toonHeadOf(kind, src.scene), skin, { kind, cut: hairCut, seed: seed ?? skin.getHex(), female: !/crew_m|crew_heavy/.test(kind),   // drawn toon head (cel + TV set); the realistic one shows in classic
     iris: H_iris ? new THREE.Color(Math.min(1, H_iris.x * 3.2), Math.min(1, H_iris.y * 3.2), Math.min(1, H_iris.z * 3.2)) : null,
+    hair: toonBeardColour(hair, hairCut, skin), grey: Math.max(...hair) > 0.7 && Math.max(...hair) - Math.min(...hair) < 0.12,
     brow: toonHairColour(hair, skin).multiplyScalar(0.5).lerp(new THREE.Color(0.05, 0.025, 0.02), 0.45) }) : null;   // solid toon hair (cel + TV set); the cards show in classic
   if (!opts.material && kind !== 'suit' && opts.kit !== false) addKit(kind, inner, height, uniform, opts.name ?? per?.family ?? '');
   if (opts.rank !== undefined && !opts.material && kind !== 'suit') { addPips(inner, opts.rank); g.userData.rank = RANKS[opts.rank][0]; }
@@ -626,10 +627,11 @@ export function makeHuman(opts = {}) {
     },
     get current() { return curKey; },
     pose(key, at = 1) { mixer.stopAllAction(); cur = null; curKey = ''; H.play(key, { loop: false, fade: 0 }); const d = inf.clips[key].duration; mixer.setTime(d * at - 0.001); },
-    face(w) { Object.assign(H.faceW, w); for (const m of faces) for (const k in H.faceW) { const i = m.morphTargetDictionary[k]; if (i !== undefined) m.morphTargetInfluences[i] = H.faceW[k]; } },
+    face(w) { Object.assign(H.faceW, w); for (const m of faces) for (const k in H.faceW) { const i = m.morphTargetDictionary[k]; if (i !== undefined) m.morphTargetInfluences[i] = H.faceW[k]; } H.drawFace(); },
+    drawFace() { TH?.userData.face(H.faceW, H_eyes?.yaw, H_eyes?.pitch); },   // the drawn face (js/toonface.js) follows the same weights and gaze
     update(dt) {
       mixer.update(dt); holoTime.value = performance.now() / 1000;
-      if (H.eyes) H.eyes.step(dt, H.faceW);   // C3 eyes: saccades, lid edge
+      if (H.eyes) { H.eyes.step(dt, H.faceW); H.drawFace(); }   // C3 eyes: saccades, lid edge
       if (H.add) for (const n in H.add) { const b = bones[n]; if (b) { const r = H.add[n]; if (r[0]) b.rotateX(r[0]); if (r[1]) b.rotateY(r[1]); if (r[2]) b.rotateZ(r[2]); } }   // additive gesture layer from js/movement.js
       if (H.lookYaw || H.lookPitch) { const b = bones.Head; if (b) { b.rotateY(H.lookYaw * 0.6); b.rotateX(H.lookPitch); } const n = bones.neck_01; if (n) n.rotateY(H.lookYaw * 0.4); }
     },
