@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { giPatch } from './gi.js';
-import { roomPaint, deckMarks } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
+import { LOOK } from './look.js';
+import { roomPaint, deckMarks, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
 import { SEARCHABLE, clutterFor } from './items.js';
 import { buildInstanced, kindForName } from './itemart.js';
 import { ROOMS, mulberry32 } from './data.js';
@@ -192,7 +193,10 @@ const PAINT_FRAG = `#ifdef USE_MAP
   vec4 sampledDiffuseColor = texture2D( map, vMapUv, 1.8 * uCel );
   if ( uCel > 0.001 ) {
     vec3 pB = textureLod( map, vMapUv, 7.0 ).rgb; float pR = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / max( dot( pB, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-3 );
-    float pT = mix( 0.36, 0.86, smoothstep( 0.4, 0.5, pR ) ) + 0.14 * smoothstep( 0.68, 0.8, pR ) + 0.14 * smoothstep( 1.28, 1.42, pR );
+    float pT = mix( 0.36, 0.86, smoothstep( 0.4, 0.5, pR ) );   // deep shapes (kick plates, gaps in a grating) against the whole texture
+    float pN = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / max( dot( textureLod( map, vMapUv, 4.5 ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-3 );
+    pT *= 1.0 + 0.16 * smoothstep( 0.72, 0.84, pN );   // seams against what is right beside them: a wide stain is no seam, so it goes
+    if ( vEnvN.y < -0.5 ) pT = mix( pT, 1.0, 0.5 );   // ceilings stay quiet
     vec2 pW = fwidth( vMapUv ); float pF = smoothstep( 0.006, 0.022, max( pW.x, pW.y ) );   // where the pattern gets finer than a drawn line could be (gratings and tiles across a room) it settles into one flat tone
     pT = mix( pT, clamp( mix( 1.0, pR, 0.3 ), 0.75, 1.05 ), pF );
     sampledDiffuseColor.rgb = mix( sampledDiffuseColor.rgb, pB * pT, uCel );
@@ -211,7 +215,7 @@ function envCompile(sh) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEnvW;\nvarying vec3 vEnvN;\nuniform sampler2D uEnvDetail;\nuniform sampler2D uEnvWear;\nuniform vec4 uEnvP;')
     .replace('#include <map_fragment>', PAINT_FRAG)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor *= 1.0 - 0.9 * uCel;   // cel look: painted, not metal: one even sheen instead of the photo's blotches
+roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( metalnessFactor, 0.05, uCel );   // cel look: painted, not metal: one even sheen instead of the photo's blotches
  normal = normalize( mix( normal, nonPerturbedNormal, uCel ) );   // cel look: flat planes, so the light bands have clean edges; seams come from the paint and the crease shading below
 {
   vec3 eA = abs( vEnvN ); bool eX = eA.x > eA.y && eA.x > eA.z, eY = !eX && eA.y > eA.z;
@@ -221,9 +225,9 @@ roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor *= 1.0 - 0.
   vec3 eW = texture2D( uEnvWear, eUV * 0.3125 ).rgb;
   float eLow = ( 1.0 - eA.y ) * ( 1.0 - smoothstep( 0.0, 0.9, vEnvW.y ) ); eLow *= eLow;
   float eDirt = clamp( uEnvP.y * ( eW.r * 0.8 + eLow * 0.45 * eW.r ), 0.0, 1.0 );
-  eDirt *= 1.0 - 0.9 * uCel;   // cel look: painted surfaces, next to no grime
+  eDirt *= 1.0 - uCel;   // cel look: painted surfaces, next to no grime
   diffuseColor.rgb *= 1.0 - eDirt * 0.5;
-  roughnessFactor = clamp( mix( roughnessFactor, 1.0, eDirt * 0.4 ) + ( eW.g - 0.5 ) * 0.3 * uEnvP.y, 0.05, 1.0 );
+  roughnessFactor = clamp( mix( roughnessFactor, 1.0, eDirt * 0.4 ) + ( eW.g - 0.5 ) * 0.3 * uEnvP.y * ( 1.0 - uCel ), 0.05, 1.0 );
   // edge wear: curvature (1/m) of the interpolated normal; only tight edges (r under ~2 cm) of painted / coated metal (own metalness 0.15+)
   // light up, and only while the pixel footprint resolves them (6 -> 12 mm per pixel fades it out: no sparkle on thin pipes or far edges)
   float eFoot = length( fwidth( vEnvW ) );
@@ -243,7 +247,9 @@ roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor *= 1.0 - 0.
   }
 }`);
   giPatch(sh);   // keep the baked deck GI (js/gi.js) on these: this onBeforeCompile replaces the shared prototype hook
-  sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace('* aoMapIntensity + 1.0;', '* aoMapIntensity + 1.0; ambientOcclusion = mix( ambientOcclusion, 0.55 + 0.45 * smoothstep( 0.5, 0.66, ambientOcclusion ), uCel );'));   // cel look: only the deep creases, as one flat shade (the photo's soft shading would fray the light bands)
+  // cel look: only the deep creases of the photo's shading stay, as one flat shade laid on after the light bands (inside them it would fray their edges)
+  sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace('* aoMapIntensity + 1.0;', '* aoMapIntensity + 1.0; float celAO = mix( 1.0, 0.55 + 0.45 * smoothstep( 0.5, 0.66, ambientOcclusion ), uCel ); ambientOcclusion = mix( ambientOcclusion, 1.0, uCel );'))
+    .replace('vec3 totalDiffuse =', '#ifdef USE_AOMAP\n  reflectedLight.directDiffuse *= celAO; reflectedLight.indirectDiffuse *= celAO;\n#endif\nvec3 totalDiffuse =');
 }
 function envSurface(mat, { detail = 0.5, grime = 0.5, wear = 0, floor = 0.04 } = {}) {
   const dt = surfaceMap('detail'), wt = surfaceMap('wear'); if (!dt || !wt || !mat?.isMeshStandardMaterial || mat.userData.envU) return mat;
@@ -1611,7 +1617,7 @@ export class World {
       const lamp = inst(new Kit().box(0.02, 0.05, 1.3, 0, 0, 0xffffff, -0.65).done().solid, m.kitGlow, fr.flatMap(f => [-1, 1].map(s => ({ f, s }))), ({ f, s }, o) => { o.position.set(f.x + (f.ax ? s * 0.16 : 0), WH - 0.13, f.z + (f.ax ? 0 : s * 0.16)); o.rotation.y = f.ax ? 0 : Math.PI / 2; return new THREE.Color(ROOM_LIGHT[f.room] || 0xffffff).multiplyScalar(1.7); });
       if (lamp) lamp.receiveShadow = false;
       // sliding door leaves: two panels per doorway that part when someone walks up (World.slideDoors, driven by main.js)
-      { const dm = new THREE.MeshStandardMaterial({ color: 0x8a94a2, metalness: 0.7, roughness: 0.4 }); { const hp = pbr('hull'); if (hp) { dm.map = hp.c; dm.normalMap = hp.n; dm.roughnessMap = hp.r; dm.metalnessMap = hp.r; dm.roughness = 1; dm.metalness = 0.6; dm.color.set(0xb0b8c4); } } envSurface(dm, { detail: 0.45, grime: 0.4 });   // metalness 0.6 x map (was 1): the closed leaves read near-black (all mirror, little diffuse)
+      { const dm = new THREE.MeshStandardMaterial({ color: 0x8a94a2, metalness: 0.7, roughness: 0.4 }); { const hp = pbr('hull'); if (hp) { dm.map = hp.c; dm.normalMap = hp.n; dm.roughnessMap = hp.r; dm.metalnessMap = hp.r; dm.roughness = 1; dm.metalness = 0.6; dm.color.set(0xb0b8c4); if (LOOK.value > 0) dm.color.lerp(new THREE.Color(this.ship.accent), 0.3);   /* cel look: doors carry a little of the ship's colour */  } } envSurface(dm, { detail: 0.45, grime: 0.4 });   // metalness 0.6 x map (was 1): the closed leaves read near-black (all mirror, little diffuse)
         const hw = (TS - 0.52) / 2, pg = new THREE.BoxGeometry(0.07, 2.42, hw);
         this.doors = fr.map(f => { const g = new THREE.Group(); g.position.set(f.x, 1.25, f.z); if (!f.ax) g.rotation.y = Math.PI / 2; const L = new THREE.Mesh(pg, dm), R = new THREE.Mesh(pg, dm); L.position.z = -hw / 2; R.position.z = hw / 2; g.add(L, R); this.group.add(g); return { f, g, L, R, hw, open: 0, near: false, mat: doorMaterial(f.room) }; }); }
     }
@@ -1621,19 +1627,20 @@ export class World {
       kit('winframe', K => { const y = 1.7, W2 = 0.85, H2 = 0.5, c = 0x3a3f48; K.box(1.86, 0.1, 0.12, 0, y + H2 + 0.03, c).box(1.92, 0.08, 0.16, 0, y - H2 - 0.03, 0x4a4f58).box(0.1, 1.06, 0.12, -W2 - 0.03, y, c).box(0.1, 1.06, 0.12, W2 + 0.03, y, c).box(0.03, 1.0, 0.05, 0, y, c).box(0.3, 0.04, 0.006, 0.6, y - H2 - 0.03, 0xe0d8c0, 0.16); for (const sx of [-0.9, 0.9]) for (const sy of [-0.52, 0.52]) K.cyl(0.018, 0.02, sx, y + sy, MT, 0.12, 'z', false, 6); }, wins);
       const gl = inst(new THREE.PlaneGeometry(1.7, 1.0), new THREE.MeshStandardMaterial({ color: 0x9fc8ff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false }), wins, (f, o) => onFace(f, o, 1.7, 0.035));
     }
+    const GRIME = LOOK.value > 0 && !paintOff() ? 0.18 : 1;   // cel look: a kept ship in a drawn world, so only a trace (Madness keeps its dirt)
     // --- grime: drips under the ceiling line, scuffs at the kick plate, burnt panels, floor and ceiling stains
     {
       const drip = [], scuff = [], burn = [];
       for (const f of faces) { const r = rnd(); if (r < 0.2) drip.push(f); else if (r < 0.42) scuff.push(f); if (!f.deco && rnd() < 0.012 + d.deck * 0.004) { burn.push(f); f.deco = true; } }
-      inst(new THREE.PlaneGeometry(TS, 1.5), decal(T.drip, 0.75), drip, (f, o, i) => { onFace(f, o, ceilOf(f) - 0.75, 0.006); o.scale.set(1, 0.7 + hash(i, 1) * 0.5, 1); o.position.y = ceilOf(f) - 0.75 * o.scale.y; });
-      inst(new THREE.PlaneGeometry(TS, 0.7), decal(T.scuff, 0.8), scuff, (f, o, i) => { onFace(f, o, 0.36, 0.007); });
-      inst(new THREE.PlaneGeometry(1.5, 1.5), decal(T.burn, 0.95), burn, (f, o, i) => { onFace(f, o, 1.35 + hash(i, 3) * 0.4, 0.01); o.position.x += f.dy * (hash(i, 5) - 0.5) * 0.6; o.position.z += f.dx * (hash(i, 5) - 0.5) * 0.6; });
+      inst(new THREE.PlaneGeometry(TS, 1.5), decal(T.drip, 0.75 * GRIME), drip, (f, o, i) => { onFace(f, o, ceilOf(f) - 0.75, 0.006); o.scale.set(1, 0.7 + hash(i, 1) * 0.5, 1); o.position.y = ceilOf(f) - 0.75 * o.scale.y; });
+      inst(new THREE.PlaneGeometry(TS, 0.7), decal(T.scuff, 0.8 * GRIME), scuff, (f, o, i) => { onFace(f, o, 0.36, 0.007); });
+      inst(new THREE.PlaneGeometry(1.5, 1.5), decal(T.burn, 0.95 * GRIME), burn, (f, o, i) => { onFace(f, o, 1.35 + hash(i, 3) * 0.4, 0.01); o.position.x += f.dy * (hash(i, 5) - 0.5) * 0.6; o.position.z += f.dx * (hash(i, 5) - 0.5) * 0.6; });
       for (const f of burn) this.sparkers.push({ x: f.px + f.dx * 0.25, z: f.pz + f.dy * 0.25, t: 3 + rnd() * 9 });
       const fl = [], cl = [];
       for (const [x, y] of d.openTiles) { if (d.grid[y][x] !== 0 || this.isTube(x, y)) continue; const r = rnd(); if (r < 0.09) fl.push([x, y, rnd(), rnd(), rnd()]); else if (r < 0.15 && d.room[y][x] !== 'holodeck') cl.push([x, y, rnd(), rnd(), rnd()]); }
       const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-Math.PI / 2); const cg = new THREE.PlaneGeometry(1, 1); cg.rotateX(Math.PI / 2);
-      inst(pg, decal(T.stain, 0.7), fl.filter(t => d.room[t[1]][t[0]] !== 'holodeck'), ([x, y, a, b, c], o) => { o.position.set((x + 0.3 + a * 0.4) * TS, 0.011, (y + 0.3 + b * 0.4) * TS); o.rotation.y = c * 6.28; o.scale.setScalar(1.1 + a * 1.3); });
-      inst(cg, decal(T.cstain, 0.8), cl, ([x, y, a, b, c], o) => { o.position.set((x + 0.3 + a * 0.4) * TS, this.ceilAt(x, y) - 0.008, (y + 0.3 + b * 0.4) * TS); o.rotation.y = c * 6.28; o.scale.setScalar(1.0 + b * 1.2); });
+      inst(pg, decal(T.stain, 0.7 * GRIME), fl.filter(t => d.room[t[1]][t[0]] !== 'holodeck'), ([x, y, a, b, c], o) => { o.position.set((x + 0.3 + a * 0.4) * TS, 0.011, (y + 0.3 + b * 0.4) * TS); o.rotation.y = c * 6.28; o.scale.setScalar(1.1 + a * 1.3); });
+      inst(cg, decal(T.cstain, 0.8 * GRIME), cl, ([x, y, a, b, c], o) => { o.position.set((x + 0.3 + a * 0.4) * TS, this.ceilAt(x, y) - 0.008, (y + 0.3 + b * 0.4) * TS); o.rotation.y = c * 6.28; o.scale.setScalar(1.0 + b * 1.2); });
     }
     // --- loop corridor (main.js findLoopRun): chalk tally strokes on one wall, one more every third tile along the run, so the 2nd pass reads as "I have been here"
     if (d.loopRun) {

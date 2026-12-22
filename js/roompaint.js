@@ -31,7 +31,7 @@ export const ROOM_PAINT = {
   brig: { stripe: 0xd84030, floor: 0x545868, wall: 0xc8ccd4, mark: 'border' },
   armory: { stripe: 0xd84030, floor: 0x484e58, wall: 0xc0c4ca, mark: 'border' },
 };
-const madness = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('mode') === 'madness';
+export const madness = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('mode') === 'madness';
 /** the paint for a room type, or null (corridors, classic look, Madness) */
 export const roomPaint = (type) => (type && LOOK.value > 0 && !madness() && ROOM_PAINT[type]) || null;
 

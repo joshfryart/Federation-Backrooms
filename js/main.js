@@ -143,7 +143,7 @@ function updatePanelLights(dt) {
   }
   const pa = world ? world.powerAmt : 1, al = world ? world.alertAmt : 0;
   scene.environmentIntensity = 0.3 * (0.04 + 0.96 * pa);
-  if (ship) { GI_COL.set(ship.light).lerp(ALERT_RED, al * 0.7); giFrame(GI_COL, pa * (0.85 + 0.15 * (world ? world.flickerF : 1))); }   // baked bounce follows the ship's light colour, power and alert
+  if (ship) { GI_COL.set(ship.light).lerp(ALERT_RED, al * (CFG.look === 'classic' ? 0.7 : 0.92)).multiplyScalar(CFG.look === 'classic' ? 1 : 1 - al * 0.35); giFrame(GI_COL, pa * (0.85 + 0.15 * (world ? world.flickerF : 1))); }   // baked bounce follows the ship's light colour, power and alert
   // the same three pooled lights stand in for the nearest emergency lamps once the power drops (never add / remove lights: a change in
   // the light count recompiles every lit material, see the talk-stall note in TODO.md). Each slot takes whichever source is brighter.
   const off = 1 - pa;
