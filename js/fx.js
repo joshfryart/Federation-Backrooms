@@ -217,6 +217,11 @@ const FINAL_FRAG = `precision highp float; precision highp sampler2D;
       c *= mix(vec3(1.0), vec3(1.1, 0.93, 1.08), wm * 0.35 * look) * mix(vec3(1.0), vec3(0.9, 1.05, 1.1), wt * 0.35 * look);
       inkK = ink(uv, m4) * 0.97 * look;
     }
+    // cel look: taking a hit is drawn, as in a comic panel: ink wedges driving in from the edge of the frame, redrawn eight times a second
+    if (look > 0.5 && hurt > 0.03) { vec2 q = d * vec2(res.x / res.y, 1.0); float sa = atan(q.y, q.x) * 13.0, sk = floor(time * 8.0) * (1.0 - calm), si = floor(sa), sh = rnd(vec2(si, sk)), sr = length(q) * 1.25;
+      float sl = 1.0 - min(hurt, 1.0) * (0.25 + 0.4 * sh), wd = clamp((sr - sl) * 1.6, 0.0, 0.48), e = min(13.0 * texel.y / max(sr, 0.05), 0.2);   // no derivatives in this pass (GLSL ES 1)
+     
+      float wdg = (1.0 - smoothstep(-e, e, abs(sa - si - 0.5) - wd)) * step(sl, sr); inkK = max(inkK, wdg * 0.96); }
     gl_FragColor = vec4(max(c, 0.0), 1.0);
     #ifdef LINEAR_TONE_MAPPING
       gl_FragColor.rgb = LinearToneMapping(gl_FragColor.rgb);

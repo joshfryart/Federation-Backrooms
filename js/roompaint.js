@@ -94,3 +94,19 @@ export function wainscot(faces, TS, accent) { return ownRandom(() => {
   Object.defineProperty(m.material, 'visible', { get: () => LOOK.value > 0, set() {} });
   m.name = 'wainscot'; m.receiveShadow = true; m.userData.noAO = true; return m;
 }); }
+
+// ---- the wall stripe: the room's colour, and on red alert a running band of red and white arrows along every wall (js/world.js World.update sets alert and time)
+export function stripeMat(len) {
+  return new THREE.ShaderMaterial({ uniforms: { alert: { value: 0 }, time: { value: 0 }, uCel: LOOK },
+    vertexShader: `varying vec2 vUv; varying vec3 vC;
+      void main(){ vUv = uv; vC = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float alert, time, uCel; varying vec2 vUv; varying vec3 vC;
+      void main(){ vec3 c = vC;
+        if (alert > 0.01 && uCel > 0.5) { float u = vUv.x * ${(len / 0.32).toFixed(2)} + abs(vUv.y - 0.5) * 0.9 - time * 1.6, w = clamp(fwidth(u), 0.01, 0.4), f = fract(u);
+          float a = smoothstep(0.0, w, f) * smoothstep(0.5 + w, 0.5, f); a = mix(a, 0.5, smoothstep(0.25, 0.4, w));
+          c = mix(c, mix(vec3(0.75, 0.02, 0.02), vec3(1.0, 0.82, 0.7), a), smoothstep(0.2, 0.6, alert)); }
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+}
