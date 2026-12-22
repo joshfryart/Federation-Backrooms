@@ -2,6 +2,7 @@
 // Steps advance on what the player actually does (look, walk, sprint, map, first duty round); the last one routes them to a real duty (G.goJob).
 // After training (or when already done once, localStorage fb_coach) the card becomes a slim "next duty" line. [?] toggles the controls card, [Y] skips training.
 // DOM only; injects its own CSS. Off under webdriver / ?coach=0 (tests). Ticked from js/main.js nomTick.
+import { VoyageCoach } from './voyagecoach.js';
 const CSS = `
 #fc-card{position:fixed;left:50%;top:138px;transform:translateX(-50%);z-index:6;pointer-events:none;width:min(560px,92vw);font:14px/1.4 'Helvetica Neue',Arial,sans-serif;color:#e6eef7;text-shadow:0 1px 2px #000;display:none}
 #fc-card.show{display:block}
@@ -28,6 +29,8 @@ export class Coach {
   constructor({ G, P, getPhase }) {
     this.G = G; this.P = P; this.getPhase = getPhase; this.keys = new Set(); this.look = 0; this.walked = 0; this.sprinted = 0; this.mapped = false; this.t = 0; this.stepT = 0; this.ev = [];
     let done = false; try { done = !!localStorage.getItem('fb_coach'); } catch { /* private window */ }
+    let vdone = false; try { vdone = !!localStorage.getItem('fb_vcoach'); } catch { /* private window */ }
+    this.voy = new VoyageCoach(vdone);   // tutorial voyage: starts the first time you sit at Navigation / Helm
     this.step = done ? -1 : 0; this.fin = 0; this.lastP = null; this.routeT = 0; this.taskDone = false; this.keysOn = !done;
     if (!document.getElementById('fc-css')) { const st = document.createElement('style'); st.id = 'fc-css'; st.textContent = CSS; document.head.appendChild(st); }
     this.card = mkEl('fc-card'); this.keysEl = mkEl('fc-keys'); this.tag = mkEl('fc-tag'); this.tag.innerHTML = `${k('?')} CONTROLS`;
@@ -38,6 +41,7 @@ export class Coach {
       if (e.key === '?') { this.keysOn = !this.keysOn; this.userKeys = true; this.render(true); }
       else if (e.code === 'KeyM') this.mapped = true;
       else if (e.code === 'KeyY' && this.step >= 0 && this.step < 5) this.finish(true);
+      else if (e.code === 'KeyY' && this.voy.active) { this.voy.skip(); this.saveVoy(); this.render(true); }
     };
     this.onUp = (e) => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.keys.delete('Shift'); };
     this.onMove = (e) => { if (this.getPhase() === 'play') this.look += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); };
@@ -47,6 +51,8 @@ export class Coach {
   }
   destroy() { clearInterval(this.poll); removeEventListener('keydown', this.onKey, true); removeEventListener('keyup', this.onUp, true); removeEventListener('mousemove', this.onMove, true); for (const e of [this.card, this.keysEl, this.tag]) e.remove(); }
   finish(skip = false) { this.step = 5; this.fin = skip ? 0.1 : 9; this.stepT = 0; try { localStorage.setItem('fb_coach', '1'); } catch { /* private window */ } this.render(true); }
+  saveVoy() { try { localStorage.setItem('fb_vcoach', '1'); } catch { /* private window */ } }
+  voyQ() { const G = this.G, S = G.shipCore?.space, X = S?.galaxy; return { space: !!X, seat: G.seat?.pid || null, pick: X?.pick || null, cur: X?.cur || null, jumping: !!S?.jump }; }
   // the first real duty round: routed (pin + auto-start on arrival) through main.js goJob
   firstLoop() { const D = this.G.duty; return D.loops.find(l => this.G.plan?.[l.room]?.length) || D.loops[0] || D.tasks[0]; }
   steps() {
@@ -78,15 +84,17 @@ export class Coach {
       if (this.ok > 0) { this.ok -= dt; if (this.ok <= 0) { this.step++; this.stepT = 0; if (this.step >= 5) this.finish(); } }
       else if (st.done()) { this.ok = 1.1; }
     } else if (this.step === 5 && this.fin > 0) { this.fin -= dt; if (this.fin <= 0) { this.step = -1; this.keysOn = false; } }
+    else if (this.step === -1 && this.voy.tick(dt, this.voyQ()) === 'finished') this.saveVoy();
     this._r = (this._r || 0) - dt; if (this._r <= 0) { this._r = 0.3; this.render(); }
   }
   render(force = false) {
-    const c = this.card; if (!c) return; let html = '', cls = '';
+    const c = this.card; if (!c) return; let html = '', cls = '', v;
     if (this.getPhase() !== 'play' && this.getPhase() !== 'paused') { c.className = ''; this._sig = null; this.keysEl.classList.remove('show'); this.tag.classList.remove('show'); return; }   // not over the briefing / lift / loading
     if (this.step >= 0 && this.step < 5) {
       const st = this.steps()[this.step], sub = typeof st.s === 'function' ? st.s() : st.s, ok = this.ok > 0;
       html = `<div class="in"><div class="h"><span>First shift training</span><em>${this.step + 1} / 5 · ${k('Y')} skip</em></div><div class="t">${ok ? '✓ Good.' : st.t}</div><div class="s">${ok ? '&nbsp;' : sub}</div><div class="bar"><i style="width:${(this.step + (ok ? 1 : 0)) / 5 * 100}%"></i></div></div>`; cls = 'show' + (ok ? ' ok' : ' pulse');
     } else if (this.step === 5) { html = `<div class="in"><div class="h"><span>Training complete</span></div><div class="t">You know the loop.</div><div class="s">Rings top-left show duty rounds as they come due. ${k('J')} duty board · ${k('Tab')} ship status · ${k('?')} controls.</div></div>`; cls = 'show ok'; }
+    else if ((v = this.voy.view(this.voyQ()))) { html = `<div class="in"><div class="h"><span>${v.head}</span>${v.of ? `<em>${v.of} · ${k('Y')} skip</em>` : ''}</div><div class="t">${v.t}</div><div class="s">${v.s || '&nbsp;'}</div>${v.end ? '' : `<div class="bar"><i style="width:${v.frac * 100}%"></i></div>`}</div>`; cls = 'show' + (v.ok ? ' ok' : ' pulse'); }
     else { const m = this.slim(); if (m) { html = `<div class="in"><div class="t">${m}</div></div>`; cls = 'show slim'; } }
     const sig = cls + html; if (force || sig !== this._sig) { this._sig = sig; c.innerHTML = html; c.className = cls; }
     const kk = this.keysOn; this.keysEl.classList.toggle('show', kk); this.tag.classList.toggle('show', !kk);

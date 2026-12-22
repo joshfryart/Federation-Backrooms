@@ -4,6 +4,17 @@
 <meta charset="utf-8"><link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Starfarers: The Backdecks</title>
+<meta name="description" content="A free first-person ship-life sim in your browser. Do your job aboard a fully working starship, cut corners or ignore it. The ship and its crew notice.">
+<meta name="theme-color" content="#070b14">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Starfarers: The Backdecks">
+<meta property="og:title" content="Starfarers: The Backdecks">
+<meta property="og:description" content="A free first-person ship-life sim in your browser. Walk a working starship, do your rounds, fly between 40 star systems.">
+<meta property="og:url" content="https://joshfryart.github.io/Federation-Backrooms/">
+<meta property="og:image" content="https://joshfryart.github.io/Federation-Backrooms/assets/share.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="First-person view down a starship corridor with the console-style HUD">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   /* Fleet maintenance console: chamfered panels, segmented meters, amber/teal on navy, condensed caps + monospace readouts. */
   /* loading overlay (js/loading.js): static markup + CSS-only motion so it shows and animates before any script runs */
@@ -281,7 +292,7 @@
     <div id="shipsum" class="pacesum"></div>
     <div class="pace" id="rolesel" role="group" aria-label="Role"><span>Role</span></div>
     <div id="rolesum" class="pacesum"></div>
-    <div><button class="btn" id="begin">Begin shift</button> <button class="btn alt" id="credbtn">Credits</button></div>
+    <div><button class="btn" id="begin">Begin shift</button> <button class="btn alt" id="optbtn">Options</button> <button class="btn alt" id="credbtn">Credits</button> <button class="btn alt" id="sharebtn" title="Copy the game's link to share it">Share</button></div><div id="sharemsg" class="pacesum" role="status"></div>
     <div id="best"></div>
   </div>
 </div>
@@ -291,14 +302,17 @@
 <b>Props &amp; HDRI (CC0):</b> <b>Poly Haven</b> — crate, barrel, plant, utility box, armchair, "Lobby" HDRI (polyhaven.com).<br>
 <b>Surface textures (CC0):</b> <b>ambientCG</b> — metal plates, diamond plate, carpet, tiles, ceiling (ambientcg.com).<br>
 <b>Libraries:</b> three.js (MIT) and addons, meshoptimizer decoder (MIT), fflate (MIT).<br>
+<b>Ships &amp; galaxy:</b> USF ships, the Fredericton scout, 40 star systems, planets and away-team sites are procedural / original.<br>
+<b>Sound:</b> all sound effects, ambience, music and crew babble are made live in WebAudio (procedural, no samples).<br>
 <b>Everything else</b> — levels, the Gronk and other creatures, sci-fi props, sound and code — is procedural / original. Full list: CREDITS.md.<br><br>
 <i>A parody and homage. Not affiliated with any franchise. All names are jokes.</i></p><button class="btn" id="credback">Back</button></div></div>
+<div class="screen" id="options"><div class="in"><div class="eyebrow">Console settings</div><h2>Options</h2><p>Sound, graphics and accessibility. Also in the pause menu during a shift.</p><div id="optslot"></div><button class="btn" id="optback">Back</button></div></div>
 <div class="screen" id="pause"><div class="in"><div class="eyebrow">Console locked · shift in progress</div><h2>Paused</h2><p>Click to resume. The hostiles do not pause.</p><div><button class="btn" id="resume">Resume</button> <button class="btn alt noresume" id="companybtn">Ship's company</button></div>
   <div class="settings"><label>Mouse sensitivity <input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1"></label>
   <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
   <label>Effects <input id="mxsfx" type="range" min="0" max="1" step="0.05" value="1"></label> <label>Ambience <input id="mxamb" type="range" min="0" max="1" step="0.05" value="1"></label> <label>Music <input id="mxmus" type="range" min="0" max="1" step="0.05" value="0.6"></label> <label>Voices <input id="mxvoc" type="range" min="0" max="1" step="0.05" value="1"></label> <a href="soundboard.html" target="_blank" style="color:#58c9b9;font-size:12px">Sound board</a>
   <label>Crew voices <select id="vsel"><option value="babble">Babble (procedural)</option><option value="synth">System voices</option><option value="subs">Subtitles only</option></select></label>
-  <label>Graphics <select id="qsel"><option value="high">High (bloom, shadows)</option><option value="low">Performance</option></select></label> <label title="Art style. Cel + TV set: flat shading bands, thin ink outlines and coloured studio wash lights. Classic: the earlier realistic look. Also switches the menus to refined LCARS (thinner frames, glass panels, bigger buttons). The 3D look needs High graphics">Look <select id="looksel"><option value="celtv">Cel + TV set</option><option value="classic">Classic</option></select></label> <label title="Ambient occlusion: soft contact shadows in corners and under props. High only, costs a second scene pass; switched off automatically when frames get slow"><input type="checkbox" id="aoon"> Ambient occlusion</label> <label title="Less screen shake, dimmer flashes, no film grain or scanlines"><input type="checkbox" id="calm"> Calm visuals</label> <label title="Short bracketed captions with a direction arrow for roars, footsteps and screams"><input type="checkbox" id="capson"> Sound captions</label> <label title="Colour-blind safe palette: amber and blue instead of red and green"><input type="checkbox" id="cbmode"> Colour-blind palette</label> <label title="Show the how-to card again the next time you use each tool or console on a job"><button type="button" id="jgreset">Re-show tool instructions</button></label></div></div></div>
+  <label>Graphics <select id="qsel"><option value="high">High (bloom, shadows)</option><option value="low">Performance</option></select></label> <label title="Art style. Cel + TV set: flat shading bands, thin ink outlines and coloured studio wash lights. Classic: the earlier realistic look. Also switches the menus to refined LCARS (thinner frames, glass panels, bigger buttons). The 3D look needs High graphics">Look <select id="looksel"><option value="celtv">Cel + TV set</option><option value="classic">Classic</option></select></label> <label title="Ambient occlusion: soft contact shadows in corners and under props. High only, costs a second scene pass; switched off automatically when frames get slow"><input type="checkbox" id="aoon"> Ambient occlusion</label> <label title="Less screen shake, dimmer flashes, no film grain or scanlines"><input type="checkbox" id="calm"> Calm visuals</label> <label title="Short bracketed captions with a direction arrow for roars, footsteps and screams"><input type="checkbox" id="capson"> Sound captions</label> <label title="Colour-blind safe palette: amber and blue instead of red and green"><input type="checkbox" id="cbmode"> Colour-blind palette</label> <label title="Bigger text on menus, panels, prompts, captions and the training card">Text size <select id="tssel"><option value="1">Normal</option><option value="1.15">Large</option><option value="1.3">Larger</option><option value="1.5">Largest</option></select></label> <label title="Stops menu and HUD animations and screen shake. Follows your system setting until you change it"><input type="checkbox" id="rmon"> Reduce motion</label> <label title="Play the first-shift and first-voyage training again next shift"><button type="button" id="coachreset">Replay training</button></label> <label title="Show the how-to card again the next time you use each tool or console on a job"><button type="button" id="jgreset">Re-show tool instructions</button></label></div></div></div>
 <div class="screen noresume" id="company" style="justify-content:flex-start;overflow:auto;text-align:left;align-items:stretch"><div style="max-width:1200px;margin:0 auto;width:100%"><button class="btn" id="companyback">Back</button><div id="companybody"></div></div></div>
 <div class="screen" id="perkscreen"><div class="in"><div class="eyebrow">Quartermaster · requisition form Q-7</div><h2>Deck cleared</h2><p id="perkinfo">Choose a requisition for the next deck.</p><div class="cards" id="cards"></div></div></div>
 <div class="screen" id="dead"><div class="in"><div class="report"><div class="rh"><span>USF Form 27-B · Casualty report</span><span>File copy</span></div><div class="stamp">Missing · presumed lunch</div><h1><b>Lost</b></h1><h2 id="deathline"></h2><div id="stats"></div></div><button class="btn" id="again">New run</button></div></div>
