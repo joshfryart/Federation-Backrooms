@@ -32,7 +32,7 @@ export const R = {
   // lines
   weld: r('trace', 'Weld the seam', { heat: 1 }), weldring: r('trace', 'Weld round the patch', { heat: 1, path: 'ring', skin: 'hull' }), sealtape: r('trace', 'Tape the seam', { skin: 'crate', path: 'line', c: '#ffd43a', note: 'Run the tape along the seam in one go' }), hazardtape: r('trace', 'Mark the floor with tape', { skin: 'floor', on: 'deck', path: 'box', c: '#ff7a3a', note: 'Lay the tape round the area' }), sealant: r('trace', 'Run a bead of sealant', { skin: 'panel', path: 'box', tool: 'marker', c: '#e8e0c8', lw: 0.03, sound: 'pour', note: 'Run the bead right round the frame' }), heatseal: r('trace', 'Heat-seal the bag', { path: 'line', tool: 'dermal', c: '#ff9a5a', lw: 0.03, sound: 'hiss', note: 'Draw the sealer along the edge' }), plot: r('trace', 'Mark the course', { skin: 'screen', tool: 'marker', c: '#ffe14a', lw: 0.02, sound: 'pencil', note: 'Draw along the plotted course' }), zip: r('trace', 'Zip the bag shut', { path: 'line', tool: 'pinch', skin: 'steel', c: 'red', lw: 0.03, note: 'Pull the zip from end to end' }), wire: r('trace', 'Lay the cable in the tray', { skin: 'panel', tool: 'grab', c: '#ff7a3a', lw: 0.035, sound: 'web', note: 'Lay the cable along the tray' }),
   // people and paper
-  waveon: r('wave', 'Direct the traffic', {}), wavecrowd: r('wave', 'Settle the crowd', { left: 'Sit here', right: 'This way' }), triage: r('wave', 'Sort by triage tag', { left: 'Treat now', right: 'Can wait', note: 'Red tag: treat now. Green tag: can wait' }), log: r('tick', 'Fill in the log', { name: 'Watch log', read: 1, rows: ['Heat', 'Pressure', 'Volts'] }), sheet: r('tick', 'Sign the sheet', { name: 'Check sheet', rows: ['Counted', 'Checked', 'Secured'] }), chart: r('tick', 'Update the chart', { name: 'Patient chart', rows: ['Pulse', 'Breathing', 'Comfortable'] }), roster: r('tick', 'Check the department', { name: 'Departments', rows: ['Watch officer here', 'Fully staffed', 'No open faults'] }), notes: r('tick', 'Note how they are doing', { name: 'Private note', rows: ['Sleeping', 'Eating', 'Knows who to call'] }), manifest: r('tick', 'Tick off the manifest', { name: 'Manifest', rows: ['Numbers match', 'Seals whole', 'Weights right', 'Stowed'] }), orders: r('tick', 'Take the requests down', { name: 'Requests', rows: ['Asked what they need', 'Read it back', 'Passed it on'] }), course: r('tick', 'Go through it with them', { name: 'Handover', rows: ['Hazards pointed out', 'Questions answered', 'They have it'] }), idcheck: r('wave', 'Check the badges', { left: 'Not cleared', right: 'Cleared', note: 'Look at each badge and send them the right way' }), handshake: r('shake', 'Shake hands', { }),
+  waveon: r('wave', 'Direct the traffic', {}), wavecrowd: r('wave', 'Settle the crowd', { left: 'Sit here', right: 'This way' }), triage: r('wave', 'Sort by triage tag', { left: 'Treat now', right: 'Can wait', note: 'Red tag: treat now. Green tag: can wait' }), log: r('tick', 'Fill in the log', { name: 'Watch log', read: 1, rows: ['Heat', 'Pressure', 'Volts'] }), sheet: r('tick', 'Sign the sheet', { name: 'Check sheet', rows: ['Counted', 'Checked', 'Secured'] }), chart: r('tick', 'Update the chart', { name: 'Patient chart', rows: ['Pulse', 'Breathing', 'Comfortable'] }), roster: r('tick', 'Check the department', { name: 'Departments', rows: ['Watch officer here', 'Fully staffed', 'No open faults'] }), notes: r('tick', 'Note how they are doing', { name: 'Private note', rows: ['Sleeping', 'Eating', 'Knows who to call'] }), manifest: r('tick', 'Tick off the manifest', { name: 'Manifest', rows: ['Numbers match', 'Seals whole', 'Weights right', 'Stowed'] }), orders: r('talk', 'Take the requests down', { say: 'orders', uni: 'blue' }), course: r('tick', 'Go through it with them', { name: 'Handover', rows: ['Hazards pointed out', 'Questions answered', 'They have it'] }), idcheck: r('wave', 'Check the badges', { left: 'Not cleared', right: 'Cleared', note: 'Look at each badge and send them the right way' }), handshake: r('shake', 'Shake hands', { }),
 };
 Object.assign(R, DESK);
 export const PLAN_TEXT = `
@@ -115,11 +115,11 @@ j45f7592f wavecrowd ; cup1 ; wavecrowd
 j079ad885 torchseal ; feelseal ; tuglatch
 j78169f0f countgun ; countbox + sheet
 jd9f8eba5 scandoor ; scanpanel + torchlook
-j18039500 handshake + notes ; cup1 ; handshake + notes
-j1286b260 breakers ; cup1 + notes ; log
-j8330d2ef eyes ; squeeze ; notes
-j658ae4bb handshake ; strap + handshake ; pushsled ; cup1 + notes
-j6ba91b69 cups ; wipetable + handshake ; cutlery ; cup1 + notes
+j18039500 handshake + listen3 ; cup1 ; handshake + notes
+j1286b260 breakers ; cup1 + listen3 ; log
+j8330d2ef eyes ; squeeze ; listen3 + notes
+j658ae4bb handshake ; strap + handshake ; pushsled ; cup1 + listen3
+j6ba91b69 cups ; wipetable + handshake ; cutlery ; cup1 + listen3
 ja048e2ce scancrate ; scancrate + swabcrate ; scancrate + sealtape
 j46f83ed6 snip ; pickherb
 j21371edb scanplants ; metersoil ; torchplant + mist
