@@ -6,6 +6,7 @@ import { wearOutfit, wearHeadgear, outfitFor } from './wearart.js';
 import { makeHuman } from './humans.js';
 import { toonFurble } from './toonfurble.js';
 import { LOOK } from './look.js';
+import { addInk } from './ink.js';
 // generated normal + roughness (+AO) from tools/build-textures.mjs, when loaded; repeat set per use
 const withSet = (mat, set, rx = 1, ry = rx, ns = 1) => { const p = pbr(set); if (!p) return mat; const rep = (t) => { const c = t.clone(); c.needsUpdate = true; c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(rx, ry); return c; }; mat.normalMap = rep(p.n); mat.normalScale = new THREE.Vector2(ns, ns); mat.roughnessMap = rep(p.r); mat.roughness = 1; return mat; };
 
@@ -646,13 +647,13 @@ export function makeHands(skin = 0xd9a47c, sleeve = 0xa3231c) {
   const group = new THREE.Group(), skinM = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.6 }), cloth = new THREE.MeshStandardMaterial({ color: sleeve, roughness: 0.9 });
   const cap = (r, l, m) => new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 3, 8), m);
   const hand = (side) => {
-    const h = new THREE.Group(), palm = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.02, 0.085), skinM); h.add(palm);
-    const fingers = []; for (let i = 0; i < 4; i++) { const f = new THREE.Group(), seg = cap(0.0085, 0.04, skinM); seg.rotation.x = Math.PI / 2; seg.position.z = -0.03; f.add(seg); f.position.set(-0.027 + i * 0.018, 0, -0.04); h.add(f); fingers.push(f); }
-    const th = new THREE.Group(), ts = cap(0.0095, 0.035, skinM); ts.rotation.x = Math.PI / 2; ts.position.z = -0.022; th.add(ts); th.position.set(side * 0.04, 0, -0.01); th.rotation.y = side * 0.7; h.add(th);
+    const h = new THREE.Group(), palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.045, 5, 12), skinM); palm.rotation.x = Math.PI / 2; palm.scale.set(1.35, 1, 0.55); h.add(palm);
+    const fingers = []; for (let i = 0; i < 4; i++) { const f = new THREE.Group(), seg = cap(0.0118, 0.042, skinM); seg.rotation.x = Math.PI / 2; seg.position.z = -0.03; f.add(seg); f.position.set(-0.031 + i * 0.0208, 0, -0.04); h.add(f); fingers.push(f); }
+    const th = new THREE.Group(), ts = cap(0.0135, 0.036, skinM); ts.rotation.x = Math.PI / 2; ts.position.z = -0.022; th.add(ts); th.position.set(side * 0.04, 0, -0.01); th.rotation.y = side * 0.7; h.add(th);
     const arm = cap(0.03, 0.34, cloth); arm.rotation.x = Math.PI / 2; arm.position.set(0, 0, 0.26); h.add(arm);
     h.userData.fingers = fingers; h.userData.thumb = th; return h;
   };
-  const L = hand(-1), R = hand(1); group.add(L, R); group.visible = false; group.traverse(o => { if (o.isMesh) o.renderOrder = 11; });
+  const L = hand(-1), R = hand(1); group.add(L, R); addInk(group, () => true); group.visible = false; group.traverse(o => { if (o.isMesh) o.renderOrder = 11; });
   const cur = { l: new THREE.Vector3(-0.22, -0.4, -0.3), r: new THREE.Vector3(0.22, -0.4, -0.3), lr: new THREE.Euler(), rr: new THREE.Euler(), curl: 0.2, vis: 0 };
   const tgt = { l: new THREE.Vector3(), r: new THREE.Vector3(), lrx: 0, rrx: 0, lrz: 0, rrz: 0, curl: 0.2, show: false };
   const lerpV = (a, b, k) => a.lerp(b, k);
