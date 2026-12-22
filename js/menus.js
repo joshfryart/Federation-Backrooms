@@ -258,7 +258,10 @@ export class Menus {
     const G = this.G; if (G.phase !== 'play' || this.UI.frozen || !G.roster) return;
     if (this._wr !== G.roster) { this._wr = G.roster; this._wl = this.portraitOrder(); this._wi = 0; this._wt = 1.2; }
     while (this._wi < this._wl.length && this.portraits.cache.has(this.portraits.key(this._wl[this._wi]))) this._wi++;   // drawn on the loading screen already
-    if ((this._wt -= dt) > 0 || dt > 0.05 || this._wi >= this._wl.length) return; this._wt = 0.35; this.portraits.get(this._wl[this._wi++]);
+    if ((this._wt -= dt) > 0 || dt > 0.05 || this._wi >= this._wl.length) return; if (this._wb) return; this._wt = 0.5;
+    // one face at a time, its pixels fetched through a fence: a plain readback holds the frame until the GPU is done, a visible hitch on a phone
+    this._wb = true; const end = () => { this._wb = false; };
+    try { this.portraits.renderManyAsync([this._wl[this._wi++]]).done.then(end, end); } catch (e) { end(); console.warn('portrait', e.message); }
   }
   // ---------------------------------------------------------------- per animation frame (runs while the world is paused)
   frame(dt) {
