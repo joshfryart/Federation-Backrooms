@@ -2,7 +2,7 @@
 // rest bulges out below the rim, a headset band and mask straps pinch a groove, a hood or helmet flattens it against the glass. And a loose spring the ends of the hair hang on.
 import * as THREE from 'three';
 const V = (...a) => new THREE.Vector3(...a);
-// far: a strap leaves a tail that hangs well clear of the head alone
+// far: a strap or a headset leaves a tail that hangs well clear of the head alone
 // one rule per kind of headgear: moves p (metres, the person's own space, rest pose) and says if it did. f: head.fit of js/wearart.js, u: body size
 const bubble = (cx, cy, cz, rx, ry, rz) => (p) => { const x = (p.x - cx) / rx, y = (p.y - cy) / ry, z = (p.z - cz) / rz, l = Math.hypot(x, y, z); if (l <= 1) return false; p.set(cx + x / l * rx, cy + y / l * ry, cz + z / l * rz); return true; };
 const ring = (y0, zc, rx, rz, half, open, u, far = 99) => (p) => { const m = 0.97 + Math.max(0, Math.abs(p.y - y0) - half) * open / u, z = p.z - zc, l = Math.hypot(p.x / rx, z / rz); if (l <= m || m > 2.5 || l > far) return false; p.x *= m / l; p.z = zc + z * m / l; return true; };
@@ -13,8 +13,8 @@ const RULES = {
   helmet(f, u) { const R = 0.165 * u * 0.93; return bubble(0, f.cy + 0.012 * u, f.zc + 0.005 * u, R, R * 1.02, R * 1.03); },
   mask(f, u) { const rx = f.hw + 0.008 * u, rz = (f.zf - f.zb) / 2 + 0.008 * u, a = ring(f.earY + 0.045 * u, f.zc, rx, rz * 1.05, 0.012 * u, 14, u, 1.45), b = ring(f.mouthY + 0.024 * u, f.zc, rx, rz, 0.012 * u, 14, u, 1.45); return (p) => { const x = a(p); return b(p) || x; }; },
   headset(f, u) { const y0 = f.earY, z0 = f.zc - 0.026 * u, rx = f.hw + 0.012 * u, ry = (f.top - y0) * 0.94 + 0.004 * u;
-    return (p) => { let on = false; const dz = Math.abs(p.z - z0), m = 0.95 + Math.max(0, dz - 0.014 * u) * 16 / u, y = p.y - y0, l = Math.hypot(p.x / rx, y / ry); if (y > 0 && m < 2.6 && l > m) { p.x *= m / l; p.y = y0 + y * m / l; on = true; }
-      const r = (p.x > 0 ? 0.05 : 0.03) * u, b = p.z - z0, c = p.y - y0, d = Math.hypot(b, c); if (Math.abs(p.x) > f.hw * 0.92 && d < r) { const k = r / Math.max(d, 1e-4); p.z = z0 + b * k; p.y = y0 + c * k; on = true; }   // the ear pads stay in sight, the hair stands round them
+    return (p) => { let on = false; const dz = Math.abs(p.z - z0), m = 0.95 + Math.max(0, dz - 0.014 * u) * 16 / u, y = p.y - y0, l = Math.hypot(p.x / rx, y / ry); if (y > 0 && m < 2.6 && l > m && l < 1.9) { p.x *= m / l; p.y = y0 + y * m / l; on = true; }
+      const r = (p.x > 0 ? 0.05 : 0.03) * u, b = p.z - z0, c = p.y - y0, d = Math.hypot(b, c); if (Math.abs(p.x) > f.hw * 0.92 && Math.abs(p.x) < f.hw * 1.7 && d < r) { const k = r / Math.max(d, 1e-4); p.z = z0 + b * k; p.y = y0 + c * k; on = true; }   // the ear pads stay in sight, the hair stands round them
       return on; }; },
 };
 const cache = new WeakMap();   // hair geometry -> { headgear: pressed copy }: shared by everyone with that hairdo and body kind
