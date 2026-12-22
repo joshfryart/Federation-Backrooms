@@ -1125,6 +1125,7 @@ const v = await page.evaluate(async () => {
 console.log('panel sweep:', JSON.stringify({ ships: v.ships, panels: v.panels, pressed: v.pressed, thrown: v.thrown.length, bad: v.bad.length, after: v.after }));
 for (const t of [...v.thrown, ...v.bad].slice(0, 20)) console.log('  sweep: ' + t);
 if (v.ships.join() !== 'USF Saint John,USF Fredericton' || v.panels < 20) fail('panel sweep: did not open the panels on both ships ' + v.ships + ' ' + v.panels);
+if (v.after?.ui || v.after?.panel || v.after?.seat || v.after?.away) fail('panel sweep: a new run kept something open from the last one ' + JSON.stringify(v.after));
 if (v.thrown.length) fail('panel sweep threw: ' + v.thrown.slice(0, 4).join('; '));
 if (v.bad.length) fail('panel sweep shows bad text: ' + v.bad.slice(0, 4).join('; '));
 });
