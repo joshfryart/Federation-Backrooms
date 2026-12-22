@@ -8,9 +8,9 @@ export const R = {
   // floor
   sweep: r('sweep', 'Sweep the deck', { note: 'Push the broom and herd it all into the dustpan' }), crumbs: r('sweep', 'Sweep up under the table', { n: 22, chip: 'yellow', note: 'Sweep the crumbs into the dustpan' }), sweepdust: r('sweep', 'Sweep up the dust', { n: 20, chip: 'purple' }), mop: r('mop', 'Mop the deck', {}), mopoil: r('mop', 'Mop up the oil', { spill: '#3a3444', note: 'Mop back and forth over the oil' }), mopdecon: r('mop', 'Mop with decon wash', { spill: '#6a9a3a' }),
   // wiping and scrubbing
-  wipetable: r('wipe', 'Wipe the table', { skin: 'table', dirt: '#8a5a3c' }), wipesteel: r('wipe', 'Wipe down the counter', { skin: 'steel', dirt: '#9a7a4a' }), scrubrange: r('wipe', 'Scrub the range top', { skin: 'steel', scrub: 1, dirt: '#5a3a24', note: 'Scrub hard: the burnt bits need several strokes' }), wipepanel: r('wipe', 'Wipe the panel clean', { skin: 'panel', dirt: '#7a7468' }), wipelamp: r('wipe', 'Wipe the dust off the lamps', { skin: 'panel', dirt: '#9a948a', W: 0.5, H: 0.3 }), wipeglass: r('wipe', 'Clean the glass', { skin: 'glass', film: 1, dirt: '#e8f2f6', note: 'Clean the glass: right into the corners' }), wipescreen: r('wipe', 'Wipe the screen', { skin: 'screen', film: 1, dirt: '#b8b4a8' }), wipebed: r('wipe', 'Disinfect the rails', { skin: 'steel', dirt: '#a8b86a', tc: 'white', H: 0.3 }), wipelens: r('wipe', 'Clean the emitter lens', { skin: 'glass', W: 0.36, H: 0.36, film: 1, dirt: '#c8c0b0', gentle: 1, note: 'Small slow circles: do not scratch it' }), scrubhull: r('wipe', 'Scrub the hull', { skin: 'hull', scrub: 1, dirt: '#8a7a68' }), polish: r('wipe', 'Buff it smooth', { skin: 'hull', tool: 'pad', scrub: 1, dirt: '#9aa0aa', note: 'Buff the scrape out: firm circles' }), wipegun: r('wipe', 'Wipe the weapon down', { skin: 'weapon', dirt: '#5a5040', W: 0.6, H: 0.34 }), washdishes: r('wipe', 'Wash the plate', { skin: 'dishes', scrub: 1, W: 0.4, H: 0.4, dirt: '#a8602a' }), cleanport: r('wipe', 'Brush the port clean', { skin: 'machine', scrub: 1, W: 0.6, H: 0.36, dirt: '#4a4438' }), cleancut: r('wipe', 'Clean the skin', { skin: 'arm', W: 0.34, H: 0.15, r: 0.06, dirt: '#a83a2a', tc: 'white', gentle: 1, note: 'Clean it gently, from the middle outwards' }), wipecase: r('wipe', 'Wipe the case down', { skin: 'crate', dirt: '#7a8a4a', tc: 'white' }), scrape: r('wipe', 'Scrape the old seal off', { skin: 'steel', tool: 'scraper', H: 0.26, dirt: '#4a4a3a', note: 'Scrape the old sealant off' }), rake: r('wipe', 'Rake the bed over', { skin: 'plants', tool: 'rake', dirt: '#6a4a30' }), rinse: r('spray', 'Rinse it off', { skin: 'hull', tool: 'hose', dirt: '#7a6a58', jet: '#8fd8f8', note: 'Hold to spray and rinse it all off' }),
+  wipetable: r('wipe', 'Wipe the table', { skin: 'table', dirt: '#8a5a3c' }), wipesteel: r('wipe', 'Wipe down the counter', { skin: 'steel', dirt: '#9a7a4a' }), scrubrange: r('wipe', 'Scrub the range top', { skin: 'steel', scrub: 1, dirt: '#5a3a24', note: 'Scrub hard: the burnt bits need several strokes' }), wipepanel: r('wipe', 'Wipe the panel clean', { skin: 'panel', dirt: '#7a7468' }), wipelamp: r('wipe', 'Wipe the dust off the lamps', { skin: 'panel', dirt: '#9a948a', W: 0.5, H: 0.3 }), wipeglass: r('wipe', 'Clean the glass', { skin: 'glass', film: 1, dirt: '#e8f2f6', note: 'Clean the glass: right into the corners' }), wipescreen: r('wipe', 'Wipe the screen', { skin: 'screen', film: 1, dirt: '#b8b4a8' }), wipebed: r('wipe', 'Disinfect the rails', { skin: 'steel', dirt: '#a8b86a', tc: 'white', H: 0.3 }), wipelens: r('wipe', 'Clean the emitter lens', { skin: 'glass', W: 0.36, H: 0.36, film: 1, dirt: '#c8c0b0', gentle: 1, note: 'Small slow circles: do not scratch it' }), scrubhull: r('wipe', 'Scrub the hull', { skin: 'hull', scrub: 1, dirt: '#8a7a68' }), polish: r('wipe', 'Buff it smooth', { skin: 'hull', tool: 'pad', scrub: 1, dirt: '#9aa0aa', note: 'Buff the scrape out: firm circles' }), wipegun: r('wipe', 'Wipe the weapon down', { skin: 'weapon', dirt: '#5a5040', W: 0.6, H: 0.34 }), washdishes: r('wipe', 'Wash the plate', { skin: 'dishes', scrub: 1, W: 0.4, H: 0.4, dirt: '#a8602a' }), cleanport: r('wipe', 'Brush the port clean', { skin: 'machine', scrub: 1, W: 0.6, H: 0.36, dirt: '#4a4438' }), cleancut: r('wipe', 'Clean the skin', { skin: 'arm', W: 0.34, H: 0.15, r: 0.06, dirt: '#a83a2a', tc: 'white', gentle: 1, note: 'Clean it gently, from the middle outwards' }), wipecase: r('wipe', 'Wipe the case down', { skin: 'crate', dirt: '#7a8a4a', tc: 'white' }), scrape: r('wipe', 'Scrape the old seal off', { skin: 'steel', tool: 'scraper', H: 0.26, dirt: '#4a4a3a', note: 'Scrape the old sealant off' }), rake: r('wipe', 'Rake the bed over', { skin: 'soil', tool: 'rake', dirt: '#8a6244', scrub: 0, note: 'Rake it back and forth until the crust is broken up' }), rinse: r('spray', 'Rinse it off', { skin: 'hull', tool: 'hose', dirt: '#7a6a58', jet: '#8fd8f8', note: 'Hold to spray and rinse it all off' }),
   // spraying
-  decon: r('spray', 'Spray decon foam', { skin: 'panel', dirt: '#8aa83a', jet: '#e8fff0', note: 'Hold to spray and cover every patch' }), foamfire: r('spray', 'Put the fire out', { fire: 1, pin: 1 }), foamtest: r('spray', 'Test the foam nozzle', { tool: 'hose', skin: 'panel', dirt: '#c86a3a', jet: '#ffffff', note: 'Hold the nozzle open and cover the target' }), sealcoat: r('spray', 'Spray a coat of sealant', { coat: 1, skin: 'hull', can: 'amber', jet: '#ffd890', dirt: '#8a94a4', note: 'Hold to spray and keep it moving: an even coat' }), sterile: r('spray', 'Spray the bed with steriliser', { skin: 'steel', can: 'blue', jet: '#c8f0ff', dirt: '#b8b06a' }), mist: r('spray', 'Water the bed', { skin: 'plants', can: 'green', jet: '#8fd8f8', dirt: '#8a6a4a', note: 'Hold to water it: every dry patch' }),
+  decon: r('spray', 'Spray decon foam', { leave: '#d8f4dc', skin: 'panel', dirt: '#8aa83a', jet: '#e8fff0', note: 'Hold to spray and cover every patch' }), foamfire: r('spray', 'Put the fire out', { fire: 1, pin: 1 }), foamtest: r('spray', 'Test the foam nozzle', { leave: '#f4f8ff', tool: 'hose', skin: 'panel', dirt: '#c86a3a', jet: '#ffffff', note: 'Hold the nozzle open and cover the target' }), sealcoat: r('spray', 'Spray a coat of sealant', { leave: '#f0b04a', coat: 1, skin: 'hull', can: 'amber', jet: '#ffd890', dirt: '#8a94a4', note: 'Hold to spray and keep it moving: an even coat' }), sterile: r('spray', 'Spray the bed with steriliser', { skin: 'steel', can: 'blue', jet: '#c8f0ff', dirt: '#b8b06a' }), mist: r('spray', 'Water the bed', { skin: 'plants', can: 'green', jet: '#8fd8f8', dirt: '#8a6a4a', note: 'Hold to water it: every dry patch' }),
   // turning
   valveopen: r('crank', 'Open the valve', { turns: 2, dir: -1, note: 'Go round and round anticlockwise to open it' }), valveclose: r('crank', 'Close the valve', { turns: 2, dir: 1, note: 'Go round and round clockwise to shut it' }), wheelseal: r('crank', 'Spin the hatch wheel shut', { turns: 2.5, c: 'amber', pipe: 'steel' }), gasvalve: r('crank', 'Open the gas valve', { turns: 1.5, dir: -1, c: 'amber', pipe: 'orange' }), trimwheel: r('crank', 'Turn the trim wheel', { turns: 1.5, c: 'blue', pipe: 'steel' }), handcrank: r('crank', 'Wind the crank', { skin: 'crankh', turns: 4, pipe: 'gun' }), capoff: r('crank', 'Unscrew the cap', { skin: 'cap', dir: -1, turns: 1.5, note: 'Unscrew it: go round anticlockwise' }), capon: r('crank', 'Screw the cap down', { skin: 'cap', dir: 1, turns: 1.5, note: 'Screw it down until it stops' }), screwsout: r('crank', 'Take the screws out', { n: 4, dir: -1, turns: 1.3, note: 'Undo each screw: go round it anticlockwise' }), screwsin: r('crank', 'Put the screws back', { n: 4, dir: 1, turns: 1.3, note: 'Tighten each screw: go round it clockwise' }), screw1: r('crank', 'Tighten the holding screws', { n: 2, dir: 1, turns: 1.5 }), collars: r('crank', 'Tighten the plug collars', { n: 3, skin: 'cap', turns: 1.2, c: 'blue' }), terminals: r('crank', 'Tighten the terminals', { n: 3, skin: 'nut', turns: 1.4 }), caps: r('crank', 'Check every cap is tight', { n: 4, skin: 'cap', turns: 0.8 }), foot: r('crank', 'Turn the levelling foot', { skin: 'cap', turns: 2, c: 'steel', pipe: 'gun', note: 'Turn the foot until the pad sits level' }),
   dialv: r('dial', 'Set the voltage', { unit: 'VOLTS' }), dialflow: r('dial', 'Set the flow', { unit: 'FLOW' }), dialp: r('dial', 'Trim the pressure', { unit: 'BAR' }), diallamp: r('dial', 'Bring the lamp up', { unit: 'LIGHT' }), dialsig: r('dial', 'Tune for the strongest signal', { unit: 'SIGNAL', jitter: 1 }), dialfield: r('dial', 'Set the field strength', { unit: 'FIELD' }), dialtemp: r('dial', 'Set the heat', { unit: 'HEAT' }), dialo2: r('dial', 'Set the oxygen', { unit: 'O2' }), dialdose: r('dial', 'Dial the dose', { unit: 'DOSE' }), dialaim: r('dial', 'Set the elevation', { unit: 'DEG' }), dialzoom: r('dial', 'Focus the lens', { unit: 'FOCUS' }),
@@ -50,7 +50,7 @@ jbd5f9e37 wipegun ; wipegun + swapcell ; weapons
 j9a2d9c23 scandoor ; meterfield ; scandoor ; meterfield + log
 jb38ca795 diallamp ; diallamp ; diallamp ; valveopen
 j417342ba swab ; samples ; tubes + log
-j2bf90764 metersoil ; torchplant + mist ; feed
+j2bf90764 metersoil ; rake + mist ; feed
 j3b398414 pick ; pickbean ; pick ; pickherb
 j821e3669 snip ; pickherb ; snip + log
 j2a611114 pry + torchplant ; metersoil ; torchplant + quarantine
@@ -106,7 +106,7 @@ jd6f4f7cd sequence6 ; swapcard + sequence ; metertemp + log
 jd0b77bae trays ; trolley ; plates
 jc82f4ba0 pour ; countbox ; countfood + log
 jfb3bc685 coffee + cups ; cups ; plates
-j5efb1bf4 scrubrange ; chop + wipesteel ; washdishes
+j5efb1bf4 scrubrange ; wipesteel ; washdishes
 j79a1aaa0 dialtemp ; metertemp ; swapcart + stir
 j65c70c99 countgun + metercell ; weapons + sheet
 j7031f531 swabcheek ; tubes ; swabcheek ; tubes
@@ -162,7 +162,7 @@ jae2247e1 draw ; draw2 ; feelseal + dogdoor ; swapfilter
 j01e30c1a scanbody ; swabcheek ; scanbody + chart
 j4240f114 metervolt + testlamp ; pumptest ; dialo2 + capon
 jcb36c4d4 pulse + listen ; draw + hypo ; bandage + chart
-j65771ede torchlook + bolts2 ; feelwarm + bolts2 ; mop + meterp
+j65771ede torchlook + bolts2 ; feelwarm + bolts2 ; mopoil + meterp
 j793c664f screwsout ; swapcart + screwsin ; slides + dialflow
 j047c9d49 screwsout + swapfilter ; cleanport ; swapfilter + screwsin
 j62c1c3ad feelair ; torchduct ; swapfilter ; feelair + log
@@ -183,7 +183,7 @@ j95b93ae2 trays ; cup1 ; trays ; plates
 j63802fe2 pry + countfood ; torchplant ; stackcrates
 j6253346c rotate
 jae33e1d0 crumbs ; crumbs + mop ; mop
-j40a3214e serve ; trays ; plates
+j40a3214e chop + serve ; trays ; plates
 jced5f649 gasvalve ; testlamp + dialtemp ; stir + serve
 j0722e41f metercell ; swapcell ; countgun ; sheet
 j625fd362 idcheck ; swipe1 + idcheck
@@ -270,7 +270,7 @@ je35d792b counttubes ; tubes ; counttubes + sheet
 j98b2718e scancrate ; scantag + scancrate ; scancrate + log
 j0145a71a undog ; feelseal ; torchseal + dogdoor ; latch
 j82431c1e triage + wavecrowd
-j2b3154d8 patchkit + breathers ; weld + dogdoor
+j2b3154d8 patchkit + breathers ; foamfire + dogdoor
 j36c14d5e pakey ; breathers ; toolsback ; countbox + sheet
 j30b1e4fd count ; scantag + count ; manifest
 ja688eedb log
