@@ -145,7 +145,7 @@ function buildHairShell(kind, root) {
 }
 // crowd LODs (js/meshlod.js, swapped by js/perfcull.js) from ~5 m and ~10 m: a big hairdo is 5,000 to 7,500 triangles close up
 function queueHairLods(g, name, u) { if (typeof Worker === 'undefined') return; const s = new THREE.Vector3().fromBufferAttribute(g.attributes.position, 0), h = new THREE.Vector3().fromBufferAttribute(g.attributes.position, 1 + 12 * NT), k = s.distanceTo(h) / 0.13;   // metres -> mesh units, near enough
-  requestLods(THREE, [{ geo: g, name, levels: [{ ratio: 0.45, maxError: 0.005 * k }, { ratio: 0.16, maxError: 0.014 * k }], penalty: { lever: 0 } }]); }
+  requestLods(THREE, [{ geo: g, name, levels: [{ ratio: 0.45, maxError: 0.005 * k }, { ratio: 0.22, maxError: 0.008 * k }], penalty: { lever: 0 } }]); }
 const HAIRDOS = { ...MEN, ...WOMEN };   // the styles: js/hairdos-men.js, js/hairdos-women.js; the tools they are made with: js/hairkit.js
 const hairdosOf = (kind) => /crew_m|crew_heavy/.test(kind) ? MEN_WORN : WOMEN_WORN;
 // The shell's geometries per body kind, one per cut (built once, on the source's bind pose). Made on a private random stream, like the ink hulls (js/ink.js):
