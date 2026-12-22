@@ -26,7 +26,7 @@ import { ShipEvents, EVENT_TYPES } from './events.js';   // ship events: ion sto
 import { Voyage } from './voyage.js';   // voyage and career: same crew watch after watch, promotions, captain's log (G.voyage, kept in the ship save)
 import { Traffic } from './traffic.js';   // other ships in the sector: traders, science ships, distress calls, raiders (G.shipCore.traffic)
 import { AwayTeam, siteData, findTiles, SITES } from './away.js';   // away teams: walk a contact's site with up to three crew, bring finds back; the tractor beam (G.shipCore.away)
-import { addZap, fireZap, tickZap } from './zap.js'; import { addFlames, burn, tickFlames } from './flames.js';
+import { addZap, fireZap, tickZap } from './zap.js'; import { caveSkin } from './caveskin.js'; import { LOOK } from './look.js'; import { addFlames, burn, tickFlames } from './flames.js';
 import { PilotView } from './pilotview.js';   // the helm's outside view: fly the ship from outside (V at the helm)   // the sector outside: course to a contact, scans, finds beamed aboard (G.shipCore.space)   // flight, power, alert and shields on top of ShipState (Systems Nominal)
 import { PanelUI, stationFor, PANELS } from './panels.js';
 import { Stowage, StowUI, isStowProp, stowName } from './stowage.js';
@@ -2280,6 +2280,7 @@ function loadSite(trip) {
   W.placeFinds(findTiles(d, trip.finds.length));
   const S = SITES[trip.kind], site = { ...G.ship, ...(d.pal || S.pal), name: d.siteName };
   world = new World(d, site); giUse(world, TS, renderer); scene.add(world.group); world.setFancy(CFG.quality === 'high');
+  if (trip.kind === 'caves' && LOOK.value > 0.5) caveSkin(world, d.pal || S.pal);   // rock in place of the ship's walls (js/caveskin.js)
   world.nearFn = (x, z, r) => Math.hypot(P.x - x, P.z - z) < r || ents.some(e => e.mesh && Math.hypot(e.x - x, e.z - z) < r);
   if (world.lift) world.lift.visible = false; if (world.liftLight) world.liftLight.visible = false;   // no tubelift on a planet
   scene.fog = new THREE.FogExp2(site.fog, site.fogD); G.fogBase = site.fogD; scene.background = new THREE.Color(site.fog);

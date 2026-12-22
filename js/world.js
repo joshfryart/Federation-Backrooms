@@ -1330,7 +1330,7 @@ export class World {
       if (m.userData.field) (this.fieldMats || (this.fieldMats = new Set())).add(m.userData.field);   // SEC-2 force-field planes (one shared material): shimmer, drop with the security grid (update)
       if (m.userData.sight) (this.sights || (this.sights = [])).push(m.userData.sight);   // OPS-6 pattern buffer sight glass: slow glow (update)
       if (m.userData.vscreen) (this.vscreens || (this.vscreens = [])).push(m.userData.vscreen);   // the bridge viewscreen's space / status faces (setViewscreen)
-      g.add(m); if (m.userData.top) this.tops[p.tx + p.ty * this.W] = m.userData.top; if (m.userData.walkUnder) this.under[p.tx + p.ty * this.W] = 1;
+      m.userData.prop = p.kind; g.add(m); if (m.userData.top) this.tops[p.tx + p.ty * this.W] = m.userData.top; if (m.userData.walkUnder) this.under[p.tx + p.ty * this.W] = 1;
       if (m.userData.box) {   // footprint wider than the default collision square: grow it (never shrink), rotated with the prop, kept inside the tile
         const [x0, x1, z0, z1] = m.userData.box, r = m.rotation.y, c = Math.cos(r), sn = Math.sin(r), H = this.propHalf, L = 1.15;
         const pts = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([lx, lz]) => [lx * c + lz * sn, -lx * sn + lz * c]);   // three.js rotation.y

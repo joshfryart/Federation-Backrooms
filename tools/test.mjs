@@ -1213,6 +1213,12 @@ S('flames-unit', null, async () => {   // where a fire alert's flames stand (js/
   if (!a.length || a.some(s => g[Math.round(s.y)][Math.round(s.x)] !== 0)) fail('flames-unit: a flame off the open floor'); if (a.some(s => Math.round(s.y) === 2 && s.x > 4.2)) fail('flames-unit: a flame across the doorway');
   if (JSON.stringify(a) !== JSON.stringify(flameSpots(g, r))) fail('flames-unit: spots move'); if (a.length > 18 || flameSpots(g, r, 3).length !== 3) fail('flames-unit: cap');
 });
+S('cave-unit', null, async () => {   // the rock shell of an away-team cave (js/caveskin.js): one floor and one ceiling per open tile, a wall on every solid side, a flat floor, room to stand
+  const src = await (await import('node:fs/promises')).readFile(new URL('../js/caveskin.js', import.meta.url), 'utf8'), cut = src.slice(src.indexOf('const h3'), src.indexOf('export function caveSkin')).replace('export function', 'function');
+  const rockShell = new Function('TS', 'WH', cut + 'return rockShell;')(2.5, 3.2), g = ['11111', '10001', '10111', '11111'].map(r => [...r].map(Number)), { pos, kind } = rockShell(g, (x, y) => [x * 2.5, y * 2.5]), n = [0, 1, 2].map(k => kind.filter(q => q === k).length);
+  if (pos.length !== kind.length * 9 || pos.some(v => !Number.isFinite(v))) fail('cave-unit: broken triangles'); if (n[1] !== 4 * 32 || n[2] !== 4 * 32 || n[0] !== 10 * 32) fail(`cave-unit: ${n} triangles (walls, floor, ceiling)`);
+  kind.forEach((k, t) => { for (let i = 0; i < 3; i++) { const y = pos[t * 9 + i * 3 + 1]; if (k === 1 && y !== 0) fail('cave-unit: floor not flat'); if (k === 2 && y < 1.95) fail('cave-unit: ceiling too low ' + y.toFixed(2)); } });
+});
 S('smoke-unit', null, async () => {   // alert smoke maths (js/smoke.js): per-deck pinning, per-room density falloff, effects incl. breather / calm
   const M = await import('../js/smoke.js');
   const a = { id: 'fire', def: { id: 'fire' }, deck: null }, b = { def: { id: 'fire' }, deck: 4 };
