@@ -1,6 +1,9 @@
 // The art style shared by the post chain and the crew programs (pause menu Look, CFG.look). LOOK.value: 1 = cel + retro TV set (default), 0 = classic.
 // js/fx.js Post.setLook sets it; every lit material bands its lighting with it (js/gi.js CEL_FRAG, all graphics levels); the crew skin / hair / uniform programs (js/humans.js) read it through lookPatch, so switching costs no recompile.
 export const LOOK = { value: 1 };
+// The outline pass (js/fx.js INK_GLSL) draws rooms and objects heavier than people: crew materials and their ink hulls (js/ink.js) store their depth signal this much
+// lower, so its sign tells them apart. 16 keeps it under 16 in size (half float steps of 1/128 there) and leaves 4 per MSAA quarter, more than the signal's own range.
+export const CREW_TAG = 16;
 // Crew finish for the cel look: flat paint in crisp tones. The room only sets how bright and what colour a person is: while the lights run, the normal
 // is swapped for one that is the same all over the body, so no light leaves a gradient on it. The form is then drawn from the real (smooth) normal
 // against one key direction, upper left of the picture: a lit tone and a coloured shadow, one hard edge between them, plus a thin cut-out rim light.
@@ -16,6 +19,7 @@ export function lookPatch(sh, part) {
   sh.uniforms.uLook = LOOK; const T = TONE[part];
   if (part === 'cloth') sh.fragmentShader = sh.fragmentShader.replaceAll('uHWDetail > 0.5', 'uHWDetail > 0.5 && uLook < 0.5');   // no weave folds, pilling or wear in the paint (js/hairwear.js clothPatch)
   sh.fragmentShader = sh.fragmentShader.replace('+ 0.3 * dot( eGN', '+ 0.06 * dot( eGN');   // js/gi.js EDGE_FRAG: the outline pass draws people where the depth jumps, not on every dip of a cheek or wrinkle of a sleeve
+  sh.fragmentShader = sh.fragmentShader.replace('gl_FragColor.a = 1.5 +', `gl_FragColor.a = ${(1.5 - CREW_TAG).toFixed(1)} +`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', 'uniform float uLook; float lkS = 0.0;\n#include <common>')
     .replace('#include <lights_physical_fragment>', `vec3 lkN = normal; if (uLook > 0.5) { ${part === 'cloth' ? 'lkN = nonPerturbedNormal; ' : ''}normal = vec3(0.0, 0.5, 0.866); }
     #include <lights_physical_fragment>`)
