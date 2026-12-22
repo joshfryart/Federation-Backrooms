@@ -22,7 +22,7 @@ void main() {
     vec3 v = normalize(vec3(iPos.x, -iPos.y, iPos.z) - cameraPosition); float g = 1.0 + v.y;
     vC = lamp * gloss * (0.022 + 0.13 * g * g) * step(iPos.y, 20.0);
   } else {   // halo
-    o = position.xy * (half2 + 0.6); w = vec3(iPos.x + o.x, iPos.y - 0.03, iPos.z + o.y); vC = lamp * 0.05;
+    o = position.xy * (half2 + 0.6); w = vec3(iPos.x + o.x, iPos.y - 0.03, iPos.z + o.y); vC = lamp * 0.07;
   }
   vQ = o; vW = w.xz;
   gl_Position = uCel > 0.5 && dot(vC, vec3(1.0)) > 1e-3 ? projectionMatrix * viewMatrix * vec4(w, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
