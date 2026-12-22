@@ -8,7 +8,7 @@
 // site at the room's supply point comes first; E there issues one. Calm visuals: no pulsing. Colour-blind: done = blue, faults amber.
 import { createSiteRun, resolveSites, ACTS, siteRushNote } from './worksites.js';
 import { HANDHELDS, newInstance, isBroken } from './handhelds.js';
-import { stepsFor } from './hands/plan.js';
+import { stepsFor, TOOLFOR } from './hands/plan.js';
 import { handsRun } from './hands/run.js';   // jobs done by hand in the close-up (docs/hands.md)
 import { resolveJobSites, jobRun } from './jobs/host.js';   // a job's own in-room mechanic (js/jobs/, opts.mod): same markers / checklist / item handling
 
@@ -73,9 +73,10 @@ export class WorkSites {
   }
   // a job module's in-room mechanic (js/jobs/): its sites resolved to room props / floor, its game wrapped as a run (js/jobs/host.js)
   startJob(it, mod, opts, w, rect) {
+    const steps = stepsFor(mod.id); if (steps && TOOLFOR[mod.id]) mod = { ...mod, item: TOOLFOR[mod.id] };
     const seed = opts.seed || 1, d = w.d, game = mod.create(seed, { calm: !!this.CFG?.calm, cb: !!this.CFG?.cb, label: it.label || it.task }), fetch = !!mod.item && this.onBelt({ item: [mod.item] }) < 0;
     const sites = resolveJobSites(game, { rect, props: d.props, free: (tx, ty) => d.grid[ty]?.[tx] === 0 }, seed, { fetch }); if (!sites.length) return { ok: false, why: 'no room to work' };
-    const steps = stepsFor(mod.id); this.run = steps ? handsRun(mod, sites, steps, seed, { calm: !!this.CFG?.calm }) : jobRun(mod, game, sites); this.how = steps ? '' : mod.how || ''; if (steps && (it.label || mod.job?.label)) this.run.def.name = it.label || mod.job.label; this.lenient(); this.job = { it, def: this.run.def, opts, rect, world: w, label: it.label || it.task };
+    this.run = steps ? handsRun(mod, sites, steps, seed, { calm: !!this.CFG?.calm }) : jobRun(mod, game, sites); this.how = steps ? '' : mod.how || ''; if (steps && (it.label || mod.job?.label)) this.run.def.name = it.label || mod.job.label; this.lenient(); this.job = { it, def: this.run.def, opts, rect, world: w, label: it.label || it.task };
     this.at = -1; this.pressed = false; this.lastYaw = null; this.anchor = null; this.buildMarks(); this.render(true); this.el?.classList.add('on'); this.pinNext();
     this.G.say?.(`${steps ? it.label || mod.title : mod.title}: ${game.sites.length} marked${mod.item ? ` · needs a ${this.itemName(this.run.def)}${fetch ? ' (draw one at the marked supply point)' : ''}` : ''}. ${steps ? 'Go to the first one.' : mod.how}`, 'good');
     this.sound?.tone?.(660, 0.08, 'sine', 0.06); this.note(`start job ${mod.id} ${sites.length}${fetch ? ' fetch' : ''}`);

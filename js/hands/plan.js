@@ -106,7 +106,7 @@ jd6f4f7cd sequence6 ; swapcard + sequence ; metertemp + log
 jd0b77bae trays ; trolley ; plates
 jc82f4ba0 pour ; countbox ; countfood + log
 jfb3bc685 coffee + cups ; cups ; plates
-j5efb1bf4 scrubrange ; wipesteel ; washdishes
+j5efb1bf4 scrubrange ; wipesteel + mop ; washdishes
 j79a1aaa0 dialtemp ; metertemp ; swapcart + stir
 j65c70c99 countgun + metercell ; weapons + sheet
 j7031f531 swabcheek ; tubes ; swabcheek ; tubes
@@ -182,7 +182,7 @@ j737cdb70 plates + coffee ; plates ; cups
 j95b93ae2 trays ; cup1 ; trays ; plates
 j63802fe2 pry + countfood ; torchplant ; stackcrates
 j6253346c rotate
-jae33e1d0 crumbs ; crumbs + mop ; mop
+jae33e1d0 crumbs ; sweepdust + crumbs ; mop
 j40a3214e chop + serve ; trays ; plates
 jced5f649 gasvalve ; testlamp + dialtemp ; stir + serve
 j0722e41f metercell ; swapcell ; countgun ; sheet
@@ -300,6 +300,8 @@ j6bd80bf2 orders ; padd ; course
 j28598a0f handshake ; roster ; notes ; roster
 `;
 export const PLAN = Object.fromEntries((PLAN_TEXT.trim() + '\n' + DESK_TEXT.trim()).split('\n').map(l => { const i = l.indexOf(' '); return [l.slice(0, i), l.slice(i + 1).split(';').map(s => s.trim().split(/\s*\+\s*/))]; }));
+/** the tool a job sends you to fetch, where the plan needs a different one from the job module's own */
+export const TOOLFOR = { j1ba7a12c: 'broom', jae33e1d0: 'broom', j8ad3b7d1: 'mop' };
 /** the steps at each site of a job, or null when it has no plan */
 for (const k in REPAIRS) { PLAN['repair:' + k] = [REPAIRS[k].split(' + ')]; PLAN['repair:' + k + ':jct'] = [['screwsout', JUNCTION[k] || JUNCTION[''], 'screwsin']]; }   // broken ship systems (main.js mendByHand)
 export function stepsFor(id) { const P = PLAN[id]; if (!P) return null; return P.map((g, i) => g.map(k => { const q = R[k]; if (!q) throw new Error(`plan ${id}: no recipe ${k}`); return { act: q.act, name: q.name, key: k, p: { who: i % 4, ...q.p } }; })); }

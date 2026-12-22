@@ -28,10 +28,18 @@ tool in your hand. Your finger or the mouse is the hand: drag to sweep, haul, wi
 | `js/hands/run.js` | `handsRun`: a job as a list of sites and steps, with the interface `js/worksite-ui.js` already used |
 | `js/hands/ui.js` | The full-screen layer: finger, mouse, keys, pad, sounds, vibration, ghost finger. `start()` for a site, `desk()` for a console job |
 
+## Broken ship systems
+
+At broken hardware, Use opens the repair as a close-up (`repair:<system>` in the plan, `repair:<system>:jct` for its junction). A clean job is a full repair, a botched one holds at 85 percent. If the crew mend it first, the close-up closes.
+
+## Settings
+
+`place` and `count` take `set`: shelf, shelves, rack, peg, board, table, deck, pads, person, hands, chart, chess, stack, bags (`SETS` in `views.js`). `lever` takes `skin`: hatch, clamp, release, alert, press, crowbar. `press`: talk, tile, bulb, load, grip, lungs. `tug`: strap, handle, cable, cuff. `faders` take `pic` (`PICS`) for the live picture above the sliders. `talk` takes `say` (`SAY` in `acts.js`): the lines, the right answer and the wrong one.
+
 ## The motions
 
 sweep, mop, wipe, spray, crank, dial, wrench, lever, press, swipe, pump, strap, tug, place, swap, cable, carry, pick, snip, sheet, push, pour, draw, stir, chop, scan, shine,
-probe, knock, inject, trace, wrap, tick, count, wave, stick, faders, keypad, stamp, spot, dock.
+probe, knock, inject, trace, wrap, tick, count, wave, shake, talk, curtain, stick, faders, keypad, stamp, spot, dock.
 
 ## Adding or changing a job
 
