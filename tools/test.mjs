@@ -1118,9 +1118,11 @@ const v = await page.evaluate(async () => {
       try { G.panels.hide(); } catch (e) { out.thrown.push(`${ship}/${pid} hide: ${e.message}`); }
     }
   }
-  box.querySelector('button[data-ship="saintjohn"]')?.click(); localStorage.clear(); for (const [k, x] of Object.entries(keep)) localStorage.setItem(k, x); G.forceShip = null; g.newRun(); await wait(300); return out;
+  box.querySelector('button[data-ship="saintjohn"]')?.click(); localStorage.clear(); for (const [k, x] of Object.entries(keep)) localStorage.setItem(k, x); G.forceShip = null; g.newRun(); await wait(300);
+  out.after = { away: !!G.away, awayKind: G.away?.kind || G.away?.site?.kind || null, alerts: G.comms?.alerts?.active?.().map(a => a.def.id) || [], rooms: g.world?.d?.rooms?.length, seat: G.seat?.pid || null, pilot: !!G.pilot?.active, panel: !!G.panels?.open, phase: G.phase, deck: G.shipDeck, ui: G.ui?.top?.() || null, sites: !!G.sites?.active };
+  return out;
 });
-console.log('panel sweep:', JSON.stringify({ ships: v.ships, panels: v.panels, pressed: v.pressed, thrown: v.thrown.length, bad: v.bad.length }));
+console.log('panel sweep:', JSON.stringify({ ships: v.ships, panels: v.panels, pressed: v.pressed, thrown: v.thrown.length, bad: v.bad.length, after: v.after }));
 for (const t of [...v.thrown, ...v.bad].slice(0, 20)) console.log('  sweep: ' + t);
 if (v.ships.join() !== 'USF Saint John,USF Fredericton' || v.panels < 20) fail('panel sweep: did not open the panels on both ships ' + v.ships + ' ' + v.panels);
 if (v.thrown.length) fail('panel sweep threw: ' + v.thrown.slice(0, 4).join('; '));
@@ -1288,7 +1290,7 @@ await installHelpers(page);
 const r = await page.evaluate(async () => {
   const g = __game, G = g.G, P = g.P; g.G.forceShip = 0; g.newRun(); g.setQuality('low'); g.CFG.caps = true; document.querySelectorAll('.screen').forEach(s => s.classList.remove('show')); await new Promise(r => setTimeout(r, 300)); G.phase = 'play';
   const A = G.comms.alerts, a = A.raise('fire', { scope: 'deck', deck: G.shipDeck }); for (let i = 0; i < 3; i++) { G.phase = 'play'; g.step(0.05, i * 0.05); }
-  const S = G.smoke, src = S.srcs[0]; if (!src) return { src: null };
+  const S = G.smoke, src = S.srcs[0]; if (!src) return { src: null, raised: !!a, al: A.active().map(x => `${x.def.id}@${x.deck}`), deck: G.shipDeck, away: !!G.away, mode: G.mode, phase: G.phase, world: !!g.world };
   A.t += 40;   // let the smoke build and spread
   const w = g.world, R = src.room; let spot = null; for (let y = R.y; y < R.y + R.h && !spot; y++) for (let x = R.x; x < R.x + R.w; x++) { const [cx, cz] = w.center(x, y); if (!w.solidAt(cx, cz)) { spot = [cx, cz]; break; } }
   if (!spot) return { src: true, spot: null };
