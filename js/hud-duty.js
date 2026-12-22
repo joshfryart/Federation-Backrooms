@@ -32,7 +32,7 @@ const CSS = `
 .pipsrow .ico{width:12px;height:12px;color:#ffb347}.pipsrow .rp{display:inline-flex;align-items:center;gap:2px;color:#8fd8ff}.pipsrow .rp.needs{color:#ff7a6b}
 #bd-menu{position:fixed;left:50%;bottom:20%;transform:translateX(-50%);z-index:9;display:none;min-width:min(420px,90vw);background:rgba(4,7,13,.94);border:1px solid rgba(150,180,210,.3);border-top:3px solid var(--lc1,#f2a03d);padding:12px 16px;font:13px/1.5 'Helvetica Neue',Arial,sans-serif;color:#e6eef7}
 #bd-menu.show{display:block}#bd-menu h3{margin:0 0 6px;font:700 12px var(--f-d,Arial);letter-spacing:.18em;text-transform:uppercase;color:var(--lc4,#ffd9a0);display:flex;gap:8px;align-items:center}#bd-menu h3 img{width:28px;height:28px;border:1px solid #345}
-#bd-menu .o{cursor:pointer;padding:1px 4px;display:flex;gap:6px;align-items:center}#bd-menu .o:hover{background:rgba(242,160,61,.14)}#bd-menu .o b{display:inline-block;min-width:18px;color:var(--lc1,#f2a03d)}#bd-menu .o.off{opacity:.45}#bd-menu .o img{width:22px;height:22px}#bd-menu .o .ico{width:16px;height:16px;color:#9fd0ee}#bd-menu .hint{font-size:11px;opacity:.55;margin-top:6px}
+#bd-menu .o{cursor:pointer;padding:1px 4px;display:flex;gap:6px;align-items:center}#bd-menu .o:hover{background:rgba(242,160,61,.14)}#bd-menu .o b{display:inline-block;min-width:18px;color:var(--lc1,#f2a03d)}#bd-menu .o.off{opacity:.45}#bd-menu .o.info{cursor:default}#bd-menu .o img{width:22px;height:22px}#bd-menu .o .ico{width:16px;height:16px;color:#9fd0ee}#bd-menu .hint{font-size:11px;opacity:.55;margin-top:6px}
 #bd-hint{position:fixed;left:50%;bottom:15%;transform:translateX(-50%);z-index:5;pointer-events:none;font:700 12px var(--f-d,Arial);letter-spacing:.14em;text-transform:uppercase;color:#ffe9a8;background:rgba(5,8,14,.7);padding:4px 12px;display:none;align-items:center;gap:6px}#bd-hint .ico{width:16px;height:16px}
 #bd-end{position:fixed;inset:0;z-index:21;display:none;align-items:center;justify-content:center;background:rgba(3,6,12,.92);font:14px/1.45 'Helvetica Neue',Arial,sans-serif;color:#e6eef7}#bd-end.show{display:flex}
 #bd-end .card{width:min(720px,94vw);max-height:92vh;overflow:auto;border:1px solid rgba(150,180,210,.3);border-top:3px solid #ff5a4a;padding:22px 26px;background:rgba(8,12,20,.97)}
@@ -115,6 +115,15 @@ export function dutyStops(D, max = 4) {
   rows.sort((a, b) => rank(a) - rank(b) || a.sec - b.sec); return rows.slice(0, max).map((r, i) => ({ ...r, next: i === 0 }));
 }
 
+/** free roam (js/roam.js): how the mission stands, the work you picked, and the last thing someone finished */
+export function roamStops(D) {
+  const pr = D.missionProgress(), k = D.picked, last = D.crew.last, b = D.busy, out = [{ id: 'mission', label: D.crew.breakLeft > 0 ? 'Mission complete' : MISSION_NAME(D.mission), icon: 'mission', st: 'doing', txt: D.crew.breakLeft > 0 ? 'The next one is coming' : `${pr.done} of ${pr.total} jobs done`, roam: true }];
+  if (k) out.unshift({ id: k.id, label: k.label || k.task, icon: loopIcon(k), st: b ? 'doing' : 'due', txt: b ? `${mmss(b.left)} to go` : 'You picked this', next: true, roam: true });
+  else if (last && D.t - last.t < 40 && last.person !== D.player) out.push({ id: 'last', label: last.label, icon: 'person', st: 'done', txt: last.person.short, roam: true });
+  return out;
+}
+export const MISSION_NAME = (m) => { const t = String(m || '').replace(/_/g, ' '); return t[0]?.toUpperCase() + t.slice(1); };
+
 export class DutyHUD {
   constructor(o = {}) {
     this.o = o; this.duty = null; this.menuStack = []; this.big = false; this.hudMode = 0; this.pop = null;
@@ -155,10 +164,10 @@ export class DutyHUD {
   renderMenu() {
     const m = this.menuStack[this.menuStack.length - 1]; if (!m || !this.menuEl) return;
     const face = m.person && this.PT ? this.PT.img(m.person, 28, 'mp') : '';
-    this.menuEl.innerHTML = `<h3>${face}${esc(m.title)}</h3>` + m.opts.map((o, i) => `<div class="o${o.off ? ' off' : ''}" data-i="${i}"><b>${i + 1}</b>${o.person && this.PT ? this.PT.img(o.person, 22, 'op') : o.icon ? ico(o.icon) : ''}<span>${esc(o.label)}${o.note ? ` <small style="opacity:.6">— ${esc(o.note)}</small>` : ''}</span></div>`).join('') + `<div class="hint">${esc(m.hint || 'digit or click · Backspace back · Esc closes')}</div>`;
+    this.menuEl.innerHTML = `<h3>${face}${esc(m.title)}</h3>` + m.opts.map((o, i) => `<div class="o${o.info ? ' info' : o.off ? ' off' : ''}" data-i="${i}">${o.info ? '' : `<b>${i + 1}</b>`}${o.person && this.PT ? this.PT.img(o.person, 22, 'op') : o.icon ? ico(o.icon) : ''}<span>${esc(o.label)}${o.note ? ` <small style="opacity:.6">— ${esc(o.note)}</small>` : ''}</span></div>`).join('') + `<div class="hint">${esc(m.hint || 'digit or click · Backspace back · Esc closes')}</div>`;
     this.menuEl.classList.add('show'); document.body.classList.add('bd-menu-open');
   }
-  choose(i) { const m = this.menuStack[this.menuStack.length - 1], o = m?.opts[i]; if (!o || o.off) return false; if (o.keepOpen) o.run?.(); else { this.closeMenu(); o.run?.(); } return true; }
+  choose(i) { const m = this.menuStack[this.menuStack.length - 1], o = m?.opts[i]; if (!o || o.off || o.info) return false;   /* info: a line to read, not to choose */ if (o.keepOpen) o.run?.(); else { this.closeMenu(); o.run?.(); } return true; }
   menuKey(e) { const d = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (d) { this.choose(+d[1] - 1); return true; } return false; }
   onKey(e) {
     if (this.briefing) { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); e.stopImmediatePropagation(); this._brGo?.(); } return; }
@@ -193,16 +202,16 @@ export class DutyHUD {
   /** the duty rounds as boxes bolted to the left pipe; hudMode 1 (key B) = times only */
   renderStops(D) {
     const done = D.tasks.filter(t => t.state === 'done').length, bad = D.tasks.some(t => t.state === 'missed'), reps = this.repairs(), alert = UIHUB.menus?.alertTop?.();
-    const h = dutyStops(D).map(r => `<div class="cds s-${r.st}${r.next ? ' nx' : ''}"><i></i><div class="bx">${ico(r.icon)}<span><b>${esc(r.label)}</b><em>${esc(r.txt)}</em></span></div></div>`).join('')
+    const h = (D.roam ? roamStops(D) : dutyStops(D)).map(r => `<div class="cds s-${r.st}${r.next ? ' nx' : ''}${r.roam ? ' rm' : ''}"><i></i><div class="bx">${ico(r.icon)}<span><b>${esc(r.label)}</b><em>${esc(r.txt)}</em></span></div></div>`).join('')
       + (D.tasks.length || reps.length || alert ? `<div class="cds tk${bad ? ' bad' : ''}"><i></i><div class="bx">${D.tasks.length ? `${ico('mission')}<span>Tasks ${done} of ${D.tasks.length}</span>` : ''}${reps.map(r => `<span class="rp ${r.status}" title="${esc(r.label)} · ${r.status}">${ico(r.status === 'needs' ? 'box' : 'repair')}</span>`).join('')}${alert ? `<span style="color:${alert.colour || '#ffb347'}">${ico('alert')}</span>` : ''}</div></div>` : '');
     if (h === this._stops && this.boardEl.firstChild) return; this._stops = h; this.boardEl.innerHTML = `<div class="cdu${this.big ? ' small' : ''}">${h}</div>`;
   }
   setHint(t, icon = null) { if (!this.hintEl) return; this.hintEl.innerHTML = t ? (icon ? ico(icon) : '') + `<span>${conduitOn() ? esc(t).replace(/\[([^\]]{1,10})\]/g, (all, k) => `<kbd>${(document.body.classList.contains('touch') && touchName(k)) || k}</kbd>`) : esc(t)}</span>` : ''; this.hintEl.style.display = t ? 'flex' : 'none'; }
 
   // ---- full board panel (tap J): swim lanes
-  openBoard() { if (!this.duty || !this.panelEl) return; this.pop = null; this.panelEl.classList.add('show'); this.renderPanel(); this.ui?.open('board', { close: () => this.closeBoard(true), back: () => { if (this.pop) { this.pop = null; this.renderPanel(); return true; } this.closeBoard(true); return false; }, key: (e) => this.boardKey(e), toggle: 'KeyJ' }); }
+  openBoard() { if (!this.duty || !this.panelEl) return; if (this.duty.roam) { this.o.onMenu?.(); return; }   /* free roam has no board: the same key offers work to pick up (js/main.js roamMenu) */ this.pop = null; this.panelEl.classList.add('show'); this.renderPanel(); this.ui?.open('board', { close: () => this.closeBoard(true), back: () => { if (this.pop) { this.pop = null; this.renderPanel(); return true; } this.closeBoard(true); return false; }, key: (e) => this.boardKey(e), toggle: 'KeyJ' }); }
   closeBoard(fromUI = false) { if (!this.panelEl) return; const was = this.boardOpen; this.panelEl.classList.remove('show'); this.pop = null; if (was && !fromUI) this.ui?.closed('board'); }
-  toggleBoard() { if (this.boardOpen) this.closeBoard(); else this.openBoard(); }
+  toggleBoard() { if (this.duty?.roam && this.menuOpen) { this.closeMenu(); return; } if (this.boardOpen) this.closeBoard(); else this.openBoard(); }
   boardKey(e) { if (this.pop && /^(?:Digit|Numpad)(\d)$/.test(e.code)) { const b = this.panelEl.querySelectorAll('.dp-pop .act:not(.off)')[+e.code.slice(-1) - 1]; if (b) { this.act(b.dataset.do, b.dataset.k); return true; } } return false; }
   /** model of the swim lanes (tests read it): { t0, t1, now, lanes:[{ kind, id, label, icon, sub, person, blocks:[{ k, a, b, st, label, ref }] }], band } */
   timeline() {

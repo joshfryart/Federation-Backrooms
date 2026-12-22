@@ -9,9 +9,9 @@ const hash = (s, k) => { let h = Math.imul((s >>> 0) ^ 0x3c6ef372, 2654435761) ^
 const pick = (list, r) => { let n = 0; for (const [, w] of list) n += w; r *= n; for (const [k, w] of list) if ((r -= w) < 0) return k; return list[0][0]; };
 const FRAMES = [0x14121c, 0xc02018, 0xf2b01c, 0x1468d8, 0xe83a90, 0x18a898, 0xf0ece0, 0x6a3a1c], NEON = [0xff3a9a, 0x28d8ff, 0xb6f024, 0xff8a1a, 0x9a4cff], INK = 0x0a0610;
 
-export function specsOf(seed, { female = false } = {}) {
-  const h = (k) => hash(seed, k);
-  const eye = h(1) < 0.3 ? pick([['round', 3], ['square', 3], [female ? 'cat' : 'aviator', 2.4], ['aviator', 1.2], ['visor', 1.2], ['slats', 0.7]], h(2)) : null, ear = h(3) < (female ? 0.62 : 0.2) ? pick([['hoop', 3], ['triangle', female ? 2 : 0.4], ['button', 2]], h(4)) : null;
+export function specsOf(seed, { female = false, own = null } = {}) {   // own: a look from the character builder (js/looks.js)
+  const h = (k) => hash(seed, k), given = (v) => v === 'none' ? null : v;
+  const eye = own ? given(own.glasses) : h(1) < 0.3 ? pick([['round', 3], ['square', 3], [female ? 'cat' : 'aviator', 2.4], ['aviator', 1.2], ['visor', 1.2], ['slats', 0.7]], h(2)) : null, ear = own ? given(own.earrings) : h(3) < (female ? 0.62 : 0.2) ? pick([['hoop', 3], ['triangle', female ? 2 : 0.4], ['button', 2]], h(4)) : null;
   if (!eye && !ear) return null; const of = (a, r) => a[Math.floor(r * a.length)];
   return { eye, ear, frame: eye === 'aviator' ? 0xe0a828 : eye === 'slats' ? of(NEON, h(5)) : eye === 'visor' ? of([0x14121c, 0xf0ece0], h(5)) : of(FRAMES, h(5)), lens: eye === 'visor' ? of(NEON, h(6)) : 0x241c34, drop: ear === 'hoop' ? 0xf0b428 : of(NEON, h(7)) };
 }

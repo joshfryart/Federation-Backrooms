@@ -106,7 +106,7 @@ const CSS = `
 #sn-stow .put button{background:#9aa7ff}
 #sn-stow .empty{color:#9aa7c7;font-style:italic;margin:6px 0}
 #sn-stow .foot{margin-top:10px;color:#9aa7c7;font-size:12px}`;
-const USE_LABEL = { tool: 'belt', heal: 'use', cell: 'use', thing: 'carry' };
+const USE_LABEL = { tool: 'belt', heal: 'use', cell: 'carry', thing: 'carry' };
 
 export class StowUI {
   // o: { stow: () => Stowage, take(item, cont) -> { ok, why } (the game gives you the thing), stowables() -> [{ id, name, use, tool }]

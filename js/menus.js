@@ -186,7 +186,8 @@ export class Menus {
     const belt = (K?.belt || []).map((x, i) => it('t.' + i, HH_ICON(x.id), x.name || x.id, `Slot ${i + 1}${K.hand === i ? ' · in hand' : ''}`, () => this.quickSlot(i + 1, true), { def: K.hand === i }));
     return [
       { id: 'this', icon: f?.icon || 'eye', label: 'This', sub: f ? f.name : 'nothing in view', ctx: true, off: !f, why: 'Nothing in view', kids: ctx },
-      { id: 'duty', icon: 'duty', label: 'Duty', sub: 'do · delegate · report', off: !D, kids: [
+      { id: 'duty', icon: 'duty', label: 'Duty', sub: D?.roam ? 'pick up work' : 'do · delegate · report', off: !D, kids: D?.roam ? [
+        it('duty.pick', 'do', 'Pick up work', 'Work anyone could do, here or elsewhere', () => c.dutyMenu(), { def: true }), it('duty.crew', 'person', 'The crew', 'What everyone is doing', () => this.runOpt(() => c.dutyMenu(), /^What the crew/)), it('duty.msn', 'mission', 'Mission', 'How the mission stands', () => this.runOpt(() => c.dutyMenu(), /^Mission/))] : [
         it('duty.do', 'do', 'Do duty', due ? due.label : 'Do a due round here', () => due ? this.runOpt(() => c.dutyMenu(), /^Do a duty/) && this.runOpt(() => { }, new RegExp('^' + due.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))) : H?.openBoard(), { def: true }),
         it('duty.deleg', 'delegate', 'Delegate', 'Hand a due round to a subordinate', () => this.runOpt(() => c.dutyMenu(), /^Delegate/), { off: !subs.length, why: 'No one reports to you' }),
         it('duty.rep', 'report', 'Report', 'Report a finished round', () => this.runOpt(() => c.dutyMenu(), /^Report/)),

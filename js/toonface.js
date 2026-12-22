@@ -42,6 +42,11 @@ export function personaOf(seed, { female = false, kind = '', grey = false } = {}
 
 // ---------------------------------------------------------------- the head's shape
 const ss = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+/** a look from the character builder (js/looks.js) over what the seed gave */
+export function wearLook(who, own) {
+  if (!own) return who; const P = PAINT[own.paint];
+  return Object.assign(who, { nose: own.nose, jaw: own.jaw, rest: own.rest, beard: own.beard, freckles: own.marks === 'freckles' ? 1 : 0, mole: own.marks === 'mole' ? 1 : 0, lines: own.marks === 'lines' ? 1 : 0, paint: P ? new THREE.Vector4(...P, 1) : new THREE.Vector4(0, 0, 0, 0), lips: P ? LIPS[own.paint % LIPS.length] : null });
+}
 /** moves one point of the head (face space, in place) for a jaw; the neck, the skull and the hairline stay where the hair and the collar expect them */
 function jawAt(f, J) {
   if (!J) return f; const y = f.y, fr = ss(-0.1, -0.05, f.z), up = ss(-0.135, -0.112, y), k = fr * up;

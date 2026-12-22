@@ -48,8 +48,11 @@ import { movePlayer, resetMover, startGrapple, MOVE } from './move.js';
 import { createShipComms, loadCommsData, commsData } from './shipcomms.js';
 import { CrewSim } from './sim.js';
 import { generateSocial } from './social.js';
+import { RoamDuty } from './roam.js';
+import { putAboard } from './looks.js';
+import { mountWho } from './whoscreen.js';
 import { Duty, pickBillet, pickMission, briefing as makeBriefing, Q_LABEL, QUALITIES, JOB_WAIT } from './duty.js';
-import { DutyHUD } from './hud-duty.js';
+import { DutyHUD, loopIcon, MISSION_NAME } from './hud-duty.js';
 import { applyA11y, textScale } from './a11y.js';   // text size, reduce motion (Options)
 import { Coach } from './coach.js';   // first-shift guided steps + controls card (Systems Nominal)
 import { Phases } from './phases.js';
@@ -564,6 +567,7 @@ G.jobSeq = 0;
 G.sites = new WorkSites({ THREE, G, P, keys, scene, getWorld: () => world, CFG, sound });   // js/worksite-ui.js: in-room work sites (markers, checklist, item in hand)
 // opts.console: play the station's console game even when the job is physical (tests / debugging)
 const resultCard = (res, label) => { if (res.quality === 'proper') { G.sites?.card?.(`${String(res.label || 'Done').toUpperCase()} — ${label}`, ''); return; } const ok = res.why === 'time' ? 'OUT OF TIME' : res.label.startsWith('Ran') ? 'OUT OF TIME' : 'FUMBLED'; G.sites?.card?.(`${ok} — ${label}. Logged as RUSHED, duty score down.`, 'bad'); };   // one full-width card for every job end (games, console jobs, work sites)
+const stillThere = (label) => G.duty?.roam ? `Stopped: ${label}. [E] at the station starts it again.` : `Stopped — ${label} is still due.`;
 function startJob(it, opts = {}) {
   const D = G.duty; if (!D) return { ok: false, why: 'no duty' };
   const run = (q, o) => it.task ? D.doTask(it.id, q) : D.perform(it.id, q, o), label = it.label || it.task;
@@ -572,7 +576,7 @@ function startJob(it, opts = {}) {
   if (job?.type === 'job' && !opts.console && G.ui) {   // the job's own mechanic (js/jobs/<billet>__<slug>.js): in the room (work-site host) or on the console overlay
     const mod = job.mod, seed = hash('job', G.runSeed || 1, it.id, G.jobSeq++);
     const apply = (res) => { resultCard(res, label); const rr = run(res.quality, { timeMul: res.timeMul, game: res }); if (!rr.ok) { G.say(rr.why, 'warn'); return; } G.say(`${res.label}: ${label}${rr.secs > 4 ? ` — logging it, ~${Math.round(rr.secs)} s` : ''}`, res.quality === 'proper' ? 'good' : 'warn'); };
-    const cancelled = () => G.say(`Stopped — ${label} is still due.`);
+    const cancelled = () => G.say(stillThere(label));
     if (mod.host === 'room' && world) { const r = G.sites.start(it, null, { seed, mod, apply, cancelled }); return r.ok ? { ok: true, sites: true, job: mod.id } : r; }
     if (mod.host === 'console' && G.jobgame && !G.jobgame.active) { G.jobgame.start({ tool: { id: 'job:' + mod.id, name: mod.tool || mod.title, kind: 'job', how: mod.how, keys: mod.keys, mech: mod }, seed, label, station: stationName(it), apply, cancelled }); return { ok: true, game: true, job: mod.id }; }
   }
@@ -581,7 +585,7 @@ function startJob(it, opts = {}) {
     const r = G.sites.start(it, job.def, { seed, variant: job.variant, apply: (res) => {
       resultCard(res, label); const rr = run(res.quality, { timeMul: res.timeMul, game: res }); if (!rr.ok) { G.say(rr.why, 'warn'); return; }
       G.say(`${res.label}: ${label}`, res.quality === 'proper' ? 'good' : 'warn'); },
-      cancelled: () => G.say(`Stopped — ${label} is still due.`) });
+      cancelled: () => G.say(stillThere(label)) });
     return r.ok ? { ok: true, sites: true } : r;
   }
   const tool = job?.type === 'game' ? job.tool : gameFor({ ...it, label });
@@ -590,7 +594,7 @@ function startJob(it, opts = {}) {
   G.jobgame.start({ tool, seed, label, station: stationName(it), apply: (res) => {
     resultCard(res, label); const r = run(res.quality, { timeMul: res.timeMul, game: res }); if (!r.ok) { G.say(r.why, 'warn'); return; }
     G.say(`${res.label}: ${label}${res.quality === 'proper' ? ` (${res.perfect ? 'half' : '40 % less'} time)` : ''}`, res.quality === 'proper' ? 'good' : 'warn'); },
-    cancelled: () => G.say(`Cancelled — ${label} is still due.`) });
+    cancelled: () => G.say(stillThere(label)) });
   return { ok: true, game: true };
 }
 const SPOT_NAME = { console: 'console', desk: 'desk terminal', captain_chair: 'command chair', 'command chair': 'command chair', holocube: 'holo-emitter', pad: 'transporter pad', lift: 'lift panel', junction: 'junction box', door: 'door panel', corridor: 'relay box', warpcore: 'core', replicator: 'replicator', stove: 'range', sink: 'sink', workbench: 'workbench', biobed: 'biobeds', locker: 'stores locker', tree: 'grow beds', table: 'tables', counter: 'counter' };
@@ -607,7 +611,7 @@ function jobTarget(it) {   // a pin for the job's station on this deck (tile), e
     return { deck: cur, tx: st ? st.tx : r.x + (r.w >> 1), ty: st ? st.ty : r.y + (r.h >> 1), type: it.room }; }
   return { type: it.room };
 }
-function findJob(g) { const D = G.duty; return g.task ? D?.tasks.find(t => t.id === g.id) : D?.loop(g.id); }
+function findJob(g) { const D = G.duty; return g.task ? D?.findTask(g.id) : D?.loop(g.id); }
 function goJob(it) {
   const D = G.duty; if (!D || !it) return { ok: false, why: 'no duty' }; const label = it.label || it.task, c = D.check(it.id);
   if (!c.ok && !/^(Do this in|Go to) /.test(c.why || '')) return c;   // busy / not due: say why
@@ -634,7 +638,7 @@ G.talk = new Talk({ G, P, THREE, camera, scene, renderer, CFG, vmScene, get post
 // ---- NPC repair response glue (js/repair.js decides who goes where, in the abstract): here bodies walk (run when urgent) to the hardware
 // on the player's deck, kneel / work the console with their handheld in hand, sparks fly, a small floating marker shows en route / working
 // (progress ring) / needs a part, and the comm bus carries their lines. The player can hold E alongside (assist), take over, or order.
-const runFor = (p) => { const ov = G.sim?.overrideOf?.(p); return !!ov && ((ov.prio >= 2 && ov.activity !== 'ordered') || (ov.activity === 'repairing' ? !!G.repair?.jobOf(p)?.urgent : true)); };
+const runFor = (p) => { const ov = G.sim?.overrideOf?.(p); return !!ov && ((ov.prio >= 2 && ov.activity !== 'ordered') || (ov.activity === 'repairing' ? !!G.repair?.jobOf(p)?.urgent : ov.activity !== 'mission')); };
 function setupRepair() {
   G.repair = null; if (!G.sim || !G.shipDecks) return;
   const say = (p, text, o = {}) => {
@@ -643,7 +647,7 @@ function setupRepair() {
     else if (d < 8) G.say(`${p.short}: ${text}`, 'npc');
     if (d < 6) { try { speak(p, text, { gain: Math.max(0.25, Math.min(1, 1.2 - 0.15 * d)) }); } catch (er) { } }
   };
-  G.repair = new RepairCrew({ roster: G.roster, sim: G.sim, shipState: G.shipState, clock: G.comms.clock, duties: DUTIES, decks: G.shipDecks.map(s => s.data), ship: G.ship, seed: G.runSeed, pace: G.pace, phases: G.phases, duty: G.duty, social: G.social, say, bodyState: repairBodyState, player: G.player });
+  G.repair = new RepairCrew({ roster: G.roster, sim: G.sim, shipState: G.shipState, clock: G.comms.clock, duties: DUTIES, decks: G.shipDecks.map(s => s.data), ship: G.ship, seed: G.runSeed, pace: runPace(), phases: G.phases, duty: G.duty, social: G.social, say, bodyState: repairBodyState, player: G.player });
   G.duty.repairRows = () => G.repair ? G.repair.rows() : [];
 }
 // the tile a repairer works from on this deck (helpers one tile over), facing the hardware / junction; null when the job is elsewhere
@@ -717,15 +721,16 @@ function introHint(dt) {
 }
 
 // ---- the player's billet: duty loops, orders, delegation, reports, mission task board (js/duty.js, js/hud-duty.js)
+const runPace = () => G.mode === 'roam' ? paceFor('standard') : G.pace;   // free roam has no shift length
 function setupDuty() {
   G.hud2?.destroy(); G.hud2 = null; G.duty = null; G.coach?.destroy(); G.coach = null; 
   const say = (m) => { if (m.kind === 'report') G.comms?.sim?.say?.({ from: commParty(m.from), to: BRIDGE_PARTY, text: m.text, priority: 'routine', channel: 'comm', kind: 'report' }); };
   // pace (js/pace.js): one scalar T, applied once each: clock rate, ShipState cascades, Duty constructor, Phases constructor (docs/pacing.md)
-  G.pace = G.pace || readPace(location.search, localStorage, navigator.webdriver); G.comms.clock.setPace(G.pace.T); G.shipState.paceT = G.pace.T;
-  G.duty = new Duty({ player: G.player, roster: G.roster, clock: G.comms.clock, sim: G.sim, duties: DUTIES, shipState: G.shipState, say, seed: G.runSeed, mission: G.mission, pace: G.pace });
+  G.pace = G.pace || readPace(location.search, localStorage, navigator.webdriver); G.comms.clock.setPace(runPace().T); G.shipState.paceT = runPace().T;
+  const roam = G.mode === 'roam'; G.duty = new (roam ? RoamDuty : Duty)({ player: G.player, roster: G.roster, clock: G.comms.clock, sim: G.sim, duties: DUTIES, shipState: G.shipState, say, seed: G.runSeed, mission: G.mission, pace: runPace() });   // free roam: nothing is due, everyone else works (js/roam.js)
   G.duty.atJob = orderAt;   G.hud2 = new DutyHUD({ getPhase: () => G.phase, onMenu: dutyMenu }); G.hud2.attach(G.duty);
-  if (!navigator.webdriver && new URLSearchParams(location.search).get('coach') !== '0') G.coach = new Coach({ G, P, getPhase: () => G.phase }); if (G.coach && G.duty) G.duty.hold = () => G.coach.step >= 0 && G.coach.step < 5;   // a newcomer still in training never loses a round to the walk
-  G.phases = new Phases({ shipState: G.shipState, alerts: G.comms.alerts, roster: G.roster, duty: G.duty, seed: G.runSeed, say: (t, k) => G.say(t, k), enabled: !navigator.webdriver || new URLSearchParams(location.search).get('phases') === '1', pace: G.pace });
+  if (!roam && !navigator.webdriver && new URLSearchParams(location.search).get('coach') !== '0') G.coach = new Coach({ G, P, getPhase: () => G.phase }); if (G.coach && G.duty) G.duty.hold = () => G.coach.step >= 0 && G.coach.step < 5;   // a newcomer still in training never loses a round to the walk
+  G.phases = new Phases({ shipState: G.shipState, alerts: G.comms.alerts, roster: G.roster, duty: G.duty, seed: G.runSeed, say: (t, k) => G.say(t, k), enabled: !navigator.webdriver || new URLSearchParams(location.search).get('phases') === '1', pace: runPace(), roam }); $('leavebtn').hidden = !roam;
   setupRepair(); G.pin = null; G.jobGo = null; G.sites?.cancel('new run'); G.intro = null; G.introDone = false; G.attn = {}; G.barkAt = G.nodAt = undefined;
   G.phases.on((ev) => { if (ev.type === 'end') nomEnd(); else if (ev.type === 'sabotage') G.say(`Security: ${ev.who}'s badge was used at a junction panel.`, 'warn'); });
   G.duty.on((ev) => {
@@ -736,7 +741,10 @@ function setupDuty() {
     else if (ev.type === 'done') g(ev.auto ? `Round skipped: ${ev.label}. It comes round again.` : ev.quality === 'proper' ? `${ev.label}: done properly.` : `${ev.label}: ${ev.quality}.`, ev.quality === 'proper' ? 'good' : ev.auto ? 'comp' : 'warn');
     else if (ev.type === 'refused') { g(ev.text.startsWith(ev.who) ? ev.text : `${ev.who}: ${ev.text}`, 'warn'); if (ev.person) refuseReact(ev.person, ev.text); }
     else if (ev.type === 'witness' || ev.type === 'audit') g(`${ev.who}: ${ev.text}`, 'warn');
-    else if (ev.type === 'consequence') g(`${ev.name} is ${ev.status} — neglected maintenance.`, 'warn');
+    else if (ev.type === 'consequence') g(roam ? `${ev.name} is ${ev.status}: worn out. The crew are on it.` : `${ev.name} is ${ev.status} — neglected maintenance.`, 'warn');
+    else if (ev.type === 'mission') { G.mission = ev.mission; g(`New mission: ${MISSIONS[ev.mission] || ev.mission.replace(/_/g, ' ')}.`, 'comp', { icon: 'mission', short: `New mission: ${ev.mission.replace(/_/g, ' ')}` }); }
+    else if (ev.type === 'half') g(`The crew are halfway through the mission: ${ev.done} of ${ev.total} jobs done.`, 'comp', { icon: 'mission', short: 'Mission half done' });
+    else if (ev.type === 'missiondone') { g(`Mission complete. All ${ev.total} jobs are done.`, 'good', { icon: 'mission', short: 'Mission complete' }); music.sting('win'); }
     else if (ev.type === 'missed' && !ev.shiftEnd) g(`Missed: ${ev.task}. ${ev.neglect}`, 'warn');
     else if (ev.type === 'jobdone') { g(`${ev.who} finished ${ev.label} (${ev.quality}).`, 'good'); if (ev.job) orderEnd(ev.job); }
     else if (ev.type === 'ordered') { if (ev.job) orderWalk(ev.job); g(`${ev.who} takes the job: ${ev.label}.${ev.job ? orderEta(ev.job) : ''}`, 'comp'); }
@@ -797,14 +805,40 @@ function nomTick(dt) {
   G.sim.tick(dt); if (!G.away) { alertStations(dt); evacuationStep(dt); simBodies(dt); G.haul?.tick(dt); } G.repair?.tick(dt); if (!G.away) repairBodies(dt);   // on an away site the ship runs on without you: no crew bodies, no alerts here
   const D = G.duty; if (!D) return;
   const d = !G.away && world?.d; if (d) { const tx = Math.floor(P.x / TS), ty = Math.floor(P.z / TS); D.setPlace(G.shipDeck + 1, d.room?.[ty]?.[tx] || 'corridor'); }
-  D.tick(dt); G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
+  if (D.roam) D.phaseIndex = G.phases?.index || 0; D.tick(dt); G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
   if (G.phases && !G.away) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * dt; $('danger').style.opacity = 0.5; if (!G.hazT || G.hazT < G.time - 8) { G.hazT = G.time; G.say(`Warning: ${hz.cause}. Get out!`, 'warn'); } if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
-  if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? G.sites.hint() : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo ? `✦ ${G.jobGo.label}: go to the ${G.jobGo.where} — it starts when you get there · [G] guide` : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : (dutyHere() ? `[E] ${(dutyHere().label || dutyHere().task)}   ·   [J] rush / skip…` : '')); }
+  if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? G.sites.hint() : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo ? `✦ ${G.jobGo.label}: go to the ${G.jobGo.where} — it starts when you get there · [G] guide` : D.roam ? roamHint() : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : (dutyHere() ? `[E] ${(dutyHere().label || dutyHere().task)}   ·   [J] rush / skip…` : '')); }
 }
 // the whole world pauses while any menu / wheel / panel / map / terminal / conversation is open (G.menuPause is set by the menus agent)
 function worldPaused() { return !!(G.menuPause || G.paused); }
 G.worldPaused = worldPaused;
+// free roam (js/roam.js): what the hint line says, and the J menu: work anyone could do, what the crew are doing, how the mission stands
+function roamHint() {
+  const D = G.duty, k = dutyHere(); if (k) return `[E] ${k.label || k.task}`; if (D.picked) return `${D.picked.label || D.picked.task}: go to the ${stationName(D.picked)}`;
+  const n = D.offers(D.place.room).filter(o => nearSpot(o.src.spot, o.room, 2.6) && !NO_STATION.includes(o.src.spot)); return n.length ? '[J] Pick up work here' : '';
+}
+function roamMenu() {
+  const D = G.duty, H = G.hud2, say = G.say, room = D.place.room, C = D.crew, where = (r) => ROOMS[r]?.label || r, wear = (o) => { const v = o.sys ? D.ledger[o.sys] || 0 : 0; return v > 2 ? 'badly needed' : v > 1.2 ? 'needed' : ''; };
+  const take = (o) => { if (D.busy || G.sites?.active) { say('Finish what you are doing first.', 'warn'); return; } clearJobGo(); const k = D.pick(o); if (!k) { say('Someone has just taken that on.', 'warn'); return; } const r = goJob(k); if (!r.ok) { D.drop(); say(r.why, 'warn'); } };
+  const row = (o, i, l) => ({ label: o.label, icon: loopIcon({ ...o, task: o.kind === 'task' ? o.label : undefined }), note: [o.room === room ? 'here' : where(o.room), o.kind !== 'task' ? wear(o) : l.every(x => x.kind === 'task') ? '' : 'mission'].filter(Boolean).join(', '), run: () => take(o) });
+  const list = (title, l, none) => H.openMenu(title, l.length ? l.slice(0, 9).map(row) : [{ label: none, off: true }], 'You are shown the way. The work starts when you get there.');
+  const drop = () => { clearJobGo(); D.drop(); say('You leave it for someone else.'); };
+  const crewNow = () => { const seen = new Set(), l = []; for (const e of C.log || []) if (e.person !== G.player && !seen.has(e.person)) { seen.add(e.person); l.push({ label: `${e.person.short}: ${e.label}`, note: `done, ${where(e.room)}`, info: true }); }
+    const now = [...C.doing].map(([id, j]) => ({ label: `${G.roster.people[id]?.short}: ${j.task ? j.task.task : j.round.label}`, note: `now, ${where(j.room)}`, info: true })); H.openMenu('What the crew are doing', [...now.slice(0, 6), ...l].slice(0, 9).concat(now.length || l.length ? [] : [{ label: 'A quiet moment.', info: true }]), 'What they are on now, then what they finished last.'); };
+  const mission = () => { const pr = D.missionProgress(), left = C.tasks.filter(t => t.state !== 'done'); H.openMenu(`Mission: ${MISSION_NAME(D.mission)}`, [{ label: MISSIONS[D.mission] ? MISSION_NAME(MISSIONS[D.mission]) : '', info: true }, { label: `${pr.done} of ${pr.total} jobs done`, note: C.stats.missions ? `${C.stats.missions} mission${C.stats.missions === 1 ? '' : 's'} finished before this` : '', info: true }, ...left.slice(0, 8).map(t => ({ label: t.task, note: `${where(t.room)}${t.worker ? `, ${t.worker.short} is on it` : ''}`, info: true }))], 'The crew do these in time, with or without you.'); };
+  H.openMenu('Free roam', [
+    ...(G.sites?.active ? [{ label: `Stop working: ${G.sites.run.def.name}`, run: () => G.sites.cancel('stopped') }] : []),
+    ...(D.picked && !D.busy ? [{ label: `Leave "${D.picked.label || D.picked.task}"`, note: 'someone else will do it', run: drop }] : []),
+    { label: 'Work in this room', note: String(D.offers(room).length || 'none'), keepOpen: true, run: () => list(`Work here: ${where(room)}`, D.offers(room), 'Nothing to do in this room.') },
+    { label: `Work for ${/^[aeiou]/i.test(G.player.title) ? 'an' : 'a'} ${G.player.title}`, keepOpen: true, run: () => list('Your own post', D.own(), 'This post has no rounds.') },
+    { label: 'Help with the mission', keepOpen: true, run: () => list('Help with the mission', D.missionWork(), 'The crew have every job in hand.') },
+    { label: 'Where the ship needs hands', keepOpen: true, run: () => list('Where the ship needs hands', D.needed(), 'The crew are on top of it.') },
+    { label: 'What the crew are doing', keepOpen: true, run: crewNow }, { label: 'Mission progress', keepOpen: true, run: mission },
+    ...(D.subs().length ? [{ label: 'Order a subordinate', keepOpen: true, run: () => H.openMenu('Order whom?', D.subs().slice(0, 9).map(p => ({ label: `${p.short}, ${p.title}`, person: p, note: `trust ${Math.round(D.trust(p) * 100)}%`, run: () => { const r = D.order(p, null); if (!r.ok && !r.refused) say(r.why, 'warn'); } }))) }] : []),
+  ], 'Nothing here is yours to do. Pick something up, or just look around.');
+}
 function dutyMenu() {
+  if (G.duty?.roam) { roamMenu(); return; }
   const D = G.duty, H = G.hud2; if (!D || !H) return; const room = D.place.room, say = G.say;
   const doIt = (it) => H.openMenu(it.label || it.task, QUALITIES.map(q => ({ label: Q_LABEL[q], note: q === 'proper' ? `${Math.round((it.dur || 2) * 3.3 * 1.2)}s` : '', run: () => { if (q === 'proper') { H.closeMenu?.(); const r = goJob(it); if (!r.ok) say(r.why, 'warn'); return; } const r = it.task ? D.doTask(it.id, q === 'skipped' ? 'skipped' : q) : D.perform(it.id, q); if (!r.ok) say(r.why, 'warn'); else if (q === 'rushed') { const j = jobFor({ ...it, label: it.label || it.task }); say(`Rushed: ${j?.type === 'job' ? j.mod.rush : j?.type === 'sites' ? siteRushNote(j.def, G.jobSeq++) : rushNote(j?.tool, G.jobSeq++)}`, 'warn'); } else if (it.task) say(`Task ${q}: ${it.task}`, 'good'); } })), 'How will you do it?');   /* rushing never plays a game: one key, one line about the corner cut */
   const here = [...D.loops.filter(l => l.state === 'due' || l.state === 'idle').map(l => ({ ...l, off: l.room !== room || l.state === 'delegated', note: l.room !== room ? `go to ${l.room}` : l.state === 'due' ? 'due' : 'not yet' })), ...D.tasks.filter(t => t.state === 'active').map(t => ({ ...t, label: t.task, off: t.room !== room, note: t.room !== room ? `go to ${t.room}` : 'now' }))];
@@ -882,12 +916,16 @@ function summaryHTML(title, lead) {
     ${researchHTML()}
     <h4>Crew opinion of you</h4><div>${Math.round(sm.trust * 100)}% trust · ${sm.stats.caught} times caught · ${sm.stats.orders} orders (${sm.stats.refused} refused) · ${sm.stats.delegated} delegated</div>`;
 }
+function roamHTML(title, lead) {   // free roam: no score, just what happened while you were aboard
+  const D = G.duty, st = D.crew.stats, pr = D.missionProgress(), ph = G.phases?.status(), n = (k, a, b) => `${k} ${k === 1 ? a : b}`;
+  return `<h2>${title}</h2><div>${lead}</div><h4>Mission</h4><div>${MISSION_NAME(D.mission)}: ${pr.done} of ${pr.total} jobs done${st.missions ? `, after ${n(st.missions, 'finished mission', 'finished missions')}` : ''}.</div><h4>The crew</h4><div>${n(st.rounds, 'round', 'rounds')} and ${n(st.tasks, 'mission job', 'mission jobs')} done, ${n(G.repair?.stats.done || 0, 'fault', 'faults')} repaired. You did ${n(st.mine, 'job', 'jobs')}. The ship is ${!ph || ph.phase === 'nominal' ? 'in good order' : ph.phase}.</div>`;
+}
 function nomDie(cause) {
   if (G.phase === 'nomdead' || !G.duty) return; G.phase = 'nomdead'; document.exitPointerLock?.(); sound.death?.(); G.hp = 0; $('danger').style.opacity = 0;
   G.nomDeaths = (G.nomDeaths || 0) + 1; G.lastCause = cause; const old = G.player; old.status = 'dead'; G.duty.chain.push(`${old.short} (${old.title}) died: ${cause}`);
   const near = G.roster.people.filter(p => !p.isPlayer && !['dead', 'corpse', 'evacuated'].includes(p.status));
   const mine = near.filter(p => p.dept === old.dept), pool = [...mine.slice(0, 3), ...near.filter(p => !mine.includes(p)).sort((a, b) => b.rank - a.rank).slice(0, 3)].slice(0, 5);
-  G.hud2.showEnd(summaryHTML(`${old.short} is dead`, `${old.full || old.short}, ${old.title} — ${cause}.`) + '<h4>Carry on</h4>', [...pool.map(p => ({ label: `Continue as ${p.short} (${p.title})`, run: () => switchPlayer(p) })), { label: 'Back to the menu', run: () => toMenu() }]);
+  G.hud2.showEnd((G.duty.roam ? roamHTML : summaryHTML)(`${old.short} is dead`, `${old.full || old.short}, ${old.title} — ${cause}.`) + '<h4>Carry on</h4>', [...pool.map(p => ({ label: `Continue as ${p.short} (${p.title})`, run: () => switchPlayer(p) })), { label: 'Back to the menu', run: () => toMenu() }]);
 }
 function nomEnd() {
   if (G.phase === 'nomend' || G.phase === 'nomdead' || !G.duty) return; G.phase = 'nomend'; document.exitPointerLock?.();
@@ -901,7 +939,7 @@ function nomEnd() {
 function toMenu() { if (G.phase === 'nomdead' && G.duty && !G.recorded) { G.recorded = true; recordRun({ cause: G.lastCause || 'Died on watch' }); } G.hud2?.hideEnd(); G.hud2?.destroy(); G.hud2 = null; G.phase = 'title'; titleBoard(); showScreen('title'); }
 function switchPlayer(p) {
   const at = G.sim.where(p), old = G.player; if (G.voyage && old.status === 'dead') { G.voyage.died(old, G.lastCause, p); saveShip(); } old.isPlayer = false; p.isPlayer = true; G.player = p; G.sim.setPlayer(p); G.comms?.sim.setPlayer(p);
-  const nd = new Duty({ player: p, roster: G.roster, clock: G.comms.clock, sim: G.sim, duties: DUTIES, shipState: G.shipState, say: G.duty.say, seed: G.runSeed, mission: G.mission, pace: G.pace }).inherit(G.duty); if (G.repair) { G.repair.duty = nd; G.repair.player = p; }
+  const nd = new (G.duty.roam ? RoamDuty : Duty)({ player: p, roster: G.roster, clock: G.comms.clock, sim: G.sim, duties: DUTIES, shipState: G.shipState, say: G.duty.say, seed: G.runSeed, mission: G.mission, pace: runPace(), crew: G.duty.crew }).inherit(G.duty); if (G.repair) { G.repair.duty = nd; G.repair.player = p; }
   G.duty = nd; G.phases.duty = nd; G.hud2.attach(nd); G.hp = G.maxHp; G.stamina = 100; G.hud2.hideEnd(); hideScreens(); fade(0);
   loadDeck(Math.min(G.ship.decks, Math.max(1, at?.deckNo ?? 1))); deckPrograms(); G.phase = 'play'; requestLock(); G.say(`You are now ${p.full || p.short}, ${p.title}.`, 'good');
 }
@@ -932,7 +970,7 @@ function terminalMenu() {
   const rows = (title, list, hint) => H.openMenu(title, list.length ? list.map(l => ({ label: l, off: true })) : [{ label: 'Nothing to show.', off: true }], hint);
   H.openMenu('Ship terminal', [
     { label: 'Ship status', keepOpen: true, run: () => rows('Ship status', SYSTEMS.filter(s => S.status(s.id) !== 'nominal').map(s => `${s.name}: ${S.status(s.id)}`).concat(S.faulted().length ? [] : ['All systems nominal.']), `phase: ${G.phases?.phase || 'nominal'} · Backspace back`) },
-    { label: 'Mission progress', keepOpen: true, run: () => { const mp = D.missionProgress(G.phases?.index || 0); rows(`Mission: ${G.mission.replace(/_/g, ' ')}`, [`Crew tasks on track: ${mp.pct}% (${mp.done}/${mp.due} due)`, ...D.tasks.map(t => `${t.state === 'done' ? '✓' : t.state === 'missed' ? '✗' : '·'} ${t.task} (${t.room})`)]); } },
+    { label: 'Mission progress', keepOpen: true, run: () => { const mp = D.missionProgress(G.phases?.index || 0); rows(`Mission: ${G.mission.replace(/_/g, ' ')}`, [`Crew tasks on track: ${mp.pct}% (${mp.done}/${mp.due} due)`, ...(D.roam ? D.crew.tasks : D.tasks).map(t => `${t.state === 'done' ? '✓' : t.state === 'missed' ? '✗' : '·'} ${t.task} (${t.room})`)]); } },
     { label: 'Locate crew', keepOpen: true, run: () => { const who = [...D.subs().slice(0, 4), ...G.roster.people.filter(p => ['co', 'xo', 'ce', 'cmo', 'cso', 'cos'].includes(p.billet) && !p.isPlayer)].slice(0, 9); H.openMenu('Locate whom?', who.map(p => ({ label: `${p.short} — ${p.title}`, keepOpen: true, run: () => { const w = G.sim?.where(p); rows(p.short, [w ? (w.transit ? `In transit${w.deckNo ? ' on deck ' + w.deckNo : ' (tubelift)'}` : `Deck ${w.deckNo}, ${w.room}`) + ` — ${(w.activity || '').replace(/_/g, ' ')}` : 'Not on the roster board.']); } }))); } },
     { label: 'Alert log', keepOpen: true, run: () => rows('Active alerts', (G.comms?.alerts?.active() || []).map(a => `${a.def.label}: ${a.def.meaning.slice(0, 70)}`).concat(G.comms?.alerts?.active().length ? [] : ['Condition green.'])) },
   ], 'digit to choose · Esc to leave');
@@ -967,6 +1005,7 @@ async function loadDuties() { try { DUTIES = await (await fetch('./assets/data/d
 
 // one finished run -> career counters + best deck + stats + the mode's top 10 (js/save.js); returns { rank }
 function recordRun(extra) {
+  if (G.mode === 'roam') return {};   // free roam keeps no score
   const D = G.duty, sm = D ? D.summary() : null;
   const r = SAVE.recordRun({ mode: G.mode, ship: G.ship?.name, seed: G.runSeed, decks: Object.keys(G.visits || {}).length, time: D ? D.t : G.time, deaths: G.nomDeaths || 0,
     proper: sm?.stats.proper || 0, rushed: sm?.stats.rushed || 0, review: sm ? sm.score : null, ...extra });
@@ -975,21 +1014,21 @@ function recordRun(extra) {
 // The title's controls card.
 const TITLE_KEYS = [['W A S D', 'move'], ['Shift', 'run'], ['E', 'use · talk · sit · open'], ['Q', 'quick wheel (hold)'], ['G', 'put down what you carry'], ['J', 'duty board'], ['Tab', 'ship status · M map'], ['P / Esc', 'pause · ? all keys']];
 function titleKeys() { const el = document.querySelector('#title .keys'); if (!el) return; el.dataset.mode = G.mode; el.innerHTML = TITLE_KEYS.map(([k, v]) => `<span><b>${k}</b> ${v}</span>`).join(''); }
-function titleBoard() { titleKeys(); let el = $('svtitle'); if (!el) { el = document.createElement('div'); el.id = 'svtitle'; $('best').after(el); } renderBoard(el, SAVE, G.mode); }
+function titleBoard() { titleKeys(); let el = $('svtitle'); if (!el) { el = document.createElement('div'); el.id = 'svtitle'; $('best').after(el); } el.hidden = $('best').hidden = G.mode === 'roam'; if (G.mode !== 'roam') renderBoard(el, SAVE, G.mode); }
 function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 'loading' and return enter() (the loading screen's button calls it from a click, so pointer lock is allowed)
   try { if (G.ui?.frozen) G.ui.closeAll(); } catch { /* nothing open */ }   // a new shift starts with no radio, panel or wheel left open from the last one
   G.visits = {}; G.nomDeaths = 0; G.recorded = false;
-  Object.assign(G, { hp: 100, maxHp: 100, stamina: 100, tribbles: 0, time: 0, runSeed: G.forceSeed ?? Math.floor(Math.random() * 1e6) });   // G.forceSeed: tools/test.mjs seed-set smoke runs
+  Object.assign(G, { hp: 100, maxHp: 100, stamina: 100, tribbles: 0, time: 0, runSeed: G.forceSeed ?? (G.mode === 'roam' ? G.roam?.seed : null) ?? Math.floor(Math.random() * 1e6) });   // G.forceSeed: tools/test.mjs seed-set smoke runs
   
   G.shipOrder = shuffle(SHIPS.map((_, i) => i));
   G.ship = G.forceShip == null ? nominalShip(G.shipChoice) : SHIPS[G.forceShip ?? G.shipOrder[0]];   // Systems Nominal boards the ship picked on the title screen (USF Saint John or USF Fredericton, js/shippick.js); G.forceShip (tests, tools) still picks a province ship
   if (G.voyage && G.voyageHull !== G.ship.hull) G.voyage = null; G.voyageHull = G.ship.hull;   // each ship keeps its own voyage
-  G.voyage = (G.testMode ? G.voyageTest : G.forceSeed == null) ? (G.voyage || loadVoyage()) : null; const VS = G.voyage?.seed ?? G.runSeed;   // a voyage keeps its crew and deck plan (seed VS); missions, events and the rest still vary by G.runSeed
-  G.roster = makeComplement(G.ship, VS); for (const p of G.roster.people) p.uniform = G.roster.uniformOf(p); G.portraits?.clear();   // portraits are cached by person id: a new crew needs new faces
+  G.voyage = G.mode === 'roam' ? null : (G.testMode ? G.voyageTest : G.forceSeed == null) ? (G.voyage || loadVoyage()) : null; const VS = G.voyage?.seed ?? G.runSeed;   // a voyage keeps its crew and deck plan (seed VS); missions, events and the rest still vary by G.runSeed
+  G.roster = makeComplement(G.ship, VS); const own = G.mode === 'roam' && G.roam?.kind === 'own' ? putAboard(G.roster, G.roam.character) : null; for (const p of G.roster.people) p.uniform = G.roster.uniformOf(p); G.portraits?.clear();   // portraits are cached by person id: a new crew needs new faces
   if (earlyCompile) queuePortraitPrograms();   // boarding: the faces' programs link on the GPU while the rest of newRun runs (see queuePortraitPrograms)
   { G.roleChoice = G.roleChoice || readRole(location.search, localStorage); const want = resolveRole(G.roleChoice, G.runSeed), inRoster = G.roster.people.some(p => p.billet === want && p.billet !== 'player');   // role choice (js/role.js): preferred billet, falls back to a random one when this hull has none
     const was = G.voyage?.player ? G.roster.people[G.voyage.player.id] : null;   // on a voyage you stay the same person, watch after watch
-    G.player = was && was.billet === G.voyage.player.billet && was.billet !== 'player' ? was : pickBillet(G.roster, G.runSeed, inRoster ? want : null);
+    G.player = own || (G.mode === 'roam' && G.roam?.id != null ? G.roster.people[G.roam.id] : null) || (was && was.billet === G.voyage.player.billet && was.billet !== 'player' ? was : pickBillet(G.roster, G.runSeed, inRoster ? want : null));
     if (G.voyage) { G.voyage.begin(G.player); G.voyage.dress(G.player); }
     G.player.isPlayer = true; G.mission = readMission(location.search) ?? pickMission(G.runSeed); G.role = { choice: G.roleChoice, billet: G.player.billet, mission: G.mission, miss: G.roleChoice !== 'random' && !inRoster }; }   // Systems Nominal: you are dealt (or pick) a billet; the old mode keeps a stable crew member whose voice speaks for you
   G.liftRnd = mulberry32((G.runSeed ^ 0x11f7a3) >>> 0);
@@ -1005,9 +1044,9 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
   hideScreens(); fade(0);
   loadDeck(1);
   const enter = () => {
-    if (G.duty && !navigator.webdriver && new URLSearchParams(location.search).get('brief') !== '0') { G.phase = 'briefing'; document.exitPointerLock?.(); G.hud2.showBriefing(makeBriefing(G.player, G.roster, G.mission, DUTIES, MISSIONS), () => { G.phase = 'play'; requestLock(); }); briefNotes(G.hud2, G.social, G.player); return; }
+    if (G.duty && !G.duty.roam && !navigator.webdriver && new URLSearchParams(location.search).get('brief') !== '0') { G.phase = 'briefing'; document.exitPointerLock?.(); G.hud2.showBriefing(makeBriefing(G.player, G.roster, G.mission, DUTIES, MISSIONS), () => { G.phase = 'play'; requestLock(); }); briefNotes(G.hud2, G.social, G.player); return; }
     requestLock();
-    G.phase = 'play';
+    G.phase = 'play'; if (G.duty?.roam) later(() => G.say(`You are ${G.player.full || G.player.short}, ${G.player.title}. Nothing is asked of you. [J] shows work you can pick up.`, 'comp', { icon: 'person', short: `You are ${G.player.short}` }), 1500);
   };
   if (opts.hold) { G.phase = 'loading'; return enter; }
   enter();
@@ -1234,7 +1273,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyM') { mapOn = !mapOn; $('minimap').style.display = mapOn ? '' : 'none'; }
     if (e.code === 'KeyE') { interact(); }
   }
-  if ((e.code === 'Enter') && G.phase === 'title') startRun();
+  if ((e.code === 'Enter') && G.phase === 'title') { if (G.who?.isOpen) G.who.begin(); else if ($('title').classList.contains('show')) begin(); }
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'Tab') showStatus(false); });
@@ -1277,7 +1316,23 @@ if (CFG.quality === 'low') setQuality('low');
 else if (!TEST_MODE && touchWanted(new URLSearchParams(location.search).get('touch'), window.matchMedia?.('(pointer: coarse)').matches)) gov.startAt(2);   // phone / tablet: start at 70 % scale, climb if fast
 $('resume').onmousedown = (e) => e.stopPropagation();
 $('credbtn').onclick = () => showScreen('credits'); $('companybtn').onclick = (e) => { e.stopPropagation(); showCompany(); }; $('companyback').onclick = (e) => { e.stopPropagation(); showScreen('pause'); }; $('credback').onclick = () => showScreen('title');
-$('begin').onclick = startRun; $('resume').onclick = resumeGame;
+$('begin').onclick = () => begin(); $('resume').onclick = resumeGame;
+// the mode on the title screen: Systems Nominal (a watch with duties) or free roam (js/roam.js), which asks who you are first (js/whoscreen.js)
+const MODE_TEXT = { nominal: 'A watch with your own duty rounds and mission tasks. The ship depends on them.', roam: 'No set tasks and no end of watch. The crew run the ship, and you join in when you like.' };
+const BEGIN_TEXT = { nominal: 'Begin shift', roam: 'Choose who you are' };
+const TITLE_P = document.querySelector('#title p')?.textContent || '';
+function setGameMode(m, keep = true) {
+  G.mode = m === 'roam' ? 'roam' : 'nominal'; const roam = G.mode === 'roam'; if (keep) try { localStorage.setItem('fb_mode', G.mode); } catch { /* private window */ }
+  for (const b of document.querySelectorAll('#modesel button')) { const on = b.dataset.mode === G.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } $('modesum').textContent = MODE_TEXT[G.mode];
+  for (const id of ['pacesel', 'pacesum', 'rolesel', 'rolesum']) $(id).hidden = roam; if (!$('begin').disabled) $('begin').textContent = BEGIN_TEXT[G.mode]; { const p = document.querySelector('#title p'); if (p) p.textContent = roam ? 'Go aboard as anyone you like: someone from the crew, or a person you make yourself. Look around, talk, lend a hand, or do nothing at all. The ship carries on around you.' : TITLE_P; }
+  titleBoard();
+}
+document.getElementById('modesel').addEventListener('click', (e) => { const m = e.target.closest('button')?.dataset.mode; if (m) setGameMode(m); });
+G.who = mountWho({ renderer, storage: (() => { try { return localStorage; } catch { return null; } })(), brief: (p, r) => makeBriefing(p, r, pickMission(1), DUTIES, MISSIONS), onBack: () => showScreen('title'), onBegin: (r) => { G.roam = r; startRun(); },
+  roster: () => { const seed = G.forceSeed ?? Math.floor(Math.random() * 1e6); return { seed, roster: makeComplement(G.forceShip == null ? nominalShip(G.shipChoice) : SHIPS[G.forceShip], seed) }; } });
+function begin() { if (runLoading || G.phase === 'loading') return; if (G.mode === 'roam') { showScreen('who'); G.who.open(); } else startRun(); }
+$('leavebtn').onclick = (e) => { e.stopPropagation(); document.exitPointerLock?.(); G.sites?.cancel('left'); toMenu(); };
+G.setMode = setGameMode; { const q = new URLSearchParams(location.search).get('mode'); let sv = null; try { sv = localStorage.getItem('fb_mode'); } catch { /* private window */ } setGameMode(q || sv, false); }
 G.pace = readPace(location.search, localStorage, navigator.webdriver); mountPaceControl(document, G.pace, (p) => { G.pace = p; savePace(p.id, localStorage); });
 G.shipChoice = readShipChoice(location.search, localStorage); mountShipControl(document, G.shipChoice, (c) => { G.shipChoice = c; saveShipChoice(c, localStorage); }, { show: true });
 G.roleChoice = readRole(location.search, localStorage); G.roleCtl = mountRoleControl(document, G.roleChoice, (c) => { G.roleChoice = c; saveRole(c, localStorage); }, DUTIES); loadDuties().then(d => G.roleCtl?.setDuties(d));   // title screen: shift length (js/pace.js)
@@ -1292,6 +1347,7 @@ function fire() {
 // the duty round or mission task you can do right here (right room and, when it names a station, standing at it): E does it properly, J/the wheel offer rushed/fake/skip
 function dutyHere() {
   const D = G.duty; if (!D || !world) return null; const room = D.place.room;
+  if (D.roam) return D.picked && !D.busy && D.picked.room === room && nearSpot(D.picked.spot, room) ? D.picked : null;
   const near = (spot) => nearSpot(spot, room);
   return D.loops.find(l => l.state === 'due' && l.room === room && near(l.spot)) || D.tasks.find(t => t.state === 'active' && t.room === room && near(t.spot)) || null;
 }
@@ -2036,9 +2092,9 @@ function panelChanged(pid, id, r) {   // engineering settings are kept between s
   if (!r?.ok || !G.shipCore) return; G.fx = shipFx();
   if (G.testMode) return; clearTimeout(shipSaveT); shipSaveT = setTimeout(saveShip, 400);
 }
-function saveShip() { if (!G.shipCore || G.testMode) return; SAVE.setShip({ core: G.shipCore.persist(), space: G.shipCore.space?.toJSON(), research: G.shipCore.research?.toJSON(), events: G.shipCore.events?.toJSON(), away: G.shipCore.away?.toJSON(), traffic: G.shipCore.traffic?.toJSON(), voyage: voyageJSON() }, G.ship?.hull); }   // the sector, the scans and the pad's finds are kept between shifts too
+function saveShip() { if (!G.shipCore || G.testMode || G.mode === 'roam') return; SAVE.setShip({ core: G.shipCore.persist(), space: G.shipCore.space?.toJSON(), research: G.shipCore.research?.toJSON(), events: G.shipCore.events?.toJSON(), away: G.shipCore.away?.toJSON(), traffic: G.shipCore.traffic?.toJSON(), voyage: voyageJSON() }, G.ship?.hull); }   // the sector, the scans and the pad's finds are kept between shifts too
 function shipCarryOver() {   // a new shift: the reactor, coolant valve and breakers are as the last watch left them
-  const C = G.shipCore; if (!C || G.testMode) return; const sv = SAVE.ship(G.ship?.hull); if (!sv?.core) return; C.loadPersist(sv.core); if (sv.space) C.space?.load(sv.space); if (sv.research) C.research?.load(sv.research, C.space); if (sv.events) C.events?.load(sv.events); if (sv.away) C.away?.load(sv.away); if (sv.traffic) C.traffic?.load(sv.traffic); C.traffic?.sync(C.space);
+  const C = G.shipCore; if (!C || G.testMode || G.mode === 'roam') return; const sv = SAVE.ship(G.ship?.hull); if (!sv?.core) return; C.loadPersist(sv.core); if (sv.space) C.space?.load(sv.space); if (sv.research) C.research?.load(sv.research, C.space); if (sv.events) C.events?.load(sv.events); if (sv.away) C.away?.load(sv.away); if (sv.traffic) C.traffic?.load(sv.traffic); C.traffic?.sync(C.space);
   const open = Object.entries(C.breakers).filter(([, v]) => !v).length, r = C.reactor;
   if (open || r.setting < 1 || Math.abs(r.coolant - 0.7) > 0.01) later(() => G.say(`Engineering log: reactor ${Math.round(r.setting * 100)} %, coolant valve ${Math.round(r.coolant * 100)} %${open ? `, ${open} breaker${open > 1 ? 's' : ''} open` : ''}.`, 'comp'), 4000);
 }
@@ -2305,7 +2361,7 @@ const ready = (async () => {
   // land while the player reads it, and Begin waits for whatever is left (startRun). Tests await __game.warmed themselves.
   try { bakeKinds(); } catch (e) { console.warn('bakeKinds', e.message); } mark('boot:bake');   // per-body-kind face / hair / cloth / eye bakes on the boot screen, not in boarding (js/humans.js bakeKinds)
   warmed = prewarmOutfits(undefined, TEST_MODE ? {} : { eager: true }); warmed.then(() => mark('boot:warm'));
-  bump(BOOT_W.warm, 'Ready'); const b = $('begin'); b.disabled = false; b.textContent = 'Begin shift';
+  bump(BOOT_W.warm, 'Ready'); const b = $('begin'); b.disabled = false; b.textContent = BEGIN_TEXT[G.mode];
   Loading.hide(TEST_MODE); mark('boot:title');
 })();
 $('begin').disabled = true; $('begin').textContent = 'Loading assets…';

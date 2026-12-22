@@ -148,6 +148,7 @@
   .pace { display:inline-flex; align-items:stretch; margin-top:1.4vh; border:1px solid var(--line); background:rgba(7,11,19,.6); font-family:var(--f-m); font-size:clamp(10px,1.9vh,12px); letter-spacing:.14em; text-transform:uppercase; clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
   .pace span { padding:5px 10px; color:var(--dim); border-right:1px solid var(--line); }
   .pace button { background:none; border:0; color:var(--ink); font:inherit; letter-spacing:inherit; text-transform:inherit; padding:5px 12px; cursor:pointer; opacity:.7; transition:background .12s, opacity .12s; }
+  .pace[hidden], .pacesum[hidden], .btn[hidden], #best[hidden], #svtitle[hidden] { display:none !important; }
   .pace button:hover { opacity:1; background:rgba(111,143,184,.18); } .pace button.on { opacity:1; background:var(--lc2); color:#05070c; font-weight:700; }
   .pace button:focus-visible { outline:2px solid var(--lc4); outline-offset:-2px; }
   .pace select { background:none; border:0; color:var(--ink); font:inherit; letter-spacing:inherit; text-transform:inherit; padding:5px 10px; cursor:pointer; max-width:60vw; }
@@ -246,6 +247,8 @@
     <h2>Stardate unknown · Your watch begins</h2>
     <p>You are a crew member on a United Starfarers' Fleet ship. Each shift you get a post, a set of duty rounds and a mission. Walk the decks, do your rounds properly (or cut corners and risk being noticed), and keep the ship running. A step-by-step guide teaches you the first minute.</p>
     <div class="keys"></div>
+    <div class="pace" id="modesel" role="group" aria-label="Mode"><span>Mode</span><button type="button" data-mode="nominal">Systems Nominal</button><button type="button" data-mode="roam">Free roam</button></div>
+    <div id="modesum" class="pacesum"></div>
     <div class="pace" id="pacesel" role="group" aria-label="Shift length"><span>Shift</span><button type="button" data-pace="first">First watch</button><button type="button" data-pace="standard">Standard</button><button type="button" data-pace="crunch">Crunch</button></div>
     <div id="pacesum" class="pacesum"></div>
     <div class="pace" id="shipsel" role="group" aria-label="Ship"><span>Ship</span></div>
@@ -256,6 +259,12 @@
     <div id="best"></div>
   </div>
 </div>
+<div class="screen" id="who"><div class="in">
+  <div class="whotop"><h2>Who are you?</h2><div class="whotabs" role="tablist"><button type="button" role="tab" data-tab="random">Random crew member</button><button type="button" role="tab" data-tab="own">Make your own</button></div></div>
+  <canvas id="whopic" width="300" height="400" aria-label="Your crew member. Drag to turn."></canvas>
+  <div id="whobody"></div>
+  <div class="whoend"><button type="button" class="btn alt" id="whoback">Back</button><button type="button" class="btn" id="whogo">Go aboard</button></div>
+</div></div>
 <div class="screen" id="credits"><div class="in"><div class="eyebrow">Acknowledgements · all third-party assets CC0</div><h2>Credits</h2><p>
 <b>Characters (CC0):</b> <b>MakeHuman</b> base mesh, hair and clothes, assembled by <b>dramatis3d</b> (Tonio Loewald); spacesuit by Tonio Loewald (AI-assisted, CC0).<br>
 <b>Animation (CC0):</b> <b>Quaternius</b> — Universal Animation Library (quaternius.com).<br>
@@ -267,7 +276,7 @@
 <b>Everything else</b> — levels, sci-fi props, sound and code — is procedural / original. Full list: CREDITS.md.<br><br>
 <i>A parody and homage. Not affiliated with any franchise. All names are jokes.</i></p><button class="btn" id="credback">Back</button></div></div>
 <div class="screen" id="options"><div class="in"><div class="eyebrow">Console settings</div><h2>Options</h2><p>Sound, graphics and accessibility. Also in the pause menu during a shift.</p><div id="optslot"></div><button class="btn" id="optback">Back</button></div></div>
-<div class="screen" id="pause"><div class="in"><div class="eyebrow">Console locked · shift in progress</div><h2>Paused</h2><p>The ship waits while you are here.</p><div><button class="btn" id="resume">Resume</button> <button class="btn alt noresume" id="companybtn">Ship's company</button></div>
+<div class="screen" id="pause"><div class="in"><div class="eyebrow">Console locked · shift in progress</div><h2>Paused</h2><p>The ship waits while you are here.</p><div><button class="btn" id="resume">Resume</button> <button class="btn alt noresume" id="companybtn">Ship's company</button> <button class="btn alt noresume" id="leavebtn" hidden>End free roam</button></div>
   <div class="settings"><label>Mouse sensitivity <input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1"></label>
   <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
   <label>Effects <input id="mxsfx" type="range" min="0" max="1" step="0.05" value="1"></label> <label>Ambience <input id="mxamb" type="range" min="0" max="1" step="0.05" value="1"></label> <label>Music <input id="mxmus" type="range" min="0" max="1" step="0.05" value="0.6"></label> <label>Voices <input id="mxvoc" type="range" min="0" max="1" step="0.05" value="1"></label> <a href="soundboard.html" target="_blank" style="color:#58c9b9;font-size:12px">Sound board</a>

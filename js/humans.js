@@ -658,16 +658,18 @@ function suitPaint(m) {
       vec3 sh0 = sp / sl; diffuseColor.rgb *= clamp(mix(vec3(1.0), sh0, 0.9), 0.0, 2.6) * sq * 1.75; } else {\n#include <map_fragment>\n}`); };
   m.customProgramCacheKey = () => 'suitpaint1';
 }
+const OWN_TALL = { short: 1.57, medium: 1.67, tall: 1.77 }, OWN_BUILD = { lean: [0.9, 0.93, 1.02], average: [1, 1, 1], stocky: [1.14, 1.12, 0.98] };
+export const ownSkin = (look) => SKINS[look?.skin] ?? null;
 export function makeHuman(opts = {}) {
-  const per = opts.person; let seed = opts.seed;
+  const per = opts.person, own = opts.look || per?.look || null; let seed = opts.seed ?? own?.seed;   // own: a look made in the character builder (js/looks.js)
   if (seed === undefined && per) { seed = (per.id + 1) * 7919; for (const ch of (per.family || '') + (per.given || '')) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619); }
   const rnd = seed !== undefined ? mulberry32(seed >>> 0) : (opts.rnd || Math.random);   // a roster member looks the same every time they are built
-  const kind = opts.kind || per?.body || pickOf(CREW_KINDS, rnd); const src = get(kind); if (!src) return null;
+  const kind = opts.kind || own?.body || per?.body || pickOf(CREW_KINDS, rnd); const src = get(kind); if (!src) return null;
   const inf = info(kind); const inner = clone(src.scene);
-  const g = new THREE.Group(); const height = opts.height || (kind === 'crew_m' ? 1.74 + rnd() * 0.1 : kind === 'crew_heavy' ? 1.92 + rnd() * 0.08 : kind === 'suit' ? 1.9 : 1.6 + rnd() * 0.12);
+  const g = new THREE.Group(); const height = opts.height || (own ? OWN_TALL[own.tall] + (/crew_m/.test(kind) ? 0.1 : kind === 'crew_heavy' ? 0.2 : 0) : kind === 'crew_m' ? 1.74 + rnd() * 0.1 : kind === 'crew_heavy' ? 1.92 + rnd() * 0.08 : kind === 'suit' ? 1.9 : 1.6 + rnd() * 0.12);
   inner.scale.setScalar(height / inf.height); g.add(inner);
-  const skin = skinAlbedo(new THREE.Color(opts.skin ?? pickOf(SKINS, rnd))); if (opts.pale) skin.lerp(new THREE.Color(0xb9b3a4), opts.pale);
-  const hair = opts.hair || pickOf(HAIRS, rnd); const uniform = new THREE.Color(opts.uniform ?? pickOf(DIVISIONS, rnd));
+  const skin = skinAlbedo(new THREE.Color(opts.skin ?? (own ? SKINS[own.skin] : pickOf(SKINS, rnd)))); if (opts.pale) skin.lerp(new THREE.Color(0xb9b3a4), opts.pale);
+  const hair = opts.hair || (own ? HAIRS[own.hair] : pickOf(HAIRS, rnd)); const uniform = new THREE.Color(opts.uniform ?? pickOf(DIVISIONS, rnd));
   const style = opts.style ?? pickOf(['plain', 'plain', 'duty', 'duty', 'trim', 'yoke', 'trim-duty'], rnd);   // uniform variants (see styleGarment)
   const faces = []; const mats = {}; let H_shape = null, H_eyes = null, H_iris = null;
   inner.traverse(o => {
@@ -686,7 +688,7 @@ export function makeHuman(opts = {}) {
     else if (name.startsWith('garment') && !name.includes('shoes')) { m.color.copy(uniform); m.roughness = 0.9; if (opts.bloody && m.map?.image) m.map = bloodyMap(m.map, 10 + opts.bloody * 40); if (o.geometry.attributes.zone) styleGarment(m, style, uniform, o.geometry.attributes.cloth && opts.clothDetail !== false ? clothUniforms(kind, 0.45 + (((seed ?? Math.round(height * 1e4)) >>> 3) % 11) / 20) : null, new THREE.Vector4(/crew_m|heavy/.test(kind) ? 1 : 0.45, Math.min(3, 1 + Math.floor((opts.rank ?? per?.rank ?? 0) / 2)), 0, 0), gearOf(seed ?? skin.getHex())); }
     else if (name.includes('shoes')) { m.color.set(0x2a2a2e); m.roughness = 0.5; if (LOOK.value > 0) { m.color.set(0x23242e); m.roughness = 1; m.metalness = 0; m.metalnessMap = m.roughnessMap = null; m.envMapIntensity = 0.15; m.color.copy(uniform); styleGarment(m, 'plain', uniform, clothUniforms(kind, 0.5), new THREE.Vector4(0, 0, 1, 0)); } else eyeShader(m, NO_EYES, 0); }   // shares the eyes' program, glint off
     else if (name === 'tongue') eyeShader(m, eyesOf(kind), 0);   // shares the eyes' program, glint off
-    else if (name === 'eyes') { m.roughness = 0.08; m.color.setScalar(0.82); const ek = eyesOf(kind), el = eyeLook(seed ?? Math.round(skin.r * 1e5 + skin.g * 1e3 + hair[0] * 7e4 + uniform.r * 3e3), skin, opts.bloody || 0), eu = eyeShader(m, ek, 1, el);   // sclera ~0.7 albedo, not paper white (it read as glowing against the face)
+    else if (name === 'eyes') { m.roughness = 0.08; m.color.setScalar(0.82); const ek = eyesOf(kind), el = eyeLook(seed ?? Math.round(skin.r * 1e5 + skin.g * 1e3 + hair[0] * 7e4 + uniform.r * 3e3), skin, opts.bloody || 0, own?.eyes), eu = eyeShader(m, ek, 1, el);   // sclera ~0.7 albedo, not paper white (it read as glowing against the face)
       eu.uLidCol.value.copy(skin).multiply(new THREE.Color(0.9, 0.5, 0.45)); H_eyes = eyeRig(eu, ek, el.seed); H_iris = el.iris;   // C3 eyes: per-person iris (eyeLook), lid-rim colour, saccade rig
       if (opts.bloody) { m.emissive = new THREE.Color(0x601008); m.emissiveIntensity = 0.6; } if (opts.slime) { m.emissive = new THREE.Color(0x30ff60); m.emissiveIntensity = 1.6; } }
     else if (name === 'teeth') { m.alphaTest = 0.5; m.color.setScalar(0.62); }   // teeth sit in the mouth's shade (nothing occludes them here): full white they glowed in the close-up, most of all on dark skin
@@ -697,17 +699,17 @@ export function makeHuman(opts = {}) {
   if (kind !== 'suit') {   // face shape (js/faceshape.js): from the seed, or for a seedless body from what was already drawn (no extra draw on rnd)
     const fk = seed !== undefined ? seed >>> 0 : (Math.imul(Math.round(height * 1e4), 2654435761) ^ skin.getHex() ^ Math.round(hair[0] * 977 + hair[1] * 131)) >>> 0;
     H_shape = applyFaceShape(inner, kind, opts.faceShape || faceShapeFor(fk, { kind, skin, rank: opts.rank ?? per?.rank })); }
-  const hairCut = hairCutOf(kind, seed ?? skin.getHex());
+  const hairCut = hairCutOf(kind, seed ?? skin.getHex(), own);
   const face = opts.slime ? new THREE.Color(0x2f8f3c) : skin;   // a Slimeling: the same drawn head, in slime
   if (!opts.material && kind !== 'suit') attachHairShell(inner, hairShellOf(kind, src.scene), hair, hairCut, face);
-  const TH = (!opts.material && kind !== 'suit') ? attachToonHead(inner, toonHeadOf(kind, src.scene), face, { kind, specs: !opts.slime, cut: hairCut, seed: seed ?? skin.getHex(), female: !/crew_m|crew_heavy/.test(kind),   // drawn toon head (cel + TV set); the realistic one shows in classic
+  const TH = (!opts.material && kind !== 'suit') ? attachToonHead(inner, toonHeadOf(kind, src.scene), face, { kind, specs: !opts.slime, own, cut: hairCut, seed: seed ?? skin.getHex(), female: !/crew_m|crew_heavy/.test(kind),   // drawn toon head (cel + TV set); the realistic one shows in classic
     iris: opts.slime ? new THREE.Color(0.75, 1, 0.1) : H_iris ? new THREE.Color(Math.min(1, H_iris.x * 3.2), Math.min(1, H_iris.y * 3.2), Math.min(1, H_iris.z * 3.2)) : null,
     hair: toonBeardColour(hair, hairCut, skin), grey: Math.max(...hair) > 0.7 && Math.max(...hair) - Math.min(...hair) < 0.12,
     brow: toonHairColour(hair, skin).multiplyScalar(0.5).lerp(new THREE.Color(0.05, 0.025, 0.02), 0.45) }) : null;   // solid toon hair (cel + TV set); the cards show in classic
   if (!opts.material && kind !== 'suit' && opts.kit !== false) addKit(kind, inner, height, uniform, opts.name ?? per?.family ?? '');
   if (opts.rank !== undefined && !opts.material && kind !== 'suit') { addPips(inner, opts.rank); g.userData.rank = RANKS[opts.rank][0]; }
   if (kind !== 'suit' && !opts.height) {   // build: lean / average / stocky, a little taller or shorter, so a crowd of four meshes does not read as four people
-    const BUILD = [[0.92, 0.95, 1.02], [1, 1, 1], [1, 1, 1], [1.1, 1.08, 0.98], [1.04, 1.02, 1.0], [0.96, 0.97, 1.05]], [wx, wz, hy] = pickOf(BUILD, rnd), b = 0.97 + rnd() * 0.07;
+    const BUILD = [[0.92, 0.95, 1.02], [1, 1, 1], [1, 1, 1], [1.1, 1.08, 0.98], [1.04, 1.02, 1.0], [0.96, 0.97, 1.05]], [wx, wz, hy] = own ? OWN_BUILD[own.build] : pickOf(BUILD, rnd), b = 0.97 + rnd() * 0.07;
     inner.scale.x *= wx * b; inner.scale.z *= wz * b * (0.98 + rnd() * 0.04); inner.scale.y *= hy; }
   if (kind !== 'suit' && !opts.height && !opts.material) figure(inner, kind, seed !== undefined ? seed >>> 0 : skin.getHex());
   if (!opts.material && opts.ink !== false) { const hulls = addInk(inner, (n, o) => n === 'body' || n.startsWith('garment') || n === 'wear' || n === 'toonhead'); for (const h of hulls) if (TH && h.geometry.attributes.aHead && h.isSkinnedMesh) h.material = inkMaterial(INK_COLOR, true); }   // ink outline round skin, uniform, shoes and kit (not hair cards, eyes or lashes)
