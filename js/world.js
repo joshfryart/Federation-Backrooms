@@ -4,7 +4,7 @@ import { giPatch, CEL_ART } from './gi.js';
 import { LOOK } from './look.js';
 import { lampArt } from './lampart.js';   // the cel look's lamp reflections and halos
 import { doorArt, crateMat } from './doorart.js';   // the cel look's drawn sliding doors
-import { roomPaint, deckMarks, wainscot, stripeMat, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
+import { roomPaint, deckMarks, wainscot, stripeMat, holoGrid, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
 import { SEARCHABLE, clutterFor } from './items.js';
 import { buildInstanced, kindForName } from './itemart.js';
 import { ROOMS, mulberry32 } from './data.js';
@@ -252,6 +252,8 @@ roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( meta
   // cel look, painted metal furniture: a thin light line drawn along every rounded edge, and the slanted shine (js/gi.js) on its upright faces
   if ( uCel > 0.5 && uEnvP.z > 0.0 ) { float eL2 = smoothstep( 20.0, 32.0, eCurv ) * ( 1.0 - smoothstep( 0.008, 0.016, eFoot ) ); diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.9 + 0.05, eL2 ); celShine = 0.8;
     if ( abs( vEnvN.y ) < 0.5 ) diffuseColor.rgb *= vEnvW.y < 0.085 ? vec3( 0.28, 0.28, 0.36 ) : ( vEnvW.y < 0.46 && min( diffuseColor.r, diffuseColor.b ) > 0.4 ) ? vec3( 0.42, 0.56, 0.74 ) : vec3( 1.0 ); }   // and a dark plinth where it meets the floor; pale units are two-tone, blue-grey below knee height
+  // tall cabinets: a drawn seam at shoulder height with a paler door above it, so a plain back is not one blank sheet
+  if ( uCel > 0.5 && uEnvP.z > 0.0 && abs( vEnvN.y ) < 0.3 && vEnvW.y > 1.22 ) { float eS = max( fwidth( vEnvW.y ), 0.001 ); diffuseColor.rgb *= mix( 0.3, 1.16, smoothstep( 1.236, 1.236 + eS, vEnvW.y ) ); }
   // uDado: the painted lower wall (js/roompaint.js wainscot) on a wall that is one big shell, such as a crawlway's housing: plinth, skirt, ink line, stripe
   if ( uCel > 0.5 && uDado.a > 0.5 && abs( vEnvN.y ) < 0.5 && vEnvW.y < 1.12 ) diffuseColor.rgb = vEnvW.y < 0.12 ? vec3( 0.03, 0.035, 0.06 ) : vEnvW.y < 0.96 ? uDado.rgb * 0.8 : vEnvW.y < 0.99 ? vec3( 0.02, 0.02, 0.04 ) : uDado.rgb * 1.3;
   // albedo floor (uEnvP.w, linear luminance): after grime and wear; soft knee from 0 -> w up to 2w -> 2w, hue kept
@@ -1188,7 +1190,7 @@ export class World {
       this.steadyMat = mkPanels(steady, 'steady'); this.alertCol = new THREE.Color(0xff1808);
       const fm = mkPanels(flick, 'flick');
       if (fm) this.flickMat = fm;
-      { const art = ownRandom(() => lampArt(lamps, this.steadyMat?.color, fm?.color)); if (art) g.add(art); }
+      { const art = ownRandom(() => lampArt(lamps.filter(l => l.room !== 'holodeck'), this.steadyMat?.color, fm?.color)); if (art) g.add(art); }
       this.lightCol = lightCol;
     }
     yield;
@@ -1268,7 +1270,8 @@ export class World {
       const sm = new THREE.InstancedMesh(sg, this.stripeMat = stripeMat(TS), stripes.length || 1);
       stripes.forEach((s, i) => { dummy.position.set(s.px, 1.05, s.pz); dummy.rotation.set(0, s.ry, 0); dummy.updateMatrix(); sm.setMatrixAt(i, dummy.matrix); sm.setColorAt(i, new THREE.Color(roomPaint(s.room)?.stripe ?? ship.accent).multiplyScalar(0.55)); });
       sm.count = stripes.length; g.add(sm);
-      { const wc = wainscot(stripes.filter(s => s.room !== 'jefferies'), TS, ship.accent); if (wc) g.add(wc); }
+      { const wc = wainscot(stripes.filter(s => s.room !== 'jefferies' && s.room !== 'holodeck'), TS, ship.accent); if (wc) g.add(wc); }
+      { const hg = holoGrid(stripes.filter(s => s.room === 'holodeck'), d.rooms.filter(r => r.type === 'holodeck').flatMap(r => Array.from({ length: r.w * r.h }, (_, i) => [r.x + i % r.w, r.y + Math.floor(i / r.w)])).filter(([x, y]) => d.room[y]?.[x] === 'holodeck' && this.grid[y][x] !== 1), TS, WH, (x, y) => this.ceilAt(x, y)); if (hg) { g.add(hg); this.holoMat = hg.material; } }
       const pal = [ship.accent, 0xcc99cc, 0x9999ff, 0xff9966, 0xffcc99].map(c => new THREE.Color(c).multiplyScalar(0.8));
       const items = []; lcars.forEach(l => { for (let k = 0; k < l.n; k++) items.push({ ...l, k }); });
       const lg = new THREE.PlaneGeometry(0.42, 0.26);
@@ -1926,6 +1929,7 @@ export class World {
     if (this.podMat) { const a = this.alertAmt > 0.5, k = a ? (Math.sin(t * 8) > 0 ? 1 : 0.15) : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2)); this.podMat.color.setRGB((a ? 1 : 0.25) * k, (a ? 0.6 : 0.88) * k, (a ? 0.1 : 0.44) * k); }
     this.alertAmt += ((this.alertTarget || 0) - this.alertAmt) * Math.min(1, dt * 4);
     if (this.stripeMat) { this.stripeMat.uniforms.alert.value = this.alertAmt; this.stripeMat.uniforms.time.value = t % 1000; }
+    if (this.holoMat) { this.holoMat.uniforms.power.value = this.powerAmt; this.holoMat.uniforms.alert.value = this.alertAmt; }
     CEL_ART.value.y = this.alertAmt * 0.75;
     if (this.coneMat) this.coneMat.opacity = 0.04 * this.powerAmt * (1 - this.alertAmt * 0.5);
     if (this.coneFlickMat) this.coneFlickMat.opacity = 0.04 * this.powerAmt * this.flickerF;

@@ -119,3 +119,27 @@ export function stripeMat(len) {
         #include <colorspace_fragment>
       }` });
 }
+
+// ---- the holodeck with no programme running: a black room ruled in glowing yellow lines, on the floor, walls and ceiling (one draw call; the lines are drawn in the shader, with no texture)
+/** faces: wall faces of the room [{ px, pz, ry }]; tiles: its floor tiles [[x, y]]; ceil(x, y): ceiling height; wallH: height of the wall faces. uniforms.power dims it in a blackout */
+export function holoGrid(faces, tiles, TS, wallH, ceil) {
+  if (!tiles.length || !(LOOK.value > 0) || madness()) return null;
+  const mat = new THREE.ShaderMaterial({ uniforms: { power: { value: 1 }, alert: { value: 0 } }, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8,
+    vertexShader: `varying vec3 vW; varying vec3 vN;
+      void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; vN = abs(mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float power, alert; varying vec3 vW; varying vec3 vN;
+      void main(){ vec2 q = (vN.y > 0.5 ? vW.xz : vN.x > vN.z ? vW.zy : vW.xy) / ${(TS / 2).toFixed(4)}, w = clamp(fwidth(q), 0.001, 0.5), d = abs(fract(q + 0.5) - 0.5);
+        vec2 a = (1.0 - smoothstep(vec2(0.016), vec2(0.016) + w, d)) * min(vec2(1.0), 0.05 / w), h = step(d, vec2(0.05));   // the line, and one flat step of glow beside it
+        float l = max(a.x, a.y), g = max(h.x, h.y) * (1.0 - smoothstep(0.03, 0.1, max(w.x, w.y)));
+        vec3 line = mix(vec3(1.0, 0.62, 0.06), vec3(1.0, 0.1, 0.05), alert);
+        gl_FragColor = vec4(mix(mix(vec3(0.010, 0.010, 0.018), line * 0.10, g), line * 0.95, l) * (0.12 + 0.88 * power), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+  const n = faces.length + tiles.length * 2, m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, n), o = new THREE.Object3D(); let i = 0;
+  const put = () => { o.updateMatrix(); m.setMatrixAt(i++, o.matrix); };
+  for (const f of faces) { o.position.set(f.px - Math.sin(f.ry) * 0.006, wallH / 2, f.pz - Math.cos(f.ry) * 0.006); o.rotation.set(0, f.ry, 0); o.scale.set(TS, wallH, 1); put(); }
+  for (const [x, y] of tiles) for (const up of [1, -1]) { o.position.set((x + 0.5) * TS, up > 0 ? 0.006 : ceil(x, y) - 0.012, (y + 0.5) * TS); o.rotation.set(-up * Math.PI / 2, 0, 0); o.scale.set(TS, TS, 1); put(); }
+  Object.defineProperty(mat, 'visible', { get: () => LOOK.value > 0, set() {} });
+  m.name = 'holoGrid'; m.frustumCulled = false; m.userData.noAO = true; return m;
+}
