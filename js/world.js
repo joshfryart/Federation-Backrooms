@@ -640,9 +640,9 @@ export const doorMaterial = (room) => HEAVY_DOOR.has(room) ? 'heavy' : LIGHT_DOO
 export function spaceMaterial(stars, speed = 1) {
   stars.wrapS = stars.wrapT = THREE.RepeatWrapping;
   return new THREE.ShaderMaterial({
-    uniforms: { stars: { value: stars }, time: SPACE_T, speed: { value: speed }, yaw: SPACE_F.yaw, warp: SPACE_F.warp, drift: SPACE_F.drift, aft: { value: 0 } },
+    uniforms: { stars: { value: stars }, time: SPACE_T, speed: { value: speed }, yaw: SPACE_F.yaw, warp: SPACE_F.warp, drift: SPACE_F.drift, aft: { value: 0 }, uCel: LOOK },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * ' + '\n#ifdef USE_INSTANCING\n instanceMatrix * \n#endif\n vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform sampler2D stars; uniform float time, speed, yaw, warp, drift, aft; varying vec3 vW;
+    fragmentShader: `uniform sampler2D stars; uniform float time, speed, yaw, warp, drift, aft, uCel; varying vec3 vW;
       float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
@@ -658,11 +658,42 @@ export function spaceMaterial(stars, speed = 1) {
         return m; }
       vec3 rotY(vec3 d, float a){ float ca = cos(a), sa = sin(a); return vec3(ca * d.x - sa * d.z, d.y, sa * d.x + ca * d.z); }
       vec2 skyUv(vec3 d){ d = rotY(d, time * 0.004 * speed * drift); return vec2(atan(d.z, d.x) / 6.2832 * 3.0, asin(clamp(d.y, -1.0, 1.0)) / 3.1416 * 1.5 + 0.5); }
+      // the cel look's sky: flat clouds in four paints, sharp stars, a few four-pointed ones, and a ringed planet in three tones. One noise lookup of three octaves (the photo sky takes eight)
+      float drawnStar(vec2 g, float dens, float r){ vec2 i = floor(g), f = fract(g) - 0.5; float h = h3(vec3(i, 3.7)); if (h > dens) return 0.0;
+        vec2 q = abs(f - 0.3 * vec2(h3(vec3(i, 9.1)) - 0.5, h3(vec3(i, 5.3)) - 0.5)); float tw = r * (0.75 + 0.25 * sin(time * 1.3 + h * 900.0)), w = min(fwidth(g.x), 0.06) + 1e-4;
+        return smoothstep(w, -w, q.x + q.y + 7.0 * sqrt(q.x * q.y + 1e-6) - tw); }
+      vec3 drawnSky(vec3 d, vec3 d0, vec2 uv){
+        float n = 0.5 * n3(d * 3.6 + vec3(0.0, time * 0.003, 0.0)) + 0.32 * n3(d * 8.0 + 4.0) + 0.18 * n3(d * 19.0 + 9.0);
+        n += 0.16 * (1.0 - abs(dot(d, vec3(0.301, 0.904, -0.301)) - 0.1) * 1.6);
+        float w = fwidth(n) + 1e-4, still = 1.0 - warp;
+        vec3 c = mix(vec3(0.012, 0.016, 0.06), vec3(0.05, 0.03, 0.16), smoothstep(-w, w, n - 0.54));
+        c = mix(c, vec3(0.17, 0.05, 0.30), smoothstep(-w, w, n - 0.63)); c = mix(c, vec3(0.42, 0.10, 0.38), smoothstep(-w, w, n - 0.7)); c = mix(c, vec3(0.75, 0.28, 0.38), smoothstep(-w, w, n - 0.765));
+        c *= 0.17;   // the scene's exposure lifts it again
+        if (still > 0.02) { vec2 g = uv * vec2(1.0, 1.0); c += vec3(0.75, 0.88, 1.1) * still * (drawnStar(g * 60.0, 0.3, 0.2) + drawnStar(g * 30.0 + 7.3, 0.2, 0.3)) + vec3(1.2, 1.1, 0.8) * still * drawnStar(g * 14.0 + 3.1, 0.14, 0.36); }
+        if (warp > 0.01) {   // warp: drawn speed lines running out of the bow
+          float F = aft > 0.5 ? 1.0 : -1.0, a = atan(d0.y, d0.x) * 24.0, z = acos(clamp(d0.z * F, -1.0, 1.0)), i = floor(a), h = h3(vec3(i, 1.0, 2.0)), l = fract(z * (0.5 + h) - time * (0.6 + h) * F * -1.0 + h * 7.0);
+          c += mix(vec3(0.5, 0.8, 1.4), vec3(1.3), h) * warp * smoothstep(0.42, 0.3, abs(fract(a) - 0.5) + 0.35 * (1.0 - l)) * step(0.45, l) * step(0.35, h) * smoothstep(0.03, 0.2, z); }
+        vec3 pc = normalize(vec3(0.24, -0.02, -0.97)); float pd = dot(d, pc) - warp * 0.2;
+        if (pd > 0.7) {
+          vec3 t1 = normalize(cross(vec3(0.15, 1.0, 0.1), pc)), t2 = cross(pc, t1); vec2 q = vec2(dot(d, t1), dot(d, t2)) / (0.15 * max(still, 0.01)); float r = length(q), e = fwidth(r) + 1e-4;
+          vec2 rq = mat2(0.94, 0.34, -0.34, 0.94) * q; float rr = length(rq * vec2(1.0, 3.6)), re = fwidth(rr) + 1e-4, front = step(rq.y, 0.0);
+          float ring = smoothstep(-re, re, rr - 1.25) * smoothstep(re, -re, rr - 1.8) * (1.0 - 0.75 * smoothstep(-re, re, rr - 1.5) * smoothstep(re, -re, rr - 1.56));
+          vec3 rc = mix(vec3(0.7, 0.5, 0.26), vec3(0.4, 0.22, 0.27), smoothstep(-re, re, rr - 1.56));
+          c = mix(c, rc, ring * (1.0 - front));
+          vec3 N = vec3(q, sqrt(max(1.0 - r * r, 0.0))); float L = dot(N, vec3(-0.55, 0.62, 0.56)), b = q.y * 2.6 + q.x * 0.5 + 0.5 * n3(vec3(q * vec2(2.0, 6.0), 1.0));
+          vec3 pl = mix(vec3(0.16, 0.45, 0.62), vec3(0.3, 0.66, 0.68), smoothstep(-0.03, 0.03, sin(b * 3.4))); pl = mix(pl, vec3(0.85, 0.86, 0.72), smoothstep(-0.03, 0.03, sin(b * 3.4 + 1.2) - 0.8));
+          pl *= mix(vec3(0.16, 0.14, 0.36), vec3(1.0), 0.5 * smoothstep(-0.02, 0.02, L - 0.02) + 0.5 * smoothstep(-0.02, 0.02, L - 0.34));
+          pl = mix(pl, vec3(0.7, 0.95, 1.1), smoothstep(0.93 - e, 0.93 + e, r) * step(0.02, L));
+          c = mix(c, vec3(0.004, 0.004, 0.015), smoothstep(1.035 + e, 1.035 - e, r)); c = mix(c, pl * 0.7, smoothstep(1.0 + e, 1.0 - e, r));
+          c = mix(c, rc, ring * front); }
+        return c;
+      }
       void main(){
         vec3 d0 = normalize(vW - cameraPosition);
         vec3 d = rotY(d0, yaw + aft * 3.14159);   // the deck's -z is the bow: the sky turns with the ship's heading
-        vec2 uv = skyUv(d);
-        vec3 c = texture2D(stars, uv).rgb;
+        vec2 uv = skyUv(d); vec3 c;
+        if (uCel > 0.5) c = drawnSky(d, d0, uv); else {
+        c = texture2D(stars, uv).rgb;
         c += texture2D(stars, uv * 2.7 + 0.31).rgb * 0.35;
         // warp: stars stretch into streaks pulled away from the bow (aft view: toward the stern)
         if (warp > 0.01) { vec3 F = vec3(0.0, 0.0, aft > 0.5 ? 1.0 : -1.0); vec3 sc = vec3(0.0);
@@ -678,6 +709,7 @@ export function spaceMaterial(stars, speed = 1) {
         pd -= warp * 0.2;   // at warp the planet is gone
         if (pd > 0.9) { float k = smoothstep(0.9, 0.903, pd); float lit = clamp(dot(normalize(d - pc * pd), normalize(vec3(-0.6, 0.7, 0.2))) * 0.5 + 0.55, 0.15, 1.0); vec3 pl = mix(vec3(0.10, 0.22, 0.42), vec3(0.45, 0.62, 0.78), lit) * (0.35 + 0.65 * lit); c = mix(c, pl, k); }
         else if (pd > 0.88) c += vec3(0.1, 0.25, 0.5) * smoothstep(0.88, 0.9, pd) * 0.6;
+        }
         // the escort ship: holds station off the bow, bobbing slowly; dark hull with a lit upper rim, running lights and blue nacelle glow
         float sb = time * 0.01;
         vec3 sd = normalize(vec3(-0.78, 0.16 + 0.02 * sin(sb), -0.6 + 0.03 * sin(sb * 0.7)));
@@ -692,6 +724,7 @@ export function spaceMaterial(stars, speed = 1) {
             float nac = step(abs(q.x - 0.86), 0.36) * step(abs(q.y - 0.2), 0.045);
             hc = mix(hc, vec3(0.25, 0.55, 1.2), nac * step(abs(q.y - 0.2), 0.018));
             hc += vec3(0.9, 0.85, 0.6) * step(fract(q.x * 9.0), 0.18) * step(abs(q.y - 0.02), 0.012) * step(abs(q.x), 0.45);
+            if (uCel > 0.5) hc = mix(vec3(0.16, 0.2, 0.32), vec3(0.75, 0.8, 0.86), step(0.0, q.y - 0.05 * abs(q.x))) * (1.0 - 0.5 * nac) + vec3(0.2, 0.6, 1.4) * nac + vec3(1.0, 0.85, 0.4) * step(fract(q.x * 9.0), 0.3) * step(abs(q.y - 0.02), 0.015) * step(abs(q.x), 0.45);
             c = hc;
           }
           float blink = step(0.5, fract(time * 0.8));
@@ -1631,13 +1664,14 @@ export class World {
       const lamp = inst(new Kit().box(0.02, 0.05, 1.3, 0, 0, 0xffffff, -0.65).done().solid, m.kitGlow, fr.flatMap(f => [-1, 1].map(s => ({ f, s }))), ({ f, s }, o) => { o.position.set(f.x + (f.ax ? s * 0.16 : 0), WH - 0.13, f.z + (f.ax ? 0 : s * 0.16)); o.rotation.y = f.ax ? 0 : Math.PI / 2; return new THREE.Color(ROOM_LIGHT[f.room] || 0xffffff).multiplyScalar(1.7); });
       if (lamp) lamp.receiveShadow = false;
       // sliding door leaves: two panels per doorway that part when someone walks up (World.slideDoors, driven by main.js)
-      { let dm = new THREE.MeshStandardMaterial({ color: 0x8a94a2, metalness: 0.7, roughness: 0.4 }); { const hp = pbr('hull'); if (hp) { dm.map = hp.c; dm.normalMap = hp.n; dm.roughnessMap = hp.r; dm.metalnessMap = hp.r; dm.roughness = 1; dm.metalness = 0.6; dm.color.set(0xb0b8c4); if (LOOK.value > 0 && !paintOff()) dm.color.lerp(new THREE.Color(this.ship.accent), 0.3);   /* cel look: doors carry a little of the ship's colour */  } } envSurface(dm, { detail: 0.45, grime: 0.4 });   // metalness 0.6 x map (was 1): the closed leaves read near-black (all mirror, little diffuse)
-        const hw = (TS - 0.52) / 2, pg = new THREE.BoxGeometry(0.07, 2.42, hw); let pgR = pg;
+      { const dm = new THREE.MeshStandardMaterial({ color: 0x8a94a2, metalness: 0.7, roughness: 0.4 }); { const hp = pbr('hull'); if (hp) { dm.map = hp.c; dm.normalMap = hp.n; dm.roughnessMap = hp.r; dm.metalnessMap = hp.r; dm.roughness = 1; dm.metalness = 0.6; dm.color.set(0xb0b8c4); if (LOOK.value > 0 && !paintOff()) dm.color.lerp(new THREE.Color(this.ship.accent), 0.3);   /* cel look: doors carry a little of the ship's colour */  } } envSurface(dm, { detail: 0.45, grime: 0.4 });   // metalness 0.6 x map (was 1): the closed leaves read near-black (all mirror, little diffuse)
+        const hw = (TS - 0.52) / 2, pg = new THREE.BoxGeometry(0.07, 2.42, hw); let pgR = pg, doorMat = () => dm;
         if (LOOK.value > 0 && !paintOff()) {   // cel look: a drawn door (js/doorart.js). u runs from the frame (0) to the seam (1) on both leaves and both sides
-          const t = doorArt(this.ship.accent); this.own.push(t); dm = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }); pgR = pg.clone();
+          pgR = pg.clone(); const by = {};   // one painted door per room type: the band is the colour of the room behind it
+          doorMat = (room) => by[room] ||= (() => { const t = doorArt(this.ship.accent, roomPaint(room)?.stripe); this.own.push(t); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }); })();
           for (const [q, s] of [[pg, 1], [pgR, -1]]) for (let i = 0, P = q.attributes.position; i < P.count; i++) q.attributes.uv.setXY(i, s * P.getZ(i) / hw + 0.5, P.getY(i) / 2.42 + 0.5);
         }
-        this.doors = fr.map(f => { const g = new THREE.Group(); g.position.set(f.x, 1.25, f.z); if (!f.ax) g.rotation.y = Math.PI / 2; const L = new THREE.Mesh(pg, dm), R = new THREE.Mesh(pgR, dm); L.position.z = -hw / 2; R.position.z = hw / 2; g.add(L, R); this.group.add(g); return { f, g, L, R, hw, open: 0, near: false, mat: doorMaterial(f.room) }; }); }
+        this.doors = fr.map(f => { const g = new THREE.Group(); g.position.set(f.x, 1.25, f.z); if (!f.ax) g.rotation.y = Math.PI / 2; const mat = doorMat(f.room || ''), L = new THREE.Mesh(pg, mat), R = new THREE.Mesh(pgR, mat); L.position.z = -hw / 2; R.position.z = hw / 2; g.add(L, R); this.group.add(g); return { f, g, L, R, hw, open: 0, near: false, mat: doorMaterial(f.room) }; }); }
     }
     // --- window frames with depth and a glass pane
     {

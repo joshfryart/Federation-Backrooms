@@ -113,7 +113,7 @@ export const CEL_SHADE = [0.84, 0.88, 1.24], CEL_LIT = [1.05, 1.0, 0.94];
 // Drawn finish on rooms and objects (never on people: js/look.js drops their specular, and CEL_PEOPLE turns the dots off), all in world space so nothing swims over the picture:
 //  dots   comic halftone where one light band meets the next, on a grid that doubles with distance (about the same size on screen everywhere)
 //  metal  two slanted streaks of shine on upright metal, sliding as you walk past
-export const CEL_ART = { value: new THREE.Vector4(1, 0, 1, 0.032) };
+export const CEL_ART = { value: new THREE.Vector4(1, 0, 1, 0.027) };
 export const CEL_FRAG = /* glsl */`
 if ( uCel > 0.001 ) {
   vec3 caW = ( ( vec4( geometryPosition, 1.0 ) - viewMatrix[ 3 ] ) * viewMatrix ).xyz, caN = inverseTransformDirection( nonPerturbedNormal, viewMatrix ), caA = abs( caN );

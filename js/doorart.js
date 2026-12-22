@@ -1,10 +1,10 @@
 // The sliding doors as the animated series would paint them: one small canvas, the left half of the pair (js/world.js mirrors it for the right one).
 // u 0 = door frame, u 1 = seam. Flat shapes only: light and shadow come from the cel shader.
 import * as THREE from 'three';
-export function doorArt(accent) {
-  const c = document.createElement('canvas'), W = c.width = 256, H = c.height = 512, x = c.getContext('2d'), A = new THREE.Color(accent);
+export function doorArt(accent, stripe = accent) {
+  const c = document.createElement('canvas'), W = c.width = 256, H = c.height = 512, x = c.getContext('2d'), A = new THREE.Color(accent).lerp(new THREE.Color(stripe), 0.35);
   const css = (k, l) => '#' + A.clone().lerp(new THREE.Color(k), l).getHexString(), poly = (f, ...p) => { x.fillStyle = f; x.beginPath(); p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill(); };
-  const base = css(0x4f6484, 0.72), light = css(0x6c82a2, 0.76), dark = css(0x1f2b40, 0.8), ink = '#070a12', band = css(0x000000, 0.15);
+  const base = css(0x4f6484, 0.72), light = css(0x6c82a2, 0.76), dark = css(0x1f2b40, 0.8), ink = '#070a12', band = '#' + new THREE.Color(stripe).getHexString();
   x.fillStyle = base; x.fillRect(0, 0, W, H);
   // recessed panel, its corner cut toward the seam
   const panel = (y0, y1, cut, f) => poly(f, [26, y0], [W - 20 - cut, y0], [W - 20, y0 + cut], [W - 20, y1], [26, y1]);
