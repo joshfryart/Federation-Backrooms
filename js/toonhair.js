@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { LOOK, lookPatch, HAIR_EDGE } from './look.js';
 import { giPatch } from './gi.js';
+import { requestLods } from './meshlod.js';
 import { NT, NP, PHI_MAX, sculpt } from './hairkit.js';
 import { MEN, MEN_WORN } from './hairdos-men.js';
 import { WOMEN, WOMEN_WORN } from './hairdos-women.js';
@@ -70,7 +71,9 @@ function buildHairShell(kind, root) {
   const RT = RE.slice();   // tied hair: on the drawn cheek itself, where the loose locks lie
   { const surf = ff && toonHeadOf(kind, root)?.userData.surf, f = new THREE.Vector3(); if (surf) for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const d = dirW(t, p), i = at(t, p); let lo = 0.02 * u, hi = 0.25 * u;
     for (let k = 0; k < 16; k++) { const m = (lo + hi) / 2; f.copy(c).addScaledVector(d, m).sub(ff.E).multiplyScalar(ff.k); if (surf(f) < 0) lo = m; else hi = m; } RE[i] = Math.min(RE[i] + 0.004 * u, lo); const thf = Math.min(t, NT - t) / NT * 2 * Math.PI; RT[i] = RE[i] + (lo + 0.009 * u - RE[i]) * (1 - ss(1.15, 1.35, thf)) * ss(0.055, 0.035, fyOf(t, p, lo)); } }
-  const out = {}; for (const k of [...Object.keys(hairdosOf(kind)), 'flat']) out[k] = shape(k); return out;
+  const HM = hair.matrixWorld.clone(), BM = hair.skeleton.bones.find(b => b.name === 'Head')?.matrixWorld.clone(); if (!BM) return null;   // the bind pose, kept: a hairdo is built when the first person wearing it appears
+  const out = {}; for (const k of [...Object.keys(hairdosOf(kind)), 'flat']) Object.defineProperty(out, k, { configurable: true, enumerable: true, get() { const g = ownRandom(() => shape(k)); Object.defineProperty(out, k, { value: g, enumerable: true });
+    if (g && k !== 'flat') queueHairLods(g, kind + ':hair:' + k, u); return g; } }); return out;
   function shape(look) { const DO = HAIRDOS[look] || {}, style = look === 'flat' ? (/crew_m|crew_heavy/.test(kind) ? 1 : 5) : DO.w, puff = DO.field;   // flat: the plain shell, worn under headgear
    const RS = style > 4 ? RT : style > 0 ? RE : RS0;   // one hairdo, on one of the cuts (style numbers: js/look.js HAIR_EDGE); everything above is shared by the cuts of a body kind
   const male = style > 0, R = new Float32Array(F), SM = new Float32Array(F);   // male: any short cut
@@ -105,7 +108,7 @@ function buildHairShell(kind, root) {
     const hang = R[j] * Math.sin(pj) / Math.max(0.2, Math.sin(ph)); R[i] = Math.max(R[i], R[i] + (Math.min(hang, R[j] * 1.25) - R[i]) * SM[i]); }
   // mesh: pole + NP rings of NT, positions in the hair mesh's own (quantised, skinned) space through the head bone's bind skin
   const bi = hair.skeleton.bones.findIndex(b => b.name === 'Head'); if (bi < 0) return null;
-  const Mw = new THREE.Matrix4().multiplyMatrices(hair.matrixWorld, hair.bindMatrixInverse).multiply(hair.skeleton.bones[bi].matrixWorld).multiply(hair.skeleton.boneInverses[bi]).multiply(hair.bindMatrix), Mi = Mw.clone().invert();
+  const Mw = new THREE.Matrix4().multiplyMatrices(HM, hair.bindMatrixInverse).multiply(BM).multiply(hair.skeleton.boneInverses[bi]).multiply(hair.bindMatrix), Mi = Mw.clone().invert();
   const NX = male ? 0 : look === 'mane' ? 4 : 9, NR = NP + NX, bun = look === 'bun' || look === 'tail' ? { a: 14, b: style === 5 ? 10 : 18 } : null, drop = 0.026 * u * 9 / Math.max(1, NX);   // women: extra rings below the shell, hanging straight down to the shoulders
   const extra = DO.locks ? sculpt(DO.locks, { c, u, R, at, fyOf }) : null, nb0 = extra ? extra.P.length / 3 : 0;
   const n0v = 1 + NR * NT, nLocks = n0v + (bun ? (bun.a + 1) * (bun.b + 1) : 0), nv = nLocks + nb0, P = new Float32Array(nv * 3), FP = new Float32Array(nv * 3), toFace = (w, i) => { if (ff) v.copy(w).sub(ff.E).multiplyScalar(ff.k).toArray(FP, i * 3); }, dir = (t, p) => { const th = t / NT * 2 * Math.PI, ph = rowPh(t, p); return new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); };
@@ -140,6 +143,9 @@ function buildHairShell(kind, root) {
   return g;
   }
 }
+// crowd LODs (js/meshlod.js, swapped by js/perfcull.js) from ~5 m and ~10 m: a big hairdo is 5,000 to 7,500 triangles close up
+function queueHairLods(g, name, u) { if (typeof Worker === 'undefined') return; const s = new THREE.Vector3().fromBufferAttribute(g.attributes.position, 0), h = new THREE.Vector3().fromBufferAttribute(g.attributes.position, 1 + 12 * NT), k = s.distanceTo(h) / 0.13;   // metres -> mesh units, near enough
+  requestLods(THREE, [{ geo: g, name, levels: [{ ratio: 0.45, maxError: 0.005 * k }, { ratio: 0.16, maxError: 0.014 * k }], penalty: { lever: 0 } }]); }
 const HAIRDOS = { ...MEN, ...WOMEN };   // the styles: js/hairdos-men.js, js/hairdos-women.js; the tools they are made with: js/hairkit.js
 const hairdosOf = (kind) => /crew_m|crew_heavy/.test(kind) ? MEN_WORN : WOMEN_WORN;
 // The shell's geometries per body kind, one per cut (built once, on the source's bind pose). Made on a private random stream, like the ink hulls (js/ink.js):
