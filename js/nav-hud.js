@@ -7,6 +7,7 @@
 //   Tab ship status: systems schematic (js/schematic.js) instead of the sentence list.
 // Inputs: G.duty (board), G.pin ({kind, id, room, deck}: set by the tasks agent for the guided first task), G.plan, G.shipDecks, world.
 // main.js calls frame(dt) every play frame (route recompute is internal at 0.12 s), renderStatus(el) from renderStatus().
+import { conduitOn } from './conduit.js';
 import { ICONS, CATS, SHAPES, drawIcon, badgeSvg, iconSvg } from './icons.js';
 import { ROOM_CAT, Pins, dutyItems, planRoute, pinKey, liftTile, WALK, along } from './nav.js';
 import { bakeDeck, deckBounds, drawLocal, drawPlan, drawBadge, ROUTE, DUE, LATE, IDLE, DOING } from './minimap.js';
@@ -74,7 +75,7 @@ export class NavHUD {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const mk = (tag, id, html = '') => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; document.body.appendChild(e); return e; };
     this.card = mk('div', 'nv-card'); this.legend = mk('div', 'nv-legend', legendHTML());
-    this.cmpC = mk('canvas', 'nv-compass'); this.cmpC.width = 1040; this.cmpC.height = 124; this.compass = new Compass(this.cmpC);
+    this.cmpC = mk('canvas', 'nv-compass'); this.cmpC.width = conduitOn() && document.body.classList.contains('touch') ? 640 : 1040; this.cmpC.height = conduitOn() ? 172 : 124; this.compass = new Compass(this.cmpC);
     this.map = mk('div', 'nv-map', `<div class="col"><div class="h">DECKS</div><div class="decks"></div></div><div class="main"><canvas></canvas><div class="find"></div><div class="note"></div><div class="tip"></div><div class="vc"></div>
       <div class="tools"><span class="nv-k">M</span>${ico('x', 13)}<span class="nv-k">G</span>${ico('guide', 13)}<span class="nv-k">L</span>${ico('lift', 13)}<span class="nv-k">1-9</span>${ico('ship', 13)}<span class="nv-k">F</span>${ico('eye', 13)}</div><div class="leg">${legendHTML()}</div></div>`);
     this.mapC = this.map.querySelector('canvas'); this.mapG = this.mapC.getContext('2d');

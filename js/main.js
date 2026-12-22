@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { iconSvg } from './icons.js';
 import { setMapPalette } from './minimap.js';
+import { setRoom } from './conduit.js';   // the console look: pipes in the room's paint colour
+import { roomPaint } from './roompaint.js';
 import { Loading, paint } from './loading.js';
 import { SHIPS, ROOMS, PERKS, REDSHIRT_LINES, DEATH_LINES, pick } from './data.js';
 import { generate, World, TS, genShip, shipPlan, setSpaceFlight, viewscreenCanvas } from './world.js';
@@ -1923,7 +1925,7 @@ function step(dt, t) {
   // room label + exploration
   const [tx, ty] = world.tile(P.x, P.z);
   const rt = world.d.room[ty]?.[tx];
-  $('roomname').textContent = G.away ? G.away.label : rt ? ROOMS[rt].label : 'Corridor';
+  $('roomname').textContent = G.away ? G.away.label : rt ? ROOMS[rt].label : 'Corridor'; setRoom(G.away ? 'away' : rt || null, roomPaint(G.away ? null : rt)?.stripe);
   sound.setSite(G.away ? G.away.trip?.kind || null : null); { const F = NOM() && !G.away ? G.shipCore?.flight : null; sound.setDrive(F ? F.impulse || 0 : 0, F ? F.warp || 0 : 0); }   // away-site bed and wind; the drive under the deck
   sound.setRoom(rt || null); sound.roomTick(dt); music.set(musicMood()); music.tick();   // per-room ambience bed + events (js/audio.js ROOM_AMB)
   if (rt === 'jefferies' && !G.hints.tube) { G.hints.tube = 1; G.say('You squeeze into a Jiffy tube. The big ones cannot follow — the small ones can.', 'npc'); }

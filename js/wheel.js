@@ -59,6 +59,18 @@ export function digitPick(W, d) {
 export function stepSel(W, dir) { const n = W.sectors.length; if (!n) return; if (W.sel >= 0 && !W.direct && W.sub >= 0) { const P = W.sectors[W.sel]; W.sub = (W.sub + dir + P.kids.length) % P.kids.length; return; } W.sel = W.sel < 0 ? 0 : (W.sel + dir + n) % n; W.sub = -1; }
 export function newWheel(sectors, o = {}) { return { sectors, direct: !!o.direct, title: o.title || '', kind: o.kind || 'main', sel: -1, sub: -1, vx: 0, vy: 0, held: !!o.held, pinned: !o.held, moved: false, digit: null, t0: o.t0 ?? 0 }; }
 
+// ---- the same choices as stops on a line (js/talk.js in the Conduit look): W.open = the category whose choices are listed, null = the categories
+export const lineItems = (W) => W.open != null ? W.sectors[W.open]?.kids || [] : W.sectors;
+/** choose entry i of the line. Returns { open } (a category opened), { item } (run it) or { off } (say why not) */
+export function linePick(W, i) {
+  const it = lineItems(W)[i]; if (!it) return null; if (it.off) return { off: it };
+  if (W.open == null && it.kids?.length) { W.open = i; W.sel = i; W.sub = -1; return { open: i }; }
+  return { item: it };
+}
+export function lineBack(W) { if (W.open == null) return false; W.sel = W.open; W.open = null; W.sub = -1; return true; }
+/** arrow keys / pad on two columns: step from the marked entry, wrapping at the ends */
+export function lineStep(W, d) { const n = lineItems(W).length; if (!n) return -1; const c = W.open != null ? W.sub : W.sel, k = c < 0 ? 0 : ((c + d) % n + n) % n; if (W.open != null) W.sub = k; else W.sel = k; return k; }
+
 // ------------------------------------------------------------------------------------------------ view
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const CSS = `

@@ -42,7 +42,8 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
   const ev = (fn, a) => page.evaluate(fn, a);
   const step = (n = 1) => ev((n) => { const g = __game; window.__tt = window.__tt || 0; for (let i = 0; i < n; i++) { window.__tt += 1 / 30; g.step(1 / 30, window.__tt); g.menus?.frame(1 / 30); } __touch.sync(); }, n);
   const btn = async (id) => { await ev(() => __touch.sync()); return center(page, `#tc [data-tc="${id}"]`); };
-  const tapBtn = async (id) => { const p = await btn(id); if (!ck(p, `button ${id} on screen`)) return false; await td.tap(p[0], p[1]); await ev(() => __touch.sync()); return true; };
+  const tapBtn = async (id) => { if (id !== 'more' && await ev((id) => { __touch.sync(); return __touch.mode === 'play' && !__touch.more && !!document.querySelector(`#tc-more [data-tc="${id}"]`); }, id)) await tapBtn('more');   // drawer buttons: open the drawer first
+    const p = await btn(id); if (!ck(p, `button ${id} on screen`)) return false; await td.tap(p[0], p[1]); await ev(() => __touch.sync()); return true; };
   const shot = async (name) => { if (!shots) return; await ev(() => __game.renderOnce()); await page.screenshot({ path: join(shots, name) }); console.log('wrote', name); };
 
   const s0 = await ev(() => {
@@ -58,6 +59,15 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
   ck(cx.n === 2 && cx.on && cx.vis !== 'none' && cx.off, 'context buttons (Beam home / Skip training) show only when they apply ' + JSON.stringify(cx));
   const W = s0.vp.w, H = s0.vp.h;
   await step(3);
+  // the Conduit layout: upright and sideways, on a small phone and a common one, no control or box covers another and none leaves the view
+  { const vp = page.viewportSize(), bad = [];
+    for (const [w, h] of [[360, 640], [390, 844], [640, 360], [844, 390]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(120);
+      bad.push(...await ev(([w, h]) => { window.__conduit?.tick(); __touch.sync();
+        const R = [['#topleft'], ['#nv-compass'], ['.cds .bx'], ['#tc-top button:not(.ctx)'], ['#tc-act button'], ['#tc-hint'], ['#bars'], ['#cdt-ask.on']].flatMap(([q]) => [...document.querySelectorAll(q)].map((e, i) => ({ n: q + (i || ''), r: e.getBoundingClientRect() }))).filter(x => x.r.width > 1), out = [];
+        R.forEach((a, i) => { if (a.r.left < -1 || a.r.top < -1 || a.r.right > w + 1 || a.r.bottom > h + 1) out.push(`${w}x${h}: ${a.n} leaves the view`); for (const b of R.slice(i + 1)) if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 3 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 3) out.push(`${w}x${h}: ${a.n} over ${b.n}`); }); return out; }, [w, h]));
+    }
+    await page.setViewportSize(vp); await page.waitForTimeout(120); ck(!bad.length, 'nothing overlaps on a phone: ' + bad.join('; ')); }
 
   // ---- 1) the stick: thumb down on the left, push up -> the player walks forward along the view
   const p0 = await ev(() => ({ x: __game.P.x, z: __game.P.z, yaw: __game.P.yaw }));
@@ -109,7 +119,7 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
   const torch0 = await ev(() => !!__game.P.torch); await tapBtn('torch'); const torch1 = await ev(() => ({ t: !!__game.P.torch, more: __touch.state().more }));
   ck(torch1.t !== torch0 && !torch1.more, 'drawer Torch toggles the torch and closes the drawer');
   // Ship status: held
-  const stb = await btn('status'); await td.down(4, stb[0], stb[1]); const ss = await ev(() => document.getElementById('shipstatus')?.style.display !== 'none' && getComputedStyle(document.getElementById('shipstatus')).display !== 'none'); await td.up(4);
+  await tapBtn('more'); const stb = await btn('status'); await td.down(4, stb[0], stb[1]); const ss = await ev(() => document.getElementById('shipstatus')?.style.display !== 'none' && getComputedStyle(document.getElementById('shipstatus')).display !== 'none'); await td.up(4);
   const ss2 = await ev(() => getComputedStyle(document.getElementById('shipstatus')).display === 'none'); ck(ss && ss2, `Ship status shows while held (${ss}) and hides on release (${ss2})`);
   // Pause -> the pause screen; a tap on Resume resumes (no pointer lock needed)
   await tapBtn('pause'); const pz = await ev(() => ({ phase: __game.G.phase, shown: document.getElementById('pause').classList.contains('show'), mode: __touch.mode }));

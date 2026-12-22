@@ -8,6 +8,7 @@
 import { Q_LABEL, QUALITIES, SHIP_SEC_PER_MIN } from './duty.js';
 import { iconSvg, hasIcon } from './icons.js';
 import { UIHUB } from './ui-mode.js';
+import { conduitOn, touchName } from './conduit.js';
 
 const CSS = `
 #bd-brief{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(3,6,12,.9);font:14px/1.45 'Helvetica Neue',Arial,sans-serif;color:#e6eef7}
@@ -103,6 +104,17 @@ export function ringFor(D, l) {
   return { st, frac: 1, txt: st === 'done' ? '✓' : st === 'missed' ? '✗' : '·' };
 }
 
+const DUE_RANK = { doing: 0, overdue: 1, due: 2, delegated: 4, pending: 3 };
+/** the duty rounds as stops on the pipe (js/conduit.js look), most urgent first: { id, label, icon, st, txt, next } */
+export function dutyStops(D, max = 4) {
+  const rows = D.loops.map(l => {
+    const st = loopState(D, l), sec = st === 'pending' ? l.next - D.t : st === 'due' ? (l.period || 120) * 0.9 - (D.t - l.dueAt) : st === 'doing' ? D.busy?.left ?? 0 : 0, r = ringFor(D, l);
+    return { id: l.id, label: l.label, icon: loopIcon(l), st, sec, txt: st === 'pending' ? `in ${mmss(sec)}` : st === 'due' ? `${mmss(sec)} left` : st === 'overdue' ? 'Late' : st === 'doing' ? `${mmss(sec)} to go` : st === 'delegated' ? r.txt : st === 'done' ? 'Done' : st[0].toUpperCase() + st.slice(1) };
+  });
+  const rank = (r) => DUE_RANK[r.st] ?? -1;   // a round just finished stays on top for the few seconds its result shows
+  rows.sort((a, b) => rank(a) - rank(b) || a.sec - b.sec); return rows.slice(0, max).map((r, i) => ({ ...r, next: i === 0 }));
+}
+
 export class DutyHUD {
   constructor(o = {}) {
     this.o = o; this.duty = null; this.menuStack = []; this.big = false; this.hudMode = 0; this.pop = null;
@@ -171,13 +183,21 @@ export class DutyHUD {
   renderBoard() {
     const D = this.duty; if (!D || !this.boardEl) return;
     this.boardEl.classList.toggle('off', this.hudMode === 2); if (this.hudMode === 2) return;
+    if (conduitOn()) { this.renderStops(D); return; }
     const C = 2 * Math.PI * 16, rings = D.loops.map(l => { const r = ringFor(D, l); return `<div class="rg s-${r.st}" title="${esc(l.label)} · ${r.st}"><svg class="r" viewBox="0 0 40 40"><circle class="tr" cx="20" cy="20" r="16"/><circle class="pg" cx="20" cy="20" r="16" stroke-dasharray="${(C * r.frac).toFixed(1)} ${C.toFixed(1)}"/></svg><span class="ic">${ico(loopIcon(l))}</span><small>${esc(r.txt)}</small>${this.big ? `<span class="lb">${esc(l.label)}</span>` : ''}</div>`; }).join('');
     const pips = D.tasks.map(t => `<i class="${t.state === 'done' ? 'd' : t.state === 'missed' ? 'm' : t.state === 'active' ? 'a' : ''}" title="${esc(t.task)}"></i>`).join('');
     const rep = this.repairs().map(r => `<span class="rp ${r.status}" title="${esc(r.label)} · ${r.status}">${ico(r.status === 'needs' ? 'box' : 'repair')}</span>`).join('');
     const alert = UIHUB.menus?.alertTop?.();
     this.boardEl.innerHTML = `<div class="dhud"><div class="t">Duty <em>${mmss(D.t)}${D.shiftLen ? ' / ' + mmss(D.shiftLen) : ''}</em></div><div class="rings">${rings}</div><div class="pipsrow">${pips}${D.tasks.length ? `<span>&nbsp;${D.tasks.filter(t => t.state === 'done').length}/${D.tasks.length}</span>` : ''}${rep}${alert ? `<span style="color:${alert.colour || '#ffb347'}">${ico('alert')}</span>` : ''}</div></div>`;
   }
-  setHint(t, icon = null) { if (!this.hintEl) return; this.hintEl.innerHTML = t ? (icon ? ico(icon) : '') + `<span>${esc(t)}</span>` : ''; this.hintEl.style.display = t ? 'flex' : 'none'; }
+  /** the duty rounds as boxes bolted to the left pipe; hudMode 1 (key B) = times only */
+  renderStops(D) {
+    const done = D.tasks.filter(t => t.state === 'done').length, bad = D.tasks.some(t => t.state === 'missed'), reps = this.repairs(), alert = UIHUB.menus?.alertTop?.();
+    const h = dutyStops(D).map(r => `<div class="cds s-${r.st}${r.next ? ' nx' : ''}"><i></i><div class="bx">${ico(r.icon)}<span><b>${esc(r.label)}</b><em>${esc(r.txt)}</em></span></div></div>`).join('')
+      + (D.tasks.length || reps.length || alert ? `<div class="cds tk${bad ? ' bad' : ''}"><i></i><div class="bx">${D.tasks.length ? `${ico('mission')}<span>Tasks ${done} of ${D.tasks.length}</span>` : ''}${reps.map(r => `<span class="rp ${r.status}" title="${esc(r.label)} · ${r.status}">${ico(r.status === 'needs' ? 'box' : 'repair')}</span>`).join('')}${alert ? `<span style="color:${alert.colour || '#ffb347'}">${ico('alert')}</span>` : ''}</div></div>` : '');
+    if (h === this._stops && this.boardEl.firstChild) return; this._stops = h; this.boardEl.innerHTML = `<div class="cdu${this.big ? ' small' : ''}">${h}</div>`;
+  }
+  setHint(t, icon = null) { if (!this.hintEl) return; this.hintEl.innerHTML = t ? (icon ? ico(icon) : '') + `<span>${conduitOn() ? esc(t).replace(/\[([^\]]{1,10})\]/g, (all, k) => `<kbd>${(document.body.classList.contains('touch') && touchName(k)) || k}</kbd>`) : esc(t)}</span>` : ''; this.hintEl.style.display = t ? 'flex' : 'none'; }
 
   // ---- full board panel (tap J): swim lanes
   openBoard() { if (!this.duty || !this.panelEl) return; this.pop = null; this.panelEl.classList.add('show'); this.renderPanel(); this.ui?.open('board', { close: () => this.closeBoard(true), back: () => { if (this.pop) { this.pop = null; this.renderPanel(); return true; } this.closeBoard(true); return false; }, key: (e) => this.boardKey(e), toggle: 'KeyJ' }); }
