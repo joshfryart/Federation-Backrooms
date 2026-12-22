@@ -109,7 +109,7 @@ ride the tubelifts, eat, work and gather in groups.
    and neglect and unrepaired faults move it faster. The crew patch faults, but only you and they together keep up.
 5. **Orders and favours.** You can order people who report to you and ask others for help. Whether they agree depends on their
    trust in you, their nature and your rank.
-6. **If you die**, you carry on as another crew member. The ship's state and your record stay.
+6. **If you die**, you carry on as another crew member. The ship stays as you left it, but you start at the new person's own rank.
 7. **The watch ends when its time is up.** Unfinished mission tasks count against you. The end card shows your score, what went wrong
    and why, and what the crew think of you.
 
@@ -184,7 +184,7 @@ guide and `node tools/check-jobs.mjs` validates modules. None of them has been p
 The game is drawn like an animation cel: flat paint, a few crisp steps of shade, and an ink line round every shape.
 
 - **Rooms.** Each kind of room has its own paint colour, on the stripes, bands and floor.
-- **Crew.** Painted faces, big eyes, division uniforms and 25 oversized 1980s hairdos, in natural colours and dyes.
+- **Crew.** Painted faces, big eyes, division uniforms and a long list of oversized 1980s hairdos, in natural colours and dyes.
 - **Away sites.** Caves are rock and crystal, derelicts are dark until you get the power on. From outside, the ship and planets
   are painted the same way.
 - **Conduit, the console look.** A painted pipe runs round the edge of the view and every box is bolted to it. It takes the colour
