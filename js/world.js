@@ -255,7 +255,10 @@ roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( meta
   // tall cabinets: a drawn seam at shoulder height with a paler door above it, so a plain back is not one blank sheet
   if ( uCel > 0.5 && uEnvP.z > 0.0 && abs( vEnvN.y ) < 0.3 && vEnvW.y > 1.22 ) { float eS = max( fwidth( vEnvW.y ), 0.001 ); diffuseColor.rgb *= mix( 0.3, 1.16, smoothstep( 1.236, 1.236 + eS, vEnvW.y ) ); }
   // uDado: the painted lower wall (js/roompaint.js wainscot) on a wall that is one big shell, such as a crawlway's housing: plinth, skirt, ink line, stripe
-  if ( uCel > 0.5 && uDado.a > 0.5 && abs( vEnvN.y ) < 0.5 && vEnvW.y < 1.12 ) diffuseColor.rgb = vEnvW.y < 0.12 ? vec3( 0.03, 0.035, 0.06 ) : vEnvW.y < 0.96 ? uDado.rgb * 0.8 : vEnvW.y < 0.99 ? vec3( 0.02, 0.02, 0.04 ) : uDado.rgb * 1.3;
+  if ( uCel > 0.5 && uDado.a > 0.5 && abs( vEnvN.y ) < 0.5 && vEnvW.y < 1.12 ) {
+    bool eIn = abs( fract( ( eX ? vEnvW.x : vEnvW.z ) / ${TS.toFixed(3)} ) - 0.5 ) < 0.46;   // a face inside the tile, not on its border: the crawlway's own side, a steel duct with an amber line
+    diffuseColor.rgb = vEnvW.y < 0.12 ? vec3( 0.03, 0.035, 0.06 ) : vEnvW.y < 0.96 ? ( eIn ? vec3( 0.13, 0.15, 0.2 ) : uDado.rgb * 0.8 ) : vEnvW.y < 0.99 ? vec3( 0.02, 0.02, 0.04 ) : eIn ? vec3( 0.8, 0.36, 0.04 ) : uDado.rgb * 1.3;
+  }
   // albedo floor (uEnvP.w, linear luminance): after grime and wear; soft knee from 0 -> w up to 2w -> 2w, hue kept
   float eL = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
   if ( eL < 2.0 * uEnvP.w ) diffuseColor.rgb = eL > 1e-4 ? diffuseColor.rgb * ( ( uEnvP.w + eL * eL / ( 4.0 * uEnvP.w ) ) / eL ) : vec3( uEnvP.w );
