@@ -128,7 +128,7 @@ const POP_GLSL = 'vec3 celPop(vec3 c){ c = clamp(c, 0.0, 1.0); float l = dot(c, 
 // Weight of the lines on rooms and objects (1 = the thin line the crew keep). Outlines get the full weight, creases, seams and paint edges about a third of the
 // extra; far things and small canvases get less. Crew pixels (alpha CREW_TAG lower, js/look.js) and everything within two taps of them stay at 1, and so
 // does the inside of unlit things (alpha 1: screens, lamps). 9 reads a pixel, + 2 where a heavy line may go, + 16 only on the edge of a person.
-export const INK_WEIGHT = { value: 2 };
+export const INK_WEIGHT = { value: 1.7 };
 const INK_GLSL = `uniform float inkW;
   vec4 inkA(vec2 uv){ return texture2D(tDiffuse, uv); }
   vec3 inkC(vec4 s){ vec3 c = comp(clamp(s.rgb, 0.0, 1000.0)); float l = dot(c, vec3(0.299,0.587,0.114)); return vec3(log2(l + 0.06) * 0.45, (c.r - c.g) / (l + 0.06), (c.b - 0.5 * (c.r + c.g)) / (l + 0.06)); }
@@ -164,11 +164,13 @@ const INK_GLSL = `uniform float inkW;
     vec2 o = min(abs(f.xz + f.yw - 2.0 * m.a), d2); bool ox = o.x > o.y; float ob = ox ? o.x : o.y;
     if (wt > 0.01 && ob > 0.1) {   // whole texels here: a tap mixed with a sliver of a person's tag would look like a jump
       vec2 c = floor(uv / texel) + 0.5, o3 = (ox ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * floor(3.0 * r + 0.01); float p = inkA((c + o3) * texel).a, q = inkA((c - o3) * texel).a;
-      if (min(p, q) > 0.9) k = max(k, smoothstep(0.1, 0.2, min(ob, abs(p - q))) * min(1.0, wt) * smoothstep(3.6, 2.6, min(lo, m.a)));
+      if (min(p, q) > 0.9) k = max(k, smoothstep(0.1, 0.2, min(ob, abs(p - q))) * min(1.0, wt * 1.45) * smoothstep(3.6, 2.6, min(lo, m.a)));
     }
+    // a lip or groove about a pixel wide (a table rim, a seam round a tank): the pixel itself turns away from both sides, which agree. Without this it came out as dots
+    if (wt > 0.01) { vec2 l2 = min(abs(m.a - g.xz), abs(m.a - g.yw)); vec2 lp = l2 * step(d1, vec2(0.08)) * step(d2, vec2(0.16)); float lq = max(lp.x, lp.y); k = max(k, smoothstep(0.05, 0.11, lq) * (1.0 - smoothstep(0.45, 0.6, lq)) * 0.85 * far); }
     return max(k, smoothstep(0.55, 1.0, paint) * 0.7);
   }
-  vec3 inkOn(vec3 c, float k){ float l = dot(c, vec3(0.2126,0.7152,0.0722)); return mix(c, mix(vec3(l), c, 1.3) * 0.12 + vec3(0.008, 0.005, 0.016), k); }`;
+  vec3 inkOn(vec3 c, float k){ float l = dot(c, vec3(0.2126,0.7152,0.0722)); return mix(c, mix(vec3(l), c, 1.3) * 0.045 + vec3(0.006, 0.004, 0.012), k); }`;
 
 // ---------------------------------------------------------------- the merged final pass
 const FINAL_VERT = `precision highp float; uniform mat4 modelViewMatrix, projectionMatrix; attribute vec3 position; attribute vec2 uv; varying vec2 vUv;
@@ -213,7 +215,7 @@ const FINAL_FRAG = `precision highp float; precision highp sampler2D;
     if (look > 0.001) {   // retro TV set: magenta wash from the top left, teal from the bottom right, a warm haze lifting the blacks
       float wm = smoothstep(1.1, 0.0, length(vUv - vec2(0.0, 1.0))), wt = smoothstep(1.1, 0.0, length(vUv - vec2(1.0, 0.0)));
       c *= mix(vec3(1.0), vec3(1.1, 0.93, 1.08), wm * 0.35 * look) * mix(vec3(1.0), vec3(0.9, 1.05, 1.1), wt * 0.35 * look);
-      inkK = ink(uv, m4) * 0.9 * look;
+      inkK = ink(uv, m4) * 0.97 * look;
     }
     gl_FragColor = vec4(max(c, 0.0), 1.0);
     #ifdef LINEAR_TONE_MAPPING
@@ -276,7 +278,7 @@ const LOWINK_FRAG = `precision highp float; precision highp sampler2D;
   ${POP_GLSL}
   ${INK_GLSL}
   void main(){
-    vec4 m4 = texture2D(tDiffuse, vUv); float inkK = ink(vUv, m4) * 0.9;
+    vec4 m4 = texture2D(tDiffuse, vUv); float inkK = ink(vUv, m4) * 0.97;
     gl_FragColor = vec4(comp(clamp(m4.rgb, 0.0, 1000.0)), 1.0);
     #ifdef LINEAR_TONE_MAPPING
       gl_FragColor.rgb = LinearToneMapping(gl_FragColor.rgb);
