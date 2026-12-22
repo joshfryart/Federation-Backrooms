@@ -49,7 +49,7 @@ float hairIn(vec3 f, vec4 st) {
     y = mix(y, tm, smoothstep(0.45, 0.8, b)); y = mix(y, sb, smoothstep(0.92, 1.2, b)); y = mix(y, 0.008, smoothstep(1.3, 1.42, b)); y = mix(y, st.w > 4.5 ? -0.05 : -0.078, smoothstep(1.95, 2.2, b));
     float h = f.y - y;
     if (st.w > 4.5) {   // loose locks: one curling in front of each ear (one longer), and a thin one across the forehead from the part
-      float sd = st.x >= 0.0 ? 1.0 : -1.0, lo = a * sd > 0.0 ? -0.066 : -0.036, q = clamp((0.05 - f.y) / (0.05 - lo), 0.0, 1.0);
+      float sd = st.x >= 0.0 ? 1.0 : -1.0, lo = a * sd > 0.0 ? -0.03 : -0.02, q = clamp((0.05 - f.y) / (0.05 - lo), 0.0, 1.0);
       h = max(h, min(0.0075 * (1.0 - q * q) + 0.0006 - abs(b - 0.93 - 0.13 * sin(q * 3.6) + 0.1 * q) * 0.085, min(f.y - lo, 0.068 - f.y)));
       float g = clamp((0.074 - f.y) / 0.042, 0.0, 1.0); h = max(h, min(0.0048 * (1.0 - g * g) + 0.0003 - abs(a - st.x * 0.55 - sd * (0.03 + 0.42 * g * g)) * 0.07, min(f.y - 0.032, 0.086 - f.y))); }
     return h; }
