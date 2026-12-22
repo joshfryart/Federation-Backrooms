@@ -148,7 +148,7 @@ if ( uCel > 0.001 ) {
     if ( caN.y > 0.9 && caW.y < 0.12 ) reflectedLight.directSpecular *= 0.0;   // the deck mirrors the lamps themselves (js/lampart.js), not a round glare
 #ifdef STANDARD
     reflectedLight.indirectSpecular *= mix( 0.15, 1.0, smoothstep( 0.1, 0.45, metalnessFactor ) );   // paint, tiles and plastic mirror next to nothing: their colours stay deep and their blacks black
-    float me = smoothstep( 0.15, 0.3, metalnessFactor ) * ( 1.0 - smoothstep( 0.3, 0.6, caA.y ) );
+    float me = max( smoothstep( 0.15, 0.3, metalnessFactor ), celShine ) * ( 1.0 - smoothstep( 0.3, 0.6, caA.y ) );
     if ( me > 0.0 ) {
       float al = ( caA.x > caA.z ? caW.z - cameraPosition.z * 0.55 : caW.x - cameraPosition.x * 0.55 ) + caW.y * 0.55, k = fract( al * 0.42 ), w = clamp( fwidth( al * 0.42 ), 0.002, 0.05 );
       float st = smoothstep( 0.1 - w, 0.1 + w, k ) * smoothstep( 0.26 + w, 0.26 - w, k ) + smoothstep( 0.31 - w, 0.31 + w, k ) * smoothstep( 0.35 + w, 0.35 - w, k );
@@ -188,7 +188,7 @@ if ( uCel > 0.001 && giAmt.x > 0.5 ) { vec3 eGN = inverseTransformDirection( non
 export function giPatch(shader) {
   if (!shader.fragmentShader.includes('#include <lights_fragment_maps>') || shader.fragmentShader.includes('uniform vec4 giAmt;')) return shader;
   Object.assign(shader.uniforms, GI.u); shader.uniforms.uCel = LOOK; shader.uniforms.uWash = CEL_WASH; shader.uniforms.uArt = CEL_ART;
-  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + GI_PARS + 'uniform float uCel; uniform vec3 uWash; uniform vec4 uArt;\n').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + GI_FRAG)
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + GI_PARS + 'uniform float uCel; uniform vec3 uWash; uniform vec4 uArt; float celShine = 0.0;   // set by a material that wants the drawn shine (js/world.js envCompile)\n').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + GI_FRAG)
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + CEL_FRAG).replace('#include <opaque_fragment>', WASH_FRAG + '#include <opaque_fragment>\n' + EDGE_FRAG);
   return shader;
 }

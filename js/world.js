@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { giPatch } from './gi.js';
 import { LOOK } from './look.js';
 import { lampArt } from './lampart.js';   // the cel look's lamp reflections and halos
-import { doorArt } from './doorart.js';   // the cel look's drawn sliding doors
+import { doorArt, crateMat } from './doorart.js';   // the cel look's drawn sliding doors
 import { roomPaint, deckMarks, wainscot, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
 import { SEARCHABLE, clutterFor } from './items.js';
 import { buildInstanced, kindForName } from './itemart.js';
@@ -237,6 +237,9 @@ roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( meta
   float eEdge = uEnvP.z * smoothstep( 0.15, 0.3, metalnessFactor ) * smoothstep( 45.0, 90.0, eCurv ) * smoothstep( 0.38, 0.62, eW.b ) * ( 1.0 - smoothstep( 0.006, 0.012, eFoot ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.58, 0.59, 0.6 ), eEdge * 0.8 );
   roughnessFactor = mix( roughnessFactor, 0.3, eEdge ); metalnessFactor = mix( metalnessFactor, 1.0, eEdge );
+  // cel look, painted metal furniture: a thin light line drawn along every rounded edge, and the slanted shine (js/gi.js) on its upright faces
+  if ( uCel > 0.5 && uEnvP.z > 0.0 ) { float eL2 = smoothstep( 20.0, 32.0, eCurv ) * ( 1.0 - smoothstep( 0.008, 0.016, eFoot ) ); diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.9 + 0.05, eL2 ); celShine = 0.8;
+    if ( abs( vEnvN.y ) < 0.5 ) diffuseColor.rgb *= vEnvW.y < 0.085 ? vec3( 0.28, 0.28, 0.36 ) : vec3( 1.0 ); }   // and a dark plinth where it meets the floor
   // albedo floor (uEnvP.w, linear luminance): after grime and wear; soft knee from 0 -> w up to 2w -> 2w, hue kept
   float eL = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
   if ( eL < 2.0 * uEnvP.w ) diffuseColor.rgb = eL > 1e-4 ? diffuseColor.rgb * ( ( uEnvP.w + eL * eL / ( 4.0 * uEnvP.w ) ) / eL ) : vec3( uEnvP.w );
@@ -342,6 +345,8 @@ function mats() {
   M.blinkR = new THREE.MeshBasicMaterial({ color: 0xff3020 });
   M.blinkG = new THREE.MeshBasicMaterial({ color: 0x30ff60 });
   M.pipe = std({ color: 0x70757d, metalness: 0.9, roughness: 0.35 });
+  // cel look: furniture in show colours instead of five greys: navy consoles, pale blue panels, cool steel, orange and lime crates
+  if (LOOK.value > 0 && !paintOff()) for (const [k, c] of [['dark', 0x2c3a5a], ['panel', 0xc6d6ea], ['metal', 0x8ea2bc], ['fabric', 0xa8322c], ['crate', 0x4f7a4a], ['crate2', 0xc0702a], ['wood', 0x8a5228], ['pipe', 0x5f87a0], ['sheet', 0x86a8cc]]) M[k].color.set(c);
   // shared surface layer on the prop family (js/propart-*.js builds with these same materials): painted / bare metal chips on rounded edges, grime, close-up detail
   // the untextured ones also take detail_m as an ordinary uv normal map (faint): that moves them into the normal-mapped standard variant
   // M.metal / M.crate already use, so patching them replaces a program instead of forking the plain standard one other files still use
@@ -351,8 +356,9 @@ function mats() {
 }
 // wear only on painted / coated metal (panel, dark, crates, hazard); bare metal (metal, pipe) has nothing to chip to, and plastics, wood,
 // fabric, sheet and rubber never chip (the shader also gates wear on metalness, so a soft finish cannot pick it up by accident)
-const PROP_ENV = { metal: { detail: 0.45, grime: 0.35, wear: 0 }, panel: { detail: 0.4, grime: 0.35, wear: 0.7 }, dark: { detail: 0.35, grime: 0.3, wear: 0.6 }, crate: { detail: 0.4, grime: 0.5, wear: 0.8 }, crate2: { detail: 0.4, grime: 0.5, wear: 0.8 },
-  pipe: { detail: 0.35, grime: 0.4, wear: 0 }, white: { detail: 0.25, grime: 0.25, wear: 0 }, hazard: { detail: 0.4, grime: 0.55, wear: 0.9 }, wood: { detail: 0.3, grime: 0.3, wear: 0 }, fabric: { detail: 0.2, grime: 0.35, wear: 0 }, sheet: { detail: 0.15, grime: 0.2, wear: 0 }, rubber: { detail: 0.3, grime: 0.3, wear: 0 } };
+// (0.01: no chips to speak of, but the cel look draws its edge lines, shine and plinth on it)
+const PROP_ENV = { metal: { detail: 0.45, grime: 0.35, wear: 0.01 }, panel: { detail: 0.4, grime: 0.35, wear: 0.7 }, dark: { detail: 0.35, grime: 0.3, wear: 0.6 }, crate: { detail: 0.4, grime: 0.5, wear: 0.8 }, crate2: { detail: 0.4, grime: 0.5, wear: 0.8 },
+  pipe: { detail: 0.35, grime: 0.4, wear: 0 }, white: { detail: 0.25, grime: 0.25, wear: 0.01 }, hazard: { detail: 0.4, grime: 0.55, wear: 0.9 }, wood: { detail: 0.3, grime: 0.3, wear: 0.01 }, fabric: { detail: 0.2, grime: 0.35, wear: 0 }, sheet: { detail: 0.15, grime: 0.2, wear: 0 }, rubber: { detail: 0.3, grime: 0.3, wear: 0 } };
 const geoCache = {};
 function rbox(w, h, d, mat, x = 0, y = 0, z = 0, r = 0.04) {
   const k = `${w},${h},${d},${r}`; const geo = geoCache[k] || (geoCache[k] = new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.01, h / 2.01, d / 2.01)));
@@ -448,7 +454,7 @@ export function buildProp(kind) {
         for (const [x, z] of [[-0.4, -0.35], [0.42, -0.3], [0.0, 0.42]]) if (R() < 0.85) g.add(model('ph_barrel', 0.95, x, z, R() * 6));
         g.add(box(1.7, 0.08, 1.7, m.crate2, 0, -0.02, 0)); g.userData.top = 0.95;
       } else {
-        const mt = R() < 0.5 ? m.crate : m.crate2; const h = 0.8 + R() * 0.9;
+        const lime = R() < 0.5, mt = LOOK.value > 0 && !paintOff() ? crateMat(lime ? 0x4f7a4a : 0xb8642a, lime ? 0 : 1) : lime ? m.crate : m.crate2; const h = 0.8 + R() * 0.9;
         g.userData.top = h; g.add(rbox(1.5, h, 1.5, mt, 0, 0, 0, 0.05)); if (R() < 0.5) g.add(rbox(0.8, 0.6, 0.8, m.crate2, 0.1, h, 0.1, 0.04));
         g.add(box(1.53, 0.1, 1.53, m.dark, 0, h * 0.5, 0)); g.add(box(0.5, 0.2, 0.02, m.hazard, 0, h * 0.7, 0.756));
       }

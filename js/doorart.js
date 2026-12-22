@@ -25,3 +25,19 @@ export function doorArt(accent, stripe = accent) {
   x.fillStyle = ink; x.fillRect(W - 7, 0, 7, H); x.fillRect(0, 0, 5, H);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
+const crates = {};
+/** a cargo crate's face in flat paint: ribbed panel, corner braces, hazard strip, stencil. One shared material per colour, same program as the doors */
+export function crateMat(hex, mark = 0) {
+  const key = hex + '|' + mark; if (crates[key]) return crates[key];
+  const c = document.createElement('canvas'), S = c.width = c.height = 256, x = c.getContext('2d'), C = new THREE.Color(hex);
+  const css = (k, l) => '#' + C.clone().lerp(new THREE.Color(k), l).getHexString(), poly = (f, ...p) => { x.fillStyle = f; x.beginPath(); p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill(); };
+  const ink = '#0a0c14', dark = css(0x05060c, 0.55), light = css(0xffffff, 0.22);
+  x.fillStyle = css(0, 0); x.fillRect(0, 0, S, S); x.fillStyle = dark; x.fillRect(24, 24, 208, 208); x.fillStyle = css(0, 0.12); x.fillRect(30, 30, 196, 196);
+  for (let i = 0; i < 6; i++) { x.fillStyle = dark; x.fillRect(48 + i * 30, 36, 7, 184); x.fillStyle = light; x.fillRect(55 + i * 30, 36, 3, 184); }
+  x.fillStyle = ink; x.fillRect(24, 92, 208, 72); x.fillStyle = light; x.fillRect(24, 97, 208, 62);
+  if (mark === 0) { poly(ink, [70, 150], [92, 112], [114, 150]); poly(light, [80, 145], [92, 124], [104, 145]); x.fillStyle = ink; for (const [y, w] of [[110, 78], [126, 58], [142, 70]]) x.fillRect(130, y, w, 8); }   // this way up, and a label
+  else { x.fillStyle = ink; x.fillRect(24, 97, 208, 62); for (let i = -1; i < 7; i++) poly('#f0b428', [i * 36 + 26, 159], [i * 36 + 44, 159], [Math.min(232, i * 36 + 78), 97], [Math.min(232, i * 36 + 60), 97]); }
+  for (const [sx, sy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const X = (v) => sx ? S - v : v, Y = (v) => sy ? S - v : v; poly(ink, [X(0), Y(0)], [X(70), Y(0)], [X(0), Y(70)]); poly('#aebccc', [X(0), Y(0)], [X(60), Y(0)], [X(0), Y(60)]); x.fillStyle = ink; x.beginPath(); x.arc(X(18), Y(18), 5, 0, 7); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return crates[key] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 });
+}
