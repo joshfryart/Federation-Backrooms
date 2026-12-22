@@ -29,6 +29,14 @@ const zig = (K, P, w, waves, amp = 0.0085, o = {}) => { const cv = new THREE.Cat
 // a fat ringlet: a thick strand wound close, so the coils touch
 const ringlet = (K, P, r, pitch = 0.055) => { const cv = new THREE.CatmullRomCurve3(P.map((p) => new THREE.Vector3(...p))), n = Math.max(1.5, cv.getLength() / pitch); K.curl(P, r * 0.62, n, r, { th: 0.85, prof: [0.7, 1, 1.05, 1, 0.9, 0.35], sides: 4, rings: Math.round(n * 7), even: 1, smooth: 1, dir: P[P.length - 1][0] > 0 ? 1 : -1 }); };
 const HIVE = [ell([0, 0.05, -0.02], [0.115, 0.115, 0.118]), ell([0.035, 0.13, -0.025], [0.108, 0.085, 0.104]), ell([0.105, 0.18, -0.03], [0.095, 0.072, 0.09])];
+// == wound: a fat cord wound round a ball (radius R across, H along the axis) from its top to its foot, leaving it at the angle `end` (0 = outwards) and running on through `tail`; s mirrors it to the other side of the head
+const wound = (K, s, C, axis, R, H, turns, w, tail, { end = 0, p0 = 0.35, p1 = 2.0, wob = 0.1, ...o } = {}) => { const l = Math.hypot(...axis), d = axis.map((q) => q / l), e = [1 - d[0] * d[0], -d[0] * d[1], -d[0] * d[2]], m = Math.hypot(...e), A = e.map((q) => q / m), B = [d[1] * A[2] - d[2] * A[1], d[2] * A[0] - d[0] * A[2], d[0] * A[1] - d[1] * A[0]], P = [], n = Math.ceil(turns * 8);
+  for (let i = 0; i <= n; i++) { const q = i / n, p = p0 + (p1 - p0) * q, a = end - (1 - q) * turns * 2 * Math.PI, k = R * Math.sin(p) * (1 + wob * Math.sin(a * 1.5 + 1)); P.push(C.map((c, j) => c + d[j] * Math.cos(p) * H + (A[j] * Math.cos(a) + B[j] * Math.sin(a)) * k)); }
+  K.puff([s * C[0], C[1], C[2]], [R * 0.86, H * 0.86, R * 0.86], 0, 1);
+  K.path([...P, ...tail].map(([x, y, z]) => [s * x, y, z]), w, { th: 0.95, prof: [0.6, 1, 1, 1, 1, 1, 1.05, 1, 0.75, 0], rings: Math.round(turns * 14) + tail.length * 3, sides: 6, smooth: 1, dye: 0, ...o }); };
+// a fat loose end: thick in the middle, a point at the tip
+const loose = (K, P, w, o = {}) => K.path(P, w, { th: 0.7, prof: [0.7, 1, 1.1, 0.95, 0.6, 0], rings: P.length * 2 + 2, sides: 6, smooth: 1, ...o });
+// == end
 const froBand = (th) => 1.0 + 0.56 * (1 - Math.cos(th)) / 2, froBall = cloud(0.137, 0.07, 32, 0.06, -0.014);
 
 export const WOMEN = {
@@ -104,12 +112,13 @@ export const WOMEN = {
       K.curl([[s * 0.08, 0.055, 0.042], [s * 0.105, 0.03, 0.05], [s * 0.1, -0.03, 0.05], [s * 0.108, -0.09 - 0.02 * s, 0.046]], 0.009, 3.2, 0.008, { sides: 4, rings: 20 }); }
     for (const x of [-0.035, -0.008, 0.03]) K.curl([[x, 0.075, 0.075], [x * 1.1, 0.09, 0.105], [x * 1.3, 0.06, 0.112]], 0.007, 1.6, 0.0075, { sides: 4, rings: 10 }); } },
   // space buns coming undone
-  buns: { w: 5, locks: (K) => { for (const s of BOTH) { const x = s * 0.088, y = s > 0 ? 0.145 : 0.13; K.puff([x, y, -0.015], [0.058, 0.052, 0.056], 0, 1); ring(K, [s * 0.068, 0.103, -0.015], [s * 0.6, 1, 0], 0.034, 0.012);
-      for (const [a, l, c, w] of [[0.2, 0.11, 0.05, 0.02], [1.0, 0.13, -0.03, 0.022], [1.9, 0.1, -0.08, 0.02], [-0.6, 0.1, 0.05, 0.018]]) { const q = a * s + jit(0.2), dx = Math.sin(q), dy = Math.cos(q), z = jit(0.09) - 0.015; K.path([[x + dx * 0.03, y + dy * 0.03, z], [x + dx * l * 0.75, y + dy * l * 0.75, z * 1.4], [x + dx * l + s * 0.025, y + dy * l + c * 0.3, z * 2], [x + dx * l + s * 0.05, y + dy * l + c - 0.02, z * 2.4]], w, { th: 0.65, prof: [0.9, 1.1, 0.8, 0], rings: 10, sides: 5, smooth: 1 }); }
-      K.path([[x + s * 0.02, y + 0.01, -0.05], [x + s * 0.07, y + 0.005, -0.055], [x + s * 0.085, y - 0.08, -0.04], [x + s * 0.06, -0.06, -0.03], [x + s * (s > 0 ? 0.075 : 0.06), s > 0 ? -0.15 : -0.11, -0.03], [x + s * 0.135, s > 0 ? -0.25 : -0.19, -0.04]], 0.032, { th: 0.65, prof: LOCK, rings: 14, sides: 6, smooth: 1 });   // the tail end that has already come down
-      K.path([K.on(s * 0.5, 0.85, -0.004), K.on(s * 0.62, 0.98, 0.022), [s * 0.1, 0.03, 0.064], [s * 0.093, -0.05, 0.058], [s * 0.12, -0.12 + 0.02 * s, 0.05]], 0.016, { th: 0.6, prof: [0.6, 1.1, 1, 0.8, 0], rings: 12, sides: 5, smooth: 1 }); }
-    nape(K, [[0.5, -0.15, 0.015], [-0.35, -0.18, 0.017], [0.08, -0.14, 0.014]]);
-    strays(K, 6, 0.06, 0.15, 1); } },
+  buns: { w: 5, locks: (K) => { for (const s of BOTH) { const y = s > 0 ? 0.185 : 0.165, k = s > 0 ? 1 : 1.08;
+      wound(K, s, [0.128, y, -0.02], [0.5, 1, 0.25], 0.08 * k, 0.07 * k, 2.2, 0.04, s > 0 ? [[0.262, y - 0.06, -0.01], [0.25, 0.03, 0.0], [0.215, -0.06, 0.0], [0.24, -0.14, 0.0], [0.31, -0.18, -0.01]] : [[0.262, y - 0.05, -0.01], [0.265, 0.02, 0.0], [0.215, -0.08, 0.01], [0.22, -0.18, 0.01], [0.3, -0.255, 0.0]]);
+      ring(K, [s * 0.075, 0.105, -0.018], [s * 0.6, 1, 0], 0.04, 0.02);
+      loose(K, [[s * 0.12, y + 0.05, -0.02], [s * 0.1, y + 0.11, 0.0], [s * 0.15, y + 0.15, 0.01], [s * 0.215, y + 0.12, 0.01], [s * 0.26, y + 0.14, 0.01]], 0.026);
+      loose(K, [[s * 0.1, y, -0.07], [s * 0.1, y + 0.0, -0.13], [s * 0.11, y - 0.08, -0.155], [s * 0.1, -0.02, -0.135], [s * 0.14, -0.12 - s * 0.03, -0.16]], 0.03);
+      loose(K, [K.on(s * 0.5, 0.8, -0.004), K.on(s * 0.62, 0.95, 0.024), [s * 0.108, 0.03, 0.066], [s * 0.1, -0.05, 0.062], [s * 0.14, -0.13 + 0.02 * s, 0.055]], 0.022); }
+    nape(K, [[0.5, -0.16, 0.02], [-0.35, -0.19, 0.022], [0.08, -0.14, 0.02]]); } },
   // the beehive that lost the fight: slumped over one ear and leaking
   beehive: { w: 5, field: { r: (d) => Math.max(HIVE[0](d), HIVE[1](d), HIVE[2](d)), from: TOP_FROM, soft: 0.03, bump: (th, ph) => 0.011 * Math.pow(Math.abs(Math.sin(ph * 6 - th * 0.5)), 0.6) }, locks: (K) => { band(K, (a) => 0.98 + 0.1 * (1 - Math.cos(a)) - 0.1 * Math.sin(a), 0.017, 0.003);
     { const P = []; for (let i = 0; i <= 26; i++) { const q = i / 26; P.push(K.on(2.6 + q * 14, 0.8 - 0.62 * q, -0.004)); } K.path(P, 0.031, { th: 0.62, prof: [0.3, 1, 1, 1, 1, 0.9, 0.6, 0], rings: 50, sides: 6, smooth: 1, dye: 0 }); }   // the coil, still wound
