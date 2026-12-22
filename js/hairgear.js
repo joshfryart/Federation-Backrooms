@@ -2,12 +2,13 @@
 // rest bulges out below the rim, a headset band and mask straps pinch a groove, a hood or helmet flattens it against the glass. And a loose spring the ends of the hair hang on.
 import * as THREE from 'three';
 const V = (...a) => new THREE.Vector3(...a);
+// most: how far out loose hair may stand (times the head)
 // far: a strap or a headset leaves a tail that hangs well clear of the head alone
 // one rule per kind of headgear: moves p (metres, the person's own space, rest pose) and says if it did. f: head.fit of js/wearart.js, u: body size
 const bubble = (cx, cy, cz, rx, ry, rz) => (p) => { const x = (p.x - cx) / rx, y = (p.y - cy) / ry, z = (p.z - cz) / rz, l = Math.hypot(x, y, z); if (l <= 1) return false; p.set(cx + x / l * rx, cy + y / l * ry, cz + z / l * rz); return true; };
-const ring = (y0, zc, rx, rz, half, open, u, far = 99) => (p) => { const m = 0.97 + Math.max(0, Math.abs(p.y - y0) - half) * open / u, z = p.z - zc, l = Math.hypot(p.x / rx, z / rz); if (l <= m || m > 2.5 || l > far) return false; p.x *= m / l; p.z = zc + z * m / l; return true; };
+const ring = (y0, zc, rx, rz, half, open, u, far = 99, most = 99) => (p) => { const m = Math.min(most, 0.97 + Math.max(0, Math.abs(p.y - y0) - half) * open / u), z = p.z - zc, l = Math.hypot(p.x / rx, z / rz); if (l <= m || m > 2.5 || l > far) return false; p.x *= m / l; p.z = zc + z * m / l; return true; };
 const RULES = {
-  cap(f, u) { const ht = f.top - f.cy, y0 = f.top - ht * 0.78 + 0.018 * u, zc = f.zc - 0.004 * u, k = 0.93, rx = (f.hw + 0.014 * u) * k, ry = (ht * 0.78 + 0.012 * u) * k, rz = ((f.zf - f.zb) / 2 + 0.012 * u) * k, dome = bubble(0, y0, zc, rx, ry, rz), rim = ring(y0, zc, rx, rz, 0.022 * u, 14, u);
+  cap(f, u) { const ht = f.top - f.cy, y0 = f.top - ht * 0.78 + 0.018 * u, zc = f.zc - 0.004 * u, k = 0.93, rx = (f.hw + 0.014 * u) * k, ry = (ht * 0.78 + 0.012 * u) * k, rz = ((f.zf - f.zb) / 2 + 0.012 * u) * k, dome = bubble(0, y0, zc, rx, ry, rz), rim = ring(y0, zc, rx, rz, 0.022 * u, 14, u, 99, 1.85);
     return (p) => p.y > y0 ? dome(p) : rim(p); },
   hood(f, u) { const k = 0.93; return bubble(0, f.cy + 0.01 * u, f.zc + 0.01 * u, (f.hw + 0.05 * u) * k, ((f.top - f.bot) / 2 + 0.05 * u) * k, ((f.zf - f.zb) / 2 + 0.05 * u) * k); },
   helmet(f, u) { const R = 0.165 * u * 0.93; return bubble(0, f.cy + 0.012 * u, f.zc + 0.005 * u, R, R * 1.02, R * 1.03); },
