@@ -531,18 +531,42 @@ void suitArt(inout vec3 c, vec3 uni, float yk) {
     float ab = max(fold(vYoke.y, -0.125, 0.010, x - 0.17, 0.12, 0.003, wy), fold(vYoke.y, -0.185, 0.010, x - 0.17, 0.11, 0.003, wy)) * front;
     k = max(k, uBuild.x * max(ch, max(mid, ab) * step(0.6, uBuild.x))); }
   c = mix(c, mix(dk, c * 0.5, yk), k * nearK);
+  suitGear(c, a, l, o, f, wa, wl, wo);
 }`;
-function styleGarment(m, style, uniform, cu = null, build = new THREE.Vector4(0, 1, 0, 0)) {   // cu: js/hairwear.js clothUniforms (seams, stitching, folds, wear)
+// What people add to the uniform (uGear: colour + a sum of 1 belt, 2 leg warmers, 4 knee pads, 8 forearm sweatband, 16 armband), drawn on the cloth in the same coordinates
+const GEAR_GLSL = `
+uniform vec4 uGear;
+bool gear(float bit) { return mod(floor(uGear.a / bit), 2.0) > 0.5; }
+void suitGear(inout vec3 c, float a, float l, float o, float f, float wa, float wl, float wo) {
+  vec3 ik = vec3(0.012, 0.009, 0.02), col = uGear.rgb, pale = mix(col, vec3(0.9, 0.86, 0.78), 0.7);
+  if (a < 0.02) {
+    if (gear(1.0) && l < 0.0) { float d = abs(l + 0.225); c = mix(c, ik, sA(d - 0.047, wl)); c = mix(c, vec3(0.13, 0.07, 0.035), sA(d - 0.038, wl));   // a wide belt with a big square buckle
+      float bx = abs(vYoke.x), wx = clamp(fwidth(vYoke.x), 1e-4, 0.05), fr = step(0.0, f); c = mix(c, ik, sA(bx - 0.215, wx) * sA(d - 0.056, wl) * fr); c = mix(c, vec3(0.85, 0.5, 0.06), sA(bx - 0.185, wx) * sA(d - 0.046, wl) * fr); c = mix(c, ik, sA(bx - 0.115, wx) * sA(d - 0.024, wl) * fr); c = mix(c, col, sA(bx - 0.095, wx) * sA(d - 0.018, wl) * fr); }
+    if (gear(2.0) && l > 1.0) { float t = l - 1.06 + 0.012 * sin(f * 9.0), q = fract(t * 6.5); vec3 k = mix(col, pale, smoothstep(0.5 - wl * 6.5, 0.5 + wl * 6.5, q)); k = mix(k, k * 0.45, sA(min(q, abs(q - 0.5)) - 0.035, wl * 6.5) * step(wl, 0.05));   // leg warmers: chunky two-colour rings
+      c = mix(c, ik, sA(-t - 0.014, wl)); c = mix(c, k, sA(-t, wl)); }
+    if (gear(4.0) && l > 0.5) { float r = length(vec2((l - 1.0) / 0.21, (f - 1.0) / 0.95)), w = max(wl / 0.21, wo); if (f > 0.0) { c = mix(c, ik, sA(r - 1.0, w)); c = mix(c, col, sA(r - 0.86, w)); c = mix(c, pale, sA(abs(r - 0.55) - 0.07, w)); } else c = mix(c, ik, sA(abs(l - 1.0) - 0.035, wl)); }   // knee pads and their strap
+  } else {
+    if (gear(8.0)) { float d = abs(a - 1.33); c = mix(c, ik, sA(d - 0.125, wa)); c = mix(c, col, sA(d - 0.105, wa)); c = mix(c, pale, sA(abs(d - 0.05) - 0.016, wa)); }   // a terry sweatband
+    if (gear(16.0) && a > 0.2) { float d = abs(a - 0.6); c = mix(c, ik, sA(d - 0.085, wa)); c = mix(c, pale, sA(d - 0.068, wa)); c = mix(c, col, sA(d - 0.034, wa)); }   // an armband
+  }
+}`;
+const GEAR_COL = [[0.8, 0.03, 0.3], [0.01, 0.45, 0.6], [0.4, 0.62, 0.02], [0.85, 0.28, 0.01], [0.28, 0.07, 0.75], [0.85, 0.55, 0.02]];   // hot pink, turquoise, lime, orange, violet, yellow
+/** the extras one person wears, from their seed: about a third wear none */
+function gearOf(seed) {
+  const h = (k) => { let q = Math.imul((seed >>> 0) ^ 0x1b873593, 2654435761) ^ Math.imul(k + 1, 0x85ebca6b); q ^= q >>> 15; q = Math.imul(q, 0xc2b2ae35); q ^= q >>> 13; return (q >>> 0) / 4294967296; };
+  const code = h(1) < 0.34 ? 0 : (h(2) < 0.5 ? 1 : 0) + (h(3) < 0.36 ? 2 : h(3) < 0.55 ? 4 : 0) + (h(4) < 0.34 ? 8 : 0) + (h(5) < 0.2 ? 16 : 0); return new THREE.Vector4(...GEAR_COL[Math.floor(h(6) * GEAR_COL.length)], code);
+}
+function styleGarment(m, style, uniform, cu = null, build = new THREE.Vector4(0, 1, 0, 0), gear = new THREE.Vector4(0, 0, 0, 0)) {   // cu: js/hairwear.js clothUniforms (seams, stitching, folds, wear)
   const mix = STYLE_MIX[style] || STYLE_MIX.plain;
   const trim = uniform.clone().lerp(new THREE.Color(0xf2efe6), 0.62), dark = new THREE.Vector3(0.42, 0.42, 0.46), cm = clothMapsFor();
   if (cm) { m.normalMap = cm.n; m.normalScale = new THREE.Vector2(0.45, 0.45); m.roughnessMap = cm.r; m.roughness = 1.05; m.aoMap = cm.r; m.aoMapIntensity = 0.5; }   // ORM: R = AO, G = roughness
   m.onBeforeCompile = (sh) => {
     m.userData.styleCompiled = true;
-    sh.uniforms.uStyleMix = { value: new THREE.Vector3(...mix) }; sh.uniforms.uTrim = { value: trim }; sh.uniforms.uDark = { value: dark }; sh.uniforms.uBody = { value: BODY_COL }; sh.uniforms.uBuild = { value: build };
+    sh.uniforms.uStyleMix = { value: new THREE.Vector3(...mix) }; sh.uniforms.uTrim = { value: trim }; sh.uniforms.uDark = { value: dark }; sh.uniforms.uBody = { value: BODY_COL }; sh.uniforms.uBuild = { value: build }; sh.uniforms.uGear = { value: gear };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 zone, softN; attribute vec4 yoke, limb; varying vec3 vZone; varying vec4 vYoke, vLimb; uniform float uLook;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (uLook > 0.5 && dot(softN, softN) > 0.1) objectNormal = softN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvZone = zone; vYoke = yoke; vLimb = limb;');
     if (cu) clothPatch(sh, cu);
     sh.fragmentShader = directHook(sh.fragmentShader, 'Cloth', CLOTH_FUZZ).replace('#include <lights_fragment_end>', FUZZ_AMBIENT)
-      .replace('#include <common>', '#include <common>\nvarying vec3 vZone; varying vec4 vYoke, vLimb; uniform vec3 uStyleMix, uTrim, uDark, uBody; uniform vec4 uBuild;\n' + SUIT_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vZone; varying vec4 vYoke, vLimb; uniform vec3 uStyleMix, uTrim, uDark, uBody; uniform vec4 uBuild;\n' + SUIT_GLSL.replace('void suitArt', GEAR_GLSL + '\nvoid suitArt'))
       .replace('#include <color_fragment>', `#include <color_fragment>
   float yk = smoothstep(0.494, 0.506, vZone.z);   // the division colour on the yoke, the dark jumpsuit everywhere else
   if (uLook > 0.5) { float yx = abs(vYoke.x), yc = vYoke.y + vYoke.w, d = vYoke.y;
@@ -552,7 +576,7 @@ function styleGarment(m, style, uniform, cu = null, build = new THREE.Vector4(0,
   if (uLook > 0.5) suitArt(diffuseColor.rgb, suitC, yk);`);
     giPatch(sh); lookPatch(sh, 'cloth');
   };
-  m.customProgramCacheKey = () => cu ? 'garstyle8' : 'garstyle9'; m.needsUpdate = true;
+  m.customProgramCacheKey = () => cu ? 'garstyle10' : 'garstyle11'; m.needsUpdate = true;
 }
 // eyeball centres for eyeShader, per body kind: split the eye mesh at its middle in x, each eyeball (a closed low-poly sphere) centred in its box. The GLBs are
 // quantised (positions normalised per axis, the scale lives in the bone inverses), so only box centres are meaningful here: an affine map keeps them; the
@@ -659,7 +683,7 @@ export function makeHuman(opts = {}) {
       const hh = seed !== undefined ? Math.imul((seed >>> 0) ^ 0x5bd1e995, 0x27d4eb2d) : Math.imul(Math.round(hair[0] * 997 + hair[1] * 89 + height * 1e4) ^ 0x5bd1e995, 0x27d4eb2d);   // own hash: no draw from rnd (it would reshuffle every later pick)
       hairShader(m, crownOf(kind), hairUniforms(kind, hairStyleFor(kind, opts.hairStyle ?? pickHairStyle(hh >>> 8), ((hh >>> 4) & 1023) / 1024), skin)); }   // skin: the hairline blends into it (js/hairwear.js r3)
     else if (name === 'brows') { m.color.setRGB(hair[0] * 0.6, hair[1] * 0.6, hair[2] * 0.6); m.alphaTest = 0.02; m.transparent = true; m.depthWrite = false; m.roughness = 0.8; o.castShadow = false; }
-    else if (name.startsWith('garment') && !name.includes('shoes')) { m.color.copy(uniform); m.roughness = 0.9; if (opts.bloody && m.map?.image) m.map = bloodyMap(m.map, 10 + opts.bloody * 40); if (o.geometry.attributes.zone) styleGarment(m, style, uniform, o.geometry.attributes.cloth && opts.clothDetail !== false ? clothUniforms(kind, 0.45 + (((seed ?? Math.round(height * 1e4)) >>> 3) % 11) / 20) : null, new THREE.Vector4(/crew_m|heavy/.test(kind) ? 1 : 0.45, Math.min(3, 1 + Math.floor((opts.rank ?? per?.rank ?? 0) / 2)), 0, 0)); }
+    else if (name.startsWith('garment') && !name.includes('shoes')) { m.color.copy(uniform); m.roughness = 0.9; if (opts.bloody && m.map?.image) m.map = bloodyMap(m.map, 10 + opts.bloody * 40); if (o.geometry.attributes.zone) styleGarment(m, style, uniform, o.geometry.attributes.cloth && opts.clothDetail !== false ? clothUniforms(kind, 0.45 + (((seed ?? Math.round(height * 1e4)) >>> 3) % 11) / 20) : null, new THREE.Vector4(/crew_m|heavy/.test(kind) ? 1 : 0.45, Math.min(3, 1 + Math.floor((opts.rank ?? per?.rank ?? 0) / 2)), 0, 0), gearOf(seed ?? skin.getHex())); }
     else if (name.includes('shoes')) { m.color.set(0x2a2a2e); m.roughness = 0.5; if (LOOK.value > 0) { m.color.set(0x23242e); m.roughness = 1; m.metalness = 0; m.metalnessMap = m.roughnessMap = null; m.envMapIntensity = 0.15; m.color.copy(uniform); styleGarment(m, 'plain', uniform, clothUniforms(kind, 0.5), new THREE.Vector4(0, 0, 1, 0)); } else eyeShader(m, NO_EYES, 0); }   // shares the eyes' program, glint off
     else if (name === 'tongue') eyeShader(m, eyesOf(kind), 0);   // shares the eyes' program, glint off
     else if (name === 'eyes') { m.roughness = 0.08; m.color.setScalar(0.82); const ek = eyesOf(kind), el = eyeLook(seed ?? Math.round(skin.r * 1e5 + skin.g * 1e3 + hair[0] * 7e4 + uniform.r * 3e3), skin, opts.bloody || 0), eu = eyeShader(m, ek, 1, el);   // sclera ~0.7 albedo, not paper white (it read as glowing against the face)
