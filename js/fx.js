@@ -138,7 +138,7 @@ const INK_GLSL = `uniform float inkW;
     vec2 p = uv / texel - 0.5, ax = step(vec2(1e-4), abs(o)), q = mix(floor(p + 0.5), p + o, ax), i = floor(q + 1e-3); return mix(inkT(i), inkT(i + ax), clamp(dot(q - i, ax), 0.0, 1.0)); }
   float ink(vec2 uv, vec4 m){
     float h = 0.0015 / texel.y, r = max(1.0, h), wt = (inkW - 1.0) * clamp(h, 0.6, 1.0) * step(1.02, m.a);
-    float r1 = 1.0 + 0.35 * wt * smoothstep(3.7, 2.6, m.a); vec2 t = texel * r;
+    float r1 = 1.0 + 0.35 * wt * smoothstep(3.3, 2.4, m.a); vec2 t = texel * r;
     vec2 x1 = vec2(t.x * r1, 0.0), y1 = vec2(0.0, t.y * r1), x2 = vec2(t.x * 2.0, 0.0), y2 = vec2(0.0, t.y * 2.0);
     vec4 e = inkA(uv + x1), w = inkA(uv - x1), n = inkA(uv + y1), s = inkA(uv - y1); vec4 f = vec4(inkA(uv + x2).a, inkA(uv - x2).a, inkA(uv + y2).a, inkA(uv - y2).a);
     vec4 g = vec4(e.a, w.a, n.a, s.a), lo4 = min(f, g), hi4 = max(f, g); float lo = min(min(lo4.x, lo4.y), min(lo4.z, lo4.w)), hi = max(max(hi4.x, hi4.y), max(hi4.z, hi4.w));
@@ -164,7 +164,7 @@ const INK_GLSL = `uniform float inkW;
     vec2 o = min(abs(f.xz + f.yw - 2.0 * m.a), d2); bool ox = o.x > o.y; float ob = ox ? o.x : o.y;
     if (wt > 0.01 && ob > 0.1) {   // whole texels here: a tap mixed with a sliver of a person's tag would look like a jump
       vec2 c = floor(uv / texel) + 0.5, o3 = (ox ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * floor(3.0 * r + 0.01); float p = inkA((c + o3) * texel).a, q = inkA((c - o3) * texel).a;
-      if (min(p, q) > 0.9) k = max(k, smoothstep(0.1, 0.2, min(ob, abs(p - q))) * min(1.0, wt * 1.45) * smoothstep(3.6, 2.6, min(lo, m.a)));
+      if (min(p, q) > 0.9) k = max(k, smoothstep(0.1, 0.2, min(ob, abs(p - q))) * min(1.0, wt * 1.45) * smoothstep(3.2, 2.35, min(lo, m.a)));
     }
     // a lip or groove about a pixel wide (a table rim, a seam round a tank): the pixel itself turns away from both sides, which agree. Without this it came out as dots
     if (wt > 0.01) { vec2 l2 = min(abs(m.a - g.xz), abs(m.a - g.yw)); vec2 lp = l2 * step(d1, vec2(0.08)) * step(d2, vec2(0.16)); float lq = max(lp.x, lp.y); k = max(k, smoothstep(0.05, 0.11, lq) * (1.0 - smoothstep(0.45, 0.6, lq)) * 0.85 * far); }
