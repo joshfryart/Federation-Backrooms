@@ -4,7 +4,9 @@ import { giPatch, CEL_ART } from './gi.js';
 import { LOOK } from './look.js';
 import { lampArt } from './lampart.js';   // the cel look's lamp reflections and halos
 import { doorArt, crateMat } from './doorart.js';   // the cel look's drawn sliding doors
-import { roomPaint, deckMarks, wainscot, stripeMat, holoGrid, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
+import { roomPaint, deckMarks, wainscot, superGraphics, stripeMat, holoGrid, ownRandom, madness as paintOff } from './roompaint.js';   // the cel look's colour for each room type, painted deck markings
+import { backArt } from './backart.js';
+import { shuttleHull } from './shuttleart.js';
 import { SEARCHABLE, clutterFor } from './items.js';
 import { buildInstanced, kindForName } from './itemart.js';
 import { ROOMS, mulberry32 } from './data.js';
@@ -255,8 +257,12 @@ roughnessFactor = mix( roughnessFactor, 0.7, uCel ); metalnessFactor = mix( meta
   // tall cabinets: a drawn seam at shoulder height with a paler door above it, so a plain back is not one blank sheet
   if ( uCel > 0.5 && uEnvP.z > 0.0 && abs( vEnvN.y ) < 0.3 && vEnvW.y > 1.22 ) { float eS = max( fwidth( vEnvW.y ), 0.001 ); diffuseColor.rgb *= mix( 0.3, 1.16, smoothstep( 1.236, 1.236 + eS, vEnvW.y ) ); }
   // uDado: the painted lower wall (js/roompaint.js wainscot) on a wall that is one big shell, such as a crawlway's housing: plinth, skirt, ink line, stripe
-  if ( uCel > 0.5 && uDado.a > 0.5 && abs( vEnvN.y ) < 0.5 && vEnvW.y < 1.12 ) {
+  if ( uCel > 0.5 && uDado.a > 0.5 && abs( vEnvN.y ) < 0.5 && vEnvW.y < 1.62 ) {
     bool eIn = abs( fract( ( eX ? vEnvW.x : vEnvW.z ) / ${TS.toFixed(3)} ) - 0.5 ) < 0.46;   // a face inside the tile, not on its border: the crawlway's own side, a steel duct with an amber line
+    if ( vEnvW.y > 1.12 ) {   // the painted bands (js/roompaint.js superGraphics), at the same heights
+      float bv = ( vEnvW.y - 1.2 ) / 0.13, bw = fwidth( bv ), be = min( fract( bv ), 1.0 - fract( bv ) );
+      if ( ! eIn && bv > -0.17 ) diffuseColor.rgb = bv < 0.0 || bv > 3.0 || be < max( 0.085, bw * 0.5 ) ? vec3( 0.007, 0.005, 0.011 ) : bv < 1.0 ? uDado.rgb * 0.4 : bv < 2.0 ? uDado.rgb * 1.15 : vec3( 0.74, 0.33, 0.018 );
+    } else
     diffuseColor.rgb = vEnvW.y < 0.12 ? vec3( 0.03, 0.035, 0.06 ) : vEnvW.y < 0.96 ? ( eIn ? vec3( 0.13, 0.15, 0.2 ) : uDado.rgb * 0.8 ) : vEnvW.y < 0.99 ? vec3( 0.02, 0.02, 0.04 ) : eIn ? vec3( 0.8, 0.36, 0.04 ) : uDado.rgb * 1.3;
   }
   // albedo floor (uEnvP.w, linear luminance): after grime and wear; soft knee from 0 -> w up to 2w -> 2w, hue kept
@@ -442,7 +448,8 @@ export function buildProp(kind) {
       const nose = rbox(0.9, 0.62, 1.3, m.white, 1.2, 0.28, 0, 0.25); g.add(nose);
       const win = rbox(0.5, 0.3, 1.1, m.glass, 1.32, 0.66, 0, 0.1); win.material = m.dark; g.add(win);
       for (const sz of [-1, 1]) { const nac = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 1.5, 6, 12), m.metal); nac.rotation.z = Math.PI / 2; nac.position.set(-0.25, 0.3, sz * 0.92); g.add(nac); g.add(box(0.5, 0.06, 0.02, m.glowB, -0.25, 0.27, sz * 1.085)); g.add(rbox(0.5, 0.08, 0.3, m.metal, -0.2, 0.26, sz * 0.78, 0.02)); }
-      g.add(box(1.2, 0.05, 0.02, m.hazard, -0.1, 0.72, 0.755)); g.add(rbox(0.7, 0.72, 0.02, m.panel, -0.6, 0.36, 0.752, 0.01)); break; }
+      g.add(box(1.2, 0.05, 0.02, m.hazard, -0.1, 0.72, 0.755)); g.add(rbox(0.7, 0.72, 0.02, m.panel, -0.6, 0.36, 0.752, 0.01));
+      g.remove(hull, nose, win, g.children[g.children.length - 1], g.children[g.children.length - 2]); g.add(ownRandom(() => shuttleHull(m, box))); break; }   // the plain boxes give way to the painted hull (js/shuttleart.js); still made first, so the deck's random draws stay the same
     case 'holocube': {
       const c = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 1.0), m.holo); c.position.y = 1.0; c.name = 'spin'; g.add(c); g.add(cyl(0.22, 0.3, 0.3, m.dark)); g.add(cyl(0.18, 0.18, 0.02, m.glowO, 0, 0.3, 0)); break; }
     case 'pad': {
@@ -496,7 +503,10 @@ export function buildProp(kind) {
       for (let i = 0; i < 13; i++) g.add(cyl(0.017, 0.017, 1.95, m.metal, -0.9 + i * 0.15, 0, 0.55, 6)); g.add(box(0.1, 0.1, 0.1, m.blinkR, 0.9, 1.1, 0.55)); break; }
     case 'weaponrack': {   // armory cabinet with a lit status strip and racked zappers
       g.add(box(1.7, 1.95, 0.04, m.dark, 0, 0, -0.26)); for (const sx of [-1, 1]) g.add(box(0.05, 1.95, 0.55, m.dark, sx * 0.825, 0, 0)); g.add(box(1.7, 0.05, 0.55, m.dark, 0, 0, 0)); g.add(box(1.5, 1.7, 0.02, m.glass, 0, 0.12, 0.28));
-      for (let r = 0; r < 4; r++) for (let i = 0; i < 5; i++) g.add(rbox(0.24, 0.14, 0.08, m.metal, -0.62 + i * 0.31, 0.25 + r * 0.42, 0.18, 0.02));
+      for (let r = 0; r < 4; r++) for (let i = 0; i < 5; i++) g.add(rbox(0.24, 0.14, 0.08, m.metal, -0.62 + i * 0.31, 0.25 + r * 0.42, -0.1, 0.02));
+      ownRandom(() => { for (let r = 0; r < 4; r++) for (const sx of [-1, 1]) { const x = sx * 0.39, y = 0.24 + r * 0.42, z = 0.1, d = r % 2 ? sx : -sx;   // eight rifles, nose to tail, each on two hooks
+        g.add(rbox(0.3, 0.1, 0.07, m.rubber, x, y + 0.03, z, 0.02)); g.add(rbox(0.17, 0.12, 0.06, m.hazard, x - d * 0.24, y, z, 0.02)); g.add(rbox(0.2, 0.06, 0.05, m.rubber, x + d * 0.24, y + 0.05, z, 0.015)); g.add(rbox(0.05, 0.12, 0.05, m.dark, x - d * 0.07, y - 0.07, z, 0.012));
+        g.add(box(0.14, 0.03, 0.01, m.glowO, x + d * 0.03, y + 0.07, z + 0.037)); g.add(rbox(0.12, 0.05, 0.05, m.dark, x, y + 0.14, z, 0.015)); for (const k of [-0.14, 0.14]) g.add(box(0.03, 0.03, 0.34, m.dark, x + k, y - 0.005, -0.06)); } });
       g.add(box(1.5, 0.05, 0.02, m.glowO, 0, 1.82, 0.29)); g.add(rbox(1.78, 0.05, 0.6, m.metal, 0, 1.95, 0, 0.02)); break; }
     case 'treadmill': { g.userData.top = 0.24;
       g.add(rbox(0.8, 0.14, 1.75, m.dark, 0, 0.05, 0, 0.04)); g.add(rbox(0.7, 0.04, 1.5, m.rubber, 0, 0.19, 0.02, 0.01)); for (const sx of [-1, 1]) g.add(cyl(0.025, 0.025, 1.15, m.metal, sx * 0.4, 0.1, -0.7, 8));
@@ -534,7 +544,11 @@ export function buildProp(kind) {
     case 'shelving': {   // stores: steel shelving with boxed stock
       for (const sx of [-1, 1]) g.add(box(0.05, 2.0, 0.6, m.metal, sx * 0.82, 0, 0)); for (let r = 0; r < 4; r++) { g.add(box(1.62, 0.04, 0.6, m.pipe, 0, 0.1 + r * 0.55, 0)); for (let b = 0; b < 3; b++) if (R() < 0.85) g.add(rbox(0.4 + R() * 0.12, 0.3 + R() * 0.12, 0.4, R() < 0.5 ? m.crate : m.crate2, -0.5 + b * 0.5, 0.14 + r * 0.55, 0, 0.02)); } break; }
     case 'suitrack': {   // airlock locker bay with pressure suits hanging inside
-      g.add(box(1.5, 2.0, 0.04, m.panel, 0, 0, -0.28)); for (const sx of [-1, 1]) g.add(box(0.04, 2.0, 0.6, m.panel, sx * 0.73, 0, 0)); g.add(box(1.5, 0.04, 0.6, m.panel, 0, 1.96, 0)); g.add(box(0.04, 2.0, 0.6, m.panel, 0, 0, 0)); for (const sx of [-1, 1]) { g.add(cyl(0.2, 0.22, 0.9, m.white, sx * 0.36, 0.7, 0.05, 14)); const hel = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10), m.white); hel.position.set(sx * 0.36, 1.78, 0.05); g.add(hel); const vis = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI), m.glass); vis.position.set(sx * 0.36, 1.78, 0.17); g.add(vis); g.add(box(0.1, 0.14, 0.02, m.glowO, sx * 0.36, 1.2, 0.27)); }
+      g.add(box(1.5, 2.0, 0.04, m.panel, 0, 0, -0.28)); for (const sx of [-1, 1]) g.add(box(0.04, 2.0, 0.6, m.panel, sx * 0.73, 0, 0)); g.add(box(1.5, 0.04, 0.6, m.panel, 0, 1.96, 0)); g.add(box(0.04, 2.0, 0.6, m.panel, 0, 0, 0)); for (const sx of [-1, 1]) { const x = sx * 0.36; g.add(cyl(0.17, 0.15, 0.56, m.fabric, x, 0.92, 0.05, 14)); const hel = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 12), m.white); hel.position.set(x, 1.68, 0.05); g.add(hel); const vis = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 8, 0, Math.PI), m.pipe); vis.position.set(x, 1.69, 0.1); vis.scale.y = 0.78; g.add(vis); g.add(box(0.17, 0.15, 0.07, m.white, x, 1.16, 0.22)); ownRandom(() => {   // a whole suit: collar, belt, arms, gloves, legs, boots
+        const limb = (r0, r1, a, b, mt) => { const d = new THREE.Vector3().subVectors(b, a), c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, d.length(), 12), mt); c.position.copy(a).addScaledVector(d, 0.5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); g.add(c); }, v = (a, b, c) => new THREE.Vector3(x + a, b, c);
+        g.add(cyl(0.13, 0.15, 0.06, m.metal, x, 1.48, 0.05, 16)); g.add(cyl(0.162, 0.162, 0.06, m.dark, x, 0.93, 0.05, 14)); g.add(box(0.05, 0.03, 0.02, m.glowO, x - 0.04, 1.25, 0.26)); g.add(box(0.03, 0.03, 0.02, m.glowB, x + 0.04, 1.25, 0.26));
+        for (const s of [-1, 1]) { limb(0.062, 0.075, v(s * 0.235, 1.0, 0.12), v(s * 0.17, 1.4, 0.05), m.fabric); limb(0.067, 0.067, v(s * 0.232, 1.02, 0.117), v(s * 0.222, 1.08, 0.108), m.white); const gl = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), m.white); gl.position.set(x + s * 0.24, 0.95, 0.13); g.add(gl);
+          limb(0.075, 0.09, v(s * 0.09, 0.3, 0.06), v(s * 0.085, 0.95, 0.05), m.fabric); limb(0.086, 0.086, v(s * 0.09, 0.56, 0.058), v(s * 0.09, 0.62, 0.058), m.white); g.add(rbox(0.15, 0.22, 0.17, m.white, x + s * 0.09, 0.12, 0.06, 0.04)); g.add(rbox(0.16, 0.1, 0.26, m.white, x + s * 0.09, 0.05, 0.1, 0.04)); } }); }
       g.add(box(1.5, 0.04, 0.62, m.hazard, 0, 0.0, 0)); break; }
     case 'sinkunit': { g.userData.top = 0.9;
       g.add(rbox(1.5, 0.8, 0.55, m.white, 0, 0, 0, 0.04)); g.add(rbox(1.56, 0.05, 0.6, m.metal, 0, 0.8, 0, 0.02)); for (const sx of [-1, 1]) { g.add(cyl(0.16, 0.12, 0.06, m.glass, sx * 0.4, 0.8, 0.02, 14)); g.add(cyl(0.015, 0.015, 0.2, m.metal, sx * 0.4, 0.85, -0.2, 8)); }
@@ -1253,7 +1267,7 @@ export class World {
         const px = (x + 0.5) * TS + dx * (TS / 2 + 0.02), pz = (y + 0.5) * TS + dy * (TS / 2 + 0.02), ry = Math.atan2(dx, dy);
         const roomT = d.room[y + dy][x + dx];
         const roll = rndv();
-        stripes.push({ px, pz, ry, room: roomT });
+        stripes.push({ px, pz, ry, room: roomT, tx: x, ty: y, dx, dy });
         const face = { tx: x, ty: y, dx, dy, px, pz, ry, room: roomT, wall: this.wallKind[x + y * W] }; this.wallFaces.push(face);   // .deco = something already hangs here
         if (this.grid[y + dy][x + dx] === 2) face.deco = true;   // a prop stands against this wall (gen.js wall placements): no fixture, search site or junction behind it
         if (roll < 0.18) { lcars.push(face.lc = { px, pz, ry, n: 1 + Math.floor(rndv() * 3) }); face.deco = true; }
@@ -1274,6 +1288,7 @@ export class World {
       stripes.forEach((s, i) => { dummy.position.set(s.px, 1.05, s.pz); dummy.rotation.set(0, s.ry, 0); dummy.updateMatrix(); sm.setMatrixAt(i, dummy.matrix); sm.setColorAt(i, new THREE.Color(roomPaint(s.room)?.stripe ?? ship.accent).multiplyScalar(0.55)); });
       sm.count = stripes.length; g.add(sm);
       { const wc = wainscot(stripes.filter(s => s.room !== 'jefferies' && s.room !== 'holodeck'), TS, ship.accent); if (wc) g.add(wc); }
+      { const sg = superGraphics(stripes.filter(s => s.room !== 'jefferies' && s.room !== 'holodeck' && !this.isTube(s.tx + s.dx, s.ty + s.dy)), TS, ship.accent, WH); if (sg) g.add(sg); }
       { const hg = holoGrid(stripes.filter(s => s.room === 'holodeck'), d.rooms.filter(r => r.type === 'holodeck').flatMap(r => Array.from({ length: r.w * r.h }, (_, i) => [r.x + i % r.w, r.y + Math.floor(i / r.w)])).filter(([x, y]) => d.room[y]?.[x] === 'holodeck' && this.grid[y][x] !== 1), TS, WH, (x, y) => this.ceilAt(x, y)); if (hg) { g.add(hg); this.holoMat = hg.material; } }
       const pal = [ship.accent, 0xcc99cc, 0x9999ff, 0xff9966, 0xffcc99].map(c => new THREE.Color(c).multiplyScalar(0.8));
       const items = []; lcars.forEach(l => { for (let k = 0; k < l.n; k++) items.push({ ...l, k }); });
@@ -1301,7 +1316,7 @@ export class World {
     // props
     let morgueTray = false;
     for (const p of d.props) {
-      const m = buildProp(p.kind);
+      const m = buildProp(p.kind); backArt(p.kind, m);
       const [cx, cz] = this.center(p.tx, p.ty);
       m.position.set(cx, 0, cz); m.rotation.y = p.kind === 'viewscreen' ? 0 : p.rot;
       if (p.kind === 'viewscreen') { m.position.z -= TS * 0.35; }
@@ -1316,7 +1331,7 @@ export class World {
       if (m.userData.field) (this.fieldMats || (this.fieldMats = new Set())).add(m.userData.field);   // SEC-2 force-field planes (one shared material): shimmer, drop with the security grid (update)
       if (m.userData.sight) (this.sights || (this.sights = [])).push(m.userData.sight);   // OPS-6 pattern buffer sight glass: slow glow (update)
       if (m.userData.vscreen) (this.vscreens || (this.vscreens = [])).push(m.userData.vscreen);   // the bridge viewscreen's space / status faces (setViewscreen)
-      g.add(m); if (m.userData.top) this.tops[p.tx + p.ty * this.W] = m.userData.top; if (m.userData.walkUnder) this.under[p.tx + p.ty * this.W] = 1;
+      m.userData.prop = p.kind; g.add(m); if (m.userData.top) this.tops[p.tx + p.ty * this.W] = m.userData.top; if (m.userData.walkUnder) this.under[p.tx + p.ty * this.W] = 1;
       if (m.userData.box) {   // footprint wider than the default collision square: grow it (never shrink), rotated with the prop, kept inside the tile
         const [x0, x1, z0, z1] = m.userData.box, r = m.rotation.y, c = Math.cos(r), sn = Math.sin(r), H = this.propHalf, L = 1.15;
         const pts = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([lx, lz]) => [lx * c + lz * sn, -lx * sn + lz * c]);   // three.js rotation.y

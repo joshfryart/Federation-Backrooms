@@ -6,10 +6,12 @@
 // Uses the context handed to initHaul (js/haul.js) plus { gorns, killMad, nearestRepair } from js/main.js.
 import * as THREE from 'three';
 import { HANDHELDS, newInstance, isBroken, useJob, strike, cycleSetting, displayName, loadoutFor } from './handhelds.js';
+import { DIVISION, DEPT } from './crew.js';
 import { ITEMS } from './equipment.js';
 import { makeItemMesh, holsterItem } from './carry.js';
 import { ctx as hctx, opStart, opEnd } from './haul.js';
 import { fireZap } from './zap.js';
+import { gripHand } from './griphand.js';
 
 const press = (code) => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code })); };   // the badge / PADD / lamp reuse the existing key handlers
 const SLOT_OF = (id) => { const h = HANDHELDS[id]; return h.holster === 'back' ? 'back' : h.holster === 'belt' ? (id.startsWith('phaser') ? 'hip_r' : id.startsWith('tricorder') ? 'hip_l' : 'belt_back') : null; };
@@ -20,8 +22,9 @@ export function wearKit(e) {
 // hide the holstered copy while the same model is in the hand
 export function syncWorn(e, inHand) { for (const w of Object.values(e.kitWorn || {})) w.holder.visible = w.model !== inHand; }
 
+function ownRandom(fn) { const R = Math.random; let s = 0x3a91d0e; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; try { return fn(); } finally { Math.random = R; } }   // three.js uuids must not draw from the page's seeded stream
 export class Kit {
-  constructor(person, seed = 1, ids = null) { this.belt = (ids || (person ? loadoutFor(person) : ['commbadge'])).map((id, i) => newInstance(id, seed + i)); this.hand = -1; this.cd = 0; this.swing = 0; this.vm = null; this.vmId = null; this.timers = []; this.seed = seed; this.n = 0; }
+  constructor(person, seed = 1, ids = null) { this.belt = (ids || (person ? loadoutFor(person) : ['commbadge'])).map((id, i) => newInstance(id, seed + i)); this.hand = -1; this.cd = 0; this.swing = 0; this.vm = null; this.vmId = null; this.timers = []; this.sleeve = DIVISION[DEPT[person?.dept]?.division]?.color; this.seed = seed; this.n = 0; }
   get C() { return hctx(); }
   cycleSetting() { return cycleSetting(this.inst); }
   get inst() { return this.hand >= 0 ? this.belt[this.hand] : null; }
@@ -107,8 +110,8 @@ export class Kit {
   prompt() { const it = this.inst; if (!it) return ''; if (this._pk !== it.id) { this._pk = it.id; this._pt = performance.now(); } if (performance.now() - this._pt > 6000) return '';   /* the key line shows for 6 s after you pick an item, not forever */ const h = HANDHELDS[it.id]; return `In hand: ${displayName(it)} — [X] ${h.job.verbs[0]}${isBroken(it) ? ' (broken)' : ''} · [click] ${h.weapon.ranged && !isBroken(it) ? 'fire' : 'strike'} · [T] throw · [V] switch`; }
   vmStep() {
     const C = this.C, G = C.G, P = C.P, it = this.inst, id = it && !G.carry ? HANDHELDS[it.id].model : null; if (!C.vmScene) return;
-    if (id !== this.vmId) { if (this.vm) C.vmScene.remove(this.vm); this.vm = null; this.vmId = id; if (id) { const m = makeItemMesh(id), g = new THREE.Group(); g.add(m); if (m.userData.lie) m.rotation.x = -Math.PI / 2; m.traverse(o => { if (o.isMesh) o.renderOrder = 10; }); C.vmScene.add(g); this.vm = g; } }
-    if (this.vm) { const b = Math.sin((P.bob || 0) * 1.1), s = this.swing; this.vm.position.set(0.2 - s * 0.12, -0.2 + Math.abs(b) * 0.008 + s * 0.06, -0.42 - s * 0.1); this.vm.rotation.set(-s * 1.2, 0.2 + s * 0.6, b * 0.02); this.vm.visible = G.phase === 'play' && !P.cart; }
+    if (id !== this.vmId) { if (this.vm) C.vmScene.remove(this.vm); this.vm = null; this.vmId = id; if (id) { const m = makeItemMesh(id), g = new THREE.Group(); g.add(m); if (/^(phaser|rifle|zapper)/.test(id)) m.rotation.y = Math.PI;   /* a phaser points where you look */ else if (m.userData.lie) m.rotation.x = -Math.PI / 2; m.traverse(o => { if (o.isMesh) o.renderOrder = 10; }); ownRandom(() => gripHand(g, { sleeve: this.sleeve, pistol: /^(phaser|zapper)/.test(id) })); C.vmScene.add(g); this.vm = g; } }
+    if (this.vm) { const b = Math.sin((P.bob || 0) * 1.1), s = this.swing; this.vm.position.set(0.2 - s * 0.12, -0.175 + Math.abs(b) * 0.008 + s * 0.06, -0.42 - s * 0.1); this.vm.rotation.set(-s * 1.2, 0.2 + s * 0.6, b * 0.02); this.vm.visible = G.phase === 'play' && !P.cart; }
   }
   dispose() { if (this.vm) this.C.vmScene?.remove(this.vm); this.vm = null; this.vmId = null; }
 }

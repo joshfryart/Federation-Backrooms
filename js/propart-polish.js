@@ -7,7 +7,7 @@
 // material. userData: top (climbable height), box [x0, x1, z0, z1], spots [[x, z, ry]] (EQUIPMENT form: root point + yaw, ry = PI faces -z), use {name: {x,z,ry}|{x,y,z}}, seat
 // ({x,y,z,yaw} for seated props, same as batch 1), size [x, y, z] m, tris, name, dept.
 import * as THREE from 'three';
-import { celProps } from './celprops.js';
+import { celProps } from './celprops.js'; import { ownRandom } from './roompaint.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const PI = Math.PI, UP = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
@@ -21,6 +21,14 @@ const TEX = {
   grate(g, w, h) { g.fillStyle = '#0d0f12'; g.fillRect(0, 0, w, h); g.fillStyle = '#7d848d'; for (let i = 0; i < 8; i++) { g.fillRect(i * w / 8, 0, 3, h); g.fillRect(0, i * h / 8, w, 3); } g.fillStyle = '#4e545c'; for (let i = 0; i < 8; i++) g.fillRect(i * w / 8 + 3, 0, 2, h); },
   felt(g, w, h) { const R = rng(5); g.fillStyle = '#1d6a3e'; g.fillRect(0, 0, w, h); for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '0,0,0'},0.04)`; g.fillRect(R() * w, R() * h, 2, 2); } },
   marquee(g, w, h) { g.fillStyle = '#12081e'; g.fillRect(0, 0, w, h); const cs = ['#ff4aa0', '#ffb030', '#40e0ff', '#9a5aff']; for (let i = -2; i < 12; i++) { g.fillStyle = cs[(i + 8) % 4]; g.beginPath(); g.moveTo(i * 40, h); g.lineTo(i * 40 + 30, h); g.lineTo(i * 40 + 70, 0); g.lineTo(i * 40 + 40, 0); g.fill(); } rr(g, w * 0.3, h * 0.2, w * 0.4, h * 0.6, 14, '#12081e'); g.fillStyle = '#fff0c0'; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(w * 0.36 + i * w * 0.07, h * 0.5, h * 0.12, 0, 7); g.fill(); } },
+  arcside(g, w, h) {   // the cabinet's side: a banded sun going down over a grid, a comet across the top
+    const sky = ['#1a0b3a', '#3b1266', '#7a1a86', '#c42a86', '#ff5a6e']; sky.forEach((c, i) => { g.fillStyle = c; g.fillRect(0, i * h * 0.125, w, h * 0.13); });
+    const X = w * 0.5, Y = h * 0.46, R = w * 0.36; g.fillStyle = '#ffd23c'; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fill(); g.fillStyle = '#ff8a2c'; g.save(); g.beginPath(); g.arc(X, Y, R, 0, 7); g.clip(); g.fillRect(0, Y - R * 0.1, w, R * 1.2); g.fillStyle = '#c42a86'; for (let i = 0; i < 4; i++) g.fillRect(0, Y - R * 0.02 + i * R * 0.26, w, 3 + i * 3); g.restore();
+    g.fillStyle = '#160a30'; g.fillRect(0, h * 0.62, w, h * 0.38); g.strokeStyle = '#35e0ff'; g.lineWidth = 4; for (let i = -6; i <= 6; i++) { g.beginPath(); g.moveTo(X + i * w * 0.07, h * 0.62); g.lineTo(X + i * w * 0.3, h); g.stroke(); }
+    for (const k of [0, 0.05, 0.12, 0.215, 0.335]) { g.beginPath(); g.moveTo(0, h * (0.625 + k)); g.lineTo(w, h * (0.625 + k)); g.stroke(); }
+    const comet = (c, o, t) => { g.fillStyle = c; g.beginPath(); g.moveTo(w * 0.12 - o, h * 0.27 + o); g.lineTo(w * 0.62, h * 0.12 - t); g.lineTo(w * 0.7, h * 0.15 + t); g.closePath(); g.fill(); }; comet('#0b0616', 6, 12); comet('#35e0ff', 0, 4); comet('#fff4d0', -14, -2);
+    g.fillStyle = '#0b0616'; g.beginPath(); g.arc(w * 0.68, h * 0.13, w * 0.115, 0, 7); g.fill(); g.fillStyle = '#ff4aa0'; g.beginPath(); g.arc(w * 0.68, h * 0.13, w * 0.09, 0, 7); g.fill(); g.fillStyle = '#ffd0e4'; g.beginPath(); g.arc(w * 0.65, h * 0.118, w * 0.03, 0, 7); g.fill();
+  },
   arcscreen(g, w, h) { const R = rng(9); g.fillStyle = '#04060c'; g.fillRect(0, 0, w, h); const cs = ['#40ff80', '#ffd030', '#ff5060', '#60b0ff']; for (let r = 0; r < 4; r++) for (let c = 0; c < 9; c++) { g.fillStyle = cs[r]; g.fillRect(24 + c * 26, 20 + r * 18, 18, 10); } g.fillStyle = '#e8f0ff'; g.fillRect(w / 2 - 14, h - 26, 28, 8); g.fillRect(w / 2 - 3, h - 34, 6, 8); for (let i = 0; i < 24; i++) { g.fillStyle = '#fff'; g.fillRect(R() * w, 70 + R() * (h - 120), 2, 2); } g.fillStyle = 'rgba(0,0,0,0.25)'; for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1); },
   scanlcd(g, w, h) { g.fillStyle = '#04100a'; g.fillRect(0, 0, w, h); g.fillStyle = '#40ff90'; for (let i = 0; i < 3; i++) g.fillRect(10, 8 + i * 12, 30 + (i * 53) % 90, 5); rr(g, w - 54, 6, 44, h - 12, 4, '#15602e'); g.fillStyle = '#9affc0'; g.fillRect(w - 46, 14, 28, 6); },
   tape(g, w, h) { g.fillStyle = '#d8a818'; g.fillRect(0, 0, w, h); g.fillStyle = '#15161a'; for (let i = -4; i < 12; i++) { g.beginPath(); g.moveTo(i * 32, h); g.lineTo(i * 32 + 16, h); g.lineTo(i * 32 + 48, 0); g.lineTo(i * 32 + 32, 0); g.fill(); } },
@@ -391,12 +399,17 @@ function arcade() {
   b.box(0.5, 0.2, 0.01, P.slot, 0, 0.3, 0.365); for (const x of [-0.08, 0.08]) { b.box(0.02, 0.05, 0.012, P.amber, x, 0.36, 0.37); b.box(0.014, 0.12, 0.01, P.slot, x, 0.28, 0.372); }
   b.box(0.7, 0.14, 0.01, P.rubber, 0, 0.0, 0.365);                                                                                      // kick plate
   b.box(0.72, 0.14, 0.04, P.marquee, 0, 1.56, 0.29);                                                                                    // marquee
-  b.push(0, 1.12, 0.16, -0.25); b.box(0.56, 0.42, 0.01, P.arcscreen, 0, 0, 0); b.box(0.62, 0.48, 0.008, P.rubber, 0, -0.03, -0.01); b.pop();   // screen tilted back
+  b.push(0, 1.11, 0.236, -0.29); b.box(0.56, 0.42, 0.01, P.arcscreen, 0, 0, 0); b.box(0.62, 0.48, 0.008, P.rubber, 0, -0.03, -0.01); b.pop();   // screen tilted back
   b.push(0, 0.9, 0.28, 0.28); b.box(0.64, 0.04, 0.3, P.dark, 0, 0, 0); b.box(0.64, 0.01, 0.3, P.body, 0, 0.04, 0);
   for (const sx of [-1, 1]) { b.cyl(0.012, 0.012, 0.07, P.steel, sx * 0.14, 0.05, 0.0, 6); b.sph(0.03, sx > 0 ? P.red : P.blue, sx * 0.14, 0.13, 0.0, 8); for (let k = 0; k < 3; k++) b.cyl(0.017, 0.017, 0.012, [P.yellow, P.green, P.cyan][k], sx * 0.14 + 0.07 + k * 0.045 * sx * 0.0 + (k - 1) * 0.04 * (sx > 0 ? 1 : 1) + sx * 0.12 + 0.0, 0.05, 0.05 + (k % 2) * 0.05, 8); }
   b.pop();
   b.box(0.5, 0.04, 0.012, P.slot, 0, 1.43, 0.12);
-  return one(b, 'arcade', 'support', { box: [-0.38, 0.38, -0.42, 0.42], size: [0.7, 1.7, 0.8], spots: [[0, 0.85, PI], [-0.2, 0.85, PI], [0.2, 0.85, PI]], use: { play1: { x: -0.15, z: 0.85, ry: PI }, play2: { x: 0.15, z: 0.85, ry: PI } } });
+  const cab = one(b, 'arcade', 'support', { box: [-0.38, 0.38, -0.42, 0.42], size: [0.7, 1.7, 0.8], spots: [[0, 0.85, PI], [-0.2, 0.85, PI], [0.2, 0.85, PI]], use: { play1: { x: -0.15, z: 0.85, ry: PI }, play2: { x: 0.15, z: 0.85, ry: PI } } });
+  ownRandom(() => {   // painted sides, one merged mesh; built aside so the deck's own random draws stay as they were
+    const side = (sx) => { const g = new THREE.ShapeGeometry(new THREE.Shape(prof.map(([z, y]) => new THREE.Vector2(-sx * z, y)))), P0 = g.attributes.position, U0 = g.attributes.uv; for (let i = 0; i < P0.count; i++) U0.setXY(i, (P0.getX(i) * -sx + 0.4) / 0.76, P0.getY(i) / 1.7); g.rotateY(sx * PI / 2); g.translate(sx * 0.3515, 0, 0); return g; };
+    const art = new THREE.Mesh(G('arcside', () => mergeGeometries([side(1), side(-1)])), P.arcside || (P.arcside = new THREE.MeshStandardMaterial({ map: tex('arcside', 1, 1, 256, 512), roughness: 0.6 }))); art.name = 'arcade_sides'; art.receiveShadow = true; cab.add(art);
+  });
+  return cab;
 }
 
 // ================================================================ SVC-17 feedstock silos (two 0.7 m x 1.6 m silos on legs, hopper, level gauges, feed lines into the wall at -z)

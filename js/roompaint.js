@@ -104,6 +104,39 @@ export function wainscot(faces, TS, accent) { return ownRandom(() => {
   m.name = 'wainscot'; m.receiveShadow = true; m.userData.noAO = true; return m;
 }); }
 
+// ---- supergraphics: painted bands that run along the upper walls, step up to the ceiling and back down, and a big half sun on the longest wall of each room.
+// One merged mesh, one draw call a deck. A band starts and ends every straight run of wall at the same height, so it carries on round the corners.
+const SG = { low: 1.2, high: 2.42, w: 0.13, n: 3, ink: 0.022, t: Math.SQRT2 - 1 };
+const hash = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
+/** faces: wall faces [{ px, pz, ry, room, tx, ty, dx, dy }]; hall: the ship's colour, for corridors; top: wall height */
+export function superGraphics(faces, TS, hall, top) { return ownRandom(() => {
+  if (!faces.length || !(LOOK.value > 0) || madness()) return null;
+  // straight runs: faces that look the same way, side by side, in the same room
+  const key = (f) => `${f.dx},${f.dy},${f.tx},${f.ty}`, by = new Map(faces.map(f => [key(f), f])), step = (f, k) => by.get(`${f.dx},${f.dy},${f.tx + f.dy * k},${f.ty - f.dx * k}`), runs = [];   // +1 = to the right as you face the wall
+  for (const f of faces) { const l = step(f, -1); if (l && l.room === f.room) continue; const r = [f]; for (let n; (n = step(r[r.length - 1], 1)) && n.room === f.room;) r.push(n); runs.push(r); }
+  const P = [], N = [], C = [], I = [], best = new Map(); for (const r of runs) if (r[0].room && (!best.has(r[0].room) || best.get(r[0].room).length < r.length)) best.set(r[0].room, r);
+  const col = new THREE.Color(), INK = new THREE.Color(0x14101c);
+  for (const r of runs) {
+    const a = r[0], z = r[r.length - 1], p = roomPaint(a.room), L = r.length * TS, ox = (a.px + z.px) / 2 - Math.sin(a.ry) * 0.0085, oz = (a.pz + z.pz) / 2 - Math.cos(a.ry) * 0.0085, cx = Math.cos(a.ry), sx = Math.sin(a.ry);
+    const poly = (c, lift, pts) => { const b = P.length / 3; for (const [u, y] of pts) { P.push(ox + cx * u + sx * lift, y, oz - sx * u + cx * lift); N.push(sx, 0, cx); C.push(c.r, c.g, c.b); } for (let i = 1; i < pts.length - 1; i++) I.push(b, b + i, b + i + 1); };
+    const main = new THREE.Color(p?.stripe ?? hall), tones = [col.copy(main).multiplyScalar(0.34).clone(), main.clone().multiplyScalar(0.72), p ? main.clone().lerp(new THREE.Color(0xfff2d8), 0.55).multiplyScalar(0.85) : new THREE.Color(0xf0a828).multiplyScalar(0.85)];
+    const h = hash(a.tx + a.dx * 3, a.ty + a.dy * 7), sun = best.get(a.room) === r && a.room, hw = L / 2, rise = SG.high - SG.low, corners = [];
+    // where the band climbs and comes down again, centre-line x; nothing on short walls. A long corridor gets one hump every seven tiles or so
+    if (!sun && r.length >= 2) { const k = Math.max(1, Math.round(r.length / 7)), seg = L / k; for (let i = 0; i < k; i++) { const c = -hw + (i + 0.35 + 0.3 * hash(h * 91 + i, i)) * seg, w = Math.min(seg * 0.34, 1.9 + 1.6 * hash(i, h * 57)); if (w > rise + 0.2 && c - w > -hw + 0.4 && c + w < hw - 0.4) corners.push([c - w, c + w]); } }
+    const line = (o) => { const y0 = SG.low + o, y1 = SG.high + o, q = o * SG.t, out = [[-hw, y0]]; for (const [u0, u1] of corners) out.push([u0 - q, y0], [u0 + rise - q, y1], [u1 - rise + q, y1], [u1 + q, y0]); out.push([hw, y0]); return out; };
+    const band = (c, lift, o0, o1) => { const A = line(o0), B = line(o1); for (let i = 0; i < A.length - 1; i++) poly(c, lift, [A[i], A[i + 1], B[i + 1], B[i]]); };
+    const H3 = SG.w * SG.n; band(INK, 0, -SG.ink, H3 + SG.ink); tones.forEach((c, i) => band(c, 0.0008, i * SG.w + (i ? SG.ink / 2 : 0), (i + 1) * SG.w - (i < 2 ? SG.ink / 2 : 0)));
+    if (sun) {   // half sun: rings in the same three paints, sitting on the band
+      const y = SG.low + H3 + SG.ink, R = Math.min(top - y - 0.22, L * 0.4), ringAt = (c, lift, r0, r1, n = 30) => { for (let i = 0; i < n; i++) { const t0 = i / n * Math.PI, t1 = (i + 1) / n * Math.PI, q = (t, d) => [Math.cos(t) * d, y + Math.sin(t) * d]; poly(c, lift, r0 > 0 ? [q(t0, r0), q(t0, r1), q(t1, r1), q(t1, r0)] : [[0, y], q(t0, r1), q(t1, r1)]); } };
+      ringAt(INK, 0, 0, R + SG.ink); const d = R / 5.4, e = SG.ink / 2; ringAt(tones[0], 0.0008, R - d, R); ringAt(tones[1], 0.0008, R - 2 * d, R - d - e * 2); ringAt(tones[2], 0.0008, R - 3 * d, R - 2 * d - e * 2); ringAt(col.set(0xf6ead0).multiplyScalar(0.85), 0.0008, 0, R - 3 * d - e * 2);
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  Object.defineProperty(m.material, 'visible', { get: () => LOOK.value > 0, set() {} });
+  m.name = 'superGraphics'; m.receiveShadow = true; m.userData.noAO = true; return m;
+}); }
+
 // ---- the wall stripe: the room's colour, and on red alert a running band of red and white arrows along every wall (js/world.js World.update sets alert and time)
 export function stripeMat(len) {
   return new THREE.ShaderMaterial({ uniforms: { alert: { value: 0 }, time: { value: 0 }, uCel: LOOK },

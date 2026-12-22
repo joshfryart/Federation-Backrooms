@@ -133,10 +133,13 @@
   #title { background:#04060b; overflow:hidden auto; }
   @media (max-height:700px) { #title .keys { display:none; } #title p { font-size:12px; } #title .pacesum { display:none; } }   /* Begin shift stays above the fold on short windows; the controls card + guide cover the keys in game */
   #title .bgart { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  #title .keyart { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 38%; pointer-events:none; opacity:0; transition:opacity .5s; } #title .keyart.on { opacity:1; } #title .keyart.on ~ .stars { display:none; }   /* the crew, drawn by the game itself (js/roompaint.js, js/toonhead.js); the line-art corridor stays underneath until it has loaded */
   #title .stars { position:absolute; inset:-50%; pointer-events:none; opacity:.7; background-image:radial-gradient(1px 1px at 20px 30px,#cfe0ff,transparent),radial-gradient(1px 1px at 120px 80px,#fff,transparent),radial-gradient(1.5px 1.5px at 210px 160px,#ffe6c0,transparent),radial-gradient(1px 1px at 300px 40px,#bcd,transparent),radial-gradient(1px 1px at 80px 220px,#fff,transparent),radial-gradient(1px 1px at 260px 260px,#cde,transparent); background-size:340px 300px; animation:drift 120s linear infinite; -webkit-mask-image:radial-gradient(ellipse at 50% 46%,#000 0 7%,transparent 16%); mask-image:radial-gradient(ellipse at 50% 46%,#000 0 7%,transparent 16%); }
   @keyframes drift { to { transform:translate(340px,150px) } }
   #title .bgart .pulse { animation:lamp 7s infinite; } @keyframes lamp { 0%,100%{opacity:.9} 52%{opacity:.9} 53%{opacity:.25} 54%{opacity:.8} 56%{opacity:.35} 57%{opacity:.9} }
-  #title .in::before { content:''; position:absolute; inset:-9vh -90px; background:radial-gradient(ellipse at center,rgba(4,6,11,.94) 48%,rgba(4,6,11,.6) 62%,rgba(4,6,11,0) 76%); z-index:-1; }
+  #title .in { isolation:isolate; }   /* the panel goes behind the words but in front of the picture */
+  #title .in::before { content:''; position:absolute; left:50%; top:-4vh; bottom:-4vh; width:min(720px,100vw); transform:translateX(-50%) skewX(-3deg); background:rgba(9,10,24,.86); border:4px solid #0b0a14; box-shadow:0 0 0 3px #f7e9c8, 0 0 0 7px #0b0a14, 12px 14px 0 3px rgba(11,10,20,.55); z-index:-1; }
+  @media (max-width:760px) { #title .in::before { width:calc(100% + 60px); transform:translateX(-50%); } }
   #title .crest { width:clamp(34px,9vh,72px); height:clamp(34px,9vh,72px); margin-bottom:1vh; color:var(--lc1); }
   #title .eyebrow, .eyebrow { font-family:var(--f-m); font-size:clamp(9px,1.7vh,11px); letter-spacing:.32em; text-transform:uppercase; color:var(--dim); margin-bottom:1vh; }
   /* death: casualty report */
@@ -275,6 +278,7 @@
     <rect x="752" y="388" width="96" height="54" fill="#000" fill-opacity=".55"/>
     <g fill="#ff5030"><circle cx="789" cy="412" r="2.6"/><circle cx="811" cy="412" r="2.6"/></g>
   </svg>
+  <img class="keyart" src="assets/title.webp" alt="" aria-hidden="true" decoding="async" fetchpriority="low" onload="this.classList.add('on')">
   <div class="stars"></div>
   <div class="in">
     <svg class="crest"><use href="#crest"/></svg>

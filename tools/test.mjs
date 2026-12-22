@@ -441,7 +441,9 @@ S('toon-body', 'nominal', async (page) => {   // round 3 crew build (js/toonbody
     const before = P.map(p => p.slice()); const n = TB.toonBody(mesh, { ...TB.TOON, bulk: null, muscle: 0 }); const at = (i) => [g.attributes.position.getX(i), g.attributes.position.getY(i), g.attributes.position.getZ(i)];
     const hy = (i) => at(i)[1] - 1.7, by = (i) => before[i][1] - 1.7;   // above the Head bone (bind y 1.7)
     ck(n === 6, `moved the shaped vertices (${n})`);
-    ck(Math.abs(hy(2) / by(2) - TB.TOON.head) < 1e-4 && Math.abs(hy(3) / by(3) - TB.TOON.head) < 1e-4, 'head scales about the neck');
+    const lift = 0.1 * TB.TOON.neck;   // the neck (neck_01 to Head) is 0.1 long here
+    ck(Math.abs((hy(2) - lift) / by(2) - TB.TOON.head) < 1e-4 && Math.abs((hy(3) - lift) / by(3) - TB.TOON.head) < 1e-4, 'head scales about the neck and rises by its share of the neck');
+    ck(Math.abs(at(5)[1] - (1.7 + 0.02 * (1 + (TB.TOON.head - 1) * 0.5) + lift * 0.5)) < 1e-4, 'a half head / half neck vertex rises half as far');
     ck(Math.abs(at(4)[0] - 0.2 * (1 + TB.TOON.shoulder)) < 1e-4, 'shoulder moves out');
     ck(Math.abs(at(1)[0] - 0.14 * (1 - TB.TOON.waist)) < 1e-4 && Math.abs(at(0)[0] - 0.15 * (1 - TB.TOON.waist / 2)) < 1e-4, 'waist (spine_01) pulls in, pelvis half');
     ck(Math.abs((at(5)[2] - 0) / 0.05 - (1 + (TB.TOON.head - 1) * 0.5)) < 1e-4, 'a half head / half neck vertex blends');
@@ -1204,6 +1206,18 @@ const so = await page.evaluate(async () => {
 console.log('sound:', JSON.stringify(so));
 const sbad = !so.ctx ? 'no audio context' : !so.buses ? 'mixer buses missing' : ![null, 'duty'].includes(so.quiet) ? 'music at rest: ' + so.quiet : so.travel !== 'travel' ? 'no travel music under way' : so.crisis !== 'crisis' ? 'no crisis music on red alert' : ![null, 'duty'].includes(so.after) ? 'crisis music after the alert cleared' : so.mood !== 'crisis' || !(so.played > 10) ? `music did not play (${so.mood}, ${so.played} notes)` : !so.stopped && so.after === null ? 'music did not stop' : Math.abs(so.mixMusic - 0.2) > 0.05 || Math.abs(so.mixSfx - 0.5) > 0.05 ? `mixer gains ${so.mixMusic} ${so.mixSfx}` : so.console !== true ? 'console sound threw ' + so.console : !so.sliders ? 'mixer sliders missing' : !so.limiter ? 'no limiter / reverb slots' : so.vCargo !== 'hall' || so.vHall !== 'corridor' || so.vTube !== 'tube' || so.vBack !== 'corridor' ? `reverb did not follow the room (${so.vCargo} ${so.vHall} ${so.vTube} ${so.vBack})` : !so.hrtf ? 'no head-related panning on High' : so.prims !== true ? 'synth / sweep: ' + so.prims : so.fx !== true ? 'effects: ' + so.fx : !['plate', 'carpet', 'grate'].includes(so.floor) ? 'step floor ' + so.floor : !so.siteBed || !so.backBed ? 'away-site bed did not switch' : !so.drive ? 'warp drive bed did not start' : so.amb !== true ? 'ambient events: ' + so.amb : !(so.sting >= 5) ? 'win sting did not play' : so.awayMood !== 'dread' || so.caveMood !== 'explore' ? `away music ${so.awayMood} ${so.caveMood}` : '';
 if (sbad) fail('sound: ' + sbad);
+});
+S('flames-unit', null, async () => {   // where a fire alert's flames stand (js/flames.js): on open floor along a wall, never across a doorway, stable, capped
+  const src = await (await import('node:fs/promises')).readFile(new URL('../js/flames.js', import.meta.url), 'utf8'), M = src.match(/export function flameSpots[\s\S]*?\n}\n/); if (!M) return fail('flames-unit: flameSpots missing');
+  const flameSpots = new Function('MAX', M[0].replace('export ', '') + 'return flameSpots;')(18), g = ['111111', '100001', '100200', '100001', '111111'].map(r => [...r].map(Number)), r = { x: 1, y: 1, w: 4, h: 3 }, a = flameSpots(g, r);
+  if (!a.length || a.some(s => g[Math.round(s.y)][Math.round(s.x)] !== 0)) fail('flames-unit: a flame off the open floor'); if (a.some(s => Math.round(s.y) === 2 && s.x > 4.2)) fail('flames-unit: a flame across the doorway');
+  if (JSON.stringify(a) !== JSON.stringify(flameSpots(g, r))) fail('flames-unit: spots move'); if (a.length > 18 || flameSpots(g, r, 3).length !== 3) fail('flames-unit: cap');
+});
+S('cave-unit', null, async () => {   // the rock shell of an away-team cave (js/caveskin.js): one floor and one ceiling per open tile, a wall on every solid side, a flat floor, room to stand
+  const src = await (await import('node:fs/promises')).readFile(new URL('../js/caveskin.js', import.meta.url), 'utf8'), cut = src.slice(src.indexOf('const h3'), src.indexOf('export function caveSkin')).replace('export function', 'function');
+  const rockShell = new Function('TS', 'WH', cut + 'return rockShell;')(2.5, 3.2), g = ['11111', '10001', '10111', '11111'].map(r => [...r].map(Number)), { pos, kind } = rockShell(g, (x, y) => [x * 2.5, y * 2.5]), n = [0, 1, 2].map(k => kind.filter(q => q === k).length);
+  if (pos.length !== kind.length * 9 || pos.some(v => !Number.isFinite(v))) fail('cave-unit: broken triangles'); if (n[1] !== 4 * 32 || n[2] !== 4 * 32 || n[0] !== 10 * 32) fail(`cave-unit: ${n} triangles (walls, floor, ceiling)`);
+  kind.forEach((k, t) => { for (let i = 0; i < 3; i++) { const y = pos[t * 9 + i * 3 + 1]; if (k === 1 && y !== 0) fail('cave-unit: floor not flat'); if (k === 2 && y < 1.95) fail('cave-unit: ceiling too low ' + y.toFixed(2)); } });
 });
 S('smoke-unit', null, async () => {   // alert smoke maths (js/smoke.js): per-deck pinning, per-room density falloff, effects incl. breather / calm
   const M = await import('../js/smoke.js');

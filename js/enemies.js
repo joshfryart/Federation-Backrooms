@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TS, TUBE_UP } from './world.js';
 import { makeGorn, animateGorn, makeCrew, makeSpider, animateSpider } from './actors.js';
 import { makeHuman, humansReady, holoMaterial, CREW_KINDS, bindSurface, basisAt, pinToBone } from './humans.js';
+import { droneArmour } from './dronelook.js'; import { LOOK } from './look.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -110,6 +111,10 @@ function droneKit(mesh, H) {
   // adaptive shield: only shows once it has learned the zapper's frequency
   const shM = new THREE.MeshBasicMaterial({ color: 0xffa030, wireframe: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   const shield = new THREE.Mesh(droneGeo.shell || (droneGeo.shell = new THREE.IcosahedronGeometry(1, 2)), shM); shield.scale.set(0.62, 1.12, 0.62); shield.position.y = 1.05; shield.castShadow = false; shield.visible = false; mesh.add(shield);
+  if (LOOK.value > 0.5) {   // the cel look: cartoon armour over the suit (js/dronelook.js); the old hardware stays built but out of sight, only the tool arm's spikes, the eye sweep and the shield show
+    for (const o of [plate, lens, dot, pack, strip, cab, port, sleeve, ring]) o.visible = false; for (const c of head.children) if (c !== sweep) c.visible = false;
+    droneArmour(H, glow); sweep.position.set(0, 0.03, 0.2);
+  }
   H.drone = { glow, beamM, sweep, shield, shM, flash: 0, was: false };
 }
 const droneGeo = {};

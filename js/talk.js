@@ -282,9 +282,11 @@ const DOF_SHADER = {
     void main(){
       vec2 d = (vUv - center) * vec2(aspect, 1.0); float m = smoothstep(radius, radius * 2.6, length(d)) * amount;
       vec4 c = texture2D(tDiffuse, vUv); if (m < 0.01) { gl_FragColor = c; return; }
-      vec4 acc = c; vec2 r = vec2(1.0 / aspect, 1.0) * mix(0.011, 0.005, look) * m;   // the cel look keeps its lines: a hint of softness only
-      for (int i = 0; i < 12; i++) acc += texture2D(tDiffuse, vUv + K[i] * r);
-      gl_FragColor = vec4((acc / 13.0).rgb * (1.0 - 0.18 * m), c.a);
+      bool crew = look > 0.5 && c.a < 0.5;   // people carry a negative depth in alpha (js/look.js CREW_TAG): in the cel look their hair and shoulders stay sharp and only the room behind goes soft
+      if (crew) { gl_FragColor = vec4(c.rgb * (1.0 - 0.1 * m), c.a); return; }
+      vec4 acc = c; vec2 r = vec2(1.0 / aspect, 1.0) * mix(0.011, 0.007, look) * m; float n = 1.0;
+      for (int i = 0; i < 12; i++) { vec4 q = texture2D(tDiffuse, vUv + K[i] * r); float u = look > 0.5 && q.a < 0.5 ? 0.0 : 1.0; acc += q * u; n += u; }
+      gl_FragColor = vec4((acc / n).rgb * (1.0 - 0.18 * m), c.a);
     }`,
 };
 

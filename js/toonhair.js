@@ -190,6 +190,7 @@ const TIES = [[0.85, 0.04, 0.32], [0.02, 0.55, 0.6], [0.85, 0.55, 0.02], [0.35, 
 function dyeOf(rgb, cut) { const mx = Math.max(...rgb); if ((mx > 0.45 && mx - Math.min(...rgb) < 0.12) || (cut.dye & 255) >= 128) return null;
   return { c: new THREE.Color(...DYES[(cut.dye >>> 8) % DYES.length]), all: (cut.dye >>> 16) % 5 < 3 && cut.look !== 'mohawk' }; }
 // The hair paint: the roster's hair multiplier on the dark card texture's tint, then pushed away from the skin tone, so hair never reads as more skin.
+export function toonBeardColour(rgb, cut, skin) { const d = dyeOf(rgb, cut); return d?.all ? d.c : toonHairColour(rgb, skin); }   // a beard matches the hair, dye and all
 export function toonHairColour(rgb, skin) {
   const lum = (q) => 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b, mx = Math.max(...rgb), grey = mx > 0.7 && mx - Math.min(...rgb) < 0.12;
   const q = grey ? new THREE.Color(rgb[0] * 0.19, rgb[1] * 0.2, rgb[2] * 0.215) : new THREE.Color(rgb[0] * 0.3, rgb[1] * 0.2, rgb[2] * 0.13), blond = !grey && rgb[0] > 1.6 && rgb[1] > 1.2;
