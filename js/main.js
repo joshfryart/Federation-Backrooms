@@ -582,7 +582,7 @@ function startJob(it, opts = {}) {
     const apply = (res) => { resultCard(res, label); const rr = run(res.quality, { timeMul: res.timeMul, game: res }); if (!rr.ok) { G.say(rr.why, 'warn'); return; } G.say(`${res.label}: ${label}${rr.secs > 4 ? ` — logging it, ~${Math.round(rr.secs)} s` : ''}`, res.quality === 'proper' ? 'good' : 'warn'); };
     const cancelled = () => G.say(stillThere(label));
     if (mod.host === 'room' && world) { const r = G.sites.start(it, null, { seed, mod, apply, cancelled }); return r.ok ? { ok: true, sites: true, job: mod.id } : r; }
-    const steps = !opts.classic && stepsFor(mod.id);   // done by hand in the close-up (docs/hands.md); opts.classic: the job's older console game (tests)
+    const steps = !opts.classic && stepsFor(mod.id, it.room || mod.job?.room);   // done by hand in the close-up (docs/hands.md); opts.classic: the job's older console game (tests)
     if (mod.host === 'console' && steps && G.hands) { G.hands.desk(mod, steps, { seed, label, apply, cancelled, paint: roomPaint(it.room), fault: (why) => G.sites?.note?.('fault ' + why) }); return { ok: true, hands: true, job: mod.id }; }
     if (mod.host === 'console' && G.jobgame && !G.jobgame.active) { G.jobgame.start({ tool: { id: 'job:' + mod.id, name: mod.tool || mod.title, kind: 'job', how: mod.how, keys: mod.keys, mech: mod }, seed, label, station: stationName(it), apply, cancelled }); return { ok: true, game: true, job: mod.id }; }
   }

@@ -73,7 +73,7 @@ export class WorkSites {
   }
   // a job module's in-room mechanic (js/jobs/): its sites resolved to room props / floor, its game wrapped as a run (js/jobs/host.js)
   startJob(it, mod, opts, w, rect) {
-    const steps = stepsFor(mod.id); if (steps && TOOLFOR[mod.id]) mod = { ...mod, item: TOOLFOR[mod.id] };
+    const steps = stepsFor(mod.id, it.room || mod.job?.room); if (steps && TOOLFOR[mod.id]) mod = { ...mod, item: TOOLFOR[mod.id] };
     const seed = opts.seed || 1, d = w.d, game = mod.create(seed, { calm: !!this.CFG?.calm, cb: !!this.CFG?.cb, label: it.label || it.task }), fetch = !!mod.item && this.onBelt({ item: [mod.item] }) < 0;
     const sites = resolveJobSites(game, { rect, props: d.props, free: (tx, ty) => d.grid[ty]?.[tx] === 0 }, seed, { fetch }); if (!sites.length) return { ok: false, why: 'no room to work' };
     this.run = steps ? handsRun(mod, sites, steps, seed, { calm: !!this.CFG?.calm }) : jobRun(mod, game, sites); this.how = steps ? '' : mod.how || ''; if (steps && (it.label || mod.job?.label)) this.run.def.name = it.label || mod.job.label; this.lenient(); this.job = { it, def: this.run.def, opts, rect, world: w, label: it.label || it.task };
