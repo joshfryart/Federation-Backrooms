@@ -61,11 +61,11 @@ export const WOMEN = {
     zig(K, [[0.02, 0.1, 0.05], [0.03, 0.155, 0.0], [-0.01, 0.15, -0.08], [-0.03, 0.08, -0.155], [-0.05, 0.0, -0.19]], 0.034, 7); zig(K, [[0.04, 0.09, 0.0], [0.09, 0.135, -0.04], [0.1, 0.09, -0.12], [0.09, 0.0, -0.185]], 0.03, 6);
     strays(K, 5, 0.09, 0.3, 1); } },
   // a spiral perm: fat ringlets on fat ringlets
-  perm: { w: 3, field: { r: cloud(0.1, 0.055, 26, 0.04, -0.02), from: FRO_FROM, soft: 0.018, bump: (th, ph) => 2.4 * curlBump(th, ph) }, locks: (K) => {
-    for (const s of BOTH) for (const [a, r, y] of [[0.98, 0.155, -0.1], [1.52, 0.185, -0.17], [2.12, 0.185, -0.2], [2.78, 0.165, -0.2]]) { const q = s * a + jit(0.1); ringlet(K, [K.on(q, 0.95, 0), K.on(q, 1.15, 0.03), cyl(q + jit(0.12), r, y * 0.35), cyl(q, r * 1.04 + jit(0.02), y + jit(0.03))], 0.03, 0.06); }
-    for (const [a, p] of [[0.75, 0.55], [-0.7, 0.6], [1.5, 0.6], [-1.45, 0.65], [2.2, 0.55], [-2.15, 0.6], [2.95, 0.55], [0.1, 0.1]]) { const h = rnd(0.022, 0.036); ringlet(K, [K.on(a - 0.2, p * 0.35, 0), K.on(a, p * 0.9, h), K.on(a + 0.12, p + 0.3, h + 0.008), K.on(a + 0.1, p + 0.62, h + 0.012)], 0.031, 0.063); }
-    for (const [a, p, y] of [[3.72, 0.95, -0.08], [3.14, 1.0, -0.13], [2.5, 0.95, -0.07]]) ringlet(K, [K.on(a, p, 0), K.on(a, p + 0.25, 0.035), cyl(a, 0.165, y * 0.4), cyl(a, 0.165, y)], 0.031, 0.064);
-    for (const x of [-0.06, -0.022, 0.018, 0.058]) ringlet(K, [[x * 0.8, 0.115, 0.075], [x, 0.118, 0.118], [x * 1.08, 0.085, 0.128], [x * 1.14, 0.055, 0.118]], 0.02, 0.05); } },
+  perm: { w: 3, field: { r: cloud(0.09, 0.05, 22, 0.04, -0.02), from: FRO_FROM, soft: 0.018 }, locks: (K) => { const spring = (P, r = 0.036, w = 0.024, pitch = 0.05) => { const cv = new THREE.CatmullRomCurve3(P.map((p) => new THREE.Vector3(...p))), n = Math.max(1.5, cv.getLength() / pitch); K.curl(P, r, n, w, { th: 1, prof: [0.8, 1, 1.05, 1, 1, 0.6], sides: 4, rings: Math.round(n * 7), dir: P[P.length - 1][0] > 0 ? 1 : -1 }); };   // a fat round ringlet: wide coils, one clear stripe a turn
+    for (const s of BOTH) for (const [a, r, y] of [[1.25, 0.18, -0.13], [1.75, 0.2, -0.2], [2.3, 0.19, -0.16], [2.84, 0.15, -0.21]]) { const q = s * a + jit(0.08); spring([K.on(q, 0.9, 0.01), K.on(q, 1.15, 0.04), cyl(q, r, y * 0.3), cyl(q, r * 1.06, y + jit(0.03))]); }
+    for (const [a, p] of [[0.62, 0.62], [-0.62, 0.62], [1.7, 0.55], [-1.7, 0.55], [2.65, 0.6], [-2.65, 0.6]]) spring([K.on(a, p * 0.35, 0.02), K.on(a, p * 0.9, 0.04), K.on(a + 0.05, p + 0.28, 0.045), K.on(a + 0.05, p + 0.5, 0.04)], 0.042, 0.027, 0.058);
+    spring([K.on(Math.PI, 1.35, 0), [0, -0.03, -0.135], [0, -0.13, -0.135]]);
+    for (const x of [-0.062, 0.0, 0.062]) spring([[x * 0.8, 0.13, 0.06], [x, 0.145, 0.115], [x * 1.15, 0.112, 0.14], [x * 1.2, 0.085, 0.14]], 0.026, 0.02, 0.044); } },
   // the high side ponytail
   sidetail: { w: 6, locks: (K) => { const k = [0.085, 0.118, -0.02], ax = [0.75, 0.62, -0.05]; ring(K, k, ax, 0.026, 0.021);
     K.path([[0.05, 0.08, -0.015], [0.07, 0.105, -0.018], [0.1, 0.13, -0.02]], 0.03, { th: 1, prof: [1.2, 1, 0.9], rings: 4, sides: 7 });
