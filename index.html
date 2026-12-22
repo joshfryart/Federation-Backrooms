@@ -49,6 +49,7 @@
   #flash { background:#c00; opacity:0; transition:opacity .35s; }
   #scan { background: repeating-linear-gradient(0deg, rgba(0,0,0,.08) 0 1px, transparent 1px 3px); mix-blend-mode:multiply; }
   body.lc-refined.nominal #scan { display:none; } body.lc-refined.nominal #vignette { background: radial-gradient(ellipse at center, transparent 62%, rgba(10,8,30,.3) 100%); }   /* the drawn look: no TV scanlines, and paint colours stay clean to the corners */
+  body.lc-refined.nominal #tk .vig { background: radial-gradient(ellipse at 32% 46%, transparent 44%, rgba(14,12,40,.32) 70%, rgba(14,12,40,.62) 100%); }   /* conversations: the speaker stays in full colour, only the far side dims behind the wheel */
   #danger { background: radial-gradient(ellipse at center, transparent 30%, rgba(160,0,0,.7) 100%); opacity:0; transition:opacity .2s; }
   .hud { position:fixed; font-size:13px; letter-spacing:.08em; text-transform:uppercase; pointer-events:none; font-family:var(--f-d); }
   .ico { width:13px; height:13px; flex:none; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; vertical-align:-2px; }
