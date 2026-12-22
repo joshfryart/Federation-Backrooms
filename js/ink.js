@@ -25,10 +25,11 @@ export function inkMaterial(color = INK_COLOR, cut = false) {
       float inkD = -mvPosition.z;
       mvPosition.xyz += inkN * uInkW * 2.0 / ( projectionMatrix[ 1 ][ 1 ] * uInkH ) * inkD * smoothstep( ${INK_FADE[1].toFixed(1)}, ${INK_FADE[0].toFixed(1)}, inkD );
       gl_Position = projectionMatrix * mvPosition;
+      { vec4 inkB = projectionMatrix * vec4( mvPosition.xy, mvPosition.z - 0.03, 1.0 ); gl_Position.z = inkB.z / inkB.w * gl_Position.w; }   // 3 cm further back in depth only: in the creases of a bent sleeve the hull poked through the cloth as black specks
       if ( uLook < 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );   // classic look: no outline`);
     if (cut) {   // a body with a drawn toon head (js/toonhead.js): no hull round the realistic head (its nose and lips poke through the toon head)
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aHead; varying float vHC;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHC = aHead;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHC;').replace('#include <clipping_planes_fragment>', 'if (vHC > 0.5) discard;\n#include <clipping_planes_fragment>'); }
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHC;').replace('#include <clipping_planes_fragment>', 'if (vHC > 0.02) discard;\n#include <clipping_planes_fragment>'); }
   };
   m.customProgramCacheKey = () => cut ? 'ink-hull-cut' : 'ink-hull';
   mats.set(key, m); return m;

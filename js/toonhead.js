@@ -5,7 +5,7 @@
 // in face space (metres, origin between the eyes, y up, z forward, 62 mm between the eyes, as js/skin-detail.js): big almond eyes with an iris
 // and a glint, a thick lash line, solid brows, a nose stroke, full outlined lips. Classic look (LOOK 0): the head hides and the realistic one shows.
 import * as THREE from 'three';
-import { LOOK, lookPatch } from './look.js';
+import { LOOK, lookPatch, HAIR_EDGE } from './look.js';
 import { giPatch } from './gi.js';
 
 const NT = 64, NP = 48;   // azimuth columns, polar rows (pole to pole)
@@ -63,14 +63,14 @@ function buildToonHead(kind, root) {
   for (let t = 0; t < NT; t++) for (let p = 0; p <= NP; p++) { const f = C.clone().addScaledVector(dir(t, p), R[at(t, p)]);
     if (f.y > -0.03) { xMax = Math.max(xMax, Math.abs(f.x)); zBack = Math.min(zBack, f.z); } yTop = Math.max(yTop, f.y); if (Math.abs(f.x) < 0.01 && f.y > 0.015 && f.y < 0.04) zFront = Math.max(zFront, f.z); }
   const cy = -0.012, cz = (zBack + zFront) / 2, cran = { c: new THREE.Vector3(0, cy, cz), r: new THREE.Vector3(xMax * 0.97, yTop - cy, (zFront - zBack) / 2) };
-  const jaw = female ? { c: new THREE.Vector3(0, -0.052, -0.032), r: new THREE.Vector3(0.04, 0.055, 0.046) } : { c: new THREE.Vector3(0, -0.056, -0.034), r: new THREE.Vector3(0.048, 0.058, 0.048) };
+  const jaw = female ? { c: new THREE.Vector3(0, -0.052, -0.032), r: new THREE.Vector3(0.036, 0.055, 0.046) } : { c: new THREE.Vector3(0, -0.056, -0.034), r: new THREE.Vector3(0.048, 0.058, 0.048) };
   const chin = female ? { c: new THREE.Vector3(0, -0.1, -0.004), r: new THREE.Vector3(0.015, 0.011, 0.014) } : { c: new THREE.Vector3(0, -0.104, -0.006), r: new THREE.Vector3(0.022, 0.013, 0.016) };
-  const neck = { c: new THREE.Vector3(0, -0.15, -0.078), r: new THREE.Vector3(0.036, 0.07, 0.038) };
+  const neck = female ? { c: new THREE.Vector3(0, -0.15, -0.08), r: new THREE.Vector3(0.041, 0.075, 0.043) } : { c: new THREE.Vector3(0, -0.15, -0.084), r: new THREE.Vector3(0.054, 0.08, 0.055) };
   const ell = (q, e) => { const x = (q.x - e.c.x) / e.r.x, y = (q.y - e.c.y) / e.r.y, z = (q.z - e.c.z) / e.r.z; return (Math.hypot(x, y, z) - 1) * Math.min(e.r.x, e.r.y, e.r.z); };
   const smin = (a, b, kk) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / kk)); return b + (a - b) * h - kk * h * (1 - h); };
-  const ears = [-1, 1].map(sx => ({ c: new THREE.Vector3(sx * (cran.r.x * 0.88 - 0.004), -0.016, -0.097), r: new THREE.Vector3(female ? 0.001 : 0.007, 0.022, 0.012) }));   // women's ears are under the hair
-  const taper = (q) => new THREE.Vector3(q.x / (1 - (female ? 0.24 : 0.18) * ss(0.005, -0.06, q.y)), q.y, q.z);   // the skull narrows below the eye line into the cheeks
-  const sdf = (q) => { let d = smin(ell(taper(q), cran), ell(q, jaw), 0.028); d = smin(d, ell(q, chin), 0.014); d = smin(d, ell(q, neck), 0.016); for (const e of ears) d = smin(d, ell(q, e), 0.006); return d; };
+  const ears = [-1, 1].map(sx => ({ c: new THREE.Vector3(sx * (cran.r.x * 0.88 - 0.004), -0.016, -0.097), r: new THREE.Vector3(female ? 0.001 : 0.013, 0.024, 0.013) }));   // women's ears are under the hair
+  const taper = (q) => new THREE.Vector3(q.x / (1 - (female ? 0.31 : 0.2) * ss(0.012, -0.06, q.y)), q.y, q.z);   // the skull narrows below the eye line into the cheeks
+  const sdf = (q) => { let d = smin(ell(taper(q), cran), ell(q, jaw), 0.028); d = smin(d, ell(q, chin), 0.014); d = smin(d, ell(q, neck), 0.016); if (!female) for (const e of ears) d = smin(d, ell(q, e), 0.006); return d; };
   const rayR = (d) => { let lo = 0.004, hi = 0.3; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (sdf(C.clone().addScaledVector(d, m)) < 0) lo = m; else hi = m; } return (lo + hi) / 2; };
   for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const d = dir(t, p), th = t / NT * 2 * Math.PI, thf = Math.min(th, 2 * Math.PI - th), back = ss(0.9, 1.7, thf);
     const keep = ss(0.42, 0.62, d.y) * (1 - back) + ss(-0.15, 0.15, d.y) * back;   // crown and back of the skull: the real one
@@ -113,6 +113,7 @@ function ownRandom(fn) { const R = Math.random; let s = 0x70011ead; Math.random 
 
 // The drawn face. f: face space; uTF = (mouth y, nose y, chin y, nose z); uTP = (female, eye size, -, -); uIris: iris colour.
 const FACE_GLSL = `
+float chY(float c) { return c - 0.004; }
 float tAA(float d, float w) { return 1.0 - smoothstep(-w, w, d); }   // inside (d < 0), one pixel soft
 void toonFace(inout vec3 col, vec3 f, vec3 skin) {
   float fem = uTP.x, mY = uTF.x, nY = uTF.y, fr = smoothstep(-0.03, -0.005, f.z);
@@ -122,23 +123,24 @@ void toonFace(inout vec3 col, vec3 f, vec3 skin) {
     float top = 0.0118 * pow(max(0.0, 1.0 - u * u), 0.7) * (1.0 - 0.18 * u), bot = -0.0068 * (1.0 - u * u) * (1.0 + 0.15 * u);
     float inX = tAA(abs(e.x) - hw, px), inE = inX * tAA(e.y - top, px) * tAA(bot - e.y, px);
     vec3 eye = vec3(0.93, 0.91, 0.87);
-    vec2 ic = e - vec2(-0.0012, 0.0012); float ir = length(ic), irR = 0.0086;
+    vec2 ic = e - vec2(-0.0012, 0.0012); float ir = length(ic), irR = 0.0090;
     eye = mix(eye, uIris, tAA(ir - irR, px)); eye = mix(eye, uIris * 0.45, tAA(ir - irR, px) * smoothstep(irR * 0.4, irR, ir) * 0.6);
     eye = mix(eye, vec3(0.03, 0.02, 0.02), tAA(ir - irR * 0.42, px));
     eye = mix(eye, vec3(1.0), tAA(length(ic - vec2(0.0028, 0.003)) - 0.0019, px));   // glint
     eye = mix(eye, eye * 0.72, smoothstep(top - 0.004, top, e.y));   // lid shadow on the white
-    float lidY = top - 0.36 * (top - bot) * (0.6 + 0.4 * (1.0 - u * u)), inLid = inE * tAA(lidY - e.y, px);   // a heavy upper lid over the top of the iris (design target)
+    float lidY = top - 0.2 * (top - bot) * (0.6 + 0.4 * (1.0 - u * u)), inLid = inE * tAA(lidY - e.y, px);   // a heavy upper lid over the top of the iris (design target)
     eye = mix(eye, skin * 0.86, inLid);
+    eye = mix(eye, uIris * 0.25, smoothstep(0.0014, 0.004, px) * 0.6);   // far away the white, iris and pupil share a pixel or two: read as dark eyes, not blank ones
     col = mix(col, eye, inE * fr);
     // upper lid line: thick, sweeping past the outer corner in a small flick (heavier on women); thin lower line on the outer half
-    float lw = mix(0.0016, 0.0024, fem), ux = e.x / hw, flick = smoothstep(0.85, 1.25, ux) * 0.004 * (ux - 0.85);
+    float lw = mix(0.0013, 0.0021, fem), ux = e.x / hw; lw = max(lw, px * 0.7); float flick = smoothstep(0.85, 1.25, ux) * 0.004 * (ux - 0.85);
     float dU = abs(e.y - (mix(top, lidY, 0.92) + flick)) - lw * (1.0 - 0.6 * smoothstep(0.9, 1.35, abs(ux)));
     float lidU = tAA(dU, px) * tAA(abs(e.x) - hw * mix(1.22, 1.32, fem), px) * step(-1.05, ux);
     float lidL = tAA(abs(e.y - bot) - 0.0006, px) * smoothstep(-0.1, 0.6, ux) * inX * 0.8;
     float crease = tAA(abs(e.y - top - 0.0012 * (1.0 - u * u)) - 0.0005, px) * inX * smoothstep(-0.8, 0.0, u) * 0.55;   // lid crease
-    col = mix(col, vec3(0.06, 0.035, 0.035), max(lidU, max(lidL, crease)) * fr);
+    col = mix(col, vec3(0.02, 0.01, 0.012), max(lidU, max(lidL, crease)) * fr);
     // brows: thick, dark, a strong arch on women, straighter and heavier on men; taper to the tail
-    float bx = (abs(q.x) - 0.030) / 0.023, by = mix(0.0215, 0.0235, fem) - mix(0.003, 0.006, fem) * bx * bx + mix(0.0015, 0.003, fem) * (1.0 - abs(bx));
+    float bx = (abs(q.x) - 0.030) / 0.023, by = mix(0.0215, 0.0235, fem) - mix(0.003, 0.006, fem) * bx * bx + mix(0.0015, 0.003, fem) * (1.0 - abs(bx)) - mix(0.0004, 0.0016, fem) * bx;
     float bt = mix(0.0042, 0.0028, fem) * (1.0 - 0.55 * smoothstep(0.1, 1.0, bx)) * smoothstep(-1.15, -0.85, bx);
     float brow = tAA(abs(q.y - by) - bt, px) * tAA(abs(bx) - 1.0, px / 0.023);
     col = mix(col, uBrow, brow * fr); }
@@ -147,41 +149,44 @@ void toonFace(inout vec3 col, vec3 f, vec3 skin) {
     col = mix(col, skin * 0.78, tAA(r - 0.55, pe) * side);
     col = mix(col, skin * 0.45, tAA(abs(r - 0.62) - 0.07, pe) * smoothstep(0.35, -0.1, e.x / max(r, 1e-3)) * side); }
   // nose: a shadow stroke down the right side and a short curve under the tip
-  { float nx = q.x - 0.006, side = tAA(abs(nx - 0.004 * (q.y - nY) / 0.02) - 0.0007, px) * smoothstep(nY - 0.002, nY + 0.006, q.y) * smoothstep(nY + 0.024, nY + 0.012, q.y);
+  { float hN = clamp((q.y - nY) / 0.03, 0.0, 1.0); lkS = max(lkS, tAA(abs(q.x - mix(0.0052, 0.0030, hN)) - mix(0.0042, 0.0004, hN), px) * step(nY, q.y) * step(q.y, nY + 0.03) * fr * uLook);   // the side of the nose: a wedge of shadow
     float tip = tAA(abs(length(vec2(q.x * 0.8, q.y - nY - 0.004)) - 0.0075) - 0.0006, px) * step(q.y, nY + 0.0) * step(abs(q.x), 0.0085);
-    col = mix(col, skin * vec3(0.45, 0.32, 0.3), max(side * 0.7, tip * 0.85) * fr); }
+    col = mix(col, skin * vec3(0.42, 0.26, 0.25), tip * 0.9 * fr); }
   // lips: full, a cupid's bow on the upper, a fuller lower lip, a darker line between and an outline
-  { float lx = q.x / mix(0.023, 0.024, fem), up = step(mY, q.y), bow = 0.0016 * exp(-pow(abs(q.x) / 0.004 - 1.0, 2.0) * 2.0) - 0.0012 * exp(-pow(q.x / 0.0022, 2.0));
+  { float lx = q.x / mix(0.022, 0.0205, fem), up = step(mY, q.y), bow = 0.0016 * exp(-pow(abs(q.x) / 0.004 - 1.0, 2.0) * 2.0) - 0.0012 * exp(-pow(q.x / 0.0022, 2.0));
     float hu = mix(0.0062, 0.0075, fem) * pow(max(0.0, 1.0 - lx * lx), 0.55) + bow, hl = mix(0.0074, 0.0092, fem) * pow(max(0.0, 1.0 - lx * lx), 0.65);
     float dy = q.y - mY, inL = tAA(abs(lx) - 1.0, px / 0.024) * (up > 0.5 ? tAA(dy - hu, px) : tAA(-dy - hl, px));
-    vec3 lc = mix(skin * vec3(0.78, 0.52, 0.5), mix(skin * vec3(0.95, 0.45, 0.5), vec3(0.62, 0.2, 0.26), 0.35), fem);
-    lc = mix(lc, lc * 1.25 + 0.04, smoothstep(-0.009, -0.004, dy) * smoothstep(-0.0015, -0.004, dy) * smoothstep(0.6, 0.0, abs(lx)) * 0.6);   // a shine on the lower lip
+    vec3 lc = mix(skin * vec3(0.72, 0.46, 0.43), mix(skin * vec3(0.78, 0.26, 0.28), vec3(0.42, 0.05, 0.08), 0.4), fem);
+    lc = mix(lc, lc * 1.25 + 0.04, tAA(abs(dy + 0.0042) - 0.0009 * (1.0 - lx * lx * 4.0), px) * step(abs(lx), 0.5) * fem);   // a shine on the lower lip
     lc = mix(lc, lc * 0.7, step(0.0, dy));   // the upper lip in shade
     col = mix(col, lc, inL * fr);
-    float edge = tAA(abs(up > 0.5 ? dy - hu : -dy - hl) - 0.0005, px) * tAA(abs(lx) - 1.02, px / 0.024) * 0.75;
+    float edge = tAA(abs(up > 0.5 ? dy - hu : -dy - hl) - 0.0005, px) * tAA(abs(lx) - 1.02, px / 0.024) * 0.3;
     float seam = tAA(abs(dy) - 0.0007 * (1.0 - lx * lx), px) * tAA(abs(lx) - 1.04, px / 0.024);
     col = mix(col, vec3(0.13, 0.05, 0.05), max(edge, seam) * fr);
     float chin = tAA(abs(length(vec2(q.x / 1.6, q.y - mY + 0.02)) - 0.006) - 0.0005, px) * step(q.y, mY - 0.017) * step(abs(q.x), 0.008) * 0.35;   // a short line under the lower lip
     col = mix(col, skin * 0.55, chin * fr); }
+  // painted shadows: what the hair throws on the forehead, and the neck under the chin
+  { float hd = hairIn(f + vec3(0.003, 0.0085, 0.0), uCut), pw = max(fwidth(hd), 1e-5); lkS = max(lkS, smoothstep(-pw, pw, hd) * step(-0.03, f.y));
+    float jl = f.y - (chY(uTF.z)) - 0.45 * max(0.0, -0.02 - f.z); lkS = max(lkS, tAA(jl, px)); }
 }`;
 
 // per person: the head in the skin tone, drawn face; the realistic head is cut from the body (uHeadCut) and its ink, eyes, lashes, teeth hidden
-export function attachToonHead(inner, geo, skin, { female = false, iris = null, brow = null } = {}) {
+export function attachToonHead(inner, geo, skin, { female = false, iris = null, brow = null, cut = null } = {}) {
   if (!geo) return null; let body = null; inner.traverse(o => { if (o.isSkinnedMesh && o.material?.name === 'body') body = o; }); if (!body) return null;
   return ownRandom(() => {
     const m = new THREE.MeshStandardMaterial({ name: 'toonhead', roughness: 0.6, metalness: 0 }); m.color.copy(skin);
-    const u = { uTF: { value: geo.userData.face }, uEar: { value: geo.userData.ear }, uTP: { value: new THREE.Vector4(female ? 1 : 0, 0, 0, 0) },
-      uIris: { value: iris ? iris.clone() : new THREE.Color(0.24, 0.13, 0.06) }, uBrow: { value: brow ? brow.clone() : skin.clone().multiplyScalar(0.18) } };
+    const u = { uCut: { value: cut || new THREE.Vector4(0, 0, 0, 1) }, uTF: { value: geo.userData.face }, uEar: { value: geo.userData.ear }, uTP: { value: new THREE.Vector4(female ? 1 : 0, 0, 0, 0) },
+      uIris: { value: iris ? iris.clone() : new THREE.Color(0.24, 0.13, 0.06) }, uBrow: { value: brow ? new THREE.Color(Math.min(brow.r, skin.r * 0.42), Math.min(brow.g, skin.g * 0.36), Math.min(brow.b, skin.b * 0.36)) : skin.clone().multiplyScalar(0.18) } };
     Object.defineProperty(m, 'visible', { get: () => LOOK.value > 0.5, set() {}, configurable: true });
     m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, u); giPatch(sh); lookPatch(sh, 'skin');
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFace; varying vec3 vTF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTF = aFace;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTF; uniform vec4 uTF, uTP, uEar; uniform vec3 uIris, uBrow;\n' + FACE_GLSL)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTF; uniform vec4 uTF, uTP, uEar, uCut; uniform vec3 uIris, uBrow;\n' + HAIR_EDGE + FACE_GLSL)
         .replace('#include <metalnessmap_fragment>', 'toonFace(diffuseColor.rgb, vTF, diffuse);\n#include <metalnessmap_fragment>'); };
-    m.customProgramCacheKey = () => 'toonhead1';
+    m.customProgramCacheKey = () => 'toonhead2';
     const sm = new THREE.SkinnedMesh(geo, m); sm.name = 'toonhead'; sm.position.copy(body.position); sm.quaternion.copy(body.quaternion); sm.scale.copy(body.scale);
     sm.bindMode = body.bindMode; body.parent.add(sm); sm.bind(body.skeleton, body.bindMatrix); sm.frustumCulled = false; sm.castShadow = body.castShadow;
-    if (body.material.userData.uHeadCut) body.material.userData.uHeadCut.value = 1;
-    inner.traverse(o => { const mm = o.material; if (!o.isMesh || !mm || Array.isArray(mm)) return; if (['eyes', 'eyelashes', 'teeth', 'tongue'].includes(mm.name)) Object.defineProperty(mm, 'visible', { get: () => LOOK.value <= 0.5, set() {}, configurable: true }); });
+    if (body.material.userData.uHeadCut) body.material.userData.uHeadCut.value = female ? 1 : 0.6;   // how low the cut goes: women's slim drawn neck needs more of the old jaw gone, men keep the real nape
+    inner.traverse(o => { const mm = o.material; if (!o.isMesh || !mm || Array.isArray(mm)) return; if (['eyes', 'eyelashes', 'brows', 'teeth', 'tongue'].includes(mm.name)) Object.defineProperty(mm, 'visible', { get: () => LOOK.value <= 0.5, set() {}, configurable: true }); });
     return sm;
   });
 }

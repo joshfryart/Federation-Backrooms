@@ -4,7 +4,7 @@
 // lift over the front of the crown (the pompadour of the target). Built once per body kind on the bind pose, skinned to the head bone of the
 // hair mesh, so every clone carries it. The cards stay for the classic look (LOOK.value 0); the shell shows in cel + TV set.
 import * as THREE from 'three';
-import { LOOK, lookPatch } from './look.js';
+import { LOOK, lookPatch, HAIR_EDGE } from './look.js';
 import { giPatch } from './gi.js';
 import { faceFrameOf } from './toonhead.js';
 
@@ -59,6 +59,8 @@ function buildHairShell(kind, root) {
   const male = /crew_m|crew_heavy/.test(kind), R = new Float32Array(F), SM = new Float32Array(F), QF = new Float32Array(F), ff = faceFrameOf(root);
   const ss = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
   const lerpT = (T, x) => { for (let i = 1; i < T.length; i++) if (x <= T[i][0]) { const [x0, y0] = T[i - 1], [x1, y1] = T[i], q = (x - x0) / (x1 - x0); return y0 + (y1 - y0) * q; } return T[T.length - 1][1]; };
+  // HL: the hairline the shape follows; HG: how far down the shell itself reaches. It goes past the hairline, and the shader cuts the locks out of it (js/look.js HAIR_EDGE).
+  const HG = male ? [[0, 0.036], [0.6, 0.026], [0.85, 0], [1, -0.038], [1.35, -0.038], [1.5, -0.004], [1.85, -0.004], [2.1, -0.09], [Math.PI, -0.09]] : [[0, 0.004], [0.45, 0.002], [0.62, -0.32], [Math.PI, -0.32]];
   const HL = male ? [[0, 0.054], [0.45, 0.056], [0.8, 0.038], [1.05, 0.018], [1.35, 0.012], [1.75, -0.03], [2.3, -0.07], [Math.PI, -0.08]]
     : [[0, 0.038], [0.55, 0.039], [0.7, 0.028], [0.86, -0.32], [Math.PI, -0.32]];
   const dirW = (t, p) => { const th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX; return new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); };
@@ -66,12 +68,12 @@ function buildHairShell(kind, root) {
   for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const i = at(t, p), th = t / NT * 2 * Math.PI;
     const thf = Math.min(Math.abs(th), Math.abs(th - 2 * Math.PI)), fy = fyOf(t, p, RS[i]), ts = th > Math.PI ? th - 2 * Math.PI : th;
     const hl = lerpT(HL, thf) + (male ? 0 : 0.011 * Math.max(-1, Math.min(1, ts / 0.55)) * (1 - ss(0.5, 0.7, thf)));   // women: the fringe swept to one side
-    const sm = ss(hl - 0.006, hl + 0.006, fy);
+    const hg = lerpT(HG, thf), sm = ss(hg - 0.006, hg + 0.006, fy);
     let out = RS[i] + (male ? 0.007 : 0.011) * u;
     if (male) { const sp = c.clone().addScaledVector(dirW(t, p), RS[i]).sub(ff ? ff.E : c).multiplyScalar(ff ? ff.k : 1);   // the scalp point in face space
       const q = Math.exp(-((sp.x / 0.052) ** 2) - (((sp.y - 0.094) / 0.04) ** 2) - (((sp.z - 0.002) / 0.05) ** 2));   // the pompadour: one rounded mass over the front-top
       QF[i] = q * ss(hl, hl + 0.03, fy) * sm;
-      out += -0.005 * u * (1 - ss(hl, hl + 0.016, fy)) + 0.056 * u * q * ss(hl, hl + 0.02, fy) + 0.006 * u * ss(0.05, 0.095, fy) * (1 - ss(1.3, 2.3, thf));   // thin at the hairline, then a tall quiff   // rising steeply from a clean hairline
+      out += -0.002 * u * (1 - ss(hl, hl + 0.016, fy)) + 0.056 * u * q * ss(hl, hl + 0.02, fy) + 0.006 * u * ss(0.05, 0.095, fy) * (1 - ss(1.3, 2.3, thf));   // thin at the hairline, then a tall quiff   // rising steeply from a clean hairline
     } else { const sd = ss(0.75, 1.1, thf); out += 0.013 * u * sd * ss(0.03, -0.07, fy) + 0.004 * u * (1 - sd) + 0.004 * u * ss(0.07, 0.11, fy); }   // fuller towards the ends; the fringe stands off the brow
     SM[i] = sm; R[i] = (RS[i] - 0.007 * u) + (out - (RS[i] - 0.007 * u)) * sm; }
   blur(R, 2);
@@ -82,12 +84,12 @@ function buildHairShell(kind, root) {
   const bi = hair.skeleton.bones.findIndex(b => b.name === 'Head'); if (bi < 0) return null;
   const Mw = new THREE.Matrix4().multiplyMatrices(hair.matrixWorld, hair.bindMatrixInverse).multiply(hair.skeleton.bones[bi].matrixWorld).multiply(hair.skeleton.boneInverses[bi]).multiply(hair.bindMatrix), Mi = Mw.clone().invert();
   const NX = male ? 0 : 9, NR = NP + NX, drop = 0.026 * u;   // women: extra rings below the shell, hanging straight down to the shoulders
-  const nv = 1 + NR * NT, P = new Float32Array(nv * 3), dir = (t, p) => { const th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX; return new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); };
+  const nv = 1 + NR * NT, P = new Float32Array(nv * 3), FP = new Float32Array(nv * 3), toFace = (w, i) => { if (ff) v.copy(w).sub(ff.E).multiplyScalar(ff.k).toArray(FP, i * 3); }, dir = (t, p) => { const th = t / NT * 2 * Math.PI, ph = p / NP * PHI_MAX; return new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)); };
   let r0 = 0; for (let t = 0; t < NT; t++) r0 += R[at(t, 0)]; r0 /= NT;
-  c.clone().addScaledVector(new THREE.Vector3(0, 1, 0), r0).applyMatrix4(Mi).toArray(P, 0);
+  { const w = c.clone().addScaledVector(new THREE.Vector3(0, 1, 0), r0); toFace(w, 0); w.applyMatrix4(Mi).toArray(P, 0); }
   for (let p = 1; p <= NR; p++) for (let t = 0; t < NT; t++) { const q = Math.min(p, NP), w = c.clone().addScaledVector(dir(t, q), R[at(t, q)]); if (male) { const qf = QF[at(t, q)]; w.z += 0.03 * u * qf; w.y += 0.012 * u * qf; }   // the quiff rolls forward over the brow
-    w.y -= (p - q) * drop * (0.6 + 0.4 * SM[at(t, NP)]) * (1 + 0.12 * (t % 2 ? 1 : -1));   // the ends in pointed locks
-    w.applyMatrix4(Mi).toArray(P, (1 + (p - 1) * NT + t) * 3); }
+    w.y -= (p - q) * drop * (0.6 + 0.4 * SM[at(t, NP)]);
+    toFace(w, 1 + (p - 1) * NT + t); w.applyMatrix4(Mi).toArray(P, (1 + (p - 1) * NT + t) * 3); }
   const idx = [], ring = (p, t) => 1 + (p - 1) * NT + ((t + NT) % NT);
   for (let t = 0; t < NT; t++) idx.push(0, ring(1, t), ring(1, t + 1));
   const sm = (t, p) => SM[at(t, Math.min(p, NP))] * (p > NP ? (SM[at(t, NP)] > 0.5 ? 1 : 0) : 1);
@@ -95,7 +97,7 @@ function buildHairShell(kind, root) {
     const a = ring(p, t), b = ring(p, t + 1), cc = ring(p + 1, t), d = ring(p + 1, t + 1); idx.push(a, cc, b, b, cc, d); }
   const HA = new Float32Array(nv * 3); HA[0] = 1; HA[2] = 0;
   for (let p = 1; p <= NR; p++) for (let t = 0; t < NT; t++) { const j = 1 + (p - 1) * NT + t; HA[j * 3] = sm(t, p); HA[j * 3 + 1] = t / NT; HA[j * 3 + 2] = Math.min(p, NP) / NP * PHI_MAX + Math.max(0, p - NP) * 0.12; }
-  const g = new THREE.BufferGeometry(); g.userData.male = male; g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aHair', new THREE.BufferAttribute(HA, 3)); g.setIndex(idx);
+  const g = new THREE.BufferGeometry(); g.userData.male = male; g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aHair', new THREE.BufferAttribute(HA, 3)); g.setAttribute('aFace', new THREE.BufferAttribute(FP, 3)); g.setIndex(idx);
   // winding: make the triangles face out (the mesh space may be mirrored / z-up)
   g.computeVertexNormals(); { const n0 = new THREE.Vector3().fromBufferAttribute(g.attributes.normal, ring(NP >> 2, NT >> 1)), p0 = new THREE.Vector3().fromBufferAttribute(g.attributes.position, ring(NP >> 2, NT >> 1)).applyMatrix4(Mw), q0 = p0.clone().add(n0.clone().transformDirection(Mw));
     if (q0.distanceTo(c) < p0.distanceTo(c)) { for (let i = 0; i < idx.length; i += 3) { const x = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = x; } g.setIndex(idx); g.computeVertexNormals(); } }
@@ -108,10 +110,10 @@ function buildHairShell(kind, root) {
 const shells = {};
 export function hairShellOf(kind, root) { if (!(kind in shells)) shells[kind] = ownRandom(() => buildHairShell(kind, root)); return shells[kind]; }
 // per person: a skinned shell on the clone's hair skeleton, in the hair colour; the cards hide while it shows (cel + TV set), and the other way round
-export function attachHairShell(inner, geo, rgb) {
+export function attachHairShell(inner, geo, rgb, cut) {
   if (!geo) return null; let hair = null; inner.traverse(o => { if (o.isSkinnedMesh && o.material?.name === 'hair') hair = o; }); if (!hair) return null;
   return ownRandom(() => {
-    const m = new THREE.MeshStandardMaterial({ name: 'hairshell', roughness: 0.45, metalness: 0 }); hairShellLook(m, rgb, geo.userData.male);
+    const m = new THREE.MeshStandardMaterial({ name: 'hairshell', roughness: 0.45, metalness: 0 }); hairShellLook(m, rgb, cut);
     Object.defineProperty(hair.material, 'visible', { get: () => LOOK.value <= 0.5, set() {}, configurable: true });
     const sm = new THREE.SkinnedMesh(geo, m); sm.name = 'hairshell'; sm.position.copy(hair.position); sm.quaternion.copy(hair.quaternion); sm.scale.copy(hair.scale);
     sm.bindMode = hair.bindMode; hair.parent.add(sm); sm.bind(hair.skeleton, hair.bindMatrix); sm.frustumCulled = false; sm.castShadow = hair.castShadow;
@@ -120,23 +122,37 @@ export function attachHairShell(inner, geo, rgb) {
 }
 function ownRandom(fn) { const R = Math.random; let s = 0x7a11ce; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; try { return fn(); } finally { Math.random = R; } }
 
-// per person: the shell in the hair colour, cel banded with a crisp shine band like a painted highlight; the cards hide while it shows
-function hairShellLook(m, rgb, male) {
+// the cut, per person: (part angle, hairline height at the part, lowest y, 1 = short). Women: a full fringe, a centre part or a side part, long or bobbed
+const CUTS = [[0.62, 0.05], [0, 0.066], [0.34, 0.07], [-0.34, 0.07], [-0.62, 0.05]];
+export function hairCutOf(kind, seed = 0) {
+  if (/crew_m|crew_heavy/.test(kind)) return new THREE.Vector4(0, 0, 0, 1);
+  const h = Math.imul((seed >>> 0) ^ 0x5bd1e995, 2654435761) >>> 0, c = CUTS[h % CUTS.length]; return new THREE.Vector4(c[0], c[1], (h >>> 12) % 5 < 2 ? -0.1 : -0.17, 0);
+}
+// per person: the shell in the hair colour, in flat tones with one hard shine across the crown; the cards hide while it shows
+function hairShellLook(m, rgb, cut) {
   m.side = THREE.DoubleSide;   // the inside of the long hair shows beside the face
   m.color.setRGB(Math.min(1, rgb[0] * 0.3), Math.min(1, rgb[1] * 0.2), Math.min(1, rgb[2] * 0.13)); m.roughness = 0.5;   // the card multipliers sit on a dark hair texture
   Object.defineProperty(m, 'visible', { get: () => LOOK.value > 0.5, set() {}, configurable: true });
-  m.onBeforeCompile = (sh) => { giPatch(sh); lookPatch(sh, 'hair');
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aHair; varying vec3 vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = aHair;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vH;')
-      .replace('#include <clipping_planes_fragment>', `{ float zz = abs(fract(vH.y * 44.0) - 0.5) * 2.0; if (vH.x < ${male ? '0.42 + 0.16' : '0.15 + 0.7'} * zz) discard; }   // the hairline and fringe in small pointed locks
+  m.onBeforeCompile = (sh) => { giPatch(sh); lookPatch(sh, 'hair'); sh.uniforms.uCut = { value: cut };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aHair, aFace; varying vec3 vH, vHF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = aHair; vHF = aFace;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vH, vHF; uniform vec4 uCut;\n' + HAIR_EDGE)
+      .replace('#include <clipping_planes_fragment>', `float hIn = hairIn(vHF, uCut); if (hIn < 0.0 || vH.x < 0.5) discard;   // the fringe, the sides and the ends in locks
       #include <clipping_planes_fragment>`)
-      .replace('#include <metalnessmap_fragment>', `{ float a = vH.y * 22.0 + 0.35 * sin(vH.z * 5.0 + vH.y * 31.0), st = abs(fract(a) - 0.5), w = max(fwidth(a), 1e-4) * 1.2;
-        float line = (1.0 - smoothstep(0.035, 0.035 + w, st)) * (1.0 - smoothstep(0.25, 0.5, w));   // painted strand strokes, gone where they would be finer than a pixel
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.5, line * 0.55 * uLook); }
+      .replace('#include <metalnessmap_fragment>', `{ float a = hrAng(vHF), b = abs(a), px = max(fwidth(vHF.x) + fwidth(vHF.y), 1e-5), L = 0.0, sh2 = 0.0;
+        if (uCut.w < 0.5) {   // a few drawn strokes: up from the gaps between the fringe locks, and long ones down the sides
+          float d = a - uCut.x, u = abs(d) * 3.3 + 0.12 - hIn * 5.0, g = abs(fract(u + 0.5) - 0.5) / 3.3 * 0.1;
+          L = (1.0 - smoothstep(0.0, px, g - 0.0011 * (1.0 - hIn / 0.03))) * step(hIn, 0.03) * step(0.0, vHF.y) * step(b, 0.8);
+          float s = abs(b - 1.12 - 0.05 * sin(vHF.y * 26.0)) * 0.1, s2 = abs(b - 1.6 + 0.05 * sin(vHF.y * 22.0)) * 0.1, dn = smoothstep(0.03, -0.12, vHF.y);
+          L = max(L, (1.0 - smoothstep(0.0, px, min(s, s2 + 0.0004) - 0.0012 * dn)) * step(0.01, dn)); }
+        else { float u = a * 2.3 + 0.45 + hIn * 3.0, g = abs(fract(u + 0.5) - 0.5) / 2.3 * 0.1; L = (1.0 - smoothstep(0.0, px, g - 0.0011 * (1.0 - hIn / 0.045))) * step(hIn, 0.045) * step(b, 0.8); }
+        L *= 1.0 - smoothstep(0.0012, 0.003, px);
+        float ew = max(fwidth(hIn), 1e-5); L = max(L, (1.0 - smoothstep(0.8, 1.7, hIn / ew)) * (1.0 - smoothstep(0.002, 0.004, px)) * 1.3);   // an ink line along the cut edge: hair and skin are often close in colour and lie almost on each other, so the outline pass finds nothing there
+        diffuseColor.rgb *= mix(1.0, 0.5, L * uLook);
+        if (!gl_FrontFacing) lkS = 1.0; }
       #include <metalnessmap_fragment>`)
-      .replace('#include <opaque_fragment>', `if (!gl_FrontFacing) outgoingLight = max(outgoingLight, diffuseColor.rgb * 0.55);   // the inside of the long hair beside the face: shaded, not black
-      { vec3 nh = normalize(normal); float sb = smoothstep(0.50, 0.56, nh.y) * smoothstep(0.80, 0.74, nh.y) * smoothstep(-0.2, 0.25, nh.z);
-      outgoingLight = mix(outgoingLight, outgoingLight + vec3(0.85, 0.85, 0.9) * (0.18 + diffuseColor.rgb * 0.6), sb * 0.4 * uLook); }   // painted shine band
+      .replace('#include <opaque_fragment>', `if (gl_FrontFacing) { float a = hrAng(vHF), z = 0.03 * abs(fract(a * 3.1) - 0.5) + 0.016 * abs(fract(a * 7.3 + 0.2) - 0.5), y = normal.y + z, w = clamp(fwidth(y), 0.004, 0.05);
+        float sb = smoothstep(0.62 - w, 0.62 + w, y) * smoothstep(0.735 + w, 0.735 - w, y + 2.0 * z) * smoothstep(0.1, 0.14, normal.z);
+        outgoingLight += (outgoingLight * 0.55 + 0.03) * sb * uLook; }   // the shine: one hard-edged zigzag band across the crown
     #include <opaque_fragment>`); };
-  m.customProgramCacheKey = () => male ? 'hairshell2m' : 'hairshell2f'; m.needsUpdate = true;
+  m.customProgramCacheKey = () => 'hairshell3'; m.needsUpdate = true;
 }

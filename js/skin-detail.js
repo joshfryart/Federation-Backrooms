@@ -190,8 +190,10 @@ export function toonFacePatch(sh) {
   sh.uniforms.uToonDbg = TOON_DBG;
   sh.uniforms.uToonEye = TOON_EYE;
   sh.fragmentShader = sh.fragmentShader.replace('float hx = dFdx(sdH), hy = dFdy(sdH);', 'float hx = dFdx(sdH) * (1.0 - uLook), hy = dFdy(sdH) * (1.0 - uLook);');   // no pore bump in the cel look: painted skin is smooth
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vToonN; varying float vHeadW; attribute float aHead; varying float vHC;')
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uLook; varying vec3 vToonN; varying float vHeadW; attribute float aHead; varying float vHC;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHC = aHead;')
+    .replace('#include <project_vertex>', `#include <project_vertex>
+    if (uLook > 0.5) { vec4 tq = projectionMatrix * vec4(mvPosition.xy, mvPosition.z - 0.014, 1.0); gl_Position.z = tq.z / tq.w * gl_Position.w; }   // the skin sits 14 mm deeper than it is, so arms do not show through the sleeves (far bodies have coarser cloth)`)
     .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
     { vec3 hf = (uFaceM * vec4(position, 1.0)).xyz, hr = vec3(0.082, 0.118, 0.1), d = (hf - vec3(0.0, -0.012, -0.068)) / hr;
       vec3 tn = transpose(mat3(uFaceM)) * normalize(d / hr);   // ellipsoid normal, face space -> mesh space
@@ -200,7 +202,7 @@ export function toonFacePatch(sh) {
       #endif
       vToonN = normalMatrix * tn; vHeadW = 1.0 - smoothstep(0.9, 1.25, length(d)); }`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vToonN; varying float vHeadW; uniform float uToonDbg; uniform float uToonEye; uniform float uHeadCut; varying float vHC;')
-    .replace('#include <clipping_planes_fragment>', 'if (uHeadCut > 0.5 && uLook > 0.5 && vHC > 0.5) discard;   // drawn toon head in its place (js/toonhead.js)\n#include <clipping_planes_fragment>')
+    .replace('#include <clipping_planes_fragment>', 'if (uHeadCut > 0.5 && uLook > 0.5 && vHC > (uHeadCut > 0.8 ? 0.2 : 0.5)) discard;   // drawn toon head in its place (js/toonhead.js)\n#include <clipping_planes_fragment>')
     .replace('#include <emissivemap_fragment>', `if (uLook > 0.001 && vHeadW > 0.0) normal = normalize(mix(normal, normalize(vToonN), vHeadW * 0.9 * uLook));   // after the pore bump, so the painted face shades smooth
     #include <emissivemap_fragment>`)
     .replace('#include <metalnessmap_fragment>', `if (uLook > 0.001) {
