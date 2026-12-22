@@ -119,6 +119,25 @@ export class GameBloomPass extends UnrealBloomPass {
   }
 }
 
+// ---------------------------------------------------------------- ink outlines (cel look), shared by FinalPass (High) and LowInk (Low)
+// Shape first: the alpha channel carries log depth + facing (js/gi.js EDGE_FRAG); its second difference across the pixel is the line. A light colour
+// edge is added for things that differ only in paint (stripes, uniforms). Five taps (it was nine), spaced with the frame height so the line looks as
+// thick on a phone as on a monitor. The line is a deep shade of what it is drawn on, not black.
+// AgX greys bright colours out: after it, put the paint back (saturation, a little contrast round mid grey)
+const POP_GLSL = 'vec3 celPop(vec3 c){ c = clamp(c, 0.0, 1.0); float l = dot(c, vec3(0.2126,0.7152,0.0722)); c = max(mix(vec3(l), c, 1.26), 0.0); c = pow(c, vec3(0.88)); return mix(c, c * c * (3.0 - 2.0 * c), 0.32) * 1.06; }';
+const INK_GLSL = `vec4 inkA(vec2 uv){ return texture2D(tDiffuse, uv); }
+  vec3 inkC(vec4 s){ vec3 c = comp(clamp(s.rgb, 0.0, 1000.0)); float l = dot(c, vec3(0.299,0.587,0.114)); return vec3(log2(l + 0.06) * 0.45, (c.r - c.g) / (l + 0.06), (c.b - 0.5 * (c.r + c.g)) / (l + 0.06)); }
+  float ink(vec2 uv, vec4 m){
+    vec2 t = texel * max(1.0, 0.0015 / texel.y);
+    vec4 e = inkA(uv + vec2(t.x, 0.0)), w = inkA(uv - vec2(t.x, 0.0)), n = inkA(uv + vec2(0.0, t.y)), s = inkA(uv - vec2(0.0, t.y));
+    float shape = max(abs(e.a + w.a - 2.0 * m.a), abs(n.a + s.a - 2.0 * m.a));
+    shape = max(shape, 0.7 * max(abs(e.a - w.a), abs(n.a - s.a)) - 0.05);   // an anti-aliased edge pixel sits half way between its sides: no second difference there, so a plain step counts too
+    float paint = max(length(inkC(e) - inkC(w)), length(inkC(n) - inkC(s)));
+    float far = smoothstep(3.9, 3.0, m.a);   // thins out down a long corridor instead of clotting
+    return max(smoothstep(0.05, 0.13, shape) * (0.35 + 0.65 * far), smoothstep(0.55, 1.0, paint) * 0.7);
+  }
+  vec3 inkOn(vec3 c, float k){ float l = dot(c, vec3(0.2126,0.7152,0.0722)); return mix(c, mix(vec3(l), c, 1.3) * 0.12 + vec3(0.008, 0.005, 0.016), k); }`;
+
 // ---------------------------------------------------------------- the merged final pass
 const FINAL_VERT = `precision highp float; uniform mat4 modelViewMatrix, projectionMatrix; attribute vec3 position; attribute vec2 uv; varying vec2 vUv;
   void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -131,24 +150,16 @@ const FINAL_FRAG = `precision highp float;
   float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
   ${COMP_GLSL}
   vec3 src(vec2 uv){ return comp(clamp(texture2D(tDiffuse, uv).rgb, 0.0, 1000.0)); }
-  // ---- the cel + retro TV set look (look = 1; 0 = the classic look). Ink: a thin Sobel edge on log luminance and colour (one texel, no depth buffer
-  // needed). The crew also carry their own ink hulls (js/ink.js), which work on every graphics level.
-  // edge signal: log luminance plus two colour axes (red-green, blue-yellow), so two props of one brightness but different colours still get a line
-  vec3 ll(vec2 uv){ vec3 c = src(uv); float l = dot(c, vec3(0.299,0.587,0.114)); vec3 n = c / (l + 0.06); return vec3(log2(l + 0.06), (n.r - n.g) * 0.9, (n.b - 0.5 * (n.r + n.g)) * 0.9); }
-  float ink(vec2 uv){
-    vec2 t = texel; vec3 a = ll(uv + vec2(-t.x, t.y)), b = ll(uv + vec2(0.0, t.y)), c = ll(uv + t), d = ll(uv - vec2(t.x, 0.0)), e = ll(uv + vec2(t.x, 0.0)), f = ll(uv - t), g = ll(uv - vec2(0.0, t.y)), h = ll(uv + vec2(t.x, -t.y));
-    vec3 gx = (c + 2.0 * e + h) - (a + 2.0 * d + f), gy = (a + 2.0 * b + c) - (f + 2.0 * g + h);
-    return max(smoothstep(2.0, 4.0, length(vec2(gx.x, gy.x))), smoothstep(1.4, 2.6, length(vec4(gx.yz, gy.yz))));
-  }
-  // six soft shading bands on display luminance, hue kept, at 30 %: the materials band the lighting themselves now (js/gi.js CEL_FRAG, every
-  // graphics level), this only firms the steps up where the post chain runs
-  vec3 bands(vec3 c){ float l = dot(c, vec3(0.2126,0.7152,0.0722)), x = l * 6.0, q = (floor(x) + smoothstep(0.38, 0.62, fract(x))) / 6.0; return mix(c, c * (q / max(l, 1e-4)), 0.3); }
+  ${POP_GLSL}
+  ${INK_GLSL}
   void main(){
     vec2 d = vUv - 0.5; float r2 = dot(d,d);
     vec2 ca = d * (0.0006 + r2 * 0.007 + danger * 0.006 + hurt * 0.02) * (1.0 - calm * 0.8);
     float wob = sin(vUv.y * 40.0 + time * 1.7) * 0.0004 * (1.0 + danger * 2.0) * (1.0 - calm);
     vec2 uv = vUv + vec2(wob, 0.0);
-    vec3 m = src(uv), c = vec3(src(uv + ca).r, m.g, src(uv - ca).b);
+    if (look > 0.5) uv = vUv;   // drawn, not filmed: no wobble, colour fringe, grain or scanlines in the cel look (hurt and danger still split the colours)
+    vec4 m4 = texture2D(tDiffuse, uv); vec3 m = comp(clamp(m4.rgb, 0.0, 1000.0)), c = m; float film = 1.0 - look;
+    if (look < 0.5 || danger + hurt > 0.01) c = vec3(src(uv + ca).r, m.g, src(uv - ca).b);
     if (sharpen > 0.001) {   // dynamic resolution below native: 4-tap unsharp mask, clamped to the local min / max (no halos round lamps)
       vec3 a = src(uv + vec2(texel.x, 0.0)), b = src(uv - vec2(texel.x, 0.0)), e = src(uv + vec2(0.0, texel.y)), f = src(uv - vec2(0.0, texel.y));
       vec3 mn = min(min(min(a, b), min(e, f)), m), mx = max(max(max(a, b), max(e, f)), m);
@@ -156,22 +167,21 @@ const FINAL_FRAG = `precision highp float;
     }
     c += texture2D(tBloom, vUv).rgb * bloomOn;
     float g = rnd(vUv * res + fract(time) * 100.0) - 0.5;
-    c += g * 0.013 * (1.0 - calm);
+    c += g * 0.013 * (1.0 - calm) * film;
     float l = dot(c, vec3(0.299,0.587,0.114));
     c = mix(c, vec3(l), hurt * 0.5 + danger * 0.15);
     c = mix(vec3(dot(c, vec3(0.299,0.587,0.114))), c, gSat) * gExpo;
     float lg = dot(c, vec3(0.299,0.587,0.114));
     c = mix(c * gLift, c * gGain, smoothstep(0.08, 0.6, lg));
     vec3 cc = clamp(c, 0.0, 1.0); c = mix(c, cc * cc * (3.0 - 2.0 * cc) + (c - cc), gContrast); c = c * 0.97 + 0.006;   // S-curve on the LDR part only (values are still HDR here)
-    c *= 1.0 - smoothstep(0.25, 0.95, r2 * 2.6) * (0.55 + danger * 0.3);
+    c *= 1.0 - smoothstep(0.25, 0.95, r2 * 2.6) * (mix(0.55, 0.28, look) + danger * 0.3);
     c.r += danger * 0.08 * (1.0 - r2 * 2.0) + hurt * 0.25;
-    c *= 1.0 - 0.012 * (1.0 - calm) * sin(vUv.y * res.y * 1.3);
+    c *= 1.0 - 0.012 * (1.0 - calm) * film * sin(vUv.y * res.y * 1.3);
     float inkK = 0.0;
     if (look > 0.001) {   // retro TV set: magenta wash from the top left, teal from the bottom right, a warm haze lifting the blacks
       float wm = smoothstep(1.1, 0.0, length(vUv - vec2(0.0, 1.0))), wt = smoothstep(1.1, 0.0, length(vUv - vec2(1.0, 0.0)));
-      c *= mix(vec3(1.0), vec3(1.1, 0.93, 1.08), wm * 0.55 * look) * mix(vec3(1.0), vec3(0.9, 1.05, 1.1), wt * 0.55 * look);
-      c += vec3(0.014, 0.009, 0.016) * look;
-      inkK = ink(uv) * 0.78 * look;
+      c *= mix(vec3(1.0), vec3(1.1, 0.93, 1.08), wm * 0.35 * look) * mix(vec3(1.0), vec3(0.9, 1.05, 1.1), wt * 0.35 * look);
+      inkK = ink(uv, m4) * 0.9 * look;
     }
     gl_FragColor = vec4(max(c, 0.0), 1.0);
     #ifdef LINEAR_TONE_MAPPING
@@ -187,7 +197,7 @@ const FINAL_FRAG = `precision highp float;
     #elif defined( NEUTRAL_TONE_MAPPING )
       gl_FragColor.rgb = NeutralToneMapping(gl_FragColor.rgb);
     #endif
-    if (look > 0.001) { gl_FragColor.rgb = mix(gl_FragColor.rgb, bands(clamp(gl_FragColor.rgb, 0.0, 1.0)), look); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.025, 0.02, 0.035), inkK); }   // cel bands + ink, in display space
+    if (look > 0.001) { gl_FragColor.rgb = mix(gl_FragColor.rgb, inkOn(celPop(gl_FragColor.rgb), inkK), look); }   // paint colour + ink, in display space
     #ifdef SRGB_TRANSFER
       gl_FragColor = sRGBTransferOETF(gl_FragColor);
     #endif
@@ -231,13 +241,11 @@ const LOWINK_FRAG = `precision highp float;
   #include <colorspace_pars_fragment>
   varying vec2 vUv;
   ${COMP_GLSL}
-  vec3 src(vec2 uv){ return comp(clamp(texture2D(tDiffuse, uv).rgb, 0.0, 1000.0)); }
-  vec3 ll(vec2 uv){ vec3 c = src(uv); float l = dot(c, vec3(0.299,0.587,0.114)); vec3 n = c / (l + 0.06); return vec3(log2(l + 0.06), (n.r - n.g) * 0.9, (n.b - 0.5 * (n.r + n.g)) * 0.9); }
+  ${POP_GLSL}
+  ${INK_GLSL}
   void main(){
-    vec2 t = texel, uv = vUv; vec3 a = ll(uv + vec2(-t.x, t.y)), b = ll(uv + vec2(0.0, t.y)), c = ll(uv + t), d = ll(uv - vec2(t.x, 0.0)), e = ll(uv + vec2(t.x, 0.0)), f = ll(uv - t), g = ll(uv - vec2(0.0, t.y)), h = ll(uv + vec2(t.x, -t.y));
-    vec3 gx = (c + 2.0 * e + h) - (a + 2.0 * d + f), gy = (a + 2.0 * b + c) - (f + 2.0 * g + h);
-    float inkK = max(smoothstep(2.0, 4.0, length(vec2(gx.x, gy.x))), smoothstep(1.4, 2.6, length(vec4(gx.yz, gy.yz)))) * 0.78;
-    gl_FragColor = vec4(src(uv), 1.0);
+    vec4 m4 = texture2D(tDiffuse, vUv); float inkK = ink(vUv, m4) * 0.9;
+    gl_FragColor = vec4(comp(clamp(m4.rgb, 0.0, 1000.0)), 1.0);
     #ifdef LINEAR_TONE_MAPPING
       gl_FragColor.rgb = LinearToneMapping(gl_FragColor.rgb);
     #elif defined( REINHARD_TONE_MAPPING )
@@ -251,7 +259,7 @@ const LOWINK_FRAG = `precision highp float;
     #elif defined( NEUTRAL_TONE_MAPPING )
       gl_FragColor.rgb = NeutralToneMapping(gl_FragColor.rgb);
     #endif
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.025, 0.02, 0.035), inkK);
+    gl_FragColor.rgb = inkOn(celPop(gl_FragColor.rgb), inkK);
     #ifdef SRGB_TRANSFER
       gl_FragColor = sRGBTransferOETF(gl_FragColor);
     #endif

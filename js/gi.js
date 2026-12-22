@@ -107,7 +107,9 @@ if ( giAmt.x > 0.5 ) {
 // the albedo) is quantised in log2 steps, CEL_STEPS per stop, with a soft edge between bands, and CEL_KEEP of the smooth gradient stays so
 // textures and faces keep their detail. Specular is left alone (the highlights stay crisp). uCel is the shared LOOK uniform: toggling the look
 // in the pause menu costs no recompile. Every lit program gets it through giPatch (the shared prototype hook and the hand-written hooks alike).
-export const CEL_STEPS = 1.5, CEL_KEEP = 0.28, CEL_SAT = 1.12;
+export const CEL_STEPS = 1.0, CEL_KEEP = 0.12, CEL_SAT = 1.2;
+// shadow bands lean toward this cool violet and lit bands toward this warm white (relative to the light's own colour)
+export const CEL_SHADE = [0.84, 0.88, 1.24], CEL_LIT = [1.05, 1.0, 0.94];
 export const CEL_FRAG = /* glsl */`
 if ( uCel > 0.001 ) {
   vec3 celT = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
@@ -115,9 +117,10 @@ if ( uCel > 0.001 ) {
   float celE = dot( celT, vec3( 0.2126, 0.7152, 0.0722 ) ) / celA;
   if ( celE > 1e-4 ) {
     float celL = log2( celE ) * ${CEL_STEPS.toFixed(2)};
-    float celQ = exp2( ( floor( celL ) + smoothstep( 0.4, 0.6, fract( celL ) ) ) / ${CEL_STEPS.toFixed(2)} );
+    float celQ = exp2( ( floor( celL ) + smoothstep( 0.44, 0.56, fract( celL ) ) ) / ${CEL_STEPS.toFixed(2)} );
     float celS = mix( 1.0, celQ / celE, ${(1 - CEL_KEEP).toFixed(2)} * uCel );
-    reflectedLight.directDiffuse *= celS; reflectedLight.indirectDiffuse *= celS;
+    vec3 celT2 = mix( vec3( 1.0 ), mix( vec3( ${CEL_SHADE.join(', ')} ), vec3( ${CEL_LIT.map(v => v.toFixed(2)).join(', ')} ), smoothstep( -2.5, 1.0, log2( celE * celS ) ) ), uCel );
+    reflectedLight.directDiffuse *= celS * celT2; reflectedLight.indirectDiffuse *= celS * celT2;
   }
   // a little more colour in the light (the animated-series palette): saturation CEL_SAT around the light's own luminance
   vec3 celD = reflectedLight.directDiffuse, celI = reflectedLight.indirectDiffuse; float celK = 1.0 + ${(CEL_SAT - 1).toFixed(2)} * uCel;
@@ -137,12 +140,21 @@ if ( uCel > 0.001 && uWash.x > 0.5 && giAmt.x > 0.5 ) {
   outgoingLight += vec3( 0.014, 0.009, 0.016 ) * uCel;
 }
 `;
+// Ink signal for the outline pass (js/fx.js INK_GLSL): opaque lit materials leave log depth plus a facing term in the colour target's alpha, which
+// nothing else reads (opaque materials do not blend). A flat or smoothly curved surface changes it linearly across the screen, so the pass's second
+// difference is zero there and jumps at a silhouette, a crease or where two things touch: outlines from shape, not from texture, and no depth
+// texture or extra pass for a phone to pay for. Main scene only (giAmt.x); unlit materials (screens, lamps) keep alpha 1 and get a line round them.
+export const EDGE_FRAG = /* glsl */`
+#ifdef OPAQUE
+if ( uCel > 0.001 && giAmt.x > 0.5 ) { vec3 eGN = inverseTransformDirection( nonPerturbedNormal, viewMatrix ); gl_FragColor.a = 1.5 + 0.5 * log2( 1.0 + vViewPosition.z ) + 0.3 * dot( eGN, vec3( 0.55, 0.8, 0.3 ) ); }
+#endif
+`;
 // the hook: patch a built-in lit material's shader (call it from your own onBeforeCompile; anything without <lights_fragment_maps> is left alone)
 export function giPatch(shader) {
   if (!shader.fragmentShader.includes('#include <lights_fragment_maps>') || shader.fragmentShader.includes('uniform vec4 giAmt;')) return shader;
   Object.assign(shader.uniforms, GI.u); shader.uniforms.uCel = LOOK; shader.uniforms.uWash = CEL_WASH;
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + GI_PARS + 'uniform float uCel; uniform vec3 uWash;\n').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + GI_FRAG)
-    .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + CEL_FRAG).replace('#include <opaque_fragment>', WASH_FRAG + '#include <opaque_fragment>');
+    .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + CEL_FRAG).replace('#include <opaque_fragment>', WASH_FRAG + '#include <opaque_fragment>\n' + EDGE_FRAG);
   return shader;
 }
 let installed = false;
@@ -153,8 +165,17 @@ export function installGI() {
 }
 // main scene only (the other scenes rendered with the same materials see giAmt.x = 0)
 export function bindScene(scene) {
-  scene.onBeforeRender = () => { GI.u.giAmt.value.x = GI.enabled && GI.world ? 1 : 0; };
-  scene.onAfterRender = () => { GI.u.giAmt.value.x = 0; };
+  scene.onBeforeRender = (r) => { GI.u.giAmt.value.x = GI.enabled && GI.world ? 1 : 0; keepAlpha(r, LOOK.value > 0 && GI.u.giAmt.value.x > 0); };
+  scene.onAfterRender = (r) => { GI.u.giAmt.value.x = 0; keepAlpha(r, false); };
+}
+// While the main scene draws in the cel look, blended things (dust, smoke, glass, decals) leave the target's alpha alone: it holds the ink signal
+// (EDGE_FRAG) of what is behind them, and a mote or a puddle must not get an outline. Done at the GL call so it covers every transparent material;
+// the dummy setBlending makes three issue its next blend state again instead of trusting its cache.
+let alphaKept = false; const KEEP_COL = new THREE.Color(0);
+function keepAlpha(renderer, on) {
+  if (on === alphaKept || !renderer?.state) return; const gl = renderer.getContext();
+  if (!gl.__inkBlend) { const f = gl.blendFuncSeparate.bind(gl); gl.__inkBlend = true; gl.blendFuncSeparate = (s, d, sa, da) => alphaKept ? f(s, d, gl.ZERO, gl.ONE) : f(s, d, sa, da); }
+  alphaKept = on; renderer.state.setBlending(THREE.CustomBlending, THREE.AddEquation, THREE.OneFactor, THREE.ZeroFactor, THREE.AddEquation, THREE.OneFactor, THREE.ZeroFactor, KEEP_COL, 0);
 }
 // per frame: ship light colour x power x alert (the same as the pooled panel lights). As the power fails (power under the 0.85 flicker floor) a
 // faint emergency-red bounce takes over (the red lamps on the walls lighting the room a little): uniform only, same baked bounce field.

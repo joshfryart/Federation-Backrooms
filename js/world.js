@@ -184,7 +184,18 @@ export { generate, genShip, shipPlan } from './gen.js';
 // painted / padded finishes keep the hull's hue but not its darkness: the dark-hulled ships (Alberta 0x5d6168, Newfoundland 0x6d7681) made
 // their painted and padded rooms near-black. HSL lightness is floored (sRGB; 0.58 painted, 0.54 padded, 0.5 ceilings): the other eight hulls are at or above it (BC 0.57 moves by 0.01).
 function paintCol(c, minL) { const h = {}; c.getHSL(h, THREE.SRGBColorSpace); if (h.l < minL) c.setHSL(h.h, h.s * 0.85, minL, THREE.SRGBColorSpace); return c; }
-const ENV_KEY = 'envS1';
+const ENV_KEY = 'envS2';
+// Cel look: a photo texture is repainted as flat paint. Its average colour (a very small mip) times three flat tones picked by how dark the texel is
+// against that average, so seams, tiles and gratings stay as clean shapes and the grit between them goes. The classic look keeps the photo.
+const PAINT_FRAG = `#ifdef USE_MAP
+  vec4 sampledDiffuseColor = texture2D( map, vMapUv, 1.8 * uCel );
+  if ( uCel > 0.001 ) {
+    vec3 pB = textureLod( map, vMapUv, 7.0 ).rgb; float pR = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / max( dot( pB, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-3 );
+    float pT = mix( 0.36, 0.74, smoothstep( 0.4, 0.5, pR ) ) + 0.26 * smoothstep( 0.68, 0.8, pR ) + 0.14 * smoothstep( 1.28, 1.42, pR );
+    sampledDiffuseColor.rgb = mix( sampledDiffuseColor.rgb, pB * pT, uCel );
+  }
+  diffuseColor *= sampledDiffuseColor;
+#endif`;
 function envCompile(sh) {
   Object.assign(sh.uniforms, this.userData.envU);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEnvW;\nvarying vec3 vEnvN;')
@@ -195,7 +206,9 @@ function envCompile(sh) {
 #endif
   envP = modelMatrix * envP; vEnvW = envP.xyz; vEnvN = normalize( mat3( modelMatrix ) * envNo ); }`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEnvW;\nvarying vec3 vEnvN;\nuniform sampler2D uEnvDetail;\nuniform sampler2D uEnvWear;\nuniform vec4 uEnvP;')
+    .replace('#include <map_fragment>', PAINT_FRAG)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+normal = normalize( mix( normal, nonPerturbedNormal, 0.7 * uCel ) );   // cel look: the relief only hints, no photographic sparkle
 {
   vec3 eA = abs( vEnvN ); bool eX = eA.x > eA.y && eA.x > eA.z, eY = !eX && eA.y > eA.z;
   vec2 eUV = eX ? vEnvW.zy : eY ? vEnvW.xz : vEnvW.xy;
@@ -204,6 +217,7 @@ function envCompile(sh) {
   vec3 eW = texture2D( uEnvWear, eUV * 0.3125 ).rgb;
   float eLow = ( 1.0 - eA.y ) * ( 1.0 - smoothstep( 0.0, 0.9, vEnvW.y ) ); eLow *= eLow;
   float eDirt = clamp( uEnvP.y * ( eW.r * 0.8 + eLow * 0.45 * eW.r ), 0.0, 1.0 );
+  eDirt *= 1.0 - 0.9 * uCel;   // cel look: painted surfaces, next to no grime
   diffuseColor.rgb *= 1.0 - eDirt * 0.5;
   roughnessFactor = clamp( mix( roughnessFactor, 1.0, eDirt * 0.4 ) + ( eW.g - 0.5 ) * 0.3 * uEnvP.y, 0.05, 1.0 );
   // edge wear: curvature (1/m) of the interpolated normal; only tight edges (r under ~2 cm) of painted / coated metal (own metalness 0.15+)
@@ -217,7 +231,7 @@ function envCompile(sh) {
   float eL = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
   if ( eL < 2.0 * uEnvP.w ) diffuseColor.rgb = eL > 1e-4 ? diffuseColor.rgb * ( ( uEnvP.w + eL * eL / ( 4.0 * uEnvP.w ) ) / eL ) : vec3( uEnvP.w );
   // detail normal: world-plane slope added in view space, faded with distance (it is close-up detail; further out it only reads as noise and glints)
-  float eF = uEnvP.x * ( 1.0 - smoothstep( 1.5, 6.0, eDist ) );
+  float eF = uEnvP.x * ( 1.0 - uCel ) * ( 1.0 - smoothstep( 1.5, 6.0, eDist ) );
   if ( eF > 0.001 ) {
     vec2 eD = texture2D( uEnvDetail, eUV * 2.0 ).xy * 2.0 - 1.0;
     vec3 eO = eX ? vec3( 0.0, eD.y, eD.x ) : eY ? vec3( eD.x, 0.0, eD.y ) : vec3( eD.x, eD.y, 0.0 );
