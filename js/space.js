@@ -118,7 +118,7 @@ export class Space {
     this.focus = this.sector.home; this.scans = {}; this.scanning = null; this.taken = {}; this.hold = []; this.log = []; this.jump = null;
     this.galaxy = new Galaxy({ seed, homeName: this.sector.pois[0].name });
   }
-  newSector(seed, prof = null) { this.sector = makeSector(seed, prof); this.pos = [...this.sector.start]; this.focus = this.sector.home; this.target = null; this.auto = false; this._set = null; this.scans = {}; this.taken = {}; this.scanning = null; }
+  newSector(seed, prof = null) { this.sector = makeSector(seed, prof); this.pos = [...this.sector.start]; this.focus = this.sector.home; this.target = null; this.auto = false; this.arrived = false; this._set = null; this.scans = {}; this.taken = {}; this.scanning = null; }
   poi(id) { return this.sector.pois.find(p => p.id === id) || null; }
   dist(p) { p = typeof p === 'string' ? this.poi(p) : p; return p ? len(sub(p.pos, this.pos)) : Infinity; }
   surface(p) { p = typeof p === 'string' ? this.poi(p) : p; return p ? Math.max(0, this.dist(p) - p.r) : Infinity; }
@@ -135,7 +135,7 @@ export class Space {
     this.target = id; this.focus = id; this.auto = true; this.arrived = false; const b = this.bearing(p); core?.setCourse(b.heading, b.pitch); this._set = core ? { h: core.helm.heading, p: core.helm.pitch } : null;
     return { ok: true, ...b };
   }
-  cancel() { this.auto = false; this.target = null; this._set = null; }
+  cancel() { this.auto = false; this.target = null; this._set = null; this.arrived = false; }
   // engage on the plotted course: warp 6 for far contacts, full impulse for near ones
   engage(core) {
     const p = this.poi(this.target); if (!p || !core) return { ok: false, why: 'no course plotted' };
