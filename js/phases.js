@@ -82,7 +82,7 @@ export class Phases {
   // free roam: the crew are on top of it again, one step at a time, back to a quiet ship
   easeOff() {
     const from = this.index, to = this.index = from - 1, A = this.alerts, def = this.modeDef;
-    if (to < 4) { this.collapseAt = null; A?.clear('red'); } if (to < 3 && def) A?.clear(def.alert); if (to < 2) A?.clear('yellow');
+    if (from === 4) { this.collapseAt = null; A?.clear('red'); } if (from === 3 && def) A?.clear(def.alert); if (from === 2) A?.clear('yellow');   // each step takes down only what it put up: a red alert the bridge called stays
     this.severity = Math.max(0, this.severity - 0.3);
     if (to === 0) { this.mode = null; this.severity = 0; this.saboteur = null; this.breachDeck = null; this.spells++; this.quietUntil = this.t + QUIET_FOR; }
     this.emit({ type: 'recover', from: PHASES[from], to: this.phase }); this.say(to === 0 ? 'The crew have it under control. All quiet again.' : 'The worst seems to be past.', 'good');
