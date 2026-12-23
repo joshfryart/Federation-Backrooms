@@ -46,7 +46,8 @@ export class CommsSim {
   say(m) { return this.bus.send(m); }
   sayPlan(plan, extra = {}) { for (const { delay, msg } of plan) this.after(delay, () => this.say({ ...msg, ...extra })); return plan.reduce((a, p) => Math.max(a, p.delay), 0); }
   rr() { return this.rnd(); }
-  alive(billet) { return this.roster.people.filter(p => p.billet === billet && !['dead', 'corpse', 'evacuated'].includes(p.status)); }
+  // never the player: automatic traffic must not put words in their mouth, then answer a call they did not make
+  alive(billet) { return this.roster.people.filter(p => p.billet === billet && !p.isPlayer && !['dead', 'corpse', 'evacuated'].includes(p.status)); }
   one(billet) { return this.alive(billet)[0] || null; }
   heads() { return HEADS.map(b => this.one(b)).filter(Boolean); }
   // heads who are not standing on the bridge right now (those on the bridge talk in person, not by comm)
@@ -104,7 +105,7 @@ export class CommsSim {
     return { text: `Bridge, ${h.title}. ${DEPT[h.dept].name} reports all quiet.`, priority: 'routine' };
   }
   routineOrder() {
-    const pool = [...this.heads().filter(p => p.billet !== 'co'), ...this.roster.people.filter(p => this.profile(p) && p.rank <= 2 && !HEADS.includes(p.billet) && p.status !== 'dead')];
+    const pool = [...this.heads().filter(p => p.billet !== 'co'), ...this.roster.people.filter(p => this.profile(p) && !p.isPlayer && p.rank <= 2 && !HEADS.includes(p.billet) && p.status !== 'dead')];
     const p = this.rr() < 0.55 ? this.heads()[Math.floor(this.rr() * this.heads().length)] : pool[Math.floor(this.rr() * pool.length)]; if (!p || p.billet === 'co') return;
     const o = this.bridge.order(p); if (!o) return; this.say(o.msg);
     this.after(2 + this.rr() * 2.5, () => this.say({ from: party(p), to: o.msg.from, text: o.reply, priority: 'routine', channel: 'comm', kind: 'orderreply', re: null }));
@@ -113,7 +114,7 @@ export class CommsSim {
   onShip(ev) {
     if (!this.started || ev.quiet || (ev.type !== 'fault' && ev.type !== 'repair')) return;
     const id = ev.id, last = this.lastSys[id]; if (last != null && this.t - last < 12) return; this.lastSys[id] = this.t;
-    const def = SYS[id], cands = this.roster.people.filter(p => p.dept === def.dept && !['dead', 'corpse', 'evacuated'].includes(p.status));
+    const def = SYS[id], cands = this.roster.people.filter(p => p.dept === def.dept && !p.isPlayer && !['dead', 'corpse', 'evacuated'].includes(p.status));
     const withCall = cands.filter(p => this.profile(p)?.to.some(x => x.sys === id)).sort((a, b) => b.rank - a.rank || a.id - b.id), p = withCall[0] || cands.sort((a, b) => b.rank - a.rank || a.id - b.id)[0]; if (!p) return;
     this.after(1.2 + this.rr() * 2, () => {
       if (ev.type === 'repair') return void this.say(this.toBridge(p, `Bridge, ${p.title}. ${def.name} is back online.`, 'routine', { kind: 'repair', sysName: def.name }));
@@ -174,7 +175,7 @@ export class CommsSim {
       const plan = this.bridge.respond(m, this.ctx()), last = Math.max(...plan.map(p => p.delay)); this.sayPlan(plan);
       if (this.bridge.manned) {
         const r = plan[0].msg.from;
-        if (f) { const head = this.roster.people.filter(p => p.dept === f.dept && p.status !== 'dead').sort((a, b) => b.rank - a.rank)[0]; this.after(last + 2, () => this.say({ from: r, to: me, text: `Confirmed: ${f.name} is ${this.shipState.status(f.id)}. ${head ? head.short + ' is sending a team.' : 'Damage control is on the way.'}`, priority: 'routine', channel: 'comm', kind: 'faultack', sysName: f.name })); }
+        if (f) { const head = this.roster.people.filter(p => p.dept === f.dept && !p.isPlayer && p.status !== 'dead').sort((a, b) => b.rank - a.rank)[0]; this.after(last + 2, () => this.say({ from: r, to: me, text: `Confirmed: ${f.name} is ${this.shipState.status(f.id)}. ${head ? head.short + ' is sending a team.' : 'Damage control is on the way.'}`, priority: 'routine', channel: 'comm', kind: 'faultack', sysName: f.name })); }
         else this.after(last + 2, () => this.say({ from: r, to: me, text: 'Sensors show nothing on that report, but we will have a team check it. Thank you for calling it in.', priority: 'routine', channel: 'comm', kind: 'faultack' }));
       }
       return m;

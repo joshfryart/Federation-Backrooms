@@ -76,6 +76,13 @@ export async function unitTests(fail) {
   const un = cu.bus.log.filter(m => m.kind === 'unmanned' || m.kind === 'routed'); ck(un.some(m => /No response/.test(m.text) && /bridge unmanned/.test(m.text)), 'unmanned bridge says so'); ck(un.some(m => m.kind === 'routed' || /No response from/.test(m.text)), 'unmanned bridge routes to ready room / duty officer');
   cu.alerts.raise('red'); runSim(cu, 30); ck(cu.bus.log.some(m => m.alert === 'red' && m.kind === 'alertresp') && !cu.bus.log.some(m => m.alert === 'red' && m.kind === 'ack'), 'unmanned: crew still respond to an alert, no bridge ack'); out.unmanned = un.map(m => m.text.slice(0, 60));
 
+  // ---- the player's own post: nothing automatic is said in their name, so nobody answers a call they did not make
+  for (const billet of ['xo', 'ce']) {
+    const me = roster.people.find(p => p.billet === billet); me.isPlayer = true;
+    try { const c = runSim(mk(mannedHour), 400); c.alerts.raise('red'); runSim(c, 40); c.alerts.clear('red'); runSim(c, 15); const mine = c.bus.log.filter(m => m.from?.id === me.id); ck(!mine.length, `player as ${billet}: no automatic line in their name (${mine.length}: ${mine[0]?.text})`); }
+    finally { delete me.isPlayer; }
+  }
+
   // ---- bridge-originated traffic, responders, ship events and the player's badge
   const cm = runSim(mk(mannedHour), 600), kinds = new Set(cm.bus.log.map(m => m.kind));
   ck(['mission', 'ready', 'statuscheck', 'checkin', 'order', 'orderreply'].every(k => kinds.has(k)), 'bridge originates mission/status/orders and crew answer: ' + [...kinds]);
