@@ -117,10 +117,10 @@ export function dutyStops(D, max = 4) {
   rows.sort((a, b) => rank(a) - rank(b) || a.sec - b.sec); return rows.slice(0, max).map((r, i) => ({ ...r, next: i === 0, where: i === 0 && r.st !== 'done' ? D.placeOf?.(r.room) || '' : '' }));
 }
 
-/** on an away site: what is still lying there, or the way home, then the ship's next duty (its clock runs on) */
+/** on an away site: what is still lying there, or the way home. The watch and its rounds wait until you are back (js/main.js simTick) */
 export function awayStops(D, trip) {
   const n = trip.finds.length, got = trip.finds.filter(f => f.got).length, left = got < n;
-  return [{ id: 'away', label: left ? 'Pick up the finds' : trip.by === 'shuttle' ? 'Walk back to the shuttle' : 'Beam home', icon: 'star', st: left ? 'doing' : 'done', txt: n ? `${got} of ${n}` : 'Nothing here', next: true, where: '' }, ...(D.roam ? [] : dutyStops(D).slice(0, 1).map(r => ({ ...r, next: false })))];
+  return [{ id: 'away', label: left ? 'Pick up the finds' : trip.by === 'shuttle' ? 'Walk back to the shuttle' : 'Beam home', icon: 'star', st: left ? 'doing' : 'done', txt: n ? `${got} of ${n}` : 'Nothing here', next: true, where: '' }];
 }
 /** free roam (js/roam.js): how the mission stands, the work you picked, and the last thing someone finished */
 export function roamStops(D) {

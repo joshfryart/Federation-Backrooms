@@ -212,15 +212,15 @@ const GOSSIP_TYPE = {
 };
 // ---- "What are you on right now?": the timetable's own words (docs/crew-sim, 'eat_wind_down') said the way a person would
 const DOING = [   // first match wins; the text before {w} is a whole thought on its own
-  [/^evacuating/, 'Getting to the escape pods. You should too.'], [/^stations/, 'Emergency station{w}.'], [/^getting clear/, 'Keeping out of there until it is safe.'], [/^damage control/, 'Damage control{w}.'],
-  [/^responding/, 'Answering a call{w}.'], [/^mission/, 'I have a job to do for the mission{w}.'], [/^detained/, 'Nothing. I am locked up.'], [/^repairing/, 'A repair{w}.'],
+  [/^evacuating/, 'Getting out of here. You should too.'], [/^stations/, 'Emergency station{w}.'], [/^getting clear/, 'Keeping out of there until it is safe.'], [/^damage control/, 'Damage control{w}.'],
+  [/^ordered/, 'Doing what you asked me to{w}.'], [/^responding|^answering/, 'Answering a call{w}.'], [/^mission/, 'I have a job to do for the mission{w}.'], [/^detained/, 'Nothing. I am locked up.'], [/^repairing/, 'A repair{w}.'],
   [/^sleep/, 'I am meant to be asleep.'], [/^wake_up|^wake_and_(dress|prep)|^get_ready|^wash|^wake_(and_)?wash|dress$/, 'Just getting myself ready.'],
   [/clean_|serve_meal|meal_prep|prep_meal|breakfast_prep|^prep_next/, 'Working the galley.'], [/meal|breakfast|dinner|supper|^pre_duty$/, 'Having something to eat.'], [/coffee|tea_break/, 'A cup of coffee before I go on.'],
   [/wind_down|unwind|decompress/, 'Nothing now. I am winding down.'], [/^gym|exercise/, 'Getting some exercise.'], [/^holo_playroom|hobby|recreation|rec_bar|personal|free|reading$|stroll|walkabout$/, 'Nothing. I am off duty.'],
   [/^handover_in/, 'Taking over the watch{w}.'], [/handover(_out)?$/, 'Handing over to the next watch{w}.'], [/^bridge_watch|command_watch|fly_watch|officer_of_watch|bridge_comms_watch/, 'I have the watch{w}.'], [/^(pre|prep)_|^prep$/, 'Getting ready for my watch.'],
 ];
 const JOB = { bridge_ops_station: 'the ops station', bridge_science_brief: 'the science brief', bridge_brief: 'the morning brief',  supervise_specialists: 'supervision', walk_to_bridge: 'my way to the bridge', plot_and_monitor: 'course plotting', haul_and_stow: 'hauling and stowing', harvest_and_prune: 'harvesting and pruning', round_engineering_cargo: 'engineering and cargo rounds', training_medtech: 'medtech training', captains_rounds: "the captain's rounds", industrial_requests: 'fabrication requests' };
-const OFF_DUTY = /^(Getting to|Keeping out|Nothing|I am meant|Just getting|Having|A cup|Getting some|Getting ready|Emergency|Answering|I have a job)/;
+const OFF_DUTY = /^(Getting out|Doing what|Keeping out|Nothing|I am meant|Just getting|Having|A cup|Getting some|Getting ready|Emergency|Answering|I have a job)/;
 /** one sentence for an activity id and the room it is in */
 export function doingLine(activity, room) {
   const a = String(activity || ''), w = ROOMS[room] ? ` ${inRoom(room)}` : '', hit = DOING.find(([re]) => re.test(a));
