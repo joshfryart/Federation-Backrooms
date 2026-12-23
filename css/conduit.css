@@ -209,6 +209,8 @@ html body.cdt.touch #bd-panel .dpl svg { flex: none; width: 1.7rem; height: 1.7r
 html body.cdt.touch #bd-panel .dpl:is(.s-due, .s-overdue, .sel) { background: var(--cyel); color: var(--cink); } html body.cdt.touch #bd-panel .dpl.s-overdue em { color: #8a1206; } html body.cdt.touch #bd-panel .dp-list .dp-pop { position: static; width: 100%; box-sizing: border-box; margin: 0 0 .6rem; } html body.cdt.touch #bd-panel .dp-list .dp-pop > :is(h4, h4 + small) { display: none; }
 html body.cdt.touch #bd-panel .dp-list .dp-pop .row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; } html body.cdt.touch #bd-panel .dp-list .dp-pop .act { width: auto; min-width: 0; margin: 0; }
 @media (orientation: landscape) { html body.cdt.touch #bd-panel .dp-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .5rem; } html body.cdt.touch #bd-panel .dp-list :is(h4, .dp-pop) { grid-column: 1 / -1; } html body.cdt.touch #bd-panel .dp-hd { flex-wrap: nowrap; margin-bottom: 0; } }
+html body.cdt:not(#lc-0) #ac-banner.fold .ac-card { padding: .3rem .9rem .4rem; } html body.cdt #ac-banner.fold .ac-card .n { font-size: 1.125rem; } html body.cdt.touch #ac-banner:not(.fold) .ac-card.sub { display: none; }
+html body.cdt.touch:has(#ac-banner:not(.fold) .ac-card) .cds { visibility: hidden; } @media (orientation: portrait) { html body.cdt.touch:has(#ac-banner.fold .ac-card) #bd-board { margin-top: 2.7rem; } }
 html body.cdt.touch #cm-stack { max-height: 4.6rem; justify-content: flex-end; } html body.cdt.touch #cm-stack .cm-line:not(:last-child) { display: none; } html body.cdt.touch:not(#lc-0) #subs .sub { font-size: 1.125rem; max-width: 100%; }
 html body.cdt.touch :is(#keyhint, #caps) { bottom: calc(var(--slotb, 6rem) + 3.5rem); }
 @media (orientation: landscape) {
@@ -311,7 +313,7 @@ html body.cdt:not(#lc-0) #jobgame button { --art: var(--cd-key); --aw: .75rem; m
 
 /* panels that scroll: the edge is a real border, so the text scrolls inside it and never over it */
 html body.cdt:not(#lc-0) :is(#cm-log, #cm-radio, #ac-details, #bd-menu, #bd-brief .card, #bd-end .card, .report, #jobgame) { border-width: .8rem; } html body.cdt:not(#lc-0) :is(#cm-log, #cm-radio, #ac-details) { padding: .7rem 1rem; } html body.cdt:not(#lc-0) #bd-menu { padding: .5rem .8rem; } html body.cdt:not(#lc-0) :is(#bd-brief .card, #bd-end .card, .report) { padding: .8rem 1.1rem; } html body.cdt:not(#lc-0) #jobgame { padding: .45rem .4rem .4rem; }
-html body.cdt #bd-end .c { font-size: 1rem; line-height: 1.25; padding: .45rem .8rem; margin: .3rem 0; } html body.cdt:not(#lc-0) #bd-end button { margin: .6rem .5rem 0 0; } html body.cdt:not(#lc-0) #bd-end button:first-child { --art: var(--cd-yel); }
+html body.cdt #bd-end .c { font-size: 1rem; line-height: 1.25; padding: .45rem .8rem; margin: .3rem 0; } html body.cdt:not(#lc-0) #bd-end button { margin: .6rem .5rem 0 0; } html body.cdt:not(#lc-0) #bd-end button:first-child { --art: var(--cd-yel); } @media (orientation: landscape) and (max-height: 480px) { html body.cdt #bd-end .acts.pick { grid-template-columns: repeat(3, 1fr); } html body.cdt #bd-end h4 { margin: .4rem 0 .2rem; } html body.cdt:not(#lc-0) #bd-end .acts.pick button { padding: .1rem .8rem .2rem; font-size: 1.125rem; } }
 html body.cdt:not(#lc-0) #bd-menu .o.info { --art: none; border-image: none; padding: .15rem .3rem; background: none; } html body.cdt:not(#lc-0) #bd-end button { max-width: 100%; white-space: normal !important; }
 html body.cdt #nv-map .dk { align-content: center; }
 html body.cdt.touch #nv-map :is(.leg, .tools) { display: none; } html body.cdt.touch:is(.ui-menu, .bd-menu-open) :is(#toast, #subs, #ac-pa, #bd-hint, #cb-hint, #cm-stack) { display: none; } html body.cdt.touch #ui-wheel svg.wv { height: min(130vh, 135vw); max-width: none; flex: none; }
@@ -346,7 +348,6 @@ html body.cdt.touch .cds.nx :is(em, small) { display: inline; } html body.cdt.to
   html body.cdt.touch #nv-compass { width: 13rem; }
   /* the alert card: name, scope, clock and meaning only, in the gap; the full text is one press away in the alert panel */
   html body.cdt.touch:not(#lc-0) #ac-banner { left: calc(50% - 3.4rem); top: 4.4rem; width: var(--slotw); } html body.cdt.touch #ac-banner .ac-card .w { display: none; } html body.cdt.touch #ac-banner .ac-card .m { font-size: 1rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } html body.cdt.touch:not(#lc-0) #ac-banner .ac-card { padding: .4rem .8rem .5rem; }
-  html body.cdt.touch:has(#ac-banner .ac-card) .cds { visibility: hidden; }
   html body.cdt.touch #tk .right > div:first-child, html body.cdt.touch #tk .wbox, html body.cdt.touch:not(#lc-0) #tk .rel { width: 24rem; }
   html body.cdt.touch:not(#lc-0) #tk .plate { max-width: calc(100vw - 25.6rem); overflow: hidden; } html body.cdt.touch #tk .plate :is(h1, .sub) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } html body.cdt.touch #tk .plate h1 { font-size: 1.35rem; }
 }

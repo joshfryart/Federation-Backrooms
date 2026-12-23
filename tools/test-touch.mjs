@@ -98,6 +98,11 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
       const hold = setInterval(() => { p.textContent = '[E] Read the board'; }, 20); await wait(200); G.say('The reactor log is still due.', ''); await wait(350); const a = { toast: vis('toast'), ask: vis('cdt-ask') }; await wait(2900); const b = { ask: vis('cdt-ask') }; clearInterval(hold); p.textContent = o; return { a, b }; });
     ck(r.a.toast && !r.a.ask && r.b.ask, 'a fresh message goes before the prompt, which then returns ' + JSON.stringify(r)); }
 
+  // ---- 2c) an alert may last for minutes: prompts and messages still show under it
+  { const r = await ev(async () => { const p = document.getElementById('prompt'), o = p.textContent, hold = setInterval(() => { p.textContent = '[E] Read the board'; }, 20); __game.alerts.raise('red', { source: 'auto', reason: 'Test' }); await new Promise(r => setTimeout(r, 300)); document.getElementById('toast').style.opacity = 0; await new Promise(r => setTimeout(r, 300));
+      const q = getComputedStyle(document.getElementById('cdt-ask')).display !== 'none'; clearInterval(hold); p.textContent = o; __game.alerts.clearAll(); return q; });
+    ck(r, 'the prompt shows during an alert'); }
+
   // ---- 3) buttons fire their actions
   await ev(() => { const g = __game, a = __T.arena(); if (a) { g.P.x = a[0]; g.P.z = a[1]; } g.P.vx = g.P.vz = g.P.vy = 0; g.G.stamina = 100; }); await step(15);   // back on open floor, settled
   const y0j = await ev(() => __game.P.y); const jb = await btn('jump'); await td.down(3, jb[0], jb[1]);

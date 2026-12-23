@@ -21,7 +21,7 @@ export const resolveRole = (choice, seed) => BILLET_KEYS.includes(choice) ? choi
 export function readMission(search = '') { const m = new URLSearchParams(search).get('mission'); return MISSION_ORDER.includes(m) ? m : null; }
 
 export function roleSummary(choice, duties = null) {
-  if (!BILLET_KEYS.includes(choice)) return 'Random role: dealt from all 41 billets by the shift seed';
+  if (!BILLET_KEYS.includes(choice)) return 'A surprise: any of the 41 posts on board';
   const b = BILLETS.find(x => x.key === choice), n = duties?.billets?.[choice]?.loops?.length;
   return `${b.title}${n != null ? ` · ${n} duty loop${n === 1 ? '' : 's'}` : ''}`;
 }

@@ -626,7 +626,7 @@ function goJob(it) {
   const j = jobFor({ ...it, label }), where = j?.type === 'sites' || j?.host === 'room' ? (ROOMS[it.room]?.label || it.room) : stationName(it);
   G.jobGo = { id: it.id, task: !!it.task, label, room: it.room, spot: it.spot, where, at: G.time };
   G.nav?.setPin?.({ kind: 'job', id: 'job:' + it.id, label, icon: 'do', ...jobTarget(it) }, false);
-  G.say(`${label}: head to the ${where} — route pinned. It starts when you get there.`, 'comp'); sound.tone?.(520, 0.07, 'sine', 0.05);
+  G.say(`${label}: follow the guide to the ${where}. It starts when you get there.`, 'comp'); sound.tone?.(520, 0.07, 'sine', 0.05);
   return { ok: true, routed: true };
 }
 function clearJobGo() { if (!G.jobGo) return; G.jobGo = null; const N = G.nav; if (N?.pin?.kind === 'job') { N.setPin(null, false); N.pins.cleared = false; } }
@@ -836,7 +836,7 @@ function roamMenu() {
     ...(G.sites?.active ? [{ label: `Stop working: ${G.sites.run.def.name}`, run: () => G.sites.cancel('stopped') }] : []),
     ...(D.picked && !D.busy ? [{ label: `Leave "${D.picked.label || D.picked.task}"`, note: 'someone else will do it', run: drop }] : []),
     { label: 'Work in this room', note: String(D.offers(room).length || 'none'), keepOpen: true, run: () => list(`Work here: ${where(room)}`, D.offers(room), 'Nothing to do in this room.') },
-    { label: `Work for ${/^[aeiou]/i.test(G.player.title) ? 'an' : 'a'} ${G.player.title}`, keepOpen: true, run: () => list('Your own post', D.own(), 'This post has no rounds.') },
+    { label: `Your own work (${G.player.title})`, keepOpen: true, run: () => list('Your own post', D.own(), 'This post has no rounds.') },
     { label: 'Help with the mission', keepOpen: true, run: () => list('Help with the mission', D.missionWork(), 'The crew have every job in hand.') },
     { label: 'Where the ship needs hands', keepOpen: true, run: () => list('Where the ship needs hands', D.needed(), 'The crew are on top of it.') },
     { label: 'What the crew are doing', keepOpen: true, run: crewNow }, { label: 'Mission progress', keepOpen: true, run: mission },
@@ -940,10 +940,11 @@ function roamHTML(title, lead) {   // free roam: no score, just what happened wh
 }
 function nomDie(cause) {
   if (G.phase === 'nomdead' || !G.duty) return; G.phase = 'nomdead'; document.exitPointerLock?.(); sound.death?.(); G.hp = 0; $('danger').style.opacity = 0;
-  G.nomDeaths = (G.nomDeaths || 0) + 1; G.lastCause = cause; const old = G.player; old.status = 'dead'; G.duty.chain.push(`${old.short} (${old.title}) died: ${cause}`);
+  G.nomDeaths = (G.nomDeaths || 0) + 1; G.lastCause = cause; const old = G.player; old.status = 'dead';
   const near = G.roster.people.filter(p => !p.isPlayer && !['dead', 'corpse', 'evacuated'].includes(p.status));
   const mine = near.filter(p => p.dept === old.dept), pool = [...mine.slice(0, 3), ...near.filter(p => !mine.includes(p)).sort((a, b) => b.rank - a.rank).slice(0, 3)].slice(0, 5);
-  G.hud2.showEnd((G.duty.roam ? roamHTML : summaryHTML)(`${old.short} is dead`, `${old.full || old.short}, ${old.title} — ${cause}.`) + '<h4>Carry on</h4>', [...pool.map(p => ({ label: `Continue as ${p.short} (${p.title})`, run: () => switchPlayer(p) })), { label: 'Back to the menu', run: () => toMenu() }]);
+  G.hud2.showEnd((G.duty.roam ? roamHTML : summaryHTML)(`${old.short} is dead`, `${old.full || old.short}, ${old.title}. Cause: ${cause}.`), [...pool.map(p => ({ label: p.short, sub: p.title, run: () => switchPlayer(p) })), { label: 'Back to the menu', run: () => toMenu() }], 'Carry on as');
+  G.duty.chain.push(`${old.short} (${old.title}) died: ${cause}`);
 }
 function nomEnd() {
   if (G.phase === 'nomend' || G.phase === 'nomdead' || !G.duty) return; G.phase = 'nomend'; document.exitPointerLock?.();
@@ -1692,7 +1693,7 @@ function step(dt, t) {
   // door locks: a blackout seals the doors (crew force them), a red alert locks them down (crew key through with their codes, js/world.js
   // slideDoors); the player pries either with E. Not in the collapse (index >= 4): evacuation needs the doors
   { const red = !!G.comms?.alerts?.has('red') && !(G.phases?.index >= 4), mode = world.powerTarget === 0 ? 'power' : red ? 'alert' : false;
-    if (mode === 'alert' && world.doorLock !== 'alert') { G.say('Red alert lockdown: doors are sealed. Crew key through; hold E to pry a door.', 'warn'); G.sealMsgT = 6; }
+    if (mode === 'alert' && world.doorLock !== 'alert') { G.say('Red alert lockdown: doors are sealed. Hold E at a door to pry it open.', 'warn'); G.sealMsgT = 6; }
     world.setDoorLock(mode); }
   { const sd = keys.KeyE && P.grounded ? world.pryDoor(P.x, P.z, dt) : -1;
     if (sd >= 0) { G.pryT = (G.pryT || 0) - dt; if (G.pryT <= 0) { G.pryT = 0.5; sound.pry?.(world.sealedDoorNear(P.x, P.z)?.mat); } if (sd >= 1) G.say('You force the door open.', 'good'); }

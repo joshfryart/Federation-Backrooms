@@ -2,7 +2,7 @@
 //   top-centre: alert banner (stacked, highest severity first) / condition badge when green; PA subtitle line
 //   bottom-left: comm traffic stack; K: alert details + legend; L: comm log; H: radio menu (digits choose, Backspace goes back)
 //   F4 (debug): raise the next alert type; Shift+F4 clears them all
-import { alertColour, ALERTS, ALERT_ORDER, SEVERITY_NAME, fmtElapsed } from './alerts.js';
+import { alertColour, ALERTS, ALERT_ORDER, fmtElapsed } from './alerts.js';
 import { iconSvg } from './icons.js';
 import { UIHUB } from './ui-mode.js';
 import { deptCol, DEPT_LETTER } from './icons.js';
@@ -10,6 +10,7 @@ import { RANKS } from './data.js';
 import { party } from './bridge.js';
 
 const CSS = `
+#ac-banner.fold{flex-direction:row;justify-content:center;flex-wrap:wrap}#ac-banner.fold .ac-card{flex:none}#ac-banner.fold .ac-card :is(.m,.w,.k,.sc){display:none!important}
 #ac-banner{position:fixed;top:10px;left:50%;transform:translateX(-50%);width:min(560px,92vw);z-index:5;pointer-events:none;display:flex;flex-direction:column;gap:5px;font-family:var(--f-d,Arial,sans-serif);text-transform:none;letter-spacing:.02em}
 .ac-card{--c:#ff3b30;--p:1.2s;background:rgba(6,9,16,.82);border:2px solid var(--c);border-left-width:6px;padding:6px 12px 7px;color:#fff;box-shadow:0 0 14px color-mix(in srgb,var(--c) 55%,transparent);animation:ac-pulse var(--p) ease-in-out infinite;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
 .ac-card.sub{padding:3px 10px;font-size:12px;opacity:.9;animation:none}
@@ -114,15 +115,17 @@ export class CommsHUD {
   // ---- banner / badge
   renderBanner() {
     const act = this.alerts.active(); this.sig = act.map(a => a.id).join(',');
-    this.elBadge.style.display = act.length ? 'none' : '';
+    this.elBadge.style.display = act.length ? 'none' : ''; this.fold();
     this.elBadge.innerHTML = `Condition green<i>— ${esc(ALERTS.nominal.short)}</i>`;
     this.elBanner.innerHTML = act.slice(0, 3).map((a, i) => {
-      const d = a.def, scope = a.scope === 'deck' && a.deck != null ? `Deck ${a.deck + 1}` : a.scope === 'deck' ? 'This deck' : 'Ship-wide', by = a.byPerson ? `Ordered by ${a.byPerson.short}${a.byPerson.title ? ', ' + a.byPerson.title : ''}` : a.source === 'auto' ? 'Automatic: ' + (a.reason || 'ship sensors') : a.source === 'debug' ? 'Debug trigger' : 'Ordered by the bridge';
+      const d = a.def, scope = a.scope === 'deck' && a.deck != null ? `Deck ${a.deck + 1}` : a.scope === 'deck' ? 'This deck' : 'Ship-wide', todo = (String(d.doThis || '').match(/^.+?[.;](?=\s|$)/) || [d.meaning])[0].replace(/;$/, '.'), by = a.byPerson ? `Ordered by ${a.byPerson.short}${a.byPerson.title ? ', ' + a.byPerson.title : ''}` : a.source === 'auto' ? a.reason || 'Ship sensors' : a.source === 'debug' ? 'Debug trigger' : 'Ordered by the bridge';
       return i === 0
-        ? `<div class="ac-card" data-id="${a.id}" style="--c:${alertColour(d)};--p:${PULSE(d.severity)}" role="alert"><div class="h"><span class="n">${esc(d.label)}</span><span class="sc">${scope}</span><span class="el" data-el="${a.id}">${fmtElapsed(this.alerts.elapsed(a))}</span></div><div class="m">${esc(d.meaning)}</div><div class="w">${esc(by)}${a.reason && a.source !== 'auto' ? ' · ' + esc(a.reason) : ''}</div><div class="k">[K] what to do · severity ${d.severity} ${SEVERITY_NAME[d.severity]}</div></div>`
+        ? `<div class="ac-card" data-id="${a.id}" style="--c:${alertColour(d)};--p:${PULSE(d.severity)}" role="alert"><div class="h"><span class="n">${esc(d.label)}</span><span class="sc">${scope}</span><span class="el" data-el="${a.id}">${fmtElapsed(this.alerts.elapsed(a))}</span></div><div class="m">${esc(todo)}</div><div class="w">${esc(by)}${a.reason && a.source !== 'auto' ? ' · ' + esc(a.reason) : ''}</div><div class="k">What else to do: [K]</div></div>`
         : `<div class="ac-card sub" data-id="${a.id}" style="--c:${alertColour(d)}"><div class="h"><span class="n">${esc(d.label)}</span><span class="sc">${scope}</span><span class="el" data-el="${a.id}">${fmtElapsed(this.alerts.elapsed(a))}</span></div></div>`;
     }).join('') + (act.length > 3 ? `<div class="ac-card sub" style="--c:#999"><div class="h"><span class="n">+${act.length - 3} more</span><span class="sc">[K] details</span></div></div>` : '');
   }
+  // the card says what to do, then folds to its name and clock: an alert can last for minutes and you have to see where you are going
+  fold() { const act = this.alerts.active(); this.elBanner.classList.toggle('fold', act.length > 0 && act.every(a => this.alerts.elapsed(a) > 9)); }
   renderDetails() {
     const act = this.alerts.active(), cond = this.alerts.condition();
     const steps = (d) => { const parts = String(d.doThis || '').split(/(?<=[.;])\s+/).filter(Boolean).slice(0, 3); return `<div class="steps">${parts.map((t, i) => `<div>${iconSvg(stepIcon(t, i))}<span>${esc(t.replace(/[.;]$/, ''))}</span></div>`).join('')}</div>`; };
@@ -235,7 +238,7 @@ export class CommsHUD {
     this.t += dt; const vis = !this.G || VISIBLE_PHASES.has(this.G.phase), disp = vis ? '' : 'none';
     for (const e of [this.elBanner, this.elStack, this.elPa]) e.style.display = disp; if (!vis) { this.elBadge.style.display = 'none'; return; }
     if (this.alerts.active().map(a => a.id).join(',') !== this.sig) this.renderBanner(); else this.elBadge.style.display = this.alerts.active().length ? 'none' : '';
-    if ((this.elT -= dt) <= 0) { this.elT = 0.5; for (const el of this.elBanner.querySelectorAll('[data-el]')) { const a = this.alerts.get(el.dataset.el); if (a) el.textContent = fmtElapsed(this.alerts.elapsed(a)); } if (this.panel === 'details') this.renderDetails(); if (this.panel === 'log') this.renderLog(); }
+    if ((this.elT -= dt) <= 0) { this.elT = 0.5; this.fold(); for (const el of this.elBanner.querySelectorAll('[data-el]')) { const a = this.alerts.get(el.dataset.el); if (a) el.textContent = fmtElapsed(this.alerts.elapsed(a)); } if (this.panel === 'details') this.renderDetails(); if (this.panel === 'log') this.renderLog(); }
     if (this.paT > 0 && (this.paT -= dt) <= 0) this.elPa.classList.remove('on');
     for (const l of [...this.lines]) { l.age += dt; if (l.age > l.life) { l.el.classList.add('fade'); if (l.age > l.life + 0.9) { l.el.remove(); this.lines.splice(this.lines.indexOf(l), 1); } } }
     // klaxon repeats twice more for serious alerts, ~7 s apart
