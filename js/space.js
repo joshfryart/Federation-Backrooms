@@ -19,6 +19,7 @@ export const AU = 1.496e8;
 export const BEAM_KM = 50000;
 export const DROP_KM = 5e5;   // where the autopilot brings her out of warp, short of the arrival point
 export const EDGE = 80 * AU;   // past this from the star the ship has left the system
+const SIDE_RAD = 0.025;   // radians a second: half the turn rate of a damaged helm (3 degrees a second, js/shipcore.js)
 export const SCAN_MODES = {
   passive: { tier: 0, range: AU, secs: 3, label: 'identified' },
   active: { tier: 1, range: 3e7, secs: 5, label: 'scanned' },
@@ -65,7 +66,8 @@ export const WORLD_COLOR = { rocky: 0x9a8f84, ice: 0xd8eaf6, desert: 0xd8b27a, o
 export function makeSector(seed = 1, prof = null) {
   const r = rng(seed * 2654435761), pick = (a) => a[Math.floor(r() * a.length)], pois = [], C = prof ? STAR_CLASSES[prof.cls] || STAR_CLASSES.G : null;
   const picked = pick(STARS), star = prof?.name || picked, add = (kind, name, pos, rad, extra = {}) => { const p = { id: `${kind}${pois.length}`, kind, name, pos, r: rad, ...extra }; pois.push(p); return p; };
-  const ring = (rad, incl = 0.04) => { const a = r() * Math.PI * 2, i = (r() - 0.5) * incl; return [Math.sin(a) * rad * Math.cos(i), Math.sin(i) * rad, Math.cos(a) * rad * Math.cos(i)]; };
+  // nothing lies past 0.8 of the edge: the way to an outer nebula used to run out of the system, and the autopilot lost it
+  const ring = (rad, incl = 0.04) => { rad = Math.min(rad, EDGE * 0.8); const a = r() * Math.PI * 2, i = (r() - 0.5) * incl; return [Math.sin(a) * rad * Math.cos(i), Math.sin(i) * rad, Math.cos(a) * rad * Math.cos(i)]; };
   const near = (p, rad) => { const d = ring(rad, 0.5); return [p.pos[0] + d[0], p.pos[1] + d[1], p.pos[2] + d[2]]; };
   const sun = add('star', prof?.cls === 'binary' ? `${star} A` : star, [0, 0, 0], C ? C.r : 7e5); if (C) { sun.cls = prof.cls; sun.color = C.color; }
   const n = C ? C.planets[0] + Math.floor(r() * (C.planets[1] - C.planets[0] + 1)) : 4 + Math.floor(r() * 3); let orbit = (C && prof.cls === 'D' ? 0.15 : 0.35) + r() * 0.2;
@@ -136,7 +138,7 @@ export class Space {
   engage(core) {
     const p = this.poi(this.target); if (!p || !core) return { ok: false, why: 'no course plotted' };
     const d = this.dist(p) - arriveAt(p); if (d <= 0) return { ok: false, why: 'already there' };
-    if (d > 2e7 && core.warpCap() >= 1) core.setWarp(Math.min(6, core.warpCap())); else core.setImpulse(1);
+    if (d > 5e6 && core.warpCap() >= 1) core.setWarp(Math.min(6, core.warpCap())); else core.setImpulse(1);
     return { ok: true, warp: core.helm.warp, impulse: core.helm.impulse };
   }
 
@@ -178,7 +180,9 @@ export class Space {
     let step = v * dt;
     if (p && this.auto) {   // under autopilot the ship lines up before it goes: no warp jump until the bow points at the contact
       const b = this.bearing(p), d = dirOf(b.heading, b.pitch), cos = dir[0] * d[0] + dir[1] * d[1] + dir[2] * d[2];
-      step *= f.warp > 0 ? (cos > 0.9986 ? 1 : 0) : Math.max(0.1, cos);
+      // at impulse never sideways faster than half the slowest turn can follow: she used to circle a moon for good, drifting past it as fast as the bow came round
+      const side = Math.sqrt(Math.max(0, 1 - cos * cos)), follow = this.dist(p) * SIDE_RAD * dt;
+      step *= f.warp > 0 ? (cos > 0.9986 ? 1 : 0) : Math.max(0, cos); if (!(f.warp > 0) && step * side > follow) step = follow / side;
     }
     if (p && this.auto) {
       const left = this.dist(p) - arriveAt(p);

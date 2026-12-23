@@ -328,6 +328,10 @@ S('space', null, async () => {   // the sector outside (js/space.js): course to 
   // a long hop at warp: lines up first, drops out of warp short of it, arrives without overshooting
   { const c = fresh(), S = c.space, far = S.sector.pois.filter(p => p.kind === 'planet' || p.kind === 'giant').sort((a, b) => S.dist(b) - S.dist(a))[0]; S.courseTo(far.id, c); const e = S.engage(c), got = []; c.on(ev => ev.type === 'space' && got.push(ev.what));
     ck(e.ok && c.helm.warp >= 1, 'a far contact is a warp hop'); run(c, 600, 0.05); ck(got.includes('dropout') && got.includes('arrive'), `drops out of warp and arrives at ${far.name} (${got})`); ck(S.dist(far) < SP.arriveAt(far) + 5e4, `ends near ${far.name} (${SP.fmtKm(S.dist(far))})`); }
+  // every contact of eight systems, one after the other: the autopilot arrives at each (she circled some moons for good, and outer nebulae lay past the edge of the system)
+  for (let sd = 17; sd < 25; sd++) { const c = fresh(), S = c.space; S.newSector(sd); let lost = null; c.on(ev => { if (ev.what === 'sector') lost = 'left the system'; });
+    for (const p of S.sector.pois) { if (p.kind === 'star') continue; S.courseTo(p.id, c); if (!S.engage(c).ok) continue; let t = 0; while (S.auto && t < 300 && !lost) { c.tick(0.25); t += 0.25; }
+      if (!ck(!lost && S.arrived, `system ${sd}: arrives at ${p.name} (${lost || SP.fmtKm(S.dist(p)) + ' off after ' + t + ' s'})`)) break; } }
   // turning the helm by hand lets the autopilot go
   { const c = fresh(), S = c.space; S.courseTo(S.sector.pois[0].id, c); c.tick(0.1); PN.setControl(c, 'helm', 'turn_port', true); c.tick(0.1); ck(!S.auto && S.target == null, 'a hand on the helm cancels the plotted course'); }
   // scans: range by mode, power, time; passive identifies, active finds tier 1, survey finds the rest
