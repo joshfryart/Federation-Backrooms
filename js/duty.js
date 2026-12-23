@@ -63,8 +63,12 @@ export class Duty {
   get avgTrust() { const l = this.roster.people.filter(p => LIVE(p) && p !== this.player); return l.reduce((a, p) => a + this.trust(p), 0) / Math.max(1, l.length); }
   loop(id) { return this.loops.find(l => l.id === id); }
   status(l) { return l.state === 'doing' ? 'doing' : l.state === 'due' ? (this.t - l.dueAt > 60 * (this.pace.T || 1) ? 'overdue' : 'due') : 'idle'; }
-  /** a round that is nearly due can be done early if you are already there (its next one is counted from when you do it) */
-  early(l) { return l.state === 'idle' && l.next - this.t < Math.min(120, l.period * 0.4); }
+  /** a round that is nearly due can be done early if you are already there (its next one comes no sooner for it: the time you were ahead is yours) */
+  early(l) { return l.state === 'idle' && l.next - this.t < this.earlyBy(l); }
+  earlyBy(l) { return Math.min(105, l.period * 0.6); }   // s ahead of its time; the guide starts to lead there at the same moment, so nobody is led to a job that cannot be started
+  /** a mission task that is about to open can be started by whoever is already there */
+  soon(t) { return t.state === 'pending' && t.at_s - this.t < 105; }
+  open(t) { if (t.state !== 'pending') return; t.state = 'active'; t.at_s = Math.min(t.at_s, this.t); this.emit({ type: 'task', task: t.task, id: t.id, room: t.room, first: t === this.firstTask() }); }
   get shiftLeft() { return Math.max(0, this.shiftLen - this.t); }
   // the first mission task of the run (earliest opening): the one that gets the guided intro (js/main.js G.pin)
   firstTask() { return this.tasks.reduce((a, t) => !a || t.at_s < a.at_s ? t : a, null); }
@@ -73,7 +77,7 @@ export class Duty {
     this.t += dt;
     for (const l of this.loops) if (l.state === 'idle' && this.t >= l.next) { l.state = 'due'; l.dueAt = this.t; this.emit({ type: 'due', loop: l.id, label: l.label, room: l.room }); }
     for (const l of this.loops) if (l.state === 'due' && this.t - l.dueAt > l.period * 0.9 && !(this.hold && this.hold(l))) this._miss(l);   // never got to it: a gentle skip, the round comes round again
-    for (const t of this.tasks) if (t.state === 'pending' && this.t >= t.at_s) { t.state = 'active'; this.emit({ type: 'task', task: t.task, id: t.id, room: t.room, first: t === this.firstTask() }); }   // open until the shift ends
+    for (const t of this.tasks) if (t.state === 'pending' && this.t >= t.at_s) this.open(t);   // open until the shift ends
     this._work(dt);
   }
   // what is under way: your own job, the people you ordered or handed work to, and the log audits
@@ -86,7 +90,7 @@ export class Duty {
   // Start a duty in the right room. quality: proper | rushed | faked | skipped (skipped and faked are instant / near-instant).
   // opts.timeMul: the job mini-game's result (js/jobgames.js outcome: a clean job is faster); opts.game: kept on the 'start' event
   perform(id, quality, opts = {}) {
-    const c = this.check(id); if (!c.ok) return c; const l = this.loop(id);
+    const c = this.check(id); if (!c.ok) return c; const l = this.loop(id); l.ahead = l.state === 'idle' ? Math.max(0, l.next - this.t) : 0;
     if (quality === 'skipped') { this._finish(l, 'skipped'); return { ok: true, secs: 0 }; }
     const secs = Math.max(2.5 * (opts.timeMul ?? 1), l.dur * SHIP_SEC_PER_MIN * l.q[quality][0] * 1.2 * (this.pace.performMul ?? 1) * (opts.timeMul ?? 1));
     l.state = 'doing'; this.busy = { loop: l, q: quality, left: secs, total: secs };
@@ -105,7 +109,7 @@ export class Duty {
   cancel() { if (this.busy) { const l = this.busy.loop; this.busy = null; this._finish(l, 'skipped', { cancelled: true }); } }
 
   _finish(l, q, opt = {}, by = null) {
-    const debt = l.q[q][1] * (opt.scale || 1); l.state = 'idle'; l.next = this.t + l.period; l.done++; l.last = q; this._record(l, q, debt, by);
+    const debt = l.q[q][1] * (opt.scale || 1); l.state = 'idle'; l.next = this.t + l.period + (l.ahead || 0); l.ahead = 0; l.done++; l.last = q; this._record(l, q, debt, by);
     if (!by) { this.stats[q]++; this.emit({ type: 'done', loop: l.id, label: l.label, quality: q, debt, auto: !!opt.auto }); this._witness(l, q); }
     return debt;
   }

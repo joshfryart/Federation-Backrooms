@@ -633,22 +633,18 @@ function stationName(it) { return `${ROOMS[it.room]?.label || it.room} · ${SPOT
 const NO_STATION = ['door', 'corridor', 'lift', 'any', 'post'];
 function nearSpot(spot, room, r = 3.6) { if (!world || !spot || NO_STATION.includes(spot)) return true; const ps = world.d.props.filter(p => p.kind === spot && world.d.room[p.ty]?.[p.tx] === room); if (!ps.length) return true; return ps.some(p => { const [x, z] = world.center(p.tx, p.ty); return Math.hypot(x - P.x, z - P.z) < r; }); }
 function atJob(it) { const D = G.duty; if (!D || D.place.room !== it.room) return false; const j = jobFor({ ...it, label: it.label || it.task }); return j?.type === 'sites' || (j?.type === 'job' && j.host === 'room') || nearSpot(it.spot, it.room); }
-function jobTarget(it) {   // a pin for the job's station on this deck (tile), else the room type (any deck: nav plans lift + walk)
-  const cur = G.shipDeck ?? 0, rooms = world?.d.rooms.filter(r => r.type === it.room) || [];
-  if (rooms.length) { const [ptx, pty] = world.tile(P.x, P.z), r = rooms.sort((a, b) => Math.hypot(a.x + a.w / 2 - ptx, a.y + a.h / 2 - pty) - Math.hypot(b.x + b.w / 2 - ptx, b.y + b.h / 2 - pty))[0];
-    const jt = jobFor({ ...it, label: it.label || it.task }), st = jt?.type !== 'sites' && jt?.host !== 'room' && world.d.props.find(p => p.kind === it.spot && p.tx >= r.x && p.tx < r.x + r.w && p.ty >= r.y && p.ty < r.y + r.h);
-    return { deck: cur, tx: st ? st.tx : r.x + (r.w >> 1), ty: st ? st.ty : r.y + (r.h >> 1), type: it.room }; }
-  return { type: it.room };
-}
+/** the kind of prop a job is done at, when you have to stand at it (a job worked around the room starts anywhere in it) */
+function jobSpot(it) { if (!it?.spot || NO_STATION.includes(it.spot)) return null; const j = jobFor({ ...it, label: it.label || it.task }); return j?.type === 'sites' || (j?.type === 'job' && j.host === 'room') ? null : it.spot; }
+G.jobSpot = (pin) => { const id = pin.kind === 'job' ? String(pin.id).slice(4) : pin.kind === 'duty' || pin.kind === 'task' ? pin.id : null; return id ? jobSpot(G.duty?.loop(id) || G.duty?.findTask(id)) : null; };   // the guide (js/nav-hud.js) asks where in the room the way should end
 function findJob(g) { const D = G.duty; return g.task ? D?.findTask(g.id) : D?.loop(g.id); }
 function goJob(it, quiet = false) {
-  const D = G.duty; if (!D || !it) return { ok: false, why: 'no duty' }; const label = it.label || it.task, c = D.check(it.id);
+  const D = G.duty; if (!D || !it) return { ok: false, why: 'no duty' }; const label = it.label || it.task; if (it.state === 'pending' && D.soon(it) && D.place.room === it.room) D.open(it); const c = D.check(it.id);
   if (!c.ok && !/^(Do this in|Go to) /.test(c.why || '')) return c;   // busy / not due: say why
   if (G.sites?.active) return { ok: false, why: `Finish ${G.sites.run.def.name.toLowerCase()} first ([J] stop working)` };
   if (c.ok && atJob(it)) { clearJobGo(); return startJob(it); }
   const j = jobFor({ ...it, label }), where = j?.type === 'sites' || j?.host === 'room' ? (ROOMS[it.room]?.label || it.room) : stationName(it);
   G.jobGo = { id: it.id, task: !!it.task, label, room: it.room, spot: it.spot, where, at: G.time };
-  G.nav?.setPin?.({ kind: 'job', id: 'job:' + it.id, label, icon: 'do', ...jobTarget(it) }, false);
+  G.nav?.setPin?.({ kind: 'job', id: 'job:' + it.id, label, icon: 'do', type: it.room }, false);
   if (!quiet) G.say(`Follow the guide to ${theRoom(where.split(' · ')[0])}. The job starts when you get there.`, 'comp'); sound.tone?.(520, 0.07, 'sine', 0.05);
   return { ok: true, routed: true };
 }
@@ -741,7 +737,7 @@ function repairMarker(e, j) {
 // first mission task of a new run: route pinned (G.pin, read by the nav agent's guide-me pin in js/nav.js) + a one-time glowing hint line
 function startIntro(ev) {
   if (G.intro || G.introDone) return; const here = G.shipDeck + 1, list = (G.plan?.[ev.room] || []).slice().sort((a, b) => Math.abs(a.deckNo - here) - Math.abs(b.deckNo - here)), s = list[0];
-  G.pin = { kind: 'task', id: ev.id, room: ev.room, deck: s?.deck ?? G.shipDeck, tx: s?.tx, ty: s?.ty, label: ev.task };
+  G.pin = { kind: 'task', id: ev.id, room: ev.room, deck: s?.deck ?? G.shipDeck, label: ev.task };
   G.intro = { task: ev.task, id: ev.id, room: ev.room, t: 0 }; G.hud2?.hintEl?.classList.add('glow');
 }
 function endIntro() { G.intro = null; G.introDone = true; G.pin = null; G.hud2?.hintEl?.classList.remove('glow'); }
@@ -847,7 +843,7 @@ function nomTick(dt) {
   const d = !G.away && world?.d; if (d) { const tx = Math.floor(P.x / TS), ty = Math.floor(P.z / TS); D.setPlace(G.shipDeck + 1, d.room?.[ty]?.[tx] || 'corridor'); }
   if (D.roam) D.phaseIndex = G.phases?.index || 0; if (!G.away || D.roam) D.tick(dt);   /* the watch clock waits for the away team, so its rounds wait too */ G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); if (G.hands?.bench) G.hands.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
   if (G.phases && !G.away) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * dt; $('danger').style.opacity = 0.5; hazardTell(hz.cause); if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
-  if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? (G.sites.wants() ? '' : G.sites.hint()) : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo && conduitOn() ? ''   /* the route card says it */ : G.jobGo ? `✦ ${G.jobGo.label}: go to ${theRoom(G.jobGo.where)}. It starts when you get there · [G] guide` : D.roam ? roamHint() : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : dutyHint()); }
+  if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? (G.sites.wants() ? '' : G.sites.hint()) : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo && conduitOn() && G.nav?.pin?.kind === 'job' ? ''   /* the route card says it */ : G.jobGo ? `✦ ${G.jobGo.label}: go to ${theRoom(G.jobGo.where)}. It starts when you get there · [G] guide` : D.roam ? roamHint() : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : dutyHint()); }
 }
 // the whole world pauses while any menu / wheel / panel / map / terminal / conversation is open (G.menuPause is set by the menus agent)
 function worldPaused() { return !!(G.menuPause || G.paused); }
@@ -1412,12 +1408,17 @@ function fire() {
 }
 
 // the duty round or mission task you can do right here (right room and, when it names a station, standing at it): E does it properly, J/the wheel offer rushed/fake/skip
-function dutyHint() { const k = dutyHere() || (G.askE ? null : earlyHere()); if (!k) return ''; if (facedCrew()) return `${k.label || k.task}: turn to your station to start it`; return k.state === 'idle' ? `[E] ${k.label} (early)` : document.body.classList.contains('touch') ? `[E] ${k.label || k.task}` : `[E] ${k.label || k.task}   ·   [J] rush / skip…`; }
+function dutyHint() { const k = dutyHere() || (G.askE ? null : earlyHere()); if (!k) return ''; const f = facedCrew(); if (f) return `${k.label || k.task}: ${jobSpot(k) ? 'turn to your station' : `look away from ${f.person?.short || 'the crew'}`} to start it`; return k.state === 'idle' || k.state === 'pending' ? `[E] ${k.label || k.task} (early)` : document.body.classList.contains('touch') ? `[E] ${k.label || k.task}` : `[E] ${k.label || k.task}   ·   [J] rush / skip…`; }
 function dutyHere() {
   const D = G.duty; if (!D || !world) return null; const room = D.place.room;
   if (D.roam) return D.picked && !D.busy && D.picked.room === room && nearSpot(D.picked.spot, room) ? D.picked : null;
   const near = (spot) => nearSpot(spot, room);
-  return D.loops.find(l => l.state === 'due' && l.room === room && near(l.spot)) || D.tasks.find(t => t.state === 'active' && t.room === room && near(t.spot)) || null;
+  return D.loops.find(l => l.state === 'due' && l.room === room && near(l.spot)) || D.tasks.find(t => t.state === 'active' && t.room === room && near(t.spot)) || ledHere();
+}
+// where the guide has led you to a job ahead of its time you can start on it at once, as if it were due: no standing about until the clock says so
+function ledHere() {
+  const D = G.duty, pin = G.nav?.pin; if (!pin || (pin.kind !== 'duty' && pin.kind !== 'task')) return null; const it = D.loop(pin.id) || D.findTask(pin.id), room = D.place.room;
+  if (!it || it.room !== room || !(it.task ? D.soon(it) : D.early(it))) return null; const s = jobSpot(it); return !s || nearSpot(s, room) ? it : null;
 }
 // a round that is nearly due, at your own station: E starts it only when E has nothing else to do there (sit down, talk, take, open)
 function earlyHere() { const D = G.duty; if (!D || D.roam || !world) return null; const room = D.place.room; return D.loops.find(l => D.early(l) && l.room === room && !NO_STATION.includes(l.spot) && nearSpot(l.spot, room)) || null; }

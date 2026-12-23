@@ -9,7 +9,7 @@
 // main.js calls frame(dt) every play frame (route recompute is internal at 0.12 s), renderStatus(el) from renderStatus().
 import { conduitOn } from './conduit.js';
 import { ICONS, CATS, SHAPES, drawIcon, badgeSvg, iconSvg } from './icons.js';
-import { ROOM_CAT, Pins, dutyItems, planRoute, pinKey, liftTile, WALK, along } from './nav.js';
+import { ROOM_CAT, nextTurn, Pins, dutyItems, planRoute, pinKey, liftTile, WALK, along } from './nav.js';
 import { bakeDeck, deckBounds, drawLocal, drawPlan, drawBadge, ROUTE, DUE, LATE, IDLE, DOING } from './minimap.js';
 import { Compass, bearing, relAngle } from './compass.js';
 import { schematicHTML, statusListHTML, SCHEMATIC_CSS } from './schematic.js';
@@ -104,9 +104,9 @@ export class NavHUD {
   targetOf(p) {
     if (!p) return null;
     if (p.kind === 'lift') return { lift: true };
-    if (p.tx != null) return { deck: p.deck, tx: p.tx, ty: p.ty, type: p.type || p.room };
+    if (p.tx != null) return { deck: p.deck, tx: p.tx, ty: p.ty, type: p.type || p.room, at: p.kind === 'site' || !!p.at };
     if (p.kind === 'deck') return { deck: p.deck };
-    const room = p.room || p.type; return room ? { type: room, deck: p.deck ?? undefined } : null;
+    const room = p.room || p.type; return room ? { type: room, deck: p.deck ?? undefined, spot: this.G.jobSpot?.(p) || undefined } : null;   // a job at a station: the way ends at the station, not in the middle of the room
   }
 
   // ---- 0.12 s tick: items, pin, plan, markers, card
@@ -114,13 +114,13 @@ export class NavHUD {
     const G = this.G, w = this.world; if (!w || !this.on()) return;
     this.siteT = G.sites?.active ? G.sites.target() : null;
     this.items = dutyItems(G.duty); const pin = this.pins.update(this.items, G.pin || null, !!this.plan && this.plan.legs.length === 1 && this.plan.metres < 14), decks = this.decks(), cur = G.shipDeck ?? 0, from = this.from();
-    { const pk = pinKey(pin); if (this._pk !== undefined && pk !== this._pk && pin && !pin.ext && G.phase === 'play') G.say?.(`Guide now: ${pin.label || label(pin.room || pin.type)}`, 'comp'); this._pk = pk; }   // never re-pin silently
+    { const pk = pinKey(pin); const nm = pin && (pin.label || label(pin.room || pin.type)); if (this._pk !== undefined && pk !== this._pk && pin && !pin.ext && pin.kind !== 'site' && nm !== this._said && G.phase === 'play') G.say?.(`Guide now: ${nm}`, 'comp'); if (pin?.kind !== 'site') this._said = nm; this._pk = pk; }   // never re-pin silently
     if (pin?.kind === 'fault' && !this.faults().some(f => f.id === pin.sys)) { this.pins.set(null); this.pins.cleared = false; this.planKey = ''; this._pk = pinKey(null); return this.tick(); }   // mended, or a different deck: this junction is no longer the place
     if (pin && pin.tx == null && this.dest?.type && !this.dest.lift && w.d.room[Math.floor(from.y)]?.[Math.floor(from.x)] === this.dest.type) { const r = this.dest.room, inIt = this.dest.deck === cur && r && from.x >= r.x && from.x < r.x + r.w && from.y >= r.y && from.y < r.y + r.h; if (!inIt) this.planKey = ''; }   // already in a room of that kind: that one will do
     const key = pinKey(pin) + '@' + cur;
     if (!pin || !decks) { this.plan = null; this.dest = null; this.planKey = key; }
     else if (key !== this.planKey || !this.dest) { this.plan = planRoute(G.plan, decks, cur, from, this.targetOf(pin), { world: w, TS: this.TS }); this.dest = this.plan?.dest || null; this.planKey = key; }
-    else { const d = this.dest; this.plan = planRoute(G.plan, decks, cur, from, d.lift ? { lift: true, deck: d.deck } : { deck: d.deck, tx: d.tx, ty: d.ty, type: d.type }, { world: w, TS: this.TS }); }
+    else { const d = this.dest; this.plan = planRoute(G.plan, decks, cur, from, d.lift ? { lift: true, deck: d.deck } : { deck: d.deck, tx: d.tx, ty: d.ty, type: d.type, at: d.at }, { world: w, TS: this.TS }); }
     const leg = this.plan?.legs[0]; this.route = leg && leg.kind === 'walk' && leg.deck === cur ? leg.route : null;
     // arrived at a room / the lift: a plain "go there" pin is done
     if (pin && (pin.kind === 'room' || pin.kind === 'lift') && this.plan && this.plan.legs.length === 1 && this.route && this.route.len * this.TS < 2.2) { this.pins.set(null); this.pins.cleared = true; G.say?.(`Arrived: ${pin.label || label(pin.room)}`, 'good'); this.plan = this.route = this.dest = null; }
@@ -143,15 +143,15 @@ export class NavHUD {
       if (!it.room || it.status === 'done' || it.status === 'missed') continue; if (!it.due && !(it.eta < 120 && it.status !== 'pending')) continue;
       const pinned = pin && pin.kind === it.kind && pin.id === it.id; let r = null;
       if (pinned && this.dest && this.dest.deck === cur && this.dest.room) r = this.dest.room; else r = this.nearRoom(it.room);
-      if (!r) continue; out.push({ x: r.x + r.w / 2, y: r.y + r.h / 2, type: it.room, icon: it.icon, pinned, dest: pinned, item: it, ...this.status(it) });
+      if (!r) continue; const at = pinned && this.dest?.at && r === this.dest.room; out.push({ x: at ? this.dest.tx + 0.5 : r.x + r.w / 2, y: at ? this.dest.ty + 0.5 : r.y + r.h / 2, type: it.room, icon: it.icon, pinned, dest: pinned, item: it, ...this.status(it) });
     }
-    if (this.dest && this.dest.deck === cur && this.dest.room && !out.some(m => m.dest)) { const r = this.dest.room; out.push({ x: r.x + r.w / 2, y: r.y + r.h / 2, type: r.type, icon: r.type, frac: 1, color: ROUTE, pinned: true, dest: true }); }
+    if (this.dest && this.dest.deck === cur && this.dest.room && !out.some(m => m.dest)) { const r = this.dest.room, at = this.dest.at; out.push({ x: at ? this.dest.tx + 0.5 : r.x + r.w / 2, y: at ? this.dest.ty + 0.5 : r.y + r.h / 2, type: r.type, icon: r.type, frac: 1, color: ROUTE, pinned: true, dest: true }); }
     for (const f of this.faults()) { const on = pin?.kind === 'fault' && pin.sys === f.id; out.push({ x: f.tx + 0.5, y: f.ty + 0.5, type: 'repair', icon: 'repair', frac: 1, color: f.offline ? LATE : DUE, pinned: on, dest: on }); }
     this.markers = out;
   }
   legDest() {   // where the current leg ends on this deck: {x, y, type, icon, tx, ty}
     const leg = this.plan?.legs[0]; if (!leg || leg.kind !== 'walk') return null; const to = leg.to, pin = this.pin;
-    const r = to.type !== 'lift' && this.dest?.room && this.plan.legs.length === 1 ? this.dest.room : null;
+    const r = to.type !== 'lift' && this.dest?.room && !this.dest.at && this.plan.legs.length === 1 ? this.dest.room : null;
     return { x: r ? r.x + r.w / 2 : to.tx + 0.5, y: r ? r.y + r.h / 2 : to.ty + 0.5, tx: to.tx, ty: to.ty, type: to.type || 'lift', icon: to.type === 'lift' ? 'lift' : (pin?.icon || to.type) };
   }
   renderCard() {
@@ -159,7 +159,7 @@ export class NavHUD {
     if (!pin) { dim = true; const n = this.items.filter(i => i.due).length; h = `<div class="row">${ico('guide', 20)}<span class="nv-k">G</span><span class="ttl">No guide<small>pin your next duty</small></span><span class="due" style="font:600 10px var(--f-m,monospace)">${n ? `${n} ${ico('clock', 11)}` : ''}</span></div>`; if (conduitOn()) h = `<div class="row"><span class="nv-k">G</span><span class="ttl">Show the way<small>to your next duty</small></span></div>`; }
     else if (!p) h = `<div class="row">${ico('warn', 20, LATE)}<span>${esc(short(pin.label || label(pin.room), 3))}</span></div>`;
     else {
-      const leg = p.legs[0], r = leg.kind === 'walk' ? leg.route : null, nm = r?.man[0], toLift = leg.kind === 'walk' && leg.to.type === 'lift' && p.legs.length > 1;
+      const leg = p.legs[0], r = leg.kind === 'walk' ? leg.route : null, nm = this.turnNow = nextTurn(r, this.turnNow, this.t), toLift = leg.kind === 'walk' && leg.to.type === 'lift' && p.legs.length > 1;
       const st = this.G.sites?.active ? this.G.sites.target() : null, siteMode = !!st, sf = this.from(), sd = siteMode ? Math.hypot(st.x - sf.x, st.y - sf.y) * this.TS : 0;   // inside a job room: straight at the marked item
       let turn = siteMode ? (sd < 3 ? 'pin' : 'straight') : !r || r.len * this.TS < 3 ? (toLift ? 'lift' : 'pin') : 'straight'; const nd = siteMode ? Math.round(sd) : r ? Math.round(r.len * this.TS) : 0;   // metres = whole route, same number as the compass marker
       if (turn === 'straight') { const ah = siteMode ? st : along(r, 2.2), f = this.from(), a = relAngle(bearing(ah.x - f.x, ah.y - f.y), -this.P.yaw); turn = Math.abs(a) > 2.4 ? 'uturn' : a > 0.4 ? 'turnR' : a < -0.4 ? 'turnL' : 'straight'; }   // arrow is relative to where you FACE now, so it never contradicts the compass
@@ -167,8 +167,9 @@ export class NavHUD {
       const nxt = !siteMode && nm && nm.at * this.TS > 1 ? `${nm.kind === 'turnL' ? 'left' : nm.kind === 'turnR' ? 'right' : 'U-turn'} in ${Math.round(nm.at * this.TS)}m` : '';
       if (conduitOn()) {   // one instruction in words, then how far and how long
         const far = Math.round(nd), next = nm && nm.at * this.TS > 1 ? Math.round(nm.at * this.TS) : 0, lift = toLift ? `the lift to deck ${p.dest.deck + 1}` : '';
+        const soon = !siteMode && far < 3 && !lift ? this.items.find(i => (i.kind === pin.kind && i.id === pin.id) || (pin.kind === 'job' && pin.id === 'job:' + i.id)) : null, wait = soon && !soon.due && soon.eta > 0 ? `starts in ${fmt(soon.eta)}` : '';   // you got here early: say how long there is to wait
         const say = siteMode ? (sd < 3 ? 'Right here' : 'At the marker') : turn === 'uturn' ? 'Turn around' : leg.kind === 'ride' ? `Ride to deck ${leg.to + 1}` : far < 3 ? (lift ? `Take ${lift}` : 'You are here') : next ? `${nm.kind === 'turnL' ? 'Left' : nm.kind === 'turnR' ? 'Right' : 'Turn back'} in ${next} m` : lift ? `Straight to ${lift}` : 'Straight ahead';
-        const more = [far >= 3 ? `${far} m` : '', lift && !say.includes(lift) ? `to ${lift}` : lift && far >= 3 ? 'away' : '', p.eta >= 1 ? `${far >= 3 ? '· ' : ''}about ${p.eta < 55 ? Math.ceil(p.eta / 5) * 5 + ' s' : Math.round(p.eta / 60) + ' min'}${late ? ', running late' : ''}` : ''].filter(Boolean).join(' ');
+        const more = wait || [far >= 3 ? `${far} m` : '', lift && !say.includes(lift) ? `to ${lift}` : lift && far >= 3 ? 'away' : '', p.eta >= 1 ? `${far >= 3 ? '· ' : ''}about ${p.eta < 55 ? Math.ceil(p.eta / 5) * 5 + ' s' : Math.round(p.eta / 60) + ' min'}${late ? ', running late' : ''}` : ''].filter(Boolean).join(' ');
         h = `<div class="ttl pinned"><span>${esc(pin.label || label(pin.room || p.dest.type))}</span><span class="nv-k">G</span></div><div class="row"><span style="color:${ROUTE}">${ico(turn, 28, ROUTE)}</span><div style="flex:1"><div class="say">${say}</div><div class="sub">${more}</div></div></div>`;
         if (h !== this.cardHTML) { this.cardHTML = h; this.card.innerHTML = h; this.card.classList.toggle('dim', false); } return;
       }

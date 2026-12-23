@@ -61,6 +61,12 @@ export async function navTests(fail) {
   ck(items[0].left > 0 && items[0].left <= 180 && items[2].left === null, 'duty has time left, task has none');
   duty.tasks[0].state = 'active'; duty.loops[1].state = 'due'; duty.loops[1].dueAt = 0; duty.t = 130; items = N.dutyItems(duty); p = P.update(items);
   ck(p.id === 'b', 'a more urgent (late) duty takes over an auto pin: ' + p.id);
+  { const J = new N.Pins(), job = { kind: 'job', id: 'job:x', room: 'lab' }, ext = { kind: 'task', id: 't9', room: 'cargo' }; J.set(job); ck(J.update([], ext) === job, 'a new task does not take the guide off the job you are walking to'); J.set(null); ck(J.update([], ext)?.id === 't9', 'and gets it once that job is done'); }
+  { const deck = { W: 9, H: 9, grid: Array.from({ length: 9 }, (_, y) => Array.from({ length: 9 }, (_, x) => x === 0 || y === 0 || x === 8 || y === 8 ? 1 : 0)), room: Array.from({ length: 9 }, () => Array(9).fill('lab')), rooms: [{ type: 'lab', x: 1, y: 1, w: 7, h: 7 }], props: [{ kind: 'desk', tx: 7, ty: 6 }], tubeAxis: [], exit: [1, 1], exitDir: [1, 0] }; deck.grid[6][7] = 2;
+    const pl = N.planRoute({}, [deck], 0, { x: 1.5, y: 1.5 }, { type: 'lab', spot: 'desk' }), mid = N.planRoute({}, [deck], 0, { x: 1.5, y: 1.5 }, { type: 'lab' }), site = N.planRoute({}, [deck], 0, { x: 1.5, y: 1.5 }, { deck: 0, tx: 2, ty: 6, type: 'lab', at: true });
+    ck(pl.dest.tx === 7 && pl.dest.ty === 6, 'a job at a desk: the way ends at the desk'); ck(mid.dest.tx === 4 && mid.dest.ty === 4, 'a room: the way ends in the middle'); ck(site.dest.tx === 2 && site.dest.ty === 6, 'a job marker: the way ends at the marker'); }
+  { const r = { pts: [[0, 0], [5, 0], [5, 6]], cum: [0, 5, 11], len: 11 }; r.man = N.maneuvers(r.pts, r.cum); const a = N.nextTurn(r, null, 0); ck(a?.kind === 'turnR' && N.nextTurn({ ...r, man: [{ i: 1, at: 1, kind: 'turnL' }] }, a, 0.1).kind === 'turnR', 'the turn called out holds through a brief waver');
+    ck(!N.maneuvers([[0, 0], [4, 0], [4.8, 0.6], [9, 0.6]], [0, 4, 5, 9.2]).length, 'stepping round a table is no turn'); }
   const seq = []; for (let i = 0; i < 5; i++) { const q = P.cycle(items); seq.push(q ? q.id : '-'); P.update(items); }
   ck(seq.join(',') === 'a,t0,lift,-,b', 'G cycle order: ' + seq.join(','));
   duty.loops[1].state = 'idle'; items = N.dutyItems(duty); p = P.update(items); ck(p && p.id === 'a', 'finished pin clears and the next due is auto-pinned');
