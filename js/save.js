@@ -18,7 +18,7 @@ import { Voyage } from './voyage.js';   // the voyage slot (watches, career, cap
 import { textScale } from './a11y.js';   // text size steps
 export const SAVE_KEY = 'fb_save', SAVE_VERSION = 1, BOARD_SIZE = 10, RUN_HISTORY = 40, MODES = ['nominal'];
 const EXTRA_KEYS = ['fb_pace', 'fb_voicemode', 'fb_navtour', 'fb_ship'];
-const DEF_CFG = { sens: 1, vol: 0.8, mixSfx: 1, mixAmb: 1, mixMusic: 0.6, mixVoice: 1, quality: 'high', calm: false, caps: false, cb: false, ao: false, look: 'celtv', ts: 1 };
+const DEF_CFG = { sens: 1, vol: 0.8, mixSfx: 1, mixAmb: 1, mixMusic: 0.6, mixVoice: 1, quality: 'high', calm: false, caps: false, cb: false, ao: false, look: 'celtv', ts: 1, full: true, buzz: true };
 const DEF_META = { runs: 0, bestDeck: 0, kills: 0, wins: 0 };
 
 const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
