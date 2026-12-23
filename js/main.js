@@ -1082,7 +1082,7 @@ function careerEnd() {   // the day is over: what your boss says, what it was wo
 }
 function careerDie(cause) {
   const D = G.duty, f = G.file, who = nameOf(f); saveCareer(); dropWork('died'); D.over = true; G.phase = 'nomdead'; document.exitPointerLock?.(); sound.death?.(); G.hp = 0; $('danger').style.opacity = 0; markDead(f, cause); if (!G.fileStale) SAVE.setCareer(G.slot, f); const i = G.slot, e = (x) => String(x).replace(/[&<>]/g, '');
-  G.hud2.showEnd(`<h2>${e(who)} died</h2><div class="lead">Day ${f.day}. Cause: ${e(cause)}. ${f.points} career point${f.points === 1 ? '' : 's'}.</div>`, deathChoices(f).map(c => ({ label: c.label, sub: c.sub, run: () => { toMenu(); if (c.id !== 'menu') afterDeath(i, c.id); } })), 'What happens now?');
+  G.hud2.showEnd(`<h2>${e(who)} died</h2><div class="lead">Day ${f.day}. Cause: ${e(cause)}. ${((n) => `${n} career point${n === 1 ? '' : 's'}`)(Math.max(0, f.points + D.points))}.</div>`, deathChoices(f).map(c => ({ label: c.label, sub: c.sub, run: () => { toMenu(); if (c.id !== 'menu') afterDeath(i, c.id); } })), 'What happens now?');
 }
 // ---- death in free roam and in a judged watch: you are not out of the run, you pick someone else to be. End of watch: summary.
 // ---- voyage and career (js/voyage.js): the voyage rides in the ship save slot

@@ -84,7 +84,7 @@ export function deathChoices(file) {
 export function markDead(file, cause) { file.dead = { cause: str(cause, 60) || 'an accident', day: file.day }; return file; }
 /** the doctor got to you in time: two hours later, in sickbay, the job in hand went to someone else and the ship is out of danger */
 export function wakeInSickbay(file) {
-  const cause = file.dead?.cause || 'an accident', s = file.snap; file.dead = null; const lose = Math.min(file.points, -POINTS.death); file.points -= lose; note(file, `Nearly died: ${cause}. The doctor brought you back.`, -lose);
+  const cause = file.dead?.cause || 'an accident', s = file.snap; file.dead = null; const lose = Math.max(0, Math.min(file.points + (s?.duty.points || 0), -POINTS.death)), kept = Math.min(file.points, lose); file.points -= kept; if (s) s.duty.points -= lose - kept; note(file, `Nearly died: ${cause}. The doctor brought you back.`, -lose);
   if (s) { s.hour = (s.hour + 2) % 24; s.at = null; s.woke = true; s.room = 'sickbay'; s.hp = 60; s.stamina = 60; s.duty.order = null; if (s.duty.shift === 'duty') s.duty.wait = 40; s.phases = { ...s.phases, index: 0, mode: null, severity: 0, breachDeck: null, quietUntil: s.phases.t + 240 };
     for (const k in s.sys) s.sys[k] = Math.max(0.85, s.sys[k]); for (const k in s.duty.crew.ledger) s.duty.crew.ledger[k] = Math.min(0.5, s.duty.crew.ledger[k] / 2); if (file.ship?.events) delete file.ship.events; }
   return file;
