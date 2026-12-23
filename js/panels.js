@@ -426,6 +426,7 @@ export class PanelUI {
   get open() { return !!this.pid; }
   show(pid) {
     if (!PANELS[pid] || !this.el) return false; this.pid = pid; this.armed = null; this.built = null; this.render(true); this.el.classList.add('show');
+    const gs = this.el.querySelector('.grps'), used = new Set([...gs.children].map(c => Math.round(c.getBoundingClientRect().left))).size; if (used === 2 && gs.clientWidth > 700) gs.style.columns = '2';   // groups that fill two of three columns get two wide ones, not an empty third
     this.o.ui?.open('panel', { live: true, close: () => this.hide(true), key: (e) => this.key(e) }); return true;
   }
   hide(fromUI = false) { if (!this.pid) return; const was = this.pid; this.pid = null; this.el?.classList.remove('show'); if (!fromUI) this.o.ui?.closed('panel'); this.o.onClose?.(was); }
