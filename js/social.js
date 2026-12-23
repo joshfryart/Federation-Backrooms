@@ -592,7 +592,7 @@ export class SocialGraph {
     const fr = T.filter(r => ['close-friend', 'friend', 'old-shipmate'].includes(r.type) && r.b !== you).sort((a, b) => b.strength - a.strength || a.b - b.b).slice(0, 2);
     if (fr.length) bits.push(fr.length === 2 ? `I ${['eat with', 'knock about with', 'spend my off hours with'][h(1) % 3]} ${fam(fr[0].b)} and ${fam(fr[1].b)}.` : `${fam(fr[0].b)}, mostly — we ${fr[0].reason}.`);
     const g = this.groupsOf(id).find(g => ['hobby', 'rec-regulars', 'clique', 'confidant-circle'].includes(g.kind) && g.meet);
-    if (g) bits.push(`I never miss ${g.kind === 'clique' ? 'the crowd' : ACTIVITIES[g.activity]?.phrase || g.name.toLowerCase()} ${inRoom(g.room)} — ${hhmm(g.meet.from)} hours.`);
+    if (g) bits.push(`I never miss ${g.kind === 'clique' ? 'the crowd' : ACTIVITIES[g.activity]?.phrase || g.name.toLowerCase()}${String(ACTIVITIES[g.activity]?.phrase).includes(g.room) ? '' : ' ' + inRoom(g.room)}, ${hhmm(g.meet.from)} hours.`);
     if (pr.loner && bits.length < 2) bits.unshift('Honestly? I keep to myself.');
     const foe = T.find(r => r.type === 'feud'); if (foe && foe.b !== you && h(2) % 2) bits.push(`Just keep me away from ${fam(foe.b)}.`);
     if (!bits.length) bits.push(pr.newcomer ? "I'm still new aboard. Haven't really found my people yet." : 'Whoever is on my watch, I suppose.');

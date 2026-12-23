@@ -97,6 +97,8 @@ export async function talkTests(fail) {
       ck(said('coil_maintenance', 'transporter', 'Coil checks') === 'I am on coil maintenance in the beam room. My regular round: coil checks.', 'on duty: the job, the room, what they do most: ' + said('coil_maintenance', 'transporter', 'Coil checks'));
       ck(said('getting clear', 'mess', 'Rounds') === 'Keeping out of there until it is safe.', 'clear of a fire: they say so');
       ck(T.doingShort('bridge_watch') === 'on watch' && T.doingShort('meal') === 'eating' && T.doingShort('evacuating') === 'getting out of here' && T.doingShort('coil_maintenance') === 'coil maintenance' && said('ordered', 'brig') === 'Doing what you asked me to in the brig.' && said('answering a call', 'mess') === 'Answering a call in the galley.', 'the crew list says it in a few words');
+      ck(said('crew_mess_table', 'mess', 'Rounds') === 'Having something to eat.' && said('hanging_out_with_friends', 'gym', 'Rounds') === 'Nothing. I am off duty.' && T.doingShort('card_night') === 'off duty', 'free time: no work added');
+      ck(T.resultLine('fix', { ok: false, why: 'Ensign Morin is already on a repair.' }, c, r).text === 'I am already on a repair.', 'they speak of themselves as I');
       ck(!/_/.test(said('deck_patrol_1', 'nowhere')) && said('', '') === 'My usual work.', 'never a raw id'); }
     ck(T.resultLine('order', { ok: true }, c, r).gesture === 'nod' && T.resultLine('order', { refused: true }, c, r).gesture === 'shake_head' && /report/.test(T.resultLine('order', { ok: false, why: 'Kaur does not report to you' }, c, r).text), 'result lines: ok / refused / why');
     ck(T.youLine('social.gossip.7', 'Chen') === 'Heard anything about Chen?' && T.youLine('help.fix.eps').length > 3, 'your own lines'); }

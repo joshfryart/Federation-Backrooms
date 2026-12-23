@@ -975,7 +975,7 @@ const aw = await page.evaluate(async () => {
     if (!p) { o.err = 'no contact'; out.push(o); continue; }
     S.pos = [p.pos[0], p.pos[1], p.pos[2] + p.r + 1000]; S.setFocus(p.id); S.scans[p.id] = 2; C.setShields(false); S.target = null; S.auto = false; C.helm.warp = C.helm.impulse = 0; C.flight.warp = C.flight.impulse = C.flight.kms = 0; if (C.fix) C.fix.bayDoors = true; C.tick(0.1);
     const hold0 = S.hold.length; o.can = W.canGo(p.id, S, C, by).ok; g.panelCtx.goAway(by);
-    for (let i = 0; i < 400 && !G.away; i++) run(1, i * 0.05);
+    for (let i = 0; i < 400 && !G.away; i++) { run(1, i * 0.05); if (document.querySelector('#flight.on svg')) o.flight = document.querySelector('#flight .nm').textContent; } o.flying = !!document.querySelector('#flight.on');
     o.away = !!G.away; if (!G.away) { o.why = W.canGo(p.id, S, C, by).why; out.push(o); continue; }
     const w = g.world, ents = g.ents || [];
     const E = () => (g.ents || []).filter(e => e.kind?.startsWith('away'));
@@ -1004,7 +1004,7 @@ const aw = await page.evaluate(async () => {
 });
 console.log('away:', JSON.stringify(aw));
 for (const o of aw) {
-  const bad = o.err || o.why || (!o.away ? 'did not go' : o.leaks ? 'from the ship: ' + o.leaks : !o.exit ? 'no landing marker' : !o.plate || !o.compass ? "no count of the finds or no compass" : o.mates !== o.team ? 'team not all down' : o.onSolid ? 'landed in a wall' : !o.followed ? 'team did not follow' : o.got !== o.finds ? `picked up ${o.got}/${o.finds}` : o.picked !== o.finds ? 'pickup lines' : !o.home ? 'not home' : o.hold !== o.finds ? `pad has ${o.hold}/${o.finds}` : o.homeSolid ? 'home in a wall' : o.awayEnts ? 'site left behind' : (o.kind === 'derelict' && !(o.power0 === 0 && o.power1 === 1)) ? `derelict power ${o.power0}->${o.power1}` : (o.by === 'transporter' ? o.room !== 'transporter' : o.room !== 'shuttlebay') ? `came home to ${o.room}` : '');
+  const bad = o.err || o.why || (!o.away ? 'did not go' : o.flying ? 'the flight is still on the screen' : o.leaks ? 'from the ship: ' + o.leaks : !o.exit ? 'no landing marker' : !o.plate || !o.compass ? "no count of the finds or no compass" : o.mates !== o.team ? 'team not all down' : o.onSolid ? 'landed in a wall' : !o.followed ? 'team did not follow' : o.got !== o.finds ? `picked up ${o.got}/${o.finds}` : o.picked !== o.finds ? 'pickup lines' : !o.home ? 'not home' : o.hold !== o.finds ? `pad has ${o.hold}/${o.finds}` : o.homeSolid ? 'home in a wall' : o.awayEnts ? 'site left behind' : (o.kind === 'derelict' && !(o.power0 === 0 && o.power1 === 1)) ? `derelict power ${o.power0}->${o.power1}` : (o.by === 'transporter' ? o.room !== 'transporter' : o.room !== 'shuttlebay') ? `came home to ${o.room}` : '');
   if (bad) fail(`away ${o.kind} (${o.by}): ${bad}`);
 }
 });

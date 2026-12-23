@@ -77,6 +77,7 @@ import { MISSIONS, party as commParty } from './bridge.js';
 import { PadInput } from './gamepad.js';   // gamepad: synthetic keys + right-stick look + glyph hints (js/gamepad.js)
 import { Menus } from './menus.js';   // Systems Nominal menus: UI layer stack (Esc pops one), quick wheel, belt slots, name tags, portraits, icon toasts (docs/ui.md)
 import { briefNotes, rumourFor } from './socialui.js';   // run-start crew notes + rumours (docs/social.md)
+import { showFlight, hideFlight } from './flight.js';   // stars and the shuttle, during the flight to an away site and back
 import { Talk, doingLine, doingShort } from './talk.js';   // Systems Nominal conversation close-up: E on crew -> phase 'talk' (docs/talk.md)
 import { Governor, LEVELS, applyLevel } from './perfgov.js'; import { Pacer } from './pacer.js';
 import { jobsReady } from './jobs-lazy.js';
@@ -242,7 +243,7 @@ function saveDeckState() {
 }
 
 function loadDeck(n) {
-  if (G.away) { G.shipCore?.away?.abandon(); G.away = null; P.torch = false; torch.visible = false; if (beamCone) beamCone.visible = false; }   // died or left the run on a site: the trip and its finds are lost
+  hideFlight(); if (G.away) { G.shipCore?.away?.abandon(); G.away = null; P.torch = false; torch.visible = false; if (beamCone) beamCone.visible = false; }   // died or left the run on a site: the trip and its finds are lost
   saveDeckState();
   clearLevel(); decals.clear(); sparks.clear(); steam.clear(); smoke.clear();
   resetMover(P); rope.visible = hook.visible = false;
@@ -2127,7 +2128,7 @@ function startAway(by) {
   const team = W.pickTeam(G.roster, G.player), r = W.go(sp.focus, sp, C, team, by, G.time || 0); if (!r.ok) { G.say(r.why, 'warn'); return r; }
   G.panels?.hide?.(); standUp(); if (G.sites?.active) G.sites.cancel('left the ship'); clearJobGo(); G.phase = 'lift';
   const names = team.map(m => m.person.short).join(', '), who = `you${names ? `, ${names}` : ''}`;
-  if (by === 'shuttle') { G.say(`Shuttle away to ${r.trip.name}: ${who}. Down in ${r.secs} seconds.`, 'comp'); sound.shuttle?.(true); fade(1, 900); later(() => loadSite(r.trip), r.secs * 1000); }
+  if (by === 'shuttle') { G.say(`Shuttle away to ${r.trip.name}: ${who}. Down in ${r.secs} seconds.`, 'comp'); sound.shuttle?.(true); fade(1, 900); later(() => showFlight(G.ship.name, r.trip.name, r.secs - 0.9), 900); later(() => loadSite(r.trip), r.secs * 1000); }
   else { G.say(`Energize. Away team to ${r.trip.name}: ${who}.`, 'comp'); sound.beam?.('out'); flash('#9cf', 0.5); fade(1, 400); later(() => loadSite(r.trip), 600); }
   saveShip(); return r;
 }
@@ -2138,6 +2139,7 @@ function awayMarker(by) {   // where you came down: a ring on the ground (and a 
   const L = new THREE.PointLight(col, 3, 7, 1.6); L.position.y = 1.6; g.add(L); return g;
 }
 function loadSite(trip) {
+  hideFlight();
   const W = AWT(); if (!W || W.trip !== trip) { G.phase = 'play'; fade(0, 400); return; }
   const C = G.shipCore, p = C.space.poi(trip.poi), d = p && siteData(p, trip.kind); if (!d) { W.abandon(); G.phase = 'play'; fade(0, 400); G.say('Nowhere to set down.', 'warn'); return; }
   saveDeckState(); clearRider(); if (trip.by === 'shuttle') sound.shuttle?.(false); else sound.beam?.('in');
@@ -2221,15 +2223,16 @@ function endAway() {
   const W = AWT(), C = G.shipCore; if (!W?.trip || !G.away || G.phase !== 'play') return false;
   const r = W.back(C.space, C, G.time || 0); if (!r.ok) { G.say(r.why, 'warn'); return false; }
   G.phase = 'lift'; const shuttle = r.by === 'shuttle';
-  if (shuttle) { G.say(`Shuttle lifting off from ${r.name}.`, 'comp'); sound.shuttle?.(true); fade(1, 900); } else { G.say('Energize.', 'comp'); sound.beam?.('out'); flash('#9cf', 0.5); fade(1, 400); }
+  if (shuttle) { G.say(`Shuttle lifting off from ${r.name}.`, 'comp'); sound.shuttle?.(true); fade(1, 900); later(() => showFlight(r.name, G.ship.name, r.secs - 0.9), 900); } else { G.say('Energize.', 'comp'); sound.beam?.('out'); flash('#9cf', 0.5); fade(1, 400); }
   later(() => homeFrom(r), shuttle ? r.secs * 1000 : 600); saveShip(); return true;
 }
 function homeFrom(r) {
+  hideFlight();
   G.away = null; const shuttle = r.by === 'shuttle'; if (shuttle) sound.shuttle?.(false); else sound.beam?.('in');
   P.torch = false; torch.visible = false; if (beamCone) beamCone.visible = false;
   loadDeck(awayDeck(shuttle ? 'shuttlebay' : 'transporter') + 1); deckPrograms(); standBeside(shuttle ? 'shuttle' : 'pad', shuttle ? 'shuttlebay' : 'transporter');
   P.vx = P.vz = 0; P.pitch = 0; G.phase = 'play'; fade(0, 500);
-  const n = r.items.length; G.say(`Back aboard${shuttle ? ' in the shuttle bay' : ''}. ${n ? `${n} find${n > 1 ? 's' : ''} on the transporter pad: ${r.items.join(', ')}.` : 'Nothing brought back.'}`, 'good');
+  const n = r.items.length, what = n > 1 ? `${n} finds` : 'find'; G.say(n ? shuttle ? `Back aboard. The crew took your ${what} to the transporter pad.` : `Back aboard. Your ${what} ${n > 1 ? 'are' : 'is'} on the transporter pad.` : 'Back aboard. Nothing brought back.', 'good');   // short enough to be shown whole; each find was named when you picked it up
 }
 function towTick(dt) {   // the tractor beam holds on whatever the ship is doing, aboard or away
   const W = AWT(), C = G.shipCore; if (!W || !C?.space) return;
