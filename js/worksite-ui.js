@@ -6,7 +6,7 @@
 //   W.cancel(why)   W.active   W.run   W.at (site index in reach, -1)   W.hint()   W.inputOverride (tests: { at?, hold, press, look, wipe })
 // Item in hand: def.item (any of). On the belt but not in hand -> the first E at a site takes it out (auto-equip). Not on the belt -> a fetch
 // site at the room's supply point comes first; E there issues one. Calm visuals: no pulsing. Colour-blind: done = blue, faults amber.
-import { theRoom } from './data.js';
+import { theRoom, an } from './data.js';
 import { createSiteRun, resolveSites, ACTS, siteRushNote } from './worksites.js';
 import { HANDHELDS, newInstance, isBroken } from './handhelds.js';
 import { stepsFor, TOOLFOR } from './hands/plan.js';
@@ -93,7 +93,7 @@ export class WorkSites {
   press() { if (!this.active || this.at < 0) return false; this.pressed = true; return true; }
   faultSay(msg) { this.G.say?.(msg, 'warn'); this.card(`FAULT ${this.run?.faults ?? ''} — ${msg}`, 'bad'); }   // the reason, full width, not a truncated toast
   /** the first thing to do, in one line: the job's card already carries its name and steps */
-  opening(n, def, fetch) { return `${fetch ? `First pick up a ${this.itemName(def)}: follow the marker.` : n > 1 ? 'Follow the marker to the first one.' : 'Follow the marker.'}${n > 1 ? ` ${n} places to see to.` : ''}`; }
+  opening(n, def, fetch) { return `${fetch ? `First pick up ${an(this.itemName(def))}: follow the marker.` : n > 1 ? 'Follow the marker to the first one.' : 'Follow the marker.'}${n > 1 ? ` ${n} places to see to.` : ''}`; }
   target() { const r = this.run, s = r && r.sites[r.next]; return s && !s.done ? { x: s.tx + 0.5, y: s.ty + 0.5, name: s.name } : null; }   // the next marked item, in tile coords (the guide card / compass / TURN chip aim here)
   near() { if (!this.active || !this.run) return false; const w = this.job?.world, P = this.P; if (!w || !P) return false; return this.run.sites.some(s => { if (s.done) return false; const [cx, cz] = w.center(s.tx, s.ty); return Math.hypot(cx - P.x, cz - P.z) <= REACH + 0.8; }); }   // a site is close but not faced: E must not fall through to talking
   wants() { return this.active && this.at >= 0; }
@@ -148,7 +148,7 @@ export class WorkSites {
     if (e.type === 'drop') { this.sound?.tone?.(440, 0.06, 'sine', 0.05); this.G.caption?.('load set down'); this.pinNext(); return; }
     if (e.type === 'needItem') {
       const i = this.onBelt(def); if (i >= 0 && K) { K.hand = i; G.say?.(`You take the ${HANDHELDS[K.belt[i].id].name} off your belt. [E] ${def.verb.toLowerCase()}.`, 'good'); this.sound?.pickup?.(); }
-      else { const f = r.sites.findIndex(s => s.act === 'fetch'); G.say?.(`You need a ${this.itemName(def)}${f >= 0 ? ' — the supply point is marked' : ''}.`, 'warn'); }
+      else { const f = r.sites.findIndex(s => s.act === 'fetch'); G.say?.(`You need ${an(this.itemName(def))}${f >= 0 ? '. The supply point is marked' : ''}.`, 'warn'); }
     } else if (e.type === 'fetch') {
       const id = r.item || def.item[0], inst = newInstance(id, (G.runSeed || 1) + 77); if (K) { if (!K.add(inst)) { const j = K.belt.findIndex(b => b.id !== 'commbadge'); K.belt[j >= 0 ? j : K.belt.length - 1] = inst; K.hand = j >= 0 ? j : K.belt.length - 1; } }
       r.fetched(); this.sound?.pickup?.(); G.say?.(`Issued: ${HANDHELDS[id].name} (in hand). Now the ${def.site.toLowerCase()}s.`, 'good'); this.pinNext();
@@ -170,7 +170,7 @@ export class WorkSites {
   hint() {
     const r = this.run; if (!r || r.state !== 'work') return ''; const s = r.sites[this.at], nx = r.sites[r.next];
     if (!s) return `${r.def.name}: go to ${nx?.name || 'the next site'} (marked) · ${r.left} left · [J] stop working`;
-    if (s.act === 'fetch') return `[E] draw a ${this.itemName(r.def)} here`;
+    if (s.act === 'fetch') return `[E] draw ${an(this.itemName(r.def))} here`;
     if (!this.hasItem()) return `[E] take the ${this.itemName(r.def)} off your belt`;
     if (r.hands) return r.prompt(this.at);
     if (r.mech) return `${r.prompt(this.at)} · ${s.name}`;

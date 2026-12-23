@@ -159,7 +159,7 @@ export class Melee {
   subdue() {
     const g = this.g, C = this.C, G = C.G; if (!g) return; if (g.gs.state === 'grabbed') { this.restrain(); return; } if (g.gs.state !== 'held') return;
     const e = g.e, o = CB.gSubdue(g.gs, this.pf(), this.nf(e), G.runSeed + this.n++); G.stamina = Math.max(0, G.stamina - CB.ACTIONS.subdue.stamina);
-    if (o?.hit) { this.g = null; this.hitNPC(e, o, { act: 'ko', quiet: true }); G.say(`${e.person.short} goes limp. Out cold — they will come round.`, ''); } else G.say(`${e.person.short} is still fighting you.`, 'warn');
+    if (o?.hit) { this.g = null; this.hitNPC(e, o, { act: 'ko', quiet: true }); G.say(`${e.person.short} goes limp. They will come round.`, ''); } else G.say(`${e.person.short} is still fighting you.`, 'warn');
   }
   // E: the arms locker in the armory (phasers for security; js/combat.js canDraw), or a word about someone who is down
   interact() {
@@ -170,8 +170,8 @@ export class Melee {
     const a = CB.canDraw(G.player, { alertSev: G.comms?.alerts?.top()?.def.severity ?? 0, order: G.combatOrder || null }), inst = newInstance('phaser1', G.runSeed + 77);
     if (!K.add(inst)) { G.say('Your belt is full.', 'warn'); return true; }
     C.sound?.pickup?.();
-    if (a.authorised) G.say(`You sign out a type-1 phaser (${a.why}). Set to stun. [click] fire · Shift+V setting`, 'good');
-    else { for (const p of G.roster.people) if (p.dept === 'security' && !p.isPlayer) G.duty?._bump(p, a.penalty.trust); G.duty?.chain.push(a.penalty.chain); G.say('You take a phaser from the arms locker. There is no authorisation on file — security will not like this. (−trust)', 'warn'); this.armed = true; }
+    if (a.authorised) G.say(`You sign out a type-1 phaser (${a.why}). It is set to stun. ${document.body.classList.contains('touch') ? 'Strike fires it.' : 'Click fires it, Shift+V changes the setting.'}`, 'good');
+    else { for (const p of G.roster.people) if (p.dept === 'security' && !p.isPlayer) G.duty?._bump(p, a.penalty.trust); G.duty?.chain.push(a.penalty.chain); G.say('You take a phaser from the arms locker. You have no authorisation, and Security will hear about it.', 'warn'); this.armed = true; }
     return true;
   }
   rack() { const C = this.C, W = C.world, P = C.P; if (!W?.d) return null; const [tx, ty] = W.tile(P.x, P.z); if (W.d.room[ty]?.[tx] !== 'armory') return null; return W.d.props.find(p => p.kind === 'weaponrack' && Math.hypot(W.center(p.tx, p.ty)[0] - P.x, W.center(p.tx, p.ty)[1] - P.z) < 2.6) || null; }
@@ -441,7 +441,7 @@ export class Melee {
   }
   contact(a) {
     const C = this.C, G = C.G, P = C.P, act = a.a, e = this.front(act.range + 0.25, 0.55); this.vmPose = { k: 'punch', t: 0.22, hand: a.hand };
-    if (a.item) { const r = hhStrike(a.item, 'melee', G.runSeed + this.n++); if (r.broke) G.say(`The ${HANDHELDS[a.item.id].name} cracks — it will not ${HANDHELDS[a.item.id].job.verbs[0]} any more.`, 'warn'); if (isBroken(a.item)) act.dmg *= 0.6; }
+    if (a.item) { const r = hhStrike(a.item, 'melee', G.runSeed + this.n++); if (r.broke) G.say(`The ${HANDHELDS[a.item.id].name} cracks. It will not ${HANDHELDS[a.item.id].job.verbs[0]} any more.`, 'warn'); if (isBroken(a.item)) act.dmg *= 0.6; }
     if (!e) { if (!this.missSaid) { this.missSaid = true; G.say('You swing at the air.', ''); } return; }
     const behind = CB.isBehind(e.mesh.rotation.y, P.x - e.x, P.z - e.z), c = this.cb(e), aware = !!c.ai || G.time - (c.heard || -99) < 6;
     const out = CB.resolve(act, this.pf(), this.nf(e), { behind, aware, held: false, blocking: c.guard > 0, n: this.n++ }, G.runSeed);

@@ -15,6 +15,7 @@
 //             warn them off. If it comes to a fight: shields up, evasive pattern, phasers. A beaten raider yields; jump
 //             to warp and it cannot follow.
 // Every event goes out as core.emit({ type: 'traffic', what, text, tone }) so the game only has to show text.
+import { an } from './data.js';
 import { AU, BEAM_KM, fmtKm } from './space.js';
 import { SYSTEMS } from './crew.js';
 
@@ -195,7 +196,7 @@ export class Traffic {
     const worst = core.state ? SYSTEMS.filter(x => core.state.hp(x.id) < 0.75).sort((a, b) => core.state.hp(a.id) - core.state.hp(b.id))[0] : null;
     if (worst) { core.state.repair(worst.id, { hp: 1, by: 'trader' }); const text = `Trade: the ${give.name} for parts. Their engineers fix the ${worst.name}.`; this.say(core, 'trade', text, 'good'); return { ok: true, text, fixed: worst.id }; }
     const r = rng(hash(`${this.seed}|${p.id}|${p.ship.trades}|${S.sector.seed}`)), got = GOODS[Math.floor(r() * GOODS.length)];
-    S.hold.push({ name: got, from: p.name }); const text = `Trade: the ${give.name} for a ${got.toLowerCase()}. It is on the transporter pad.`; this.say(core, 'trade', text, 'good'); return { ok: true, text, got };
+    S.hold.push({ name: got, from: p.name }); const text = `Trade: the ${give.name} for ${an(got.toLowerCase())}. It is on the transporter pad.`; this.say(core, 'trade', text, 'good'); return { ok: true, text, got };
   }
   // a stranded ship: beam engineers over
   canHelp(core) {
