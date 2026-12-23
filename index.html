@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><link rel="icon" href="data:,">
+<meta charset="utf-8"><link rel="icon" href="assets/icon-192.png"><link rel="apple-touch-icon" href="assets/icon-192.png"><link rel="manifest" href="assets/app.webmanifest">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Starfarers: The Backdecks</title>
 <meta name="description" content="A free first-person ship-life sim in your browser. Do your job aboard a fully working starship, cut corners or ignore it. The ship and its crew notice.">
@@ -290,7 +290,7 @@
 (function () {
   var $ = function (i) { return document.getElementById(i); }, said = false;
   function say(why, late) {   // late: also while boarding; before the title screen every error is fatal, after it the game copes with small ones itself
-    var el = $('boot'), bg = $('begin'); if (!late && bg && !bg.disabled) return; if (said || !el || !el.classList.contains('show')) return; said = true;
+    var el = $('boot'), bg = $('begin'); if (!late && bg && !bg.disabled) return; if (said || !el || (!el.classList.contains('show') && !(bg && bg.disabled))) return; said = true; el.classList.add('show');   // the title can be up while Begin still loads
     $('boot-title').textContent = 'The game could not start'; $('boot-status').textContent = 'Stopped'; $('boot-sub').textContent = String(why).slice(0, 180);
     var b = $('boot-go'); b.textContent = 'Load it again'; b.style.display = 'inline-block';
     b.onclick = function (e) {   // fetch every script again past the cache first: a plain reload could mix old and new files once more

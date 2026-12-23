@@ -424,3 +424,4 @@ html body.cdt.touch #pilothud [data-fly=KeyR] { grid-area: u; justify-self: cent
 html body.cdt.touch #pilothud [data-fly=KeyW] { grid-area: f; } html body.cdt.touch #pilothud [data-fly=KeyS] { grid-area: v; } html body.cdt.touch #pilothud [data-fly=KeyN] { grid-area: n; } html body.cdt.touch #pilothud [data-fly=warp] { grid-area: w; } html body.cdt.touch:not(#lc-0) #pilothud [data-fly=KeyX] { grid-area: s; --art: var(--cd-red); } html body.cdt.touch:not(#lc-0) #pilothud [data-fly=KeyQ] { grid-area: q; --art: var(--cd-grn); }
 html body.cdt.touch:not(#lc-0) #pilothud .fly button.ar { font: 700 1.3rem/1 'DejaVu Sans', 'Noto Sans Symbols 2', Arial, sans-serif; } html body.cdt.touch #pilothud .fly button[hidden] { display: none; }
 body.pilot-on :is(#cb-hud, #ac-badge, #cdt-l, #cdt-r, #cdt-ask, #bars, #nv-compass, #tc-top) { visibility: hidden; }
+html body.cdt:not(#lc-0):not(#lc-1) #begin:disabled { --art: var(--cd-mut); color: #fff; opacity: 1; }

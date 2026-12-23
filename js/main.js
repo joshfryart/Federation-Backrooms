@@ -79,6 +79,8 @@ import { Menus } from './menus.js';   // Systems Nominal menus: UI layer stack (
 import { briefNotes, rumourFor } from './socialui.js';   // run-start crew notes + rumours (docs/social.md)
 import { Talk } from './talk.js';   // Systems Nominal conversation close-up: E on crew -> phase 'talk' (docs/talk.md)
 import { Governor, LEVELS, applyLevel } from './perfgov.js'; import { Pacer } from './pacer.js';
+import { jobsReady } from './jobs-lazy.js';
+import { mountPhone } from './phone.js';   // full screen, stay awake, vibration, quiet when hidden
 import { touchWanted } from './touch.js';   // auto-quality ladder (dynamic resolution, shadow size, cones, Performance) + crowd draw culling (js/perfcull.js)
 import { cullCrowd, uncullCrowd, cullStats as cullStatsRef, lodCfg } from './perfcull.js';
 import { lodStats, lodsSettled } from './meshlod.js';   // crowd LODs built in a worker (js/humans.js queues them)
@@ -1319,6 +1321,7 @@ addEventListener('mousemove', (e) => {
 });
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('mousedown', (e) => { if (e.target.closest?.('.ui-layer') || (G.phase === 'play' && (G.menuPause || G.panels?.open || G.stowUI?.open))) return; if (G.phase === 'play' && locked && e.button === 2) { if (!(G.combat?.secondary(true))) fireGrapple(); } else if (G.phase === 'play' && locked && e.button === 0) { if (performance.now() - lockAt > 400) fire(); } else if (G.phase === 'paused' && !e.target.closest('.settings, .noresume')) resumeGame(); else if (G.phase === 'play' && !locked && !e.target.closest('#liftui')) requestLock(); });
+G.phone = mountPhone({ G, CFG, sound, touch: touchWanted(new URLSearchParams(location.search).get('touch'), window.matchMedia?.('(pointer: coarse)').matches), save: saveCfg });
 function resumeGame() { hideScreens(); G.phase = 'play'; if (!G.hands?.open) requestLock(); }   // back to a job in progress: the cursor stays free
 $('sens').oninput = (e) => { CFG.sens = +e.target.value; saveCfg(); };
 $('vol').oninput = (e) => { CFG.vol = +e.target.value; sound.setVolume(CFG.vol); saveCfg(); };
@@ -2381,7 +2384,7 @@ function frame(ts = performance.now()) {
   const raw = pacer.tick(ts); if (!raw) return;   // js/pacer.js: 0 = not this refresh. About 60 to 100 frames a second, evenly spaced: 120/144/240 Hz displays drew 2-4x the frames (heat, fans) for no gameplay gain
   const dt = Math.min(0.05, raw / 1000);   // whole refreshes, so motion advances by even steps
   if (G.manual) return;   // test clock (tools/test.mjs): nothing runs on the wall clock (world, UI frame incl. portrait warm-up, drawing); tests drive __game.step / advance / menus.frame / renderOnce
-  elapsed += dt; tickWorld(dt, elapsed); G.menus?.frame(dt); G.pad?.tick(dt); G.jobgame?.tick(dt);   // UI: wheel hold, gamepad, name tags, portraits, belt (runs while the world is paused)
+  elapsed += dt; tickWorld(dt, elapsed); G.menus?.frame(dt); G.pad?.tick(dt); G.jobgame?.tick(dt); G.phone?.tick(dt);   // UI: wheel hold, gamepad, name tags, portraits, belt (runs while the world is paused)
   if (G.talk?.active && G.phase !== 'talk') G.talk.abort();   // death / lift / end of watch took over mid-conversation: restore camera + speaker at once
   // auto-downgrade if the machine struggles
   { const lv = gov.tick(raw, G.phase === 'play'); if (lv >= 0) { const L = LEVELS[lv]; if (L.quality !== CFG.quality) { setQuality(L.quality, true); if (L.quality === 'low') G.say('Performance mode enabled (change in pause menu)', 'comp'); } else { applyPerf(); if (CFG.quality === 'high' && !TEST_MODE) G.talk?.warmDof?.(); } } }   /* a new render scale re-creates the post buffers (talk DoF: js/talk.js warmDof) */   // js/perfgov.js: steps down / recovers with hysteresis
@@ -2420,11 +2423,11 @@ function runTimers(dt) { manT += dt; for (let i = 0; i < timers.length; i++) if 
 
 // expose for debugging/tests
 let warmed = null;   // duty-clothes prewarm (js/actors.js prewarmOutfits): tests await __game.warmed so no idle job lands mid-section
-// Boot: models, textures, lighting, crew data and the uniform prewarm, with a real progress bar on the loading screen (js/loading.js); the title only appears once all of it is done.
+// Boot: models, textures, lighting, crew data and the uniform prewarm, with a real progress bar on the loading screen (js/loading.js); the title comes up at once, Begin opens when all of it is done.
 const BOOT_W = { models: MODEL_FILES.length, tex: PBR_SETS.length, env: 3, small: 4, warm: 4 }, BOOT_TOTAL = Object.values(BOOT_W).reduce((a, b) => a + b, 0); let bootDone = 0;
 // performance marks for tools/loadtime.mjs (boot / boarding phase breakdown); cheap, no-op where the User Timing API is missing
 function mark(name) { try { performance.mark(name); } catch { /* old browsers */ } }
-const bump = (n, label) => { bootDone += n; Loading.set(bootDone / BOOT_TOTAL, label); };
+const bump = (n, label) => { bootDone += n; Loading.set(bootDone / BOOT_TOTAL, label); const b = $('begin'); if (b.disabled) b.textContent = `Loading ${Math.min(99, Math.floor(bootDone / BOOT_TOTAL * 100))}%`; };
 const ready = (async () => {
   Loading.show('Powering up', "The ship's systems are coming online"); Loading.set(0.01, 'Starting…');
   mark('boot:start');
@@ -2432,7 +2435,7 @@ const ready = (async () => {
   const models = loadModels(undefined, () => bump(1, 'Loading models…')).then(() => mark('boot:models'));
   const envP = loadEnv(renderer, 'lobby').then((e) => { mark('boot:env'); bump(BOOT_W.env, 'Lighting the lobby…'); return e; });
   const tex = loadTextures(undefined, () => bump(1, 'Loading textures…')).then(() => mark('boot:tex'));
-  const [, , env] = await Promise.all([small, models, envP, tex]); mark('boot:assets');
+  const [, , env] = await Promise.all([small, models, envP, tex, jobsReady]); mark('boot:assets');
   scene.environment = env || roomEnvFallback(); if (!env) console.warn('lobby.exr did not load: RoomEnvironment fallback'); buildViewmodel();
   // the uniform prewarm (~0.4 s of CPU in small steps) runs behind the title screen instead of before it: the title is opaque and draws nothing, so the steps
   // land while the player reads it, and Begin waits for whatever is left (startRun). Tests await __game.warmed themselves.
@@ -2441,7 +2444,8 @@ const ready = (async () => {
   bump(BOOT_W.warm, 'Ready'); const b = $('begin'); b.disabled = false; b.textContent = BEGIN_TEXT[G.mode];
   Loading.hide(TEST_MODE); mark('boot:title');
 })();
-$('begin').disabled = true; $('begin').textContent = 'Loading assets…';
+if (!TEST_MODE) setTimeout(() => { Loading.hide(); mark('boot:title-early'); }, 80);   // read the title, pick a ship, change a setting while the models and textures (~9 MB) arrive: Begin counts up and opens when they have
+$('begin').disabled = true; $('begin').textContent = 'Loading 0%'; $('companybtn').disabled = true; ready.then(() => { $('companybtn').disabled = false; });   // the company's faces need the models
 window.__game = { ready, outfitStats, renderStats, SAVE, recordRun, titleBoard, gov, get cullStats() { return cullStatsRef; }, lodCfg, lodStats, lodsSettled, get jobgame() { return G.jobgame; }, get sites() { return G.sites; }, startJob, goJob, atJob, jobFor, dutyHere, get hands() { return hands; }, get warmed() { return ready.then(() => warmed); }, CFG, setQuality, decals, sparks, post, G, P, get world() { return world; }, get repairPts() { return repairPts; }, get shipState() { return G.shipState; }, get shipCore() { return G.shipCore; }, get panels() { return G.panels; }, sitAt, standUp, crewRespond, useFixture, fixtureAt, panelCtx, get stow() { return G.stow; }, get stowUI() { return G.stowUI; }, stowTarget, get alerts() { return G.comms?.alerts; }, get comms() { return G.comms?.bus; }, get commsSim() { return G.comms?.sim; }, get bridge() { return G.comms?.bridge; }, get clock() { return G.comms?.clock; }, get commsHud() { return G.comms?.hud; }, get roster() { return G.roster; }, get sim() { return G.sim; }, get social() { return G.social; }, get duty() { return G.duty; }, get phases() { return G.phases; }, nomDie, nomEnd, switchPlayer, talkMenu, terminalMenu, startWalk, pathField, gaitFor, describeGait, fidgetStep, dodgeCheck, evacuationStep, simBodies, simTileFor, liftWaitSpots: () => world?.car ? liftWaitSpots(world.car) : [], liftQueueSpots: () => world?.car ? liftQueueSpots(world.car) : [], refuseReact, get hud2() { return G.hud2; }, get ents() { return ents; }, newRun, loadDeck, fire, fireGrapple, advance, renderOnce: () => render(1 / 30, elapsed), panelLights, updatePanelLights, get manualTimers() { return timers.length; }, step: (dt, t) => { if (G.manual) scene.updateMatrixWorld();   /* what the skipped render did: world matrices for look-at raycasts, name tags */ const r = (G.phase === 'ride' || G.phase === 'select') ? liftStep(dt, t) : step(dt, t); if (G.manual) runTimers(dt); return r; }, liftTo: chooseDeck, rollRider, boardLift, leaveRider, destOf, riderDest, get rider() { return G.lift?.rider; }, speak, liftLine, openLiftPanel, closeLiftPanel, inCarTile, setMode(m) { G.mode = m === 'roam' ? 'roam' : 'nominal'; }, shipPlan, camera, scene, renderer, sound, stepFloor };
 window.__game.GI = GI;   // js/gi.js shared uniforms (tools/test.mjs smoke)
 Object.defineProperty(window.__game, 'menus', { get: () => G.menus }); Object.defineProperty(window.__game, 'ui', { get: () => G.menus?.UI });   // js/menus.js, js/ui-mode.js

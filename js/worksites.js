@@ -20,7 +20,7 @@
 // Result: every site done with < 3 faults = proper (the walk was the work: the busy time after is short); 3+ faults or the time limit = rushed,
 // still done. Cancel (phase change, J "Stop working") = nothing happens, the job stays due. Rushing never plays a site job.
 import { gameFor } from './jobgames.js';
-import { moduleFor } from './jobs/index.js';   // jobs with their own mechanic module (js/jobs/<billet>__<slug>.js, docs/procedures.md)
+import { moduleFor } from './jobs-lazy.js';   // jobs with their own mechanic module (js/jobs/<billet>__<slug>.js, docs/procedures.md)
 import { mulberry32 } from './data.js';
 
 const P = (props) => props;   // readability

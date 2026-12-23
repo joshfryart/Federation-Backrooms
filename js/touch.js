@@ -128,7 +128,7 @@ export function initTouch() {
   const setSprint = (on) => { if (T.sprint === on) return; T.sprint = on; key(on ? 'keydown' : 'keyup', 'ShiftLeft'); root.querySelector('[data-tc=sprint]')?.classList.toggle('lit', on); };
   /** press / release one control by id (also the test hook) */
   T.press = (id, down = true) => {
-    const d = T.defs[id]; if (!d) return false; const [, , what, kind] = d; note(`${id} ${down ? 'down' : 'up'}`);
+    const d = T.defs[id]; if (!d) return false; const [, , what, kind] = d; note(`${id} ${down ? 'down' : 'up'}`); if (down) G()?.phone?.buzz(8);
     if (kind === 'hold') key(down ? 'keydown' : 'keyup', what);
     else if (kind === 'tap') { if (down) tapKey(what); }
     else if (kind === 'latch') { if (down) setSprint(!T.sprint); }
