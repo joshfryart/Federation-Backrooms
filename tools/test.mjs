@@ -1602,6 +1602,11 @@ S('walk', 'nominal3', (p) => walkBrowser(p, fail));
 S('comms-hud', 'nominal3', (p) => commsHud(p, fail));
 S('gamepad', 'nominal3', (p) => padBrowser(p, fail));   // gamepad on a mocked navigator.getGamepads (tools/test-gamepad.mjs)
 S('ui', 'nominal3', (p) => uiBrowser(p, fail));   // Esc closes a layer without pausing, wheel select, portraits, belt digits (tools/test-ui.mjs)
+S('second-watch', 'nominal3', async (page) => {   // the clock starts again at 0: nothing may remember a time from the last watch, or its warning stays silent, and the log starts empty
+  const o = await page.evaluate(() => { const g = __game, G = g.G; G.time = 1000; G.hazT = G.co2Said = G.lurchSaid = 1000; (G.smoke ||= { srcs: [], here: 0, fx: null, fog: 1, coughT: 0 }).sayT = 1000; G.say('Said in the first watch.');
+    g.newRun(); return { time: G.time, late: [G.hazT, G.co2Said, G.lurchSaid, G.smoke.sayT].filter(x => x > G.time), old: G.sayLog.filter(x => /first watch/.test(x.msg)).length }; });
+  console.log('second watch:', JSON.stringify(o)); if (o.time > 1 || o.late.length || o.old) fail(`second-watch: ${JSON.stringify(o)}`);
+});
 S('early-enter', 'nominal3', async (page) => {   // Enter while Begin still says "Loading": nothing starts, and the title is still there to press when the files are in
   const p = await page.context().browser().newPage(), held = []; let hold = true;
   try {
