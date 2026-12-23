@@ -10,6 +10,7 @@ export function handsTests(fail = (m) => { console.log('FAIL', m); process.exitC
     const b = make(k, p, rng(s * 977), { calm }); for (let i = 0; i < 300; i++) b.tick(1 / 30, { x: 0, y: -0.3, down: false }); if (b.done) fail(`hands: ${k} finishes by itself`);
   }
   for (const k of ['scan', 'shine']) for (const p of [{ n: 2 }, { n: 3, W: 0.32, H: 0.06 }]) for (let s = 1; s <= 200; s++) { const S = make(k, p, rng(s * 977), {}).spots; for (let i = 0; i < S.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(S[i].x - S[j].x, S[i].y - S[j].y) < 0.03) fail(`hands: ${k} seed ${s}: two spots on top of each other`); }
+  for (let s = 1; s <= 20; s++) { const a = make('pump', {}, rng(s * 977), {}); a.v = a.lo + 0.001; for (let i = 0; i < 60; i++) a.tick(1 / 30, { x: 0, y: -0.3, down: false }); if (!a.done) fail(`hands: pump seed ${s}: let go as the needle enters the green and it does not count`); }
   return { n, times };
 }
 // ---- browser: a desk job and a room job done by hand in the real game: finger, keys, Back, both modes
