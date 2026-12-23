@@ -75,7 +75,7 @@ export class Hands {
   say() { const a = this.act, t = this.step.p.note || a.note, u = a.note && a.note !== t && a.prog > 0 ? a.note : a.said && !a.prog ? a.said : a.note || t; if (u !== this.text) { this.text = u; this.$.s.textContent = u; } }
   layout() { const k = innerWidth + 'x' + innerHeight; if (k === this.size) return; this.size = k; const W = innerWidth, H = innerHeight, short = H <= 480, r = this.$.top.getBoundingClientRect(); this.K.fit(W / H, short ? { t: 0.02, b: 0.02, l: Math.min(0.42, (r.right || 260) / W), r: 0.02 } : { t: Math.min(0.3, ((r.bottom || 110) + 10) / H), b: Math.min(0.14, 76 / H), l: 0.01, r: 0.01 }); }
   tick(dt) {
-    const a = this.act; if (!a) return; if (this.G.phase === 'paused') return; if (this.G.phase !== 'play') { this.close(); return; } this.el.classList.remove('off'); this.layout();
+    const a = this.act; if (!a) return; if (this.G.phase === 'paused') return; if (this.G.phase !== 'play') { this.close(); return; } if (this.el.classList.contains('off')) this.el.classList.remove('off'); this.layout();
     // the health bar is out of sight here, so say so when something is hurting you
     const hp = this.G.hp; if (hp < (this.hp0 ?? hp) - 0.01) this.hurtT = 2.5; else if (this.hurtT > 0) this.hurtT -= dt; this.hp0 = hp; const hh = this.hurtT > 0 ? `You are being hurt. Health ${Math.max(0, Math.ceil(hp))}` : ''; if (hh !== this.hurtS) { this.hurtS = hh; this.$.h.textContent = hh; this.$.h.classList.toggle('on', !!hh); }
     if (this.faultT > 0 && (this.faultT -= dt) <= 0) this.$.f.classList.remove('on');
