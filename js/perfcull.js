@@ -6,6 +6,7 @@
 // LOD: each shown person also gets a level from their distance to the camera (scaled by the field of view, so a zoomed camera counts as close):
 // level 1 past LOD_NEAR, 2 past LOD_FAR, with LOD_HYST metres of hysteresis so nobody flickers on a boundary, and always level 0 while
 // `full` is set (talk close-ups).  The level swaps mesh.geometry to the decimated copy js/humans.js built (js/meshlod.js) for this draw only:
+// A copy's first draw uploads it with its face morphs (5 to 15 ms), so at most one new copy starts per frame; until its turn the full mesh is drawn.
 // uncullCrowd() puts the full geometry back, so raycasts, bind-pose probes and anything else outside the draw see the original mesh.
 import * as THREE from 'three';
 import { lodStats, lodLevel } from './meshlod.js';
@@ -30,7 +31,7 @@ let occFrame = 0;
 export function cullCrowd(ents, cam, px, pz, full = false, world = null) {
   occFrame++;
   cam.updateMatrixWorld(); pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pv);
-  uncullCrowd(); let hid = 0, shown = 0, face = 0; const lc = cullStats.lod; lc[0] = lc[1] = lc[2] = 0;
+  uncullCrowd(); let fresh = false, hid = 0, shown = 0, face = 0; const lc = cullStats.lod; lc[0] = lc[1] = lc[2] = 0;
   const cp = cam.matrixWorld.elements, fovK = cam.isPerspectiveCamera ? Math.tan(cam.fov * Math.PI / 360) / Math.tan(LOD_FOV * Math.PI / 360) / (cam.zoom || 1) : 1;
   for (const e of ents) {
     const g = e.mesh; if (!g || !g.userData.human) continue;
@@ -52,7 +53,7 @@ export function cullCrowd(ents, cam, px, pz, full = false, world = null) {
     const farShadow = d2 > SHADOW_FAR * SHADOW_FAR; if (u._farShadow !== farShadow) { u._farShadow = farShadow; for (const m of casters(g)) m.castShadow = !farShadow; }
     const ex = sph.center.x - cp[12], ey = sph.center.y - cp[13], ez = sph.center.z - cp[14], lv = (full || !lodCfg.on) ? 0 : lodCfg.force != null ? lodCfg.force : lodLevel(u._lod, Math.sqrt(ex * ex + ey * ey + ez * ez) * fovK);
     u._lod = lv; lc[lv]++;
-    if (lv) for (const m of lodMeshes(g)) { const L = m.geometry.userData.lods, lg = L[Math.min(lv, L.length - 1)]; if (lg !== m.geometry) { swapped.push(m, m.geometry); m.geometry = lg; } }
+    if (lv) for (const m of lodMeshes(g)) { const L = m.geometry.userData.lods, lg = L[Math.min(lv, L.length - 1)]; if (lg !== m.geometry) { if (!lg.userData.up) { if (fresh && lodCfg.force == null) continue; fresh = true; lg.userData.up = true; } swapped.push(m, m.geometry); m.geometry = lg; } }
   }
   cullStats.hidden = hid; cullStats.shown = shown; cullStats.face = face;
 }

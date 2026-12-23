@@ -41,6 +41,17 @@ export const VERBS = {
   closet: [0.35, 0.10, 0.65, 0.002], quarters: [0.5, 0.12, 0.7, 0.004], room: [0.8, 0.16, 0.55, 0.006], lab: [0.9, 0.17, 0.35, 0.006],
   corridor: [1.3, 0.22, 0.3, 0.012], tube: [0.6, 0.26, 0.15, 0.002], hall: [2.2, 0.28, 0.35, 0.02], bay: [3.2, 0.32, 0.25, 0.03],
 };
+// One room kind's impulse, kept once made: the long ones (a cargo bay, a hall) take 5 to 30 ms, which was a long frame on first walking in.
+const IRS = new Map();
+function irOf(rate, kind, lite) {
+  const k = `${rate}|${kind}|${!!lite}`; let ir = IRS.get(k); if (ir) return ir; const [secs, , damp, pre] = VERBS[kind];
+  ir = makeIR(rate, lite ? Math.min(secs, 1.1) : secs, { damp, pre, seed: secs * 100 | 0 }); IRS.set(k, ir); return ir;
+}
+/** make every room's impulse now (js/main.js startRun, on the loading screen). A throwaway context tells the sample rate the game's own will have. */
+export function primeVerbs(lite = false) {
+  const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return; const c = new AC(), rate = c.sampleRate; c.close?.()?.catch?.(() => { });
+  for (const kind of Object.keys(VERBS)) irOf(rate, kind, lite);
+}
 export const ROOM_VERB = {
   bridge: 'lab', readyroom: 'quarters', sickbay: 'lab', morgue: 'room', shuttlebay: 'bay', cargo: 'hall', stores: 'room', arboretum: 'hall', plant: 'room',
   washroom: 'closet', laundry: 'room', gym: 'hall', lab: 'lab', datacore: 'lab', holodeck: 'hall', brig: 'room', armory: 'room', mess: 'hall', lounge: 'quarters',
@@ -165,7 +176,7 @@ export class Sound {
     this.verbs = []; for (let i = 0; i < 2; i++) { const conv = ctx.createConvolver(), wet = ctx.createGain(); wet.gain.value = 0; this.master.connect(conv); conv.connect(wet); wet.connect(this.muffle); this.verbs.push({ conv, wet, kind: null }); }
     this.verbIR = {}; this.verbSlot = 0;
     if (fixed) { const [L, R] = makeIR(ctx.sampleRate, irSecs, { damp: 0.15, pre: 0.01, seed: 3 }), b = ctx.createBuffer(2, L.length, ctx.sampleRate); b.copyToChannel(L, 0); b.copyToChannel(R, 1); this.verbs[0].conv.buffer = b; this.verbs[0].wet.gain.value = wetGain; this.verbs[0].kind = 'fixed'; }
-    else this.setVerb(null, true);
+    else { this.setVerb(null, true); if (IRS.size > 1) for (const k of Object.keys(VERBS)) this._conv(k); }   // all of them as the player presses Enter (js/main.js primeVerbs made the impulses)
 
     // pink and brown noise for softer beds (js/audio.js ROOM_AMB, away sites); white for hiss
     { const len = ctx.sampleRate * 3, pk = this.pinkBuf = ctx.createBuffer(1, len, ctx.sampleRate), br = this.brownBuf = ctx.createBuffer(1, len, ctx.sampleRate), P = pk.getChannelData(0), B = br.getChannelData(0);
@@ -179,14 +190,18 @@ export class Sound {
   // the same engine on an OfflineAudioContext (tools/video renders the shanty with it): bus + noise, no ambience. tone() / noise() /
   // thud() then schedule at their `delay` in seconds from the start of the render.
   static offline(ctx, { wet = 0.34, ir = 2.6 } = {}) { const s = new Sound(); s.ctx = ctx; s._bus(ctx, wet, ir, true); return s; }
+  // one convolver per room kind, kept: giving a convolver its impulse is the slow part (20 ms for a shuttle bay), so walking into a room only plugs one in
+  _conv(kind) {
+    const vk = this.lite ? kind + '~' : kind; let c = this.verbIR[vk]; if (c) return c; const ctx = this.ctx, [L, R] = irOf(ctx.sampleRate, kind, this.lite), b = ctx.createBuffer(2, L.length, ctx.sampleRate); b.copyToChannel(L, 0); b.copyToChannel(R, 1);
+    c = this.verbIR[vk] = ctx.createConvolver(); c.buffer = b; return c;
+  }
   // the room reverb: build (and cache) the IR for this room's kind in the idle slot, then crossfade to it
   setVerb(key, now = false) {
-    const ctx = this.ctx; if (!ctx || !this.verbs) return; const kind = key == null ? 'corridor' : (ROOM_VERB[key] || 'room'), [secs, wet, damp, pre] = VERBS[kind];
+    const ctx = this.ctx; if (!ctx || !this.verbs) return; const kind = key == null ? 'corridor' : (ROOM_VERB[key] || 'room'), [, wet] = VERBS[kind];
     // lite (Performance quality, phones): tails capped at 1.1 s, so each convolver does under half the work in the big rooms
-    const vk = this.lite ? kind + '~' : kind, len = this.lite ? Math.min(secs, 1.1) : secs;
+    const vk = this.lite ? kind + '~' : kind;
     const cur = this.verbs[this.verbSlot]; if (cur.kind === vk) return; const nx = this.verbs[1 - this.verbSlot], t = ctx.currentTime;
-    let b = this.verbIR[vk]; if (!b) { const [L, R] = makeIR(ctx.sampleRate, len, { damp, pre, seed: secs * 100 | 0 }); b = this.verbIR[vk] = ctx.createBuffer(2, L.length, ctx.sampleRate); b.copyToChannel(L, 0); b.copyToChannel(R, 1); }
-    if (nx.kind !== vk) { nx.conv.buffer = b; nx.kind = vk; }
+    if (nx.kind !== vk) { nx.conv.disconnect(); try { this.master.disconnect(nx.conv); } catch { /* not connected */ } nx.conv = this._conv(kind); this.master.connect(nx.conv); nx.conv.connect(nx.wet); nx.kind = vk; }
     const tc = now ? 0.001 : 0.35; cur.wet.gain.setTargetAtTime(0, t, tc); nx.wet.gain.setTargetAtTime(wet, t, tc); this.verbSlot = 1 - this.verbSlot; this.verbKind = kind;
   }
 

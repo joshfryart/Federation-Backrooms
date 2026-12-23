@@ -757,6 +757,16 @@ const PAGES = {   // page kinds: how to open one
   touch: () => openPage('index.html?test=1', 'touch: ', { device: require('playwright').devices['Pixel 7 landscape'] }),   // phone profile: coarse pointer, touch events   // no ?test=1: the one high-quality render runs on the real renderer settings
 };
 
+S('frame-pacing', null, async () => {   // js/pacer.js: every n-th screen refresh is drawn, evenly, however late the callbacks run
+  const { Pacer, everyNth } = await imp('js/pacer.js'), hz = [60, 75, 90, 100, 120, 144, 165, 240], r = {}; let bad = '';
+  const shown = (rate, opt = {}, drop = null) => { const p = new Pacer(opt), gaps = [], T = 1000 / rate; for (let i = 0; i < rate * 4; i++) { if (drop?.(i)) continue; const ts = Math.round(i * T * 10) / 10, ms = p.tick(ts); if (ms && i > rate) gaps.push(ms); } return { fps: Math.round(1000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length)), spread: +(Math.max(...gaps) - Math.min(...gaps)).toFixed(1), n: p.n }; };
+  for (const h of hz) { const s = shown(h); r[h] = s.fps; if (s.spread > 0.5) bad += ` ${h} Hz uneven by ${s.spread} ms`; }
+  r.phone90 = shown(90, { keepSlow: true }).fps; r.phone120 = shown(120, { keepSlow: true }).fps;
+  const busy = shown(60, {}, (i) => i % 7 === 3); r.busyN = busy.n;   // a page that misses refreshes is not mistaken for a slower screen
+  console.log('frame pacing:', JSON.stringify(r));
+  if (bad || JSON.stringify(hz.map(h => r[h])) !== '[60,75,90,100,60,72,82,80]' || r.phone90 !== 45 || r.phone120 !== 60 || r.busyN !== 1 || everyNth(1000 / 360) !== 5) fail('frame-pacing ' + JSON.stringify(r) + bad);
+});
+
 S('parkour', 'nominal', async (page) => {   // jump, mantle, grapple, Jiffy tube, ship-system repair
 await installHelpers(page);
 const park = await page.evaluate(async () => {
@@ -1491,6 +1501,15 @@ console.log('nominal:', JSON.stringify(nom));
   if (!q.repair || !q.repair.faster || !q.repair.scan) fail('handhelds: tricorder repair ' + JSON.stringify(q.repair));
   if (!q.weapon || !(q.weapon.stunned && q.weapon.cower && q.weapon.broken && !q.weapon.jobAfter && q.weapon.hits <= 6 && q.weapon.recovered)) fail('handhelds: improvised weapon ' + JSON.stringify(q.weapon)); }
 });
+S('shared-materials', 'nominal', async (page) => {   // drawing a crew portrait must not dispose a material the people on the deck use: it deletes their shader programs, and each portrait drawn in play then cost a recompile
+  const r = await page.evaluate(() => {
+    const g = __game, G = g.G, used = new Set(), hit = {}; if (!G.roster) { g.newRun(); G.phase = 'play'; } for (const e of g.ents) e.mesh?.traverse?.(o => { if (o.isMesh) for (const m of [].concat(o.material)) used.add(m); });
+    const off = [...used].map(m => { const f = () => { hit[m.name || m.type] = (hit[m.name || m.type] || 0) + 1; }; m.addEventListener('dispose', f); return () => m.removeEventListener('dispose', f); });
+    const people = G.roster.people.slice(0, 12); for (const p of people) G.portraits.cache.delete(G.portraits.key(p)); const n = G.portraits.renderMany(people).filter(x => x.url).length; off.forEach(f => f()); return { used: used.size, drawn: n, hit };
+  });
+  console.log('shared materials:', JSON.stringify(r)); if (!(r.used > 10 && r.drawn === 12) || Object.keys(r.hit).length) fail('shared-materials: a portrait disposed the deck crew\'s materials ' + JSON.stringify(r));
+});
+
 S('voices-speech', 'nominal', async (page2) => {   // speaking in headless: every mode works without throwing and leaves a subtitle (the voice / tag checks are the node section voices)
 const o = await page2.evaluate(async () => {
   const V = await import('./js/voice.js'), SP = await import('./js/speech.js'), { SHIPS } = await import('./js/ships.js'), { makeComplement } = await import('./js/crew.js');
