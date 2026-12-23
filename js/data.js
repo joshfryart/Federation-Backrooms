@@ -51,3 +51,7 @@ export function mulberry32(a) {
 /** 'a hand torch', 'an antique sextant' */
 export const an = (name) => `${/^[aeiou]/i.test(name || '') ? 'an' : 'a'} ${name}`;
 export const theRoom = (label) => /^(Engineering|Sickbay|Stores|Crew Quarters|EVA Prep)\b/.test(label || '') ? label : `the ${label}`;
+/** where a room id is, inside a sentence: 'on the bridge', 'in the galley' */
+const IN = { bridge: 'on the bridge', engineering: 'in Engineering', sickbay: 'in sickbay', stores: 'in stores', quarters: 'in crew quarters', airlock: 'in EVA prep', jefferies: 'in a Jiffy tube' };
+export const inRoom = (k) => IN[k] || (ROOMS[k]?.label ? `in the ${ROOMS[k].label.toLowerCase()}` : 'in the corridor');
+export const roomLabel = (k) => ROOMS[k]?.label || k;   // the name on the door, for lists

@@ -13,6 +13,7 @@
 //   consequence(ev) -> effects { bumps, chain, alert, security, sabotage }   applyConsequence(fx, sys)  (Duty._bump / chain, alerts, phases)
 //   canDraw(player, ctx)  armory phaser gating;  responders(roster, o)  who security sends;  securityMove(sec, suspect)  stun or restrain
 import { hash01 } from './clock.js';
+import { inRoom } from './data.js';
 import { weightsOf } from './voice.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -176,7 +177,7 @@ export const line = (kind, seed = 1, id = 0) => { const l = LINES[kind] || []; r
 export const SEVERITY = { shove: 0.3, grab: 0.35, restrain: 0.55, strike: 0.7, throw: 0.8, ko: 1, phaser: 0.9, lethal: 3 };
 export function consequence(ev) {
   const sev = (SEVERITY[ev.act] ?? 0.5) * (ev.attempt ? 0.6 : 1), v = ev.victim, fx = { sev, bumps: [], chain: [], alert: null, security: false, sabotage: false, record: null, good: false };
-  const name = v?.short || 'a crew member', where = ev.room ? ` in the ${ev.room}` : '';
+  const name = v?.short || 'a crew member', where = ev.room ? ` ${inRoom(ev.room)}` : '';
   if (ev.provoked === 'saboteur' || ev.provoked === 'hostile') {
     const subdued = ['restrain', 'ko', 'throw', 'lethal'].includes(ev.act); fx.good = true;
     for (const w of ev.witnesses || []) fx.bumps.push([w.person.id, subdued ? 0.05 : 0.02, 'stopped a dangerous crew member']);

@@ -15,6 +15,7 @@
 // relLabel(), buildIntents() (availability + lock reasons), lineFor() (what they say), effectFor() (trust deltas).
 // The Talk class is the glue (DOM + camera rig + speaker driver); main.js gives it a ctx (see constructor).
 import { LOOK } from './look.js';
+import { ROOMS, inRoom } from './data.js';
 import { SYSTEMS, SYS, DEPT, DIVISION, RANK_SHORT, be } from './crew.js';
 import { Fidgeter } from './movement.js';
 import { babblePlan, NEUTRAL_VOICE, getMode } from './speech.js';
@@ -210,8 +211,6 @@ const GOSSIP_TYPE = {
   mentor: (g) => `${g.family} taught me half of what I know.`, protege: (g) => `${g.family} is coming along nicely. Sharp.`,
 };
 // ---- "What are you on right now?": the timetable's own words (docs/crew-sim, 'eat_wind_down') said the way a person would
-const WHERE = { engineering: 'in Engineering', bridge: 'on the bridge', sickbay: 'in sickbay', lab: 'in the lab', armory: 'in the armory', brig: 'in the brig', mess: 'in the galley', lounge: 'in the lounge', gym: 'in the gym', holodeck: 'on the holodeck', arboretum: 'in the arboretum', quarters: 'in quarters',
-  cargo: 'in the cargo bay', shuttlebay: 'in the shuttlebay', transporter: 'in the transporter room', readyroom: 'in the ready room', stores: 'in stores', workshop: 'in the workshop', datacore: 'at the computer core', plant: 'in the plant room', laundry: 'in the laundry', washroom: 'in the washroom', reactor: 'at the reactor', shaft: 'in the lift' };
 const DOING = [   // first match wins; the text before {w} is a whole thought on its own
   [/^evacuating/, 'Getting to the escape pods. You should too.'], [/^stations/, 'Emergency station{w}.'], [/^getting clear/, 'Keeping out of there until it is safe.'], [/^damage control/, 'Damage control{w}.'],
   [/^responding/, 'Answering a call{w}.'], [/^mission/, 'I have a job to do for the mission{w}.'], [/^detained/, 'Nothing. I am locked up.'], [/^repairing/, 'A repair{w}.'],
@@ -220,16 +219,21 @@ const DOING = [   // first match wins; the text before {w} is a whole thought on
   [/wind_down|unwind|decompress/, 'Nothing now. I am winding down.'], [/^gym|exercise/, 'Getting some exercise.'], [/^holo_playroom|hobby|recreation|rec_bar|personal|free|reading$|stroll|walkabout$/, 'Nothing. I am off duty.'],
   [/^handover_in/, 'Taking over the watch{w}.'], [/handover(_out)?$/, 'Handing over to the next watch{w}.'], [/^bridge_watch|command_watch|fly_watch|officer_of_watch|bridge_comms_watch/, 'I have the watch{w}.'], [/^(pre|prep)_|^prep$/, 'Getting ready for my watch.'],
 ];
-const JOB = { supervise_specialists: 'supervision', walk_to_bridge: 'my way to the bridge', plot_and_monitor: 'course plotting', haul_and_stow: 'hauling and stowing', harvest_and_prune: 'harvesting and pruning', round_engineering_cargo: 'engineering and cargo rounds', training_medtech: 'medtech training', captains_rounds: "the captain's rounds", industrial_requests: 'fabrication requests' };
+const JOB = { bridge_ops_station: 'the ops station', bridge_science_brief: 'the science brief', bridge_brief: 'the morning brief',  supervise_specialists: 'supervision', walk_to_bridge: 'my way to the bridge', plot_and_monitor: 'course plotting', haul_and_stow: 'hauling and stowing', harvest_and_prune: 'harvesting and pruning', round_engineering_cargo: 'engineering and cargo rounds', training_medtech: 'medtech training', captains_rounds: "the captain's rounds", industrial_requests: 'fabrication requests' };
 const OFF_DUTY = /^(Getting to|Keeping out|Nothing|I am meant|Just getting|Having|A cup|Getting some|Getting ready|Emergency|Answering|I have a job)/;
 /** one sentence for an activity id and the room it is in */
 export function doingLine(activity, room) {
-  const a = String(activity || ''), w = WHERE[room] ? ` ${WHERE[room]}` : '', hit = DOING.find(([re]) => re.test(a));
+  const a = String(activity || ''), w = ROOMS[room] ? ` ${inRoom(room)}` : '', hit = DOING.find(([re]) => re.test(a));
   if (hit) return hit[1].replace('{w}', w);
-  const job = JOB[a] || a.replace(/_\d+$/, '').replace(/_/g, ' ').trim(); return job ? `I am on ${job}${job.includes(room) ? '' : w}.` : `My usual work${w}.`;   // 'lab work', not 'lab work in the lab'
+  const job = JOB[a] || a.replace(/_\d+$/, '').replace(/_/g, ' ').trim(); return job ? `I am on ${job}${job.includes(room) || w.endsWith(job.split(' ').pop()) ? '' : w}.` : `My usual work${w}.`;   // 'lab work', not 'lab work in the lab'
 }
 /** true while it is their own work, so the job they do most is worth adding */
 export const workDoing = (activity) => !OFF_DUTY.test(doingLine(activity));
+/** the same in a few words for a list ('off duty', 'coil maintenance') */
+export function doingShort(activity) {
+  const a = String(activity || ''); if (/^sleep/.test(a)) return 'asleep';
+  const l = doingLine(a); return /^Having|^A cup/.test(l) ? 'eating' : /^Nothing|^Just|^Getting some/.test(l) ? 'off duty' : l.replace(/\..*$/, '').replace(/^I have the/, 'on').replace(/^I am on |^I have /, '').replace(/^./, c => c.toLowerCase()).replace(/\bmy\b/, 'their');
+}
 
 /** what the speaker says for an intent. c: line context (Talk.lineCtx) with bark, mood, sir, activity, room, loop, repair, board, shipBad, hangs, gossip, tags, alertSev */
 export function lineFor(id, c, rnd = Math.random) {
@@ -238,7 +242,7 @@ export function lineFor(id, c, rnd = Math.random) {
   if (id === 'greet') return { text: c.bark?.length ? pickR(c.bark, rnd) : mood === 'warm' ? `Good to see you${sir}.` : mood === 'edge' ? `${c.sir ? cap(c.sir) + '.' : 'Hello.'} What is it?` : `Hello${sir}. What can I do for you?`, gesture: mood === 'warm' ? 'small_smile' : 'nod' };
   if (id === 'duty.fixing' && c.repair) { const R = c.repair; return { text: R.state === 'working' ? `Patching the ${R.name} — about ${R.pct}% there.` : R.state === 'part' ? `The ${R.name}. I need a part before I can finish.` : `The ${R.name} ${be(R.name)} ${R.status || 'down'}. On my way to it.`, gesture: 'talk_emphasis' }; }
   if (id === 'duty.ask' || id === 'duty.fixing') {
-    const loop = c.loop && workDoing(c.activity) ? ` Mostly ${c.loop.charAt(0).toLowerCase() + c.loop.slice(1)}, every so often.` : '';
+    const loop = c.loop && workDoing(c.activity) ? ` My regular round: ${c.loop.charAt(0).toLowerCase() + c.loop.slice(1)}.` : '';
     return { text: `${doingLine(c.activity, c.room)}${loop}`.slice(0, 160), gesture: 'talk_emphasis' };
   }
   if (id === 'duty.status') {
