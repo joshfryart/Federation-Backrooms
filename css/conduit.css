@@ -215,7 +215,7 @@ html body.cdt:not(.touch) #bd-panel .dp-list { display: grid; grid-template-colu
 html body.cdt:not(#lc-0) #ac-banner.fold .ac-card { padding: .3rem .9rem .4rem; } html body.cdt #ac-banner.fold .ac-card .n { font-size: 1.125rem; } html body.cdt.touch #ac-banner:not(.fold) .ac-card.sub { display: none; }
 html body.cdt.touch:has(#ac-banner:not(.fold) .ac-card) .cds { visibility: hidden; } @media (orientation: portrait) { html body.cdt.touch:has(#ac-banner.fold .ac-card) #bd-board { margin-top: 2.7rem; } }
 @media (orientation: portrait) { html body.cdt.touch #tc #tc-top [data-tc=home] { position: absolute; top: 9.4rem; right: 0; } }
-html body.cdt.touch #cm-stack { max-height: 4.6rem; justify-content: flex-end; } html body.cdt.touch #cm-stack .cm-line:not(:last-child) { display: none; } html body.cdt.touch:not(#lc-0) #subs .sub { font-size: 1.125rem; max-width: 100%; }
+html body.cdt.touch #cm-stack { max-height: 7.6rem; justify-content: flex-end; } html body.cdt.touch #cm-stack .cm-line:not(:last-child) { display: none; } html body.cdt.touch:not(#lc-0) #subs .sub { font-size: 1.125rem; max-width: 100%; }
 html body.cdt.touch :is(#keyhint, #caps) { bottom: calc(var(--slotb, 6rem) + 3.5rem); }
 @media (orientation: landscape) {
   html body.cdt.touch { --slotb: calc(3.4rem + env(safe-area-inset-bottom)); --slotw: 21rem; }
@@ -386,3 +386,6 @@ html body.cdt.touch:not(#lc-0) #cm-radio :is(.quick kbd, .dist b, .hint) { displ
 html body.cdt #bd-menu .hint:empty { display: none; }
 html body.cdt:not(#lc-0):not(#lc-1) .settings label:has(> :is(#jgreset, #coachreset)) { justify-content: flex-start; padding: .2rem .5rem; } html body.cdt:not(#lc-0):not(#lc-1) .settings :is(#jgreset, #coachreset) { min-height: 2.5rem; }
 @media (orientation: portrait) { html body.cdt.touch:not(#lc-0):not(#lc-1) #title :is(#begin, #optbtn, #credbtn, #sharebtn) { padding-left: .9rem; padding-right: .9rem; margin-left: 0; margin-right: 0; } html body.cdt.touch:not(#lc-0):not(#lc-1) #title #begin { display: block; width: 100%; margin: .1rem 0 .1rem; } }
+@media (max-height: 480px) { #boot { gap: 8px; } #boot .bcrest { width: 44px; height: 44px; flex: none; } #boot .bcrew { height: 88px; flex: none; } #boot .bslot img { width: 80px; height: 80px; } }
+@media (orientation: portrait) { html body.cdt.touch:not(#lc-0):not(#lc-1) #bd-brief button { width: 100%; } }
+@media (orientation: portrait) { html body.cdt.touch:has(#fc-card.show) #card { padding-top: 45vh; } }

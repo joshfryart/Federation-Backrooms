@@ -60,14 +60,15 @@ export class Coach {
   // the first real duty round: routed (pin + auto-start on arrival) through main.js goJob
   firstLoop() { const D = this.G.duty; if (this.first && D.loops.includes(this.first)) return this.first; const has = D.loops.filter(l => this.G.plan?.[l.room]?.length).sort((a, b) => (a.dueAt ?? a.next ?? 0) - (b.dueAt ?? b.next ?? 0)); return this.first = has[0] || D.loops[0] || D.tasks[0]; }   // the one that comes due first, and the same one all through the lesson
   steps() {
-    const G = this.G, D = G.duty, L = this.firstLoop(), me = G.player, H = how(), say = (keys, touch, pad) => H === 'touch' ? touch : H === 'pad' ? pad : keys, board = say(k('J'), 'More, then Duty,', 'the duty button');
+    const G = this.G, D = G.duty, L = this.firstLoop(), me = G.player, H = how(), say = (keys, touch, pad) => H === 'touch' ? touch : H === 'pad' ? pad : keys, board = say(k('J'), 'More, then Duty,', 'the duty button'), ride = () => G.nav?.rideTarget?.() ?? null;   // the deck to ride to first, if the job is not on this one
     return [
       { t: say(`Move the ${k('Mouse')} to look around`, 'Drag on the right side to look around', 'Look around with the right stick'), s: me ? `You are ${me.full || me.short}, ${me.title}. This is your watch.` : 'This is your watch.', done: () => this.look > 0.8 },
       { t: say(`Walk with ${['W', 'A', 'S', 'D'].map(k).join('')}`, 'Push the stick to walk', 'Walk with the left stick'), s: 'Take a few steps.', done: () => this.walked > 6 },
       { t: say(`Hold ${k('Shift')} while walking to run`, 'Press Run, then push the stick', 'Press the left stick in to run'), s: 'Running tires you, and people hear it.', done: () => this.sprinted > 3 },
       { t: say(`Press ${k('M')} to open the map`, 'Press the map button at the top', 'Press down on the d-pad for the map'), s: say(`It shows the deck, the lift and your next duty. ${k('M')} closes it.`, 'It shows the deck, the lift and your next duty. Back closes it.', 'It shows the deck, the lift and your next duty. Press it again to close.'), done: () => this.mapped && !G.nav?.mapOpen },
       { t: L ? `Your first duty: ${L.label || L.task}` : 'Do your first duty', done: () => this.taskDone,
-        s: () => G.jobgame?.active || G.sites?.active || G.hands?.open || D?.busy ? 'Follow the prompts to finish it. If you walk away, the work stops.' : G.jobGo ? `Follow the arrows on the floor to the ${G.jobGo.where}. The job starts when you get there.` : `Open ${board} pick the duty, then "Do it properly". It shows you the way.` },
+        s: () => G.jobgame?.active || G.sites?.active || G.hands?.open || D?.busy ? 'Follow the prompts to finish it. If you walk away, the work stops.' : G.jobGo && ride() != null ? `It is on deck ${ride() + 1}. Follow the arrows to the lift, then press ${say(k('E'), 'Use', 'the use button')} and pick deck ${ride() + 1}.`
+          : G.jobGo ? `Follow the arrows on the floor to the ${G.jobGo.where.replace(' · ', ', ')}. The job starts when you get there.` : `Open ${board} pick the duty, then "Do it properly". It shows you the way.` },
     ];
   }
   tick(dt) {
@@ -77,7 +78,7 @@ export class Coach {
     if (this.step >= 3 && !this.userKeys) this.keysOn = false;   // the card has done its job once you know the map key; [?] brings it back
     if (this.step >= 0 && this.step < 5) {
       const st = this.steps()[this.step];
-      if (this.step === 4 && !this.routed) { this.routed = true; const L = this.firstLoop(); if (L) this.G.goJob?.(L); }
+      if (this.step === 4 && !this.routed) { this.routed = true; const L = this.firstLoop(); if (L) this.G.goJob?.(L, true); }
       if (this.step === 4 && !this.G.jobGo && !this.G.duty?.busy && !this.G.jobgame?.active && !this.G.sites?.active && !this.taskDone && (this.routeT += dt) > 20) { this.routeT = 0; const L = this.firstLoop(); if (L) this.G.goJob?.(L); }
       if (this.ok > 0) { this.ok -= dt; if (this.ok <= 0) { this.step++; this.stepT = 0; if (this.step >= 5) this.finish(); } }
       else if (st.done()) { this.ok = 1.1; }
