@@ -946,17 +946,21 @@ if (!(mech.hands?.shown && mech.hands.hiddenAgain)) fail('mechanics: hands ' + J
 S('breach', 'nominal', async (page) => {   // a hull breach pulls and hurts, and holding E at it seals it
 await installHelpers(page);
 const br = await page.evaluate(async () => {
-  const g = __game, G = g.G, P = g.P; g.G.forceShip = 0; g.newRun(); g.setQuality('low'); document.querySelectorAll('.screen').forEach(s => s.classList.remove('show')); await new Promise(r => setTimeout(r, 300)); G.phase = 'play';
+  const g = __game, G = g.G, P = g.P; g.G.forceShip = null; g.newRun(); g.setQuality('low'); document.querySelectorAll('.screen').forEach(s => s.classList.remove('show')); await new Promise(r => setTimeout(r, 300)); G.phase = 'play';
   G.comms.alerts.raise('hull_breach'); for (let i = 0; i < 5; i++) { G.phase = 'play'; g.step(0.05, i * 0.05); }
   const B = G.breach; if (!B) return { breach: null };
   const w = g.world; let spot = null; for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const x = B.x + a, z = B.z + b; if (!w.solidAt(x, z) && w.los(x, z, B.x, B.z)) { spot = [x, z]; break; } }
   if (!spot) return { breach: true, spot: null };
   P.x = spot[0]; P.z = spot[1]; G.hp = G.maxHp = 1e6; const hp0 = G.hp, d0 = Math.hypot(B.x - P.x, B.z - P.z); for (let i = 0; i < 20; i++) { G.phase = 'play'; g.step(0.05, 1 + i * 0.05); } const hpLost = hp0 - G.hp, d1 = Math.hypot(B.x - P.x, B.z - P.z);
   dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); for (let i = 0; i < 220 && !B.sealed; i++) { G.phase = 'play'; G.hp = 1e6; g.step(0.05, 5 + i * 0.05); } dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' }));
-  return { breach: true, spot: true, pulled: +(d0 - d1).toFixed(2), hpLost: +hpLost.toFixed(1), sealed: !!B.sealed };
+  // a fire: E does nothing from afar, holding it in the burning room puts the flames out and ends the emergency
+  const fire = {}; { G.comms.alerts.clearAll(); const E = G.shipCore.events, ctx = { core: G.shipCore, alerts: G.comms.alerts, ship: G.shipState, plan: G.ship.plan }; E.active = null; E.start('fire', ctx, 0); const x = E.active.x; g.loadDeck(x.deck + 1); G.phase = 'play'; let t = 40; const run = (n) => { for (let i = 0; i < n; i++) { G.phase = 'play'; G.hp = 1e6; g.step(0.05, t += 0.05); } }; run(4);
+    const F = G.smoke.srcs.find(s => s.id === 'fire'), R = F?.room; fire.room = R?.type === x.room; if (R) { const [cx, cz] = g.world.center(R.x + (R.w >> 1), R.y + (R.h >> 1)); P.x = cx; P.z = cz; run(2); fire.ask = /fire/i.test(document.getElementById('prompt').textContent);
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); run(100); fire.half = G.dousing?.k > 0.2 && !!E.active; run(220); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' })); fire.out = !E.active && !G.comms.alerts.has('fire'); } }
+  return { breach: true, spot: true, fire, pulled: +(d0 - d1).toFixed(2), hpLost: +hpLost.toFixed(1), sealed: !!B.sealed };
 });
 console.log('breach:', JSON.stringify(br));
-if (!(br.breach && br.spot && br.pulled > 0.5 && br.hpLost > 1 && br.sealed)) fail('breach ' + JSON.stringify(br));
+if (!(br.breach && br.spot && br.pulled > 0.5 && br.hpLost > 1 && br.sealed && br.fire.room && br.fire.ask && br.fire.half && br.fire.out)) fail('breach ' + JSON.stringify(br));
 });
 S('away', 'nominal', async (page) => {   // away teams (js/away.js): beam / shuttle to a site of each kind, the team follows and helps, finds picked up come back to the pad
 await installHelpers(page);

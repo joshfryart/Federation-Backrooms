@@ -52,7 +52,7 @@ export class Kit {
       case 'radio': press('KeyH'); break;
       case 'duty': press('KeyJ'); break;
       case 'light': press('KeyF'); break;
-      case 'fire': { const a = G.comms?.alerts; if (a?.active?.().some(x => x.id === 'fire')) { a.clear?.('fire'); say('fire knocked down.', 'good'); } else say('a cloud of powder. Nothing was burning.'); break; }
+      case 'fire': { const a = G.comms?.alerts; if (a?.active?.().some(x => x.id === 'fire')) say('hold E at the fire to put it out.'); else say('a cloud of powder. Nothing was burning.'); break; }
       case 'clean': if (near) G.duty?._bump(near.person, 0.01); say('you mop the deck. Someone notices.'); break;
       case 'heat': if (G.carry && ['cup', 'tray', 'ration'].includes(G.carry.item)) { G.carry.warm = true; say(`you warm the ${G.carry.name}.`, 'good'); } else say(`set to ${it.setting}: a precise cutting beam.`); break;
       default: say('keep it in hand while you work.');
