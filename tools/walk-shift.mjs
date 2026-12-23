@@ -64,6 +64,7 @@ const head = await page.evaluate(async ({ ship, seed }) => {
         if (!pin) { stop(); mode = 'idle'; if (W.leg) endLeg('pin gone'); }
         else if (!rt) { stop(); mode = 'noroute'; }
         else { mode = 'walk'; const L = rt.len; key('ShiftLeft', L > 5 && (W.held.ShiftLeft ? G.stamina > 8 : G.stamina > 60)); const a = N.along(rt, 0.9); if (L * TS > (nv.dest?.at && nv.plan.legs.length === 1 ? 2.3 : nv.plan.legs.length > 1 ? 0.3 : 0.7)) steer(a.x, a.y, dt, 0.1); else { stop(); mode = 'at-end'; const hint = G.hud2?.hintEl?.innerText || '', ride = nv.plan?.legs[0]?.to.type === 'lift'; if (/ to start it/.test(hint)) P.yaw += 1.5 * dt;   // somebody is in the way of E
+          const well = nv.plan?.legs[0]?.to.ladder ? g.world.d.ladderWell : null; if (well) P.yaw = Math.atan2(-((well[0] + 0.5) * TS - P.x), -((well[1] + 0.5) * TS - P.z));   // the lift is out: up or down the service ladder
           if ((W.wait += dt) > 0.6) { W.wait = 0; if (ride || (hint.includes(pin.label) && !/turn to/.test(hint))) { W.lastE = `wanted: ${pin.label} | ${hint} | ${txt('prompt')}`; g.interact(); } } } }
       }
     }

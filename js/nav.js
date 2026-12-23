@@ -161,6 +161,9 @@ const fieldTouches = (w, tx, ty) => walkable(w, tx, ty) || DIRS.some(([a, b]) =>
 export const roomsOf = (d, type) => d.rooms.filter(r => r.type === type);
 /** the lift car tile (the deck's exit) and the corridor tile at its mouth */
 export const liftTile = (d) => d.exit.slice();
+/** the tile at the foot of the ship's service ladder, or null on a deck without one */
+export const ladderTile = (d) => d?.ladderWell ? [d.ladderWell[0] + d.ladderWell[2], d.ladderWell[1] + d.ladderWell[3]] : null;
+export const CLIMB_SECS = 3;   // a deck, on the ladder (js/main.js climbWell, and turning round to it)
 export const liftMouth = (d) => [d.exit[0] + d.exitDir[0], d.exit[1] + d.exitDir[1]];
 export function rideSecs(from, to, nDecks) { const k = Math.abs(to - from); return k ? 3 + 5 * (k - 1) / Math.max(1, nDecks - 2) : 0; }
 export function etaOf(legs, TS = 2.5, speed = WALK) {
@@ -171,12 +174,14 @@ export function etaOf(legs, TS = 2.5, speed = WALK) {
 
 /** Cross-deck plan. decks: array of deck data (or adapters); target: {type[, deck, spot]} | {deck, tx, ty[, type, at]} | {lift:true[, deck]} | {deck}.
  *  o.world = the live World for fromDeck (optional), o.TS, o.max = candidate cap. Returns null when nothing is reachable.
+ *  ladder: the lift is out of order, so the way between decks is the service ladder (where every deck on the way has one).
  *  at: the tile itself is the place (a job's marker, a station), not the middle of its room. spot: the kind of prop to stand at in the room (a desk, a biobed): the way
  *  ends there, in a room that has one. */
 export function planRoute(plan, decks, fromDeck, fromTile, target, o = {}) {
   if (!target || !decks?.length) return null;
   const TS = o.TS || 2.5, N = decks.length, dataOf = (i) => decks[i]?.d || decks[i];
   const wOf = (i) => (i === fromDeck && o.world) ? o.world : navWorld(dataOf(i));
+  const climb = (a, b) => { if (!o.ladder) return false; for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (!ladderTile(dataOf(i))) return false; return true; };
   let cands = [];
   if (target.lift || (target.deck != null && target.tx == null && !target.type)) cands = [{ deck: target.deck ?? fromDeck, lift: true }];
   else if (target.tx != null) cands = [{ deck: target.deck ?? fromDeck, tx: target.tx, ty: target.ty, type: target.type || null }];
@@ -192,16 +197,16 @@ export function planRoute(plan, decks, fromDeck, fromTile, target, o = {}) {
     const st = stood ? stationsIn(d, c, target.spot) : null; if (st && !st.length && stationsIn(d, null, target.spot, c.type).length) continue;   // another room of this kind on the deck has the station: that is the one
     let dest, room = null;
     if (c.lift) dest = liftTile(d);
-    else { room = c.type ? roomAt(d, c.tx, c.ty, c.type) : null; const s = c.deck === fromDeck ? [fromTile.x, fromTile.y] : liftTile(d);
+    else { room = c.type ? roomAt(d, c.tx, c.ty, c.type) : null; const s = c.deck === fromDeck ? [fromTile.x, fromTile.y] : climb(fromDeck, c.deck) ? ladderTile(d) : liftTile(d);
       const near = (st || []).map(p => ({ p, k: Math.hypot(p.tx + 0.5 - s[0], p.ty + 0.5 - s[1]) })).sort((a, b) => a.k - b.k).find(({ p }) => fieldTouches(wOf(c.deck), p.tx, p.ty))?.p;   // the nearest one you can get to
       const exact = near || (target.at && fieldTouches(wOf(c.deck), c.tx, c.ty)); dest = near ? [near.tx, near.ty] : exact || !room ? [c.tx, c.ty] : roomTile(d, room); c.at = !!exact; }
     const legs = [];
     if (c.deck === fromDeck) { const r = routeTo(wOf(fromDeck), fromTile, dest); if (!r) continue; legs.push({ kind: 'walk', deck: fromDeck, route: r, to: { tx: dest[0], ty: dest[1], type: c.lift ? 'lift' : c.type } }); }
     else {
-      const d0 = dataOf(fromDeck), lt = liftTile(d0), r1 = routeTo(wOf(fromDeck), fromTile, lt); if (!r1) continue;
-      legs.push({ kind: 'walk', deck: fromDeck, route: r1, to: { tx: lt[0], ty: lt[1], type: 'lift' } });
-      legs.push({ kind: 'ride', from: fromDeck, to: c.deck, secs: rideSecs(fromDeck, c.deck, N) });
-      if (!c.lift) { const l2 = liftTile(d), r2 = routeTo(wOf(c.deck), { x: l2[0] + 0.5, y: l2[1] + 0.5 }, dest); if (!r2) continue; legs.push({ kind: 'walk', deck: c.deck, route: r2, to: { tx: dest[0], ty: dest[1], type: c.type }, future: true }); }
+      const d0 = dataOf(fromDeck), up = climb(fromDeck, c.deck), lt = up ? ladderTile(d0) : liftTile(d0), r1 = routeTo(wOf(fromDeck), fromTile, lt); if (!r1) continue;
+      legs.push({ kind: 'walk', deck: fromDeck, route: r1, to: { tx: lt[0], ty: lt[1], type: 'lift', ladder: up } });
+      legs.push({ kind: 'ride', from: fromDeck, to: c.deck, secs: up ? CLIMB_SECS * Math.abs(c.deck - fromDeck) - RIDE_OVERHEAD : rideSecs(fromDeck, c.deck, N), ladder: up });
+      if (!c.lift) { const l2 = up ? ladderTile(d) : liftTile(d), r2 = routeTo(wOf(c.deck), { x: l2[0] + 0.5, y: l2[1] + 0.5 }, dest); if (!r2) continue; legs.push({ kind: 'walk', deck: c.deck, route: r2, to: { tx: dest[0], ty: dest[1], type: c.type }, future: true }); }
     }
     const e = etaOf(legs, TS), far = Math.abs(c.deck - fromDeck);   // the nearest deck wins, then the shortest way: the duty rows name that deck too (placeOf), and a ride to save a few steps is no saving
     if (!best || far < best.far || (far === best.far && e.eta < best.eta)) best = { legs, far, ...e, dest: { deck: c.deck, tx: dest[0], ty: dest[1], type: c.lift ? 'lift' : c.type, lift: !!c.lift, room, at: !!c.at } };

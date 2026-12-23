@@ -1459,7 +1459,8 @@ function earlyHere() { const D = G.duty; if (!D || D.roam || !world) return null
 // service ladder well (Systems Nominal): E at the ship's ladder in a dead-end corridor climbs down to the next deck, or up when you look up the ladder (or hold Shift); you arrive at that deck's own ladder well. Fades out and in over ~1.7 s.
 const LADDER_UP = 0.22;   // look this far above level and the ladder means up
 function ladderDir() {
-  const well = (i) => !!G.shipDecks?.[i]?.data?.ladderWell, down = well(G.shipDeck + 1), up = well(G.shipDeck - 1);
+  const well = (i) => !!G.shipDecks?.[i]?.data?.ladderWell, down = well(G.shipDeck + 1), up = well(G.shipDeck - 1), way = G.nav?.plan?.legs[0]?.to?.ladder ? G.nav.rideTarget() : null;
+  if (up && down && way != null && way < G.shipDeck && P.pitch > -0.5) return -1;   // the guide sends you up this ladder (the lift is out): up, unless you look at your feet
   return up && (!down || P.pitch > LADDER_UP || keys.ShiftLeft || keys.ShiftRight) ? -1 : 1;
 }
 function ladderPrompt() {
@@ -2475,7 +2476,7 @@ function openLiftPanel() {
   if (!world?.car || G.phase !== 'play') return;
   if (G.fx.liftLocked) { sound.denied(); G.say('The tubelift is out of order. Mend its controls, just outside the doors.', 'warn'); return; }
   G.phase = 'select'; G.lift.state = 'select'; world.setLiftOpen(false, true); sound.clang(0.2); sound.thud(0.3);
-  P.vx = P.vz = 0; P.kbx = P.kbz = 0; $('prompt').textContent = ''; renderLiftPanel(); document.exitPointerLock?.();
+  P.vx = P.vz = 0; P.kbx = P.kbz = 0; $('prompt').textContent = ''; renderLiftPanel(); if (locked && G.menus) G.menus.UI.expectUnlock = true; document.exitPointerLock?.();   // our own unlock: should its event land late, it is no pause
 }
 function closeLiftPanel() {
   if (G.phase !== 'select') return;

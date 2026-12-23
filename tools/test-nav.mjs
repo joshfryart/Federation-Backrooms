@@ -7,7 +7,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), imp = (p) => i
 export async function navTests(fail) {
   const N = await imp('js/nav.js'), Gn = await imp('js/gen.js'), { SHIPS } = await imp('js/ships.js');
   const ck = (c, m) => { if (!c) fail('nav: ' + m); return !!c; };
-  let routes = 0, bad = 0, cross = 0, shortened = 0; const t0 = performance.now();
+  let routes = 0, bad = 0, cross = 0, ladders = 0, shortened = 0; const t0 = performance.now();
   for (let s = 0; s < 6; s++) {
     const ship = SHIPS[(s * 3) % SHIPS.length], seed = 11 + s * 17, decks = Gn.genShip(ship, seed), plan = Gn.shipPlan(ship, seed, decks);
     decks.forEach((d, di) => {
@@ -40,6 +40,8 @@ export async function navTests(fail) {
       }
       for (const t of Object.keys(plan)) { if (t === 'jefferies' || !plan[t].some(c => c.deck === 0)) continue; const h = N.planRoute(plan, decks, 0, from, { type: t }); if (!ck(!h || h.dest.deck === 0, `${t} is on this deck: no ride to another one`)) break; }
       const pl = N.planRoute(plan, decks, 0, from, { deck: decks.length - 1 }); ck(pl && pl.legs.map(l => l.kind).join() === 'walk,ride', 'go-to-deck = walk to lift + ride');
+      if (decks.every(d => N.ladderTile(d))) { ladders++; const lp = N.planRoute(plan, decks, 0, from, { deck: decks.length - 1 }, { ladder: true }), f = N.ladderTile(d0);
+        ck(lp && lp.legs[0].to.ladder && lp.legs[0].to.tx === f[0] && lp.legs[0].to.ty === f[1] && lp.legs[1].to === decks.length - 1, 'lift out of order: the way goes by the service ladder'); ck(!pl.legs[0].to.ladder, 'lift working: by the lift'); }
       const ll = N.planRoute(plan, decks, 0, { x: d0.start[0] + 0.5, y: d0.start[1] + 0.5 }, { lift: true }); ck(ll && ll.legs.length === 1 && ll.dest.lift, 'nearest lift on this deck');
     }
   }
