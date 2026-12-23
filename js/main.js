@@ -91,6 +91,7 @@ import { SMOKE_DEFS, roomDist, smokeAlerts, smokeDeckOf, pickSourceRoom, density
 import { BRIDGE_PARTY, ALL_PARTY } from './comms.js';   // NPC schedules (abstract everywhere, bodies only on the player's deck)   // bridge comms + ship-wide alerts (js/alerts.js, comms.js, bridge.js, hud-comms.js)
 
 const $ = (id) => document.getElementById(id);
+const setText = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };   // for labels written every frame: the same text again would still make the page lay itself out
 { const st = document.createElement('style'); st.textContent = STATUS_CSS; document.head.appendChild(st); }
 const winDeck = () => G.ship ? G.ship.decks : 8;   // a run is one ship, top deck to keel
 // what the computer says over the speakers now and then: a shuffled bag, so nothing comes round twice before the rest has been heard, and only what is true on this ship
@@ -1863,12 +1864,12 @@ function step(dt, t) {
   }
   G.eatE = !!G.carry?.own && !G.doing && !G.away && !G.sites?.wants() && !/\[(Hold )?E\]/.test(prompt) && !dutyHere(); if (G.eatE) prompt = `[E] ${G.carry.own} the ${G.carry.name}`;   // your own meal or drink, when nothing else is in reach
   if (G.combat?.g || G.combat?.grabbedBy) prompt = '';   // hands full of somebody: no talk line, the fight has its own controls
-  $('prompt').textContent = prompt; G.askE = /\[(Hold )?E\]/.test(prompt);
+  setText('prompt', prompt); G.askE = /\[(Hold )?E\]/.test(prompt);
 
   // room label + exploration
   const [tx, ty] = world.tile(P.x, P.z);
   const rt = world.d.room[ty]?.[tx];
-  $('roomname').textContent = G.away ? G.away.label : rt ? ROOMS[rt].label : 'Corridor'; document.body.classList.toggle('away-now', !!G.away); setRoom(G.away ? 'away' : rt || null, roomPaint(G.away ? null : rt)?.stripe);
+  setText('roomname', G.away ? G.away.label : rt ? ROOMS[rt].label : 'Corridor'); document.body.classList.toggle('away-now', !!G.away); setRoom(G.away ? 'away' : rt || null, roomPaint(G.away ? null : rt)?.stripe);
   sound.setSite(G.away ? G.away.trip?.kind || null : null); { const F = !G.away ? G.shipCore?.flight : null; sound.setDrive(F ? F.impulse || 0 : 0, F ? F.warp || 0 : 0); }   // away-site bed and wind; the drive under the deck
   sound.setRoom(rt || null); sound.roomTick(dt); music.set(musicMood()); music.tick();   // per-room ambience bed + events (js/audio.js ROOM_AMB)
   if (rt === 'jefferies' && !G.hints.tube) { G.hints.tube = 1; G.say('You squeeze into the Jiffy tube.', 'npc'); }
@@ -1942,7 +1943,7 @@ function step(dt, t) {
   if (G.doing) { const v = G.doing.view; camera.position.x += v.x; camera.position.y += v.y; camera.position.z += v.z; camera.rotation.x = Math.max(-1.5, Math.min(1.5, camera.rotation.x + v.pitch));   /* never past straight up or down */ camera.rotation.z += v.roll; }
   const fovT = 75 + Math.max(0, Math.min(1, (speedNow - 3.6) / 6)) * 15 + (P.mode === 'grapple' ? 7 : 0) + (P.mode === 'slide' ? 4 : 0);
   camera.fov += (fovT - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix();
-  $('grap').className = P.mode === 'grapple' ? 'on' : P.grapCd > 0 ? 'cd' : ''; $('grap').firstElementChild.style.width = (100 - Math.min(1, P.grapCd / MOVE.grapCooldown) * 100) + '%';
+  { const c = P.mode === 'grapple' ? 'on' : P.grapCd > 0 ? 'cd' : ''; if ($('grap').className !== c) $('grap').className = c; } $('grap').firstElementChild.style.width = (100 - Math.min(1, P.grapCd / MOVE.grapCooldown) * 100) + '%';
   $('speed').style.opacity = Math.max(0, Math.min(0.6, (speedNow - 7) / 8));
 }
 
