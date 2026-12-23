@@ -124,7 +124,7 @@ export class Melee {
     const e = this.front(CB.ACTIONS.grab.range + 0.15, 0.55); if (e) { this.grab(e); return true; }
     this.guarding = true; if (this.stance === 'relaxed') this.setStance('fists', true); return true;
   }
-  setStance(s, quiet = false) { this.stance = s; if (!quiet) this.C.G.say(s === 'fists' ? 'You square up. [LMB] strike · [RMB] grab / block' : s === 'handsup' ? 'Hands up — you back off. Most people calm down.' : 'You lower your hands.', ''); }
+  setStance(s, quiet = false) { this.stance = s; this.squared = !quiet; if (!quiet) this.C.G.say(s === 'fists' ? 'You square up. [LMB] strike · [RMB] grab / block' : s === 'handsup' ? 'Hands up — you back off. Most people calm down.' : 'You lower your hands.', ''); }
   grab(e) {
     const C = this.C, G = C.G; if (this.g) return false; if (G.carry || C.P.pushing) { G.say(G.carry ? `Hands full — [G] put the ${G.carry.name} down first.` : 'Let go of the cart first.', 'warn'); return false; }
     const c = this.takeOver(e); c.engT = G.time; const gs = CB.newGrapple(G.player.id, e.person.id); CB.gReach(gs); this.g = { e, gs, keep: true, t: 0 }; this.n++;   // each attempt rolls afresh (the grapple step seeds with runSeed + this.n: without the bump a missed grab missed again on every retry)
@@ -175,6 +175,11 @@ export class Melee {
     return true;
   }
   rack() { const C = this.C, W = C.world, P = C.P; if (!W?.d) return null; const [tx, ty] = W.tile(P.x, P.z); if (W.d.room[ty]?.[tx] !== 'armory') return null; return W.d.props.find(p => p.kind === 'weaponrack' && Math.hypot(W.center(p.tx, p.ty)[0] - P.x, W.center(p.tx, p.ty)[1] - P.z) < 2.6) || null; }
+  /** what the strike / grab / crouch buttons do at this moment, for the buttons on a phone */
+  verbs() {
+    if (this.grabbedBy) return { strike: 'Break free', grab: 'Break free' }; const st = this.g?.gs.state;
+    return st === 'held' ? { strike: 'Throw', grab: 'Let go', crouch: 'Subdue' } : st === 'grabbed' ? { strike: 'Shove', grab: 'Let go' } : st ? { grab: 'Let go' } : {};
+  }
   prompt() {
     if (!this.on()) return ''; if (this.rack()) return this.C.G.kit?.belt.some(x => x.id.startsWith('phaser')) ? 'Arms locker' : '[E] Draw a phaser from the arms locker';
     return '';
@@ -271,7 +276,7 @@ export class Melee {
     for (const p of ppl) S?.redirect(p, room, 'door', 120, 'responding', { prio: 2, site: { deckNo: G.shipDeck + 1, tx, ty } });
     this.sec = { suspect, people: ppl, t: 0, phase: 'coming', deadline: 70, room, reason };
     if (suspect !== 'player') G.comms?.alerts?.raise('intruder', { scope: 'deck', deck: G.shipDeck + 1, source: 'security', reason: reason || `A violent crew member on deck ${G.shipDeck + 1}` });
-    G.say(`Security (comm): "${ppl[0].short} responding${reason ? ' — ' + reason.replace(/ — security responding$/, '') : ''}."`, 'comp'); return this.sec;
+    G.say(`Security (comm): "${ppl[0].short} is on the way."`, 'comp'); return this.sec;
   }
   secStep(dt) {
     const C = this.C, G = C.G, P = C.P, s = this.sec; if (!s) return; s.t += dt; const sp = s.suspect === 'player' ? P : s.suspect;
@@ -421,6 +426,7 @@ export class Melee {
     if (C.world !== this.world || G.player !== this.who) { this.reset(); }
     if (G.phase !== 'play') { this.hud.update(null); return; }
     this.cool = Math.max(0, this.cool - dt); this.stagger = Math.max(0, this.stagger - dt); this.flashT = Math.max(0, this.flashT - dt); this.ko = Math.max(0, this.ko - dt); if (this.restrained > 0 && this.sec?.phase !== 'restraining') this.restrained = Math.max(0, this.restrained - dt);
+    if (this.stance === 'fists' && !this.squared && !this.fighting()) { if ((this.easeT = (this.easeT || 0) + dt) > 4) this.setStance('relaxed', true); } else this.easeT = 0;   // fists raised by a swing or a grab come down by themselves; squared up on purpose they stay
     // the player's strike: windup -> contact -> recover
     const a = this.act; if (a) { a.t -= dt; if (a.phase === 'windup' && a.t <= 0) { this.contact(a); a.phase = 'recover'; a.t = a.a.recover; } else if (a.phase === 'recover' && a.t <= 0) { this.act = null; this.cool = 0.05; } }
     // the grapple: hold point, struggle, drag
@@ -469,7 +475,8 @@ export class Melee {
     const R = this.C.G.repair; if (!R?.jobs) return;
     for (const j of R.jobs.values()) { if (j.state !== 'working' || !j.lead) continue; const e = [...this.active].find(x => x.person === j.lead.person); if (e?.cb) j.progress = Math.max(0, j.progress - dt * (1 - CB.workMul(e.cb.inj))); }
   }
-  engaged() { return !!(this.g || this.act || this.grabbedBy || this.restrained > 0 || this.ko > 0 || this.guarding || this.stance !== 'relaxed' || [...this.active].some(e => e.cb?.ctl && (e.cb.ai === 'fight' || e.cb.ai === 'hostile' || e.cb.ai === 'arrest'))); }
+  engaged() { return this.stance !== 'relaxed' || this.fighting(); }
+  fighting() { return !!(this.g || this.act || this.grabbedBy || this.restrained > 0 || this.ko > 0 || this.guarding || [...this.active].some(e => e.cb?.ctl && (e.cb.ai === 'fight' || e.cb.ai === 'hostile' || e.cb.ai === 'arrest'))); }
   hudState() {
     const C = this.C, G = C.G, g = this.g, inReach = !g && this.front(1.5);
     const tgt = g?.e || (this.lastTarget && G.time - this.lastTargetT < 8 && C.ents.includes(this.lastTarget) ? this.lastTarget : null) || inReach;
@@ -482,7 +489,7 @@ export class Melee {
     else if (inReach && (this.stance !== 'relaxed' || this.engaged() || inReach.cb?.ai)) hint = this.stance === 'handsup' ? 'Hands up · [LMB] fists' : '[LMB] strike · [RMB] grab';
     else if (this.guarding) hint = 'Blocking';
     this.hint = hint; const tc = tgt?.cb, ti = tc?.inj;
-    return { stance: this.stance, hint, engaged: this.engaged(), grab: g ? { state: g.gs.state, struggle: +g.gs.struggle.toFixed(2), who: g.e.person.short } : null, grabbedYou: this.grabbedBy ? { struggle: +this.grabbedBy.gs.struggle.toFixed(2), who: this.grabbedBy.e.person.short } : null,
+    return { stance: this.stance, squared: !!this.squared, hint, engaged: this.engaged(), grab: g ? { state: g.gs.state, struggle: +g.gs.struggle.toFixed(2), who: g.e.person.short } : null, grabbedYou: this.grabbedBy ? { struggle: +this.grabbedBy.gs.struggle.toFixed(2), who: this.grabbedBy.e.person.short } : null,
       target: tgt ? { name: tgt.person.short, hp: ti ? +ti.hp.toFixed(2) : 1, stun: ti ? +Math.min(1, ti.stun / 6 + (ti.out > 0 ? 1 : 0)).toFixed(2) : 0, state: ti ? CB.stateOf(ti) : 'ok', restrained: g?.e === tgt && g.gs.state === 'held' || !!tc?.detained, ai: tc?.ai || null } : null,
       restrained: this.restrained > 0, ko: this.ko > 0, hit: this.flashT > 0, guarding: this.guarding };
   }

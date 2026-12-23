@@ -44,6 +44,7 @@ export const SAY_RULES = [
   [/does not report to you/, 'x', () => 'Not your report'],
   [/^Computer: (.+)/, 'comms', m => fit(cap(m[1]))],
   [/^Reported|^Bridge, /, 'report', m => fit(m.input)],
+  [/^(\w+) \(comm\): "(.+?)"?$/, 'comms', m => m[1] + ': ' + fit(m[2], 70)],   // a call over the comm has no subtitle: the whole line
   [/^(.{2,28}?): "(.+?)"?$/, 'greet', m => m[1] + ': ' + words(m[2], 4)],   // crew speech "Name: line" (subtitles carry the full line)
 ];
 const CLS_ICON = { warn: 'warn', good: 'check', npc: 'greet', comp: 'comms' };

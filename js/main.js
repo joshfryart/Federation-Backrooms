@@ -1680,6 +1680,7 @@ function step(dt, t) {
   if (!prompt) { const c = nearestClutter(); if (c) prompt = (G.hud2 && !G.carry ? '[E] Take ' : '') + (same(c.name, c.real) || c.real.length > 40 ? c.name : `${c.name} (${c.real})`); else { const lp = lookedProp(); if (lp) prompt = same(lp.name, lp.real) || String(lp.real).length > 40 ? lp.name : `${lp.name} — ${lp.real}`; } }
   if (G.phase === 'play' && !G.carry && !G.sites?.wants() && dutyHere()) prompt = '';   // the duty bar below names what E starts; no competing talk / take line
   }
+  if (G.combat?.g || G.combat?.grabbedBy) prompt = '';   // hands full of somebody: no talk line, the fight has its own controls
   $('prompt').textContent = prompt; G.askE = /\[(Hold )?E\]/.test(prompt);
 
   // room label + exploration

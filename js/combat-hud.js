@@ -33,10 +33,10 @@ export class CombatHUD {
   update(s) {
     if (!this.mount()) return; const key = JSON.stringify(s); if (key === this.last) return; this.last = key; const q = this.q;
     this.el.style.display = s ? '' : 'none'; document.body.classList.toggle('cb-engaged', !!s?.engaged); if (!s) return;
-    const chip = q('#cb-stance'); chip.dataset.stance = s.stance; chip.textContent = s.stance === 'fists' ? (s.guarding ? 'Guard' : 'Fists') : s.stance === 'handsup' ? 'Hands up' : '';
+    const chip = q('#cb-stance'); chip.dataset.stance = s.stance; chip.textContent = s.stance === 'fists' ? (s.guarding ? 'Guard' : s.squared ? 'Fists' : '') : s.stance === 'handsup' ? 'Hands up' : '';
     const ring = q('#cb-ring'), gs = s.grabbedYou ? 'grabbed-you' : s.grab?.state || ''; if (gs) ring.dataset.state = gs; else delete ring.dataset.state; ring.style.setProperty('--cb-struggle', String((s.grabbedYou || s.grab)?.struggle || 0));
     const t = q('#cb-target'), show = !!s.target && (s.engaged || s.target.state !== 'ok' || s.target.hp < 1); t.classList.toggle('on', show);
-    if (s.target) { t.dataset.state = s.target.state; q('#cb-target .cb-name').textContent = s.target.name + (s.target.state !== 'ok' ? ' · ' + s.target.state : ''); q('#cb-target .cb-bar>i').style.width = Math.round(s.target.hp * 100) + '%'; const on = Math.round(s.target.stun * 5); this.el.querySelectorAll('.cb-pip').forEach((p, i) => p.classList.toggle('on', i < on)); }
+    if (s.target) { t.dataset.state = s.target.state; q('#cb-target .cb-name').textContent = s.target.name + (s.target.state !== 'ok' ? ' · ' + s.target.state : s.target.restrained ? ' · held' : ''); q('#cb-target .cb-bar>i').style.width = Math.round(s.target.hp * 100) + '%'; const on = Math.round(s.target.stun * 5); this.el.querySelectorAll('.cb-pip').forEach((p, i) => p.classList.toggle('on', i < on)); }
     const r = q('#cb-restrained'); r.classList.toggle('on', !!(s.restrained || (show && s.target?.restrained))); r.classList.toggle('you', !!s.restrained);
     const h = q('#cb-hint'); h.textContent = s.hint || ''; h.classList.toggle('on', !!s.hint); q('#cb-flash').classList.toggle('on', !!s.hit);
   }
