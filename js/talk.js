@@ -190,7 +190,7 @@ const SMALL_TAG = {
   'speech:cheerful': 'Did you see the nebula off the port side earlier? Gorgeous.', 'speech:sarcastic': 'Oh, thrilling. Another flawless shift on the finest ship in the fleet.',
   'speech:rambling': 'I was reorganising my locker, and you would not believe what was behind the boots. Long story.', 'speech:terse': 'Quiet. Good.',
   'speech:formal': 'Uneventful so far, which is exactly as it should be.', 'speech:casual': 'Pretty chill. Could use a nap, honestly.',
-  'habit:hums': 'Sorry, was I humming again? Old song from home.', 'habit:whistles': 'Can not get this tune out of my head.', 'habit:drinks-from-flask': 'Just tea. Mostly tea.',
+  'habit:hums': 'Sorry, was I humming again? Old song from home.', 'habit:whistles': 'Cannot get this tune out of my head.', 'habit:drinks-from-flask': 'Just tea. Mostly tea.',
   'habit:chews-gum': 'Want some? Last pack from the starbase.', 'habit:talks-to-machines': 'This console has been very cooperative today. I told it so.',
   'social:homesick': 'Got a letter from home last week. Read it six times.', 'social:joker': 'Why did the ensign cross the corridor? Long story. Ask me later.',
   'social:gossip': 'Quiet? Ha. You have not heard what happened in the mess.', 'social:loner': 'Quiet is how I like it.',
@@ -215,12 +215,16 @@ const DOING = [   // first match wins; the text before {w} is a whole thought on
   [/^evacuating/, 'Getting out of here. You should too.'], [/^stations/, 'Emergency station{w}.'], [/^getting clear/, 'Keeping out of there until it is safe.'], [/^damage control/, 'Damage control{w}.'],
   [/^ordered/, 'Doing what you asked me to{w}.'], [/^responding|^answering/, 'Answering a call{w}.'], [/^mission/, 'I have a job to do for the mission{w}.'], [/^detained/, 'Nothing. I am locked up.'], [/^repairing/, 'A repair{w}.'],
   [/^sleep/, 'I am meant to be asleep.'], [/^wake_up|^wake_and_(dress|prep)|^get_ready|^wash|^wake_(and_)?wash|dress$/, 'Just getting myself ready.'],
-  [/clean_|serve_meal|meal_prep|prep_meal|breakfast_prep|^prep_next/, 'Working the galley.'], [/meal|breakfast|dinner|supper|^pre_duty$/, 'Having something to eat.'], [/coffee|tea_break/, 'A cup of coffee before I go on.'],
+  [/clean_|serve_meal|meal_prep|prep_meal|breakfast_prep|^prep_next/, 'Working the galley.'], [/meal|breakfast|dinner|supper|^pre_duty$/, 'Having something to eat.'], [/^ops_coffee/, 'A cup of coffee with the others.'], [/coffee|tea_break/, 'A cup of coffee before I go on.'],
   [/wind_down|unwind|decompress/, 'Nothing now. I am winding down.'], [/^gym|exercise/, 'Getting some exercise.'], [/^holo_playroom|hobby|recreation|rec_bar|personal|free|reading$|stroll|walkabout$/, 'Nothing. I am off duty.'],
+  // who they spend their free hours with (js/social.js groups)
+  [/^card_night/, 'Playing cards. I am off duty.'], [/^music_circle/, 'Making a little music. I am off duty.'], [/^(lifting|running)$/, 'Getting some exercise.'], [/^arboretum_walk/, 'A walk under the trees. I am off duty.'], [/^tinkerers/, 'Building something of my own. I am off duty.'],
+  [/^(engineers_at_the_bar|science_walk|flight_sim_ladder|taking_sides|favour_trading|citing_regulations)/, 'Nothing. I am off duty.'], [/^security_workout/, 'Getting some exercise.'], [/^services_long_table/, 'Having something to eat.'], [/^medical_debrief/, 'A cup of coffee with the others.'],
+  [/^laundry_natter/, 'Laundry day.'], [/^open_hour/, "It is the counselor's open hour."], [/mess_table|officers_table|officers_mess|department_meal/, 'Having something to eat.'], [/^mentor/, 'Passing on what I know.'], [/^holo_|hanging_out|end_of_shift|time_together|hangout/, 'Nothing. I am off duty.'],
   [/^handover_in/, 'Taking over the watch{w}.'], [/handover(_out)?$/, 'Handing over to the next watch{w}.'], [/^bridge_watch|command_watch|fly_watch|officer_of_watch|bridge_comms_watch/, 'I have the watch{w}.'], [/^(pre|prep)_|^prep$/, 'Getting ready for my watch.'],
 ];
 const JOB = { bridge_ops_station: 'the ops station', bridge_science_brief: 'the science brief', bridge_brief: 'the morning brief',  supervise_specialists: 'supervision', walk_to_bridge: 'my way to the bridge', plot_and_monitor: 'course plotting', haul_and_stow: 'hauling and stowing', harvest_and_prune: 'harvesting and pruning', round_engineering_cargo: 'engineering and cargo rounds', training_medtech: 'medtech training', captains_rounds: "the captain's rounds", industrial_requests: 'fabrication requests' };
-const OFF_DUTY = /^(Getting out|Doing what|Keeping out|Nothing|I am meant|Just getting|Having|A cup|Getting some|Getting ready|Emergency|Answering|I have a job)/;
+const OFF_DUTY = /^(Getting out|Doing what|Keeping out|Nothing|Playing|Making|A walk|Building|Laundry|It is the|Passing|I am meant|Just getting|Having|A cup|Getting some|Getting ready|Emergency|Answering|I have a job)/;
 /** one sentence for an activity id and the room it is in */
 export function doingLine(activity, room) {
   const a = String(activity || ''), w = ROOMS[room] ? ` ${inRoom(room)}` : '', hit = DOING.find(([re]) => re.test(a));
@@ -231,8 +235,8 @@ export function doingLine(activity, room) {
 export const workDoing = (activity) => !OFF_DUTY.test(doingLine(activity));
 /** the same in a few words for a list ('off duty', 'coil maintenance') */
 export function doingShort(activity) {
-  const a = String(activity || ''); if (/^sleep/.test(a)) return 'asleep';
-  const l = doingLine(a); return /^Having|^A cup/.test(l) ? 'eating' : /^Nothing|^Just|^Getting some/.test(l) ? 'off duty' : l.replace(/\..*$/, '').replace(/^I have the/, 'on').replace(/^I am on |^I have /, '').replace(/^./, c => c.toLowerCase()).replace(/\bmy\b/, 'their');
+  const a = String(activity || ''); if (/^sleep/.test(a)) return 'asleep'; if (/^ordered/.test(a)) return 'following your order';
+  const l = doingLine(a); return /^Having|^A cup/.test(l) ? 'eating' : /off duty\.$|^Nothing|^Just|^Getting some|^Laundry|^It is the|^Passing/.test(l) ? 'off duty' : l.replace(/\..*$/, '').replace(/^I have the/, 'on').replace(/^I am on |^I have /, '').replace(/^./, c => c.toLowerCase()).replace(/\bmy\b/, 'their');
 }
 
 /** what the speaker says for an intent. c: line context (Talk.lineCtx) with bark, mood, sir, activity, room, loop, repair, board, shipBad, hangs, gossip, tags, alertSev */
@@ -261,7 +265,8 @@ export function resultLine(kind, r, c, rnd = Math.random) {
   const sir = c.sir ? `, ${c.sir}` : '';
   if (r?.ok) return { text: pickR(kind === 'order' ? [`Understood${sir}. On it.`, `Right away${sir}.`] : kind === 'help' ? [`Sure, I can cover that.`, `I've got it. Go.`] : kind === 'fix' ? [`I'll get on the ${c.sysName || 'fault'}.`, `Heading there now.`] : kind === 'take' ? [`All yours${sir}. Panel is open.`] : kind === 'assist' ? ['Thanks — hold it steady.'] : ['Thanks.'], rnd), gesture: 'nod' };
   if (r?.refused) return { text: kind === 'order' ? `I've got my own work${sir}.` : kind === 'fix' ? `Not my system${sir}.` : `Sorry, I can't spare the time right now.`, gesture: kind === 'order' ? 'shake_head' : 'shrug' };
-  return { text: r?.why ? `${String(r.why).replace(/^[^:]*: "?|"$/g, '')}` : 'I can\'t do that.', gesture: 'shrug' };
+  const own = String(r?.why || '').replace(/^.* is already on/, 'I am already on').replace(/^.* does not report to you$/, 'I do not report to you.').replace(/^.* has no reason to help you\.$/, 'We hardly know each other.');   // they are the one talking
+  return { text: own ? `${own.replace(/^[^:]*: "?|"$/g, '')}` : 'I can\'t do that.', gesture: 'shrug' };
 }
 
 // ------------------------------------------------------------------------------------------------ the glue: DOM + camera rig + speaker

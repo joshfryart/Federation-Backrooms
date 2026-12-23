@@ -7,6 +7,7 @@ import { alertColour, ALERTS, ALERT_ORDER, fmtElapsed } from './alerts.js';
 import { iconSvg } from './icons.js';
 import { UIHUB } from './ui-mode.js';
 import { deptCol, DEPT_LETTER } from './icons.js';
+import { toastOf } from './toasts.js';
 import { RANKS, inRoom } from './data.js';
 import { party } from './bridge.js';
 
@@ -148,16 +149,22 @@ export class CommsHUD {
   }
   // ---- comm log: icon timeline (node shape = channel, ring colour = priority), 5-minute marks, filter chips, portraits
   renderLog() {
-    const f = this.logFilter || 'all', ok = (m) => f === 'all' || (f === 'urgent' ? m.priority !== 'routine' : f === 'order' ? /order/.test(m.kind) : f === 'alert' ? !!m.alert : m.channel === f);
+    const f = this.logFilter || 'said', ok = (m) => f === 'all' || (f === 'urgent' ? m.priority !== 'routine' : f === 'order' ? /order/.test(m.kind) : f === 'alert' ? !!m.alert : m.channel === f);
     let lastB = -1, html = '';
-    for (const m of this.bus.log.slice(-60).filter(ok)) {
+    if (f === 'said') html = this.saidRows(); else for (const m of this.bus.log.slice(-60).filter(ok)) {
       const b = Math.floor(m.hour * 12); if (b !== lastB) { lastB = b; html += `<div class="hr">${hhmm(b / 12)}</div>`; }
       const ch = m.alert ? 'alert' : /order/.test(m.kind) ? 'order' : m.channel, face = this.face(m.from);
       html += `<div class="lr ev p-${m.priority} ch-${ch}${m.channel === 'pa' ? ' pa' : ''}"><time>${hhmm(m.hour)}</time><span class="nd">${iconSvg(CH_ICON[ch] || 'badge')}</span><div class="bd">${face}<div><b>${who(m.from)}${m.to && !m.to.group && m.channel !== 'pa' ? ` ${iconSvg('chev', { cls: 'to' })} ${esc(m.to.short)}` : ''}<em>${ch.toUpperCase()}${m.priority !== 'routine' ? ' · ' + m.priority.toUpperCase() : ''}</em></b>${esc(m.text)}</div></div></div>`;
     }
-    const chips = [['all', 'All'], ['comm', 'Comm'], ['pa', 'PA'], ['order', 'Orders'], ['alert', 'Alerts'], ['urgent', 'Urgent']].map(([k, t]) => `<button data-lf="${k}" aria-pressed="${f === k}">${t}</button>`).join('');
-    this.elLog.innerHTML = `<h3>${iconSvg('log')} Comm log · ship time ${hhmm(this.clock.hour)}</h3><div class="chips">${chips}</div><div class="rows tl">${html || '<div class="hint">No traffic yet.</div>'}</div><div class="hint">L or Esc closes · H radio · K alerts</div>`;
+    const chips = [['said', 'Messages'], ['all', 'All calls'], ['comm', 'Comm'], ['pa', 'PA'], ['order', 'Orders'], ['alert', 'Alerts'], ['urgent', 'Urgent']].map(([k, t]) => `<button data-lf="${k}" aria-pressed="${f === k}">${t}</button>`).join('');
+    this.elLog.innerHTML = `<h3>${iconSvg('log')} Log · ship time ${hhmm(this.clock.hour)}</h3><div class="chips">${chips}</div><div class="rows tl">${html || '<div class="hint">Nothing yet.</div>'}</div><div class="hint">L or Esc closes · H radio · K alerts</div>`;
     const r = this.elLog.querySelector('.rows'); if (r) r.scrollTop = r.scrollHeight;
+  }
+  /** everything that flashed by on the message line, in full, the latest at the bottom: how long ago, icon, text */
+  saidRows() {
+    const now = this.G?.time || 0, L = this.G?.sayLog || [], keys = document.body.classList.contains('touch') ? /\s*\[[A-Z]\][^.]*\.?\s*$/ : /\s*\[[A-Z]\]\s*$/, ago = (s) => s < 5 ? 'now' : s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`;
+    return L.filter((m, i) => m.msg && m.msg !== L[i - 1]?.msg).slice(-40).map(m => { const t = toastOf(m.msg, m.cls);
+      return `<div class="lr ev said p-${m.cls === 'warn' ? 'urgent' : 'routine'}"><time>${ago(Math.max(0, now - (m.t || 0)))}</time><span class="nd">${iconSvg(t.icon)}</span><div class="bd"><div>${esc(m.msg.replace(keys, ''))}</div></div></div>`; }).join('');
   }
   face(from, px = 26) { const p = from && typeof from.id === 'number' ? this.G?.roster?.people?.[from.id] : null; const PT = UIHUB.portraits; return p && PT && p.id === from.id ? PT.img(p, px, 'lf') : `<span class="lfi">${iconSvg(from?.group || from?.system ? 'command' : 'person')}</span>`; }
   // ---- radio: quick calls (the comm-badge options, digits 1-6) + contact cards with live portraits
