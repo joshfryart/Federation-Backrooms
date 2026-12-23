@@ -251,17 +251,33 @@ export class DutyHUD {
       const pick = L.blocks.find(b => ['overdue', 'due', 'active', 'needs'].includes(b.st)) || L.blocks.find(b => b.st === 'pending') || L.blocks[0];
       rows.push(`<div class="lh"${pick ? ` data-lk="${esc(pick.k)}" style="cursor:pointer" title="Click to act on this"` : ''}>${head}<span>${esc(L.label)}<small>${esc(L.sub || '')}</small></span></div><div class="ln">${band(0)}${L.blocks.filter(b => b.b > TL.t0 && b.a < TL.t1).map(blk).join('')}</div>`);
     }
+    const phone = document.body.classList.contains('touch') && conduitOn();   // a finger can't hit a sliver on a time axis: phones get a plain list instead
     const legend = Object.entries({ pending: 'Later', due: 'Due now', overdue: 'Overdue', doing: 'Working', done: 'Done properly', rushed: 'Rushed', faked: 'Log faked', skipped: 'Skipped', delegated: 'Delegated' }).map(([s, t]) => `<span style="--c:${STC[s]}"><i></i>${ico(ST_ICON[s])}${t}</span>`).join('');
-    this.panelEl.innerHTML = `<div class="ph">${ico('duty')}<h3>Duty board</h3><button class="x" data-x>J / Esc</button></div><div class="pb">
-      <div class="dp-hd">${PT ? PT.img(me, 46, 'mep') : ''}<div><b>${esc(me.short)} · ${esc(me.title)}</b><small>reports to ${esc(boss?.short || 'the captain')} · ${D.subs().length} under your command</small></div>
+    this.panelEl.innerHTML = `<div class="ph">${ico('duty')}<h3>Duty board</h3><button class="x" data-x>${document.body.classList.contains('touch') ? 'Close' : 'J / Esc'}</button></div><div class="pb">
+      <div class="dp-hd">${PT ? PT.img(me, 46, 'mep') : ''}<div><b>${esc(me.short)} · ${esc(me.title)}</b><small>${boss ? 'reports to ' + esc(boss.short) : /commanding|captain/i.test(me.title) ? 'in command of the ship' : 'reports to the captain'} · ${D.subs().length} under your command</small></div>
       <div class="dp-sc"><div><b>${sm.score}%</b>duty</div><div><b>${Math.round(sm.trust * 100)}%</b>crew trust</div><div><b>${mmss(D.t)}</b>of ${mmss(TL.end)}</div></div></div>
       <div style="font:600 11px var(--f-d,Arial);letter-spacing:.08em;color:#ffd9a0;margin:2px 0 6px">CLICK A ROW OR BLOCK → pick "Do it properly", Rush, Fake or Skip. Due rounds glow orange.</div><div class="lanes"><div></div><div class="axis">${ax}</div>${rows.join('')}<div class="dp-area" style="position:absolute;left:150px;right:0;top:18px;bottom:0;pointer-events:none"><div class="dp-now" style="left:${pct(TL.now)}%"></div><div class="dp-now" style="left:${pct(TL.end)}%;border-color:#8fa0b6;opacity:.6"></div></div></div>
       <div class="dp-legend">${legend}</div><div class="dp-popwrap"></div></div>`;
+    if (phone) { const pb = this.panelEl.querySelector('.pb'), hd = pb.querySelector('.dp-hd'); pb.innerHTML = ''; pb.append(hd); pb.insertAdjacentHTML('beforeend', this.phoneList(TL)); }
     this._tl = TL; if (this.pop) this.showPop(this.pop);
+  }
+  /** the duty board as rows to tap, soonest first: what to do now, what is coming, what is logged */
+  phoneList(TL) {
+    const D = this.duty, now = [], next = [], done = [], crew = [];
+    const line = (b, L, room, when) => `<button class="dpl s-${b.st}${this.pop === b.k ? ' sel' : ''}" data-k="${esc(b.k)}">${ico(L.kind === 'tasks' ? 'mission' : L.icon || ST_ICON[b.st] || 'clock')}<span><b>${esc(b.title || b.label)}</b><small>${esc(room)}</small></span><em>${esc(when)}</em></button>`;
+    for (const L of TL.lanes) for (const b of L.blocks) {
+      const t = b.ref.task ? D.tasks.find(x => x.id === b.ref.task) : null, l = b.ref.loop ? D.loop(b.ref.loop) : null, rm = t?.room || l?.room || '', room = D.placeOf?.(rm) || (rm === 'any' ? 'Anywhere' : rm);
+      if (L.kind === 'repair' || L.kind === 'crew') { if (['done', 'rushed', 'faked', 'skipped', 'missed'].includes(b.st)) continue; crew.push([0, line({ ...b, title: L.kind === 'crew' ? L.label : b.label }, L, L.kind === 'crew' ? b.label : 'Repair crew', 'working')]); continue; }
+      if (['due', 'overdue', 'doing', 'active', 'delegated'].includes(b.st)) now.push([b.st === 'overdue' ? 0 : b.st === 'active' ? 2 : 1, line(l ? { ...b, title: l.label } : b, L, b.st === 'delegated' && b.label !== l?.label ? b.label + ' is on it' : room, { due: 'Due now', overdue: 'Overdue', doing: 'Working', active: 'Mission task', delegated: 'Delegated' }[b.st])]);
+      else if (b.st === 'pending') { if (!l || b.ref.future === 0) next.push([b.a, line(b, L, room, 'in ' + fmtLeft(b.a - D.t))]); }
+      else done.push([-b.b, line(l ? { ...b, title: l.label } : b, L, b.ref.entry != null ? 'Tap to report it' : room, { done: 'Done', rushed: 'Rushed', faked: 'Faked', skipped: 'Skipped', missed: 'Missed' }[b.st] || b.st)]);
+    }
+    const sec = (h, a, n = 20) => a.length ? `<h4>${h}</h4>` + a.sort((x, y) => x[0] - y[0]).slice(0, n).map(x => x[1]).join('') : '';
+    return `<div class="dp-list">${sec('Do now', now) || '<h4>Nothing due yet</h4>'}${sec('Coming up', next)}${sec('Crew at work', crew)}${sec('Logged', done, 8)}</div><div class="dp-popwrap"></div>`;
   }
   findBlock(k) { if (!this._tl && this.duty) this._tl = this.timeline(); for (const L of this._tl?.lanes || []) for (const b of L.blocks) if (b.k === k) return { L, b }; return null; }
   showPop(k) {
-    const f = this.findBlock(k), wrap = this.panelEl.querySelector('.dp-popwrap'), el = [...this.panelEl.querySelectorAll('.blk')].find(x => x.dataset.k === k); if (!f || !wrap) { this.pop = null; return; }
+    const f = this.findBlock(k), wrap = this.panelEl.querySelector('.dp-popwrap'), el = [...this.panelEl.querySelectorAll('.blk, .dpl')].find(x => x.dataset.k === k); if (!f || !wrap) { this.pop = null; return; }
     const D = this.duty, { b } = f, PT = this.PT, room = D.place.room;
     const q = (id, icon, t, sub, off = false) => `<button class="act${off ? ' off' : ''}" data-do="${id}" data-k="${esc(k)}">${ico(icon)}${t}<em>${esc(sub)}</em></button>`;
     let title = b.label, small = b.st, body = '';
@@ -271,16 +287,18 @@ export class DutyHUD {
       if (['done', 'rushed', 'faked', 'skipped', 'missed'].includes(st) && b.ref.entry != null) body = `<div class="lbl">Report to the bridge</div><div class="row">${q('rep1', 'report', 'Honest', 'trust +')}${st !== 'done' ? q('rep0', 'fake', '"All fine"', 'risky') : ''}</div>`;
       else if (st === 'delegated') { const j = D.jobs.find(x => x.delegateOf === l.id); body = `<div class="lbl">${j ? esc(j.person.short) + ' has this' : 'Delegated'}</div><div class="row">${q('hail', 'hail', 'Check in', j ? j.person.short : '')}</div>`; }
       else if (b.ref.live || st === 'due' || st === 'overdue' || st === 'doing') {
-        body = `<div class="lbl">How will you do it?${here ? '' : ` <span style="color:#ff7a6b">· go to ${esc(l.room)}</span>`}</div><div class="row">${QUALITIES.map(qq => q('q:' + qq, { proper: 'proper', rushed: 'rush', faked: 'fake', skipped: 'skip' }[qq], { proper: 'Properly', rushed: 'Rush', faked: 'Fake log', skipped: 'Skip' }[qq], qq === 'skipped' ? '0 s' : qq === 'faked' ? 'risk' : qq === 'proper' && !here ? 'route' : Math.round(secs(qq)) + ' s', (!here && qq !== 'proper') || st === 'doing')).join('')}</div>`;
+        body = `<div class="lbl">How will you do it?${here ? '' : ` <span style="color:#ff7a6b">· go to ${esc(l.room)}</span>`}</div><div class="row">${QUALITIES.map(qq => q('q:' + qq, { proper: 'proper', rushed: 'rush', faked: 'fake', skipped: 'skip' }[qq], { proper: 'Properly', rushed: 'Rush', faked: 'Fake log', skipped: 'Skip' }[qq], qq === 'skipped' ? '0 s' : qq === 'faked' ? 'risk' : qq === 'proper' && !here ? 'go there' : Math.round(secs(qq)) + ' s', (!here && qq !== 'proper') || st === 'doing')).join('')}</div>`;
         const subs = D.subs().slice(0, 6); if (subs.length && st !== 'doing') body += `<div class="lbl">Or delegate to</div><div class="row">${subs.map(p => `<button class="act" data-do="deleg:${p.id}" data-k="${esc(k)}">${PT ? PT.img(p, 26, 'ap') : ico('person')}${esc(p.family || p.short)}<em>${Math.round(D.trust(p) * 100)}%</em></button>`).join('')}</div>`;
       } else body = `<div class="lbl">Later · in ${fmtLeft(b.a - D.t)}</div><div class="row">${q('pin', 'pin', 'Where', l.room)}</div>`;
     } else if (b.ref.task) {
       const t = D.tasks.find(x => x.id === b.ref.task); title = t.task; small = `${t.room} · ${b.st}`;
-      if (t.state === 'active') body = `<div class="lbl">Do the task${t.room === room ? '' : ` <span style="color:#ff7a6b">· go to ${esc(t.room)}</span>`}</div><div class="row">${['proper', 'rushed', 'faked'].map(qq => q('t:' + qq, { proper: 'proper', rushed: 'rush', faked: 'fake' }[qq], { proper: 'Properly', rushed: 'Rush', faked: 'Fake' }[qq], qq === 'proper' && t.room !== room ? 'route' : '', t.room !== room && qq !== 'proper')).join('')}</div>`;
+      if (t.state === 'active') body = `<div class="lbl">Do the task${t.room === room ? '' : ` <span style="color:#ff7a6b">· go to ${esc(t.room)}</span>`}</div><div class="row">${['proper', 'rushed', 'faked'].map(qq => q('t:' + qq, { proper: 'proper', rushed: 'rush', faked: 'fake' }[qq], { proper: 'Properly', rushed: 'Rush', faked: 'Fake' }[qq], qq === 'proper' && t.room !== room ? 'go there' : '', t.room !== room && qq !== 'proper')).join('')}</div>`;
       else body = `<div class="lbl">${t.state === 'pending' ? 'Opens in ' + fmtLeft(t.at_s - D.t) : t.state}</div>`;
     } else if (b.ref.person != null) { const p = D.roster.people.find(x => x.id === b.ref.person); title = b.ref.repair ? b.label : p?.short || title; body = `<div class="row">${b.ref.repair ? '' : q('order:' + b.ref.person, 'order', 'Order duty', '')}${q('hailp:' + b.ref.person, 'hail', 'Hail', p?.short || '')}</div>`; }
     const pop = document.createElement('div'); pop.className = 'dp-pop'; pop.innerHTML = `<h4>${esc(title)}</h4><small>${esc(small)} <button class="x" data-popx>close</button></small>${body}`;
-    wrap.innerHTML = ''; wrap.appendChild(pop);
+    wrap.innerHTML = '';
+    if (el?.classList.contains('dpl')) { el.after(pop); pop.scrollIntoView({ block: 'nearest' }); if (el.getBoundingClientRect().top < this.panelEl.querySelector('.pb').getBoundingClientRect().top) el.scrollIntoView({ block: 'start' }); return; }   // phones: the choices open under the row
+    wrap.appendChild(pop);
     const pb = this.panelEl.querySelector('.pb'), rr = pb.getBoundingClientRect(), br = el ? el.getBoundingClientRect() : rr, pw = Math.min(340, rr.width * 0.92);
     const left = Math.max(6, Math.min(rr.width - pw - 6, br.left - rr.left + br.width / 2 - pw / 2)); let top = br.top - rr.top + pb.scrollTop + br.height + 6;
     if (top + 190 > rr.height + pb.scrollTop) top = Math.max(4, br.top - rr.top + pb.scrollTop - 196);
@@ -291,7 +309,7 @@ export class DutyHUD {
     if (e.target.closest('[data-popx]')) { this.pop = null; this.renderPanel(); return; }
     const a = e.target.closest('[data-do]'); if (a) { this.act(a.dataset.do, a.dataset.k); return; }
     const lh = e.target.closest('[data-lk]'); if (lh) { this.pop = this.pop === lh.dataset.lk ? null : lh.dataset.lk; this.renderPanel(); return; }
-    const b = e.target.closest('.blk'); if (b) { this.pop = this.pop === b.dataset.k ? null : b.dataset.k; this.renderPanel(); }
+    const b = e.target.closest('.blk, .dpl'); if (b) { this.pop = this.pop === b.dataset.k ? null : b.dataset.k; this.renderPanel(); }
   }
   /** run one popover verb; public so the wheel / tests can drive it */
   act(d, k) {

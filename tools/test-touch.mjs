@@ -103,8 +103,8 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
   const bd = await ev(() => ({ open: document.getElementById('bd-panel')?.classList.contains('show'), frozen: __game.ui.frozen, mode: __touch.mode, back: getComputedStyle(document.getElementById('tc-back')).display, act: getComputedStyle(document.getElementById('tc-act')).display }));
   ck(bd.open && bd.frozen && bd.mode === 'menu' && bd.back === 'block' && bd.act === 'none', 'Duty button opens the board; only Back shows ' + JSON.stringify(bd));
   // LCARS panel by touch: tap a block on the board -> its popover (the panel's own mousedown handler, via the tap's compatibility events)
-  const blk = await center(page, '#bd-panel .blk');
-  if (blk) { await td.tap(blk[0], blk[1]); const pop = await ev(() => !!document.querySelector('#bd-panel .dp-pop')); ck(pop, 'tapping a duty-board block opens its popover'); }
+  const blk = await center(page, '#bd-panel .dpl'); ck(!!blk, 'the duty board lists the duties as rows to tap');
+  if (blk) { await td.tap(blk[0], blk[1]); const pop = await ev(() => !!document.querySelector('#bd-panel .dp-pop')); ck(pop, 'tapping a duty opens its choices under the row'); }
   if (shots) await shot('touch-board.png');
   if (blk) await tapBtn('back');
   await tapBtn('back'); await step(1);

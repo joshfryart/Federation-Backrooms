@@ -371,7 +371,7 @@ export async function jobsiteBrowser(page, fail) {
   await page.evaluate(() => { __game.G.menus.lock = window.__jgLock2; });
   console.log('jobsites:', JSON.stringify(R));
   const chk = (c, m) => { if (!c) fail('jobsites browser: ' + m + ' ' + JSON.stringify(R)); };
-  chk(R.btn.found && !R.btn.off && /route/.test(R.btn.sub || ''), 'board: Properly is live from another room and says it will route');
+  chk(R.btn.found && !R.btn.off && /go there/.test(R.btn.sub || ''), 'board: Properly is live from another room and says it sends you there');
   chk(R.routed.go && R.routed.pin === 'job' && !R.routed.game && !R.routed.board && /starts when you get there/.test(R.routed.hint), 'J board Properly from another room: route pinned, hint shown, no game yet, board closed');
   chk(!R.arrive.go && R.arrive.game && R.arrive.pin !== 'job', 'arriving at the station opens the mini-game by itself and clears the pin');
   chk(R.menu.go && !R.menu.game && !R.menu.open, 'J menu "Do it properly" from another room routes too');

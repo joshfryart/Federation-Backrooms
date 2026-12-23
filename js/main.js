@@ -1320,7 +1320,7 @@ $('sharebtn').onclick = async () => { const m = $('sharemsg'), data = { title: '
   catch { m.textContent = 'Link: ' + SHARE_URL; } };
 { const cl = $('calm'); if (cl) { cl.checked = !!CFG.calm; cl.onchange = (e) => { CFG.calm = e.target.checked; post.setCalm?.(CFG.calm); saveCfg(); }; } }
 $('vsel').onchange = (e) => { setVoiceMode(e.target.value); if (G.player) speak(G.player, 'Crew voice check.'); };
-$('vsel').value = voiceMode(); $('sens').value = CFG.sens; $('vol').value = CFG.vol; $('qsel').value = CFG.quality;
+$('vsel').value = voiceMode(); if (touchWanted()) $('senslab').textContent = 'Look speed'; $('sens').value = CFG.sens; $('vol').value = CFG.vol; $('qsel').value = CFG.quality;
 if (CFG.quality === 'low') setQuality('low');
 else if (!TEST_MODE && touchWanted(new URLSearchParams(location.search).get('touch'), window.matchMedia?.('(pointer: coarse)').matches)) gov.startAt(2);   // phone / tablet: start at 70 % scale, climb if fast
 $('resume').onmousedown = (e) => e.stopPropagation();
@@ -1354,7 +1354,7 @@ function fire() {
 }
 
 // the duty round or mission task you can do right here (right room and, when it names a station, standing at it): E does it properly, J/the wheel offer rushed/fake/skip
-function dutyHint() { const k = dutyHere(); if (!k) return ''; return k.state === 'idle' ? `[E] ${k.label} (early)` : `[E] ${k.label || k.task}   ·   [J] rush / skip…`; }
+function dutyHint() { const k = dutyHere(); if (!k) return ''; return k.state === 'idle' ? `[E] ${k.label} (early)` : document.body.classList.contains('touch') ? `[E] ${k.label || k.task}` : `[E] ${k.label || k.task}   ·   [J] rush / skip…`; }
 function dutyHere() {
   const D = G.duty; if (!D || !world) return null; const room = D.place.room;
   if (D.roam) return D.picked && !D.busy && D.picked.room === room && nearSpot(D.picked.spot, room) ? D.picked : null;
