@@ -2113,7 +2113,7 @@ const panelCtx = {
   plan: () => G.ship?.plan || null,
   orderCrew(r) {   // js/research.js order: { dept, room, text }
     const pick = missionCrew(r.dept, r.room, 300, 'mission'), who = pick[0];
-    G.say(`You: ${DEPT_SAY[r.dept] || r.dept}, ${r.text.replace(/^[A-Z][a-z]+ to /, '')}.`, 'comp');
+    G.say(`You: ${DEPT_SAY[r.dept] || r.dept}, ${r.text.replace(/^[A-Z][a-z]+ to (the |sickbay)?/, (m, place) => place ? `to ${place}` : '')}.`, 'comp');
     if (who) later(() => { G.say(`${who.short}: Aye. On my way${pick.length > 1 ? ` with ${pick[1].short}` : ''}.`, 'npc'); try { speak(who, 'Aye. On my way.', { gain: 0.6 }); } catch (er) { } }, 900);
     else G.say(`Computer: no one from ${DEPT_SAY[r.dept] || r.dept} free. Logged as ordered.`, 'warn');
   },
