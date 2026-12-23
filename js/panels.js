@@ -279,7 +279,7 @@ export const PANELS = {
   transporter: { title: 'Transporter', sub: 'Site-to-site transport', seat: false, groups: [
     { title: 'Energize', controls: [
       { id: 'ro_tr', type: 'readout', label: 'Transporter', get: (c) => ['ready', 'degraded: pattern lock unsure', 'offline'][c.lvl('transport')], warn: (c) => c.lvl('transport') > 0 },
-      ...[1, 2, 3, 4, 5].map(n => ({ id: 'beam' + n, type: 'button', label: `Beam to deck ${n}`, confirm: true, run: (c, ctx) => c.lvl('transport') === 2 ? ctx?.say?.('Transporter: offline. No pattern lock.', 'warn') : ctx?.beamTo?.(n - 1) })),
+      ...[1, 2, 3, 4, 5].map(n => ({ id: 'beam' + n, type: 'button', label: `Beam to deck ${n}`, confirm: true, hide: (c, ctx) => n > (ctx?.decks?.() ?? 5), run: (c, ctx) => c.lvl('transport') === 2 ? ctx?.say?.('Transporter: offline. No pattern lock.', 'warn') : ctx?.beamTo?.(n - 1) })),
     ] },
     { title: 'Away finds', controls: [SPACE.contact, SPACE.ro_contact, SPACE.ro_finds, SPACE.beam, SPACE.ro_pad, SPACE.take] },
     { title: 'Away team', controls: [AWAY.ro_away, AWAY.beam] },
@@ -372,7 +372,7 @@ export function panelModel(core, pid, ctx = null) {
   return { id: pid, title: p.title, sub: p.sub, seat: p.seat, groups: p.groups.map(g => ({ title: g.title, controls: g.controls.map(c => {
     const v = c.get ? c.get(core, ctx) : null, opts = c.type === 'select' ? optsOf(c, core, ctx) : undefined;
     return { id: c.id, type: c.type, label: c.label, value: v, text: c.type === 'chart' ? c.label : c.type === 'toggle' ? (v ? c.on : c.off) : c.type === 'select' ? opts.find(o => o[0] === v)?.[1] ?? 'none' : c.fmt ? c.fmt(v) : c.type === 'readout' ? v : `${Math.round(v)}${c.unit || ''}`,
-      svg: c.type === 'chart' ? c.svg(core, ctx) : undefined, min: c.min, max: c.max, step: c.step, opts, danger: !!c.danger, confirm: !!c.confirm, note: c.note?.(core, ctx) || '', warn: !!c.warn?.(core, ctx), bar: c.bar?.(core, ctx) };
+      svg: c.type === 'chart' ? c.svg(core, ctx) : undefined, min: c.min, max: c.max, step: c.step, opts, danger: !!c.danger, confirm: !!c.confirm, hide: !!c.hide?.(core, ctx), note: c.note?.(core, ctx) || '', warn: !!c.warn?.(core, ctx), bar: c.bar?.(core, ctx) };
   }) })) };
 }
 
@@ -386,6 +386,7 @@ const CSS = `
 #sn-panel .grp{display:inline-block;vertical-align:top;margin:0 14px 10px 0;min-width:300px}
 #sn-panel .grp h3{margin:0 0 6px;font-size:13px;color:#0b0b10;background:#9aa7ff;border-radius:10px 2px 2px 10px;padding:2px 10px;text-transform:uppercase;letter-spacing:.08em}
 #sn-panel .row{display:flex;align-items:center;gap:8px;margin:5px 0}
+#sn-panel .row[hidden]{display:none}
 #sn-panel .lab{flex:0 0 120px;color:#c9b48d;font-size:13px}
 #sn-panel .val{min-width:74px;max-width:62%;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #sn-panel .sp{flex:1}
@@ -481,7 +482,7 @@ export class PanelUI {
       if (c.type === 'lever') { const i = r.querySelector('input'); if (document.activeElement !== i && !this.drag) i.value = c.value; i.style.setProperty('--lc-v', `${(i.value - c.min) / (c.max - c.min) * 100}%`); }
       if (c.type === 'chart') { const box = r.querySelector('.svg'); if (box && box.dataset.s !== c.svg) { box.innerHTML = c.svg; box.dataset.s = c.svg; } }
       if (c.type === 'valve') r.querySelector('.valve i').style.transform = `rotate(${(c.value - c.min) / (c.max - c.min) * 270 - 135}deg)`;
-      if (c.type === 'button') { const b = r.querySelector('button'); b.textContent = this.armed === c.id ? `${txt(c.label)}: ${T ? 'tap' : 'click'} again` : txt(c.label); }
+      if (c.type === 'button') { const b = r.querySelector('button'); r.hidden = c.hide; b.textContent = this.armed === c.id ? `${txt(c.label)}: ${T ? 'tap' : 'click'} again` : txt(c.label); }
     }
   }
   // per frame (main.js tickWorld): redraw values ~8 times a second; a lift ride / death / end of watch closes the panel

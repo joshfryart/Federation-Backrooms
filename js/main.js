@@ -2302,6 +2302,7 @@ const panelCtx = {
   eventsChanged: () => saveShip(),
   alerts: () => G.comms?.alerts || null,
   plan: () => G.ship?.plan || null,
+  decks: () => G.ship?.decks || 5,
   orderCrew(r) {   // js/research.js order: { dept, room, text }
     const pick = missionCrew(r.dept, r.room, 300, 'mission'), who = pick[0];
     G.say(`You: ${DEPT_SAY[r.dept] || r.dept}, ${r.text.replace(/^[A-Z][a-z]+ to (the |sickbay)?/, (m, place) => place ? `to ${place}` : '')}.`, 'comp');
