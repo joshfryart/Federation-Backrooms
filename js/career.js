@@ -112,7 +112,8 @@ const LINES = {
   ownSwap: { p: ['All right, someone else can take it. I have another for you.', 'Fine. I will find you something else.'], W: ['That is all right. Let me find you something else.'] },
   unsafe: { p: ['You are right, nobody should go in there now. Wait for the next one.'] },
   hurt: { p: ['You are hurt. Go to sickbay first. The job can wait, and it will not count against you.'] },
-  noSwap: { p: ['I already let you off once today. This one is yours.', 'No. I need you on this one.'] },
+  noSwap: { p: ['No. I need you on this one.'] },
+  noMoreSwaps: { p: ['I already let you off once today. This one is yours.', 'No. I need you on this one.'] },
   help: { p: ['Fair enough. {who} will meet you there, and I will give you more time.'], T: ['{who} will help. Go.'] },
   helpNobody: { p: ['Everyone is busy. Take a bit longer over it, then.'] },
   more: { p: ['Thank you for saying so now and not afterwards. Take a little longer.'] },
@@ -240,8 +241,8 @@ export class CareerDuty extends RoamDuty {
     if (id === 'help') { o.helped = true; o.limit = Math.round(o.limit * 1.4); o.left += o.state === 'active' ? o.limit * 0.3 : 0; const p = this.helper = this._someone(o.room); if (p) this.sim?.redirect?.(p, o.room, 'door', 300, 'helping', { prio: 1 }); if (o.state === 'asked') this._take(); return R(p ? this.line('help', { who: p.short }) : this.line('helpNobody'), 'nod', { go: true }); }
     if (id === 'no') {
       const unsafe = this.unsafe?.(o.room), hurt = this.hurt; if (unsafe || hurt) { this.order_ = null; this.given--; this.wait = hurt ? 60 : NEXT_IN; return R(this.line(unsafe ? 'unsafe' : 'hurt'), 'nod'); }
-      if (!this.ep && this.swaps++ < 1 && this.trust(b) > 0.3) { this.order_ = null; this.given--; this.wait = 5; this._bump(b, -0.02); return R(this.line('ownSwap'), 'shrug'); }
-      o.asked = 0; this._bump(b, -0.02); return R(this.line('noSwap'), 'shake_head');
+      if (!this.ep && this.trust(b) > 0.3 && this.swaps++ < 1) { this.order_ = null; this.given--; this.wait = 5; this._bump(b, -0.02); return R(this.line('ownSwap'), 'shrug'); }
+      o.asked = 0; this._bump(b, -0.02); return R(this.line(this.swaps ? 'noMoreSwaps' : 'noSwap'), 'shake_head');
     }
     if (id === 'left') return R(o.called ? this.line('over') : this.line('left'));
     if (id === 'more') { if (o.more) return R(this.line('noMore'), 'shake_head'); o.more = true; o.left = Math.max(0, o.left) + Math.max(60, o.limit * 0.5); return R(this.line('more')); }
