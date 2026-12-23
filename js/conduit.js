@@ -39,7 +39,7 @@ export const touchName = (k) => { const h = /^hold (.+)$/i.exec(k); if (h) { con
 /** split 'text [E] text' into [{ key }, { text }] parts */
 export function keyParts(s) { return String(s).split(/(\[[^\]]{1,12}\])/).filter(t => t.trim()).map(t => /^\[[^\]]+\]$/.test(t) ? { key: t.slice(1, -1) } : { text: t.trim() }); }
 /** the same line for a phone: '[E] Talk to Fraser' -> 'Use: Talk to Fraser' */
-export function touchText(s) { return String(s).replace(/\[((?:Hold )?(?:[A-Z]|LMB|RMB|Tab|Esc|Space|Shift))\](\s*)/gi, (all, k, sp, at) => { const n = touchName(k); return n ? (at === 0 ? `${n}: ` : n + sp) : all; }).replace(/\b(Strike|Grab|Use|Jump|Crouch)(:?) +\1\b/gi, '$1'); }   // 'Grab grab' says it once
+export function touchText(s) { return String(s).replace(/\[((?:Hold )?(?:[A-Z]|LMB|RMB|Tab|Esc|Space|Shift))\](\s*)/gi, (all, k, sp, at) => { const n = touchName(k); return n ? (at === 0 ? `${n}: ` : n + sp) : all; }).replace(/\b([Hh]old|[Tt]ap|[Pp]ress) ([EJKPV])\b/g, (all, how, k) => `${how} ${touchName(k)}`).replace(/\b(Strike|Grab|Use|Jump|Crouch)(:?) +\1\b/gi, '$1'); }   // 'Grab grab' says it once
 
 // ------------------------------------------------------------------------------------------------ browser half
 const has = typeof document !== 'undefined' && !!document.body;
@@ -97,8 +97,8 @@ function mount() {
     for (const x of el.querySelectorAll('.x')) if (/Esc/.test(x.textContent)) x.textContent = 'Close';
   };
   const WORDS = ['toast', 'ac-banner', 'keyhint', 'nv-card', 'liftfoot', 'cb-hint', 'ac-details', 'bd-panel', 'cm-radio', 'cm-log'];
-  // one message at a time on a phone, most important first
-  const SLOT = ['ac-banner', 'cb-hint', 'cdt-ask', 'subs', 'toast', 'ac-pa', 'bd-hint', 'cm-stack'], SAID = ['ac-banner', 'cb-hint', 'toast', 'cdt-ask', 'subs', 'ac-pa', 'bd-hint', 'cm-stack'];
+  // one message at a time on a phone, most important first (the alert card has its own place at the top: it may stand for minutes)
+  const SLOT = ['cb-hint', 'cdt-ask', 'subs', 'toast', 'ac-pa', 'bd-hint', 'cm-stack'], SAID = ['cb-hint', 'toast', 'cdt-ask', 'subs', 'ac-pa', 'bd-hint', 'cm-stack'];
   const live = (e) => { if (!e || !e.textContent.trim()) return false; if (e.id === 'cdt-ask') return e.classList.contains('on'); if (e.id === 'ac-pa') return e.classList.contains('on'); if (e.id === 'cm-stack') return !!e.querySelector('.cm-line:not(.fade)'); return e.style.display !== 'none' && e.style.opacity !== '0'; };
   // a fresh message goes before the prompt for a few seconds: the prompt stays as long as you stand there, the answer to what you just did would never be seen
   let said = '', saidAt = 0;
