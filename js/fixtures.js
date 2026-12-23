@@ -8,7 +8,7 @@
 // (main.js fixtureCtx): carry / setCarry, heal, rest, say, cycles (per-fitting timers), t (game seconds). Node tests run
 // every entry with a stub ctx (tools/test.mjs section 'fixtures').
 
-const meal = (ctx, name, item) => { if (ctx.carry()) return { text: `Your hands are full (${ctx.carry().name}).`, cls: 'warn' }; ctx.setCarry({ name, real: name, item }); return { text: `You take ${name}. [G] put it down, or hand it to someone.`, cls: 'good' }; };
+const meal = (ctx, name, item) => { if (ctx.carry()) return { text: `Your hands are full (${ctx.carry().name}).`, cls: 'warn' }; ctx.setCarry({ name, real: name, item, own: /glass|cup/.test(item) ? 'Drink' : 'Eat' }); return { text: `You take a ${name}. [G] put it down, or hand it to someone.`, cls: 'good' }; };
 // a machine that runs for a while: start it, and it tells you when it is done (cycles are kept by fitting)
 const cycle = (what, secs, doneText) => (ctx, room, key) => {
   const c = ctx.cycles, now = ctx.t(), end = c.get(key);

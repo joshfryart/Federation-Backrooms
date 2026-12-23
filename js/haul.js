@@ -195,7 +195,7 @@ export class Haul {
   }
   prompt() {
     const P = C.P, G = C.G, cr = G.carry;
-    if (P.cart) return `Pushing the ${P.cart.mesh.userData.name} — [E] let go${cr ? ` · [G] load ${cr.name}` : P.cart.mesh.userData.load.length ? ' · [R] take a load' : ''}`;
+    if (P.cart) return `Pushing the ${P.cart.mesh.userData.name} — [E] let go${cr ? ` · [G] put ${cr.name} on it` : P.cart.mesh.userData.load.length ? ' · [R] take a load' : ''}`;
     const it = this.droppedInFront(); if (it && (it.inst || !cr)) return `[E] Pick up ${it.inst ? it.name : it.carry.name}`;
     const c = this.cartInFront(); if (c) { const u = c.mesh.userData; return `[E] Push the ${u.name}${cr ? ` · [G] put ${cr.name} on it` : u.load.length ? ` · [R] take ${ITEMS[u.load[u.load.length - 1]]?.name || 'a load'}` : ''}`; }
     return G.kit?.prompt() || '';

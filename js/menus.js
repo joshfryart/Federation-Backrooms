@@ -244,6 +244,7 @@ export class Menus {
   // ---------------------------------------------------------------- gamepad (Gamepad API; polled from frame)
   gamepad() {
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; const gp = pads[0]; if (!gp) return;
+    if (this.G.pilot?.active) { this.pilotPad(gp); return; }
     if (this.G.nav?.mapOpen) { this.pad.prev = gp.buttons.map(x => x.pressed); return; }   // the big map: js/gamepad.js owns the pad there
     const b = gp.buttons.map(x => x.pressed), pv = this.pad.prev, down = (i) => b[i] && !pv[i], up = (i) => !b[i] && pv[i]; this.pad.prev = b; const UI = this.UI;
     if (down(9)) { if (this.G.phase === 'paused' && this.G.scriptPaused) { this.G.scriptPaused = false; this.c.resumeGame(); } else if (this.G.phase === 'play') this.scriptPause(); return; }
@@ -262,6 +263,16 @@ export class Menus {
     if (down(1) && UI.stack.length) UI.escape();
     if (down(12) && !UI.frozen) this.comms?.openPanel('radio');
     if (down(8)) { if (UI.has('status')) UI.close('status'); else if (!UI.frozen) this.openStatus(); }
+  }
+
+  /** the helm's outside view: left stick turns and tips the nose, the triggers are slower / faster, A engages the course, X all stop, Y warp, B back, right stick looks */
+  pilotPad(gp) {
+    const P = this.G.pilot, b = gp.buttons.map(x => x.pressed || x.value > 0.3), pv = this.pad.prev, x = gp.axes[0] || 0, y = gp.axes[1] || 0; this.pad.prev = b;
+    const held = { KeyD: x > 0.35, KeyA: x < -0.35, KeyR: y < -0.35, KeyF: y > 0.35, KeyW: b[7], KeyS: b[6] }, was = this.pad.fly || {}; this.pad.fly = held;
+    for (const k in held) if (!!held[k] !== !!was[k]) P.press(k, !!held[k]);
+    for (const [i, k] of [[0, 'KeyQ'], [2, 'KeyX'], [3, 'warp'], [1, 'KeyV']]) if (b[i] && !pv[i]) P.press(k, true);
+    const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0; if (Math.abs(rx) > 0.2) P.orbit.yaw -= rx * 0.04; if (Math.abs(ry) > 0.2) P.orbit.pitch = Math.max(-1.2, Math.min(1.3, P.orbit.pitch + ry * 0.03));
+    if (!P.active) this.pad.fly = null;
   }
 
   // render every crew portrait quietly in the background during play (one every ~0.35 s, the player's department first) so opening the radio or the duty

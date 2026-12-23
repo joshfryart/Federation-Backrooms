@@ -35,10 +35,10 @@ const BTN = [
 const PIC = { map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14', pause: 'M8 5v14 M16 5v14', more: 'M5 12h.01 M12 12h.01 M19 12h.01' };   // top corner buttons are pictures (24 x 24 strokes)
 const TOP = [['map', 'Map', 'KeyM', 'tap'], ['pause', 'Pause', 'pause', 'act'], ['more', 'More', 'more', 'act']];
 // context buttons in the top strip, shown only while they apply (T.sync): beam home from an away site (U, not on shuttle trips: walk back
-// to the shuttle), skip first-shift training (Y)
-export const CTX = [['home', 'Beam home', 'KeyU', 'tap'], ['skip', 'Skip training', 'KeyY', 'tap']];
+// to the shuttle), skip first-shift training (Y), put down what you carry (G)
+export const CTX = [['putdown', 'Put down', 'KeyG', 'tap'], ['home', 'Beam home', 'KeyU', 'tap'], ['skip', 'Skip training', 'KeyY', 'tap']];
 /** which context buttons apply now: g = __game.G */
-export function ctxShown(g) { return { home: !!(g?.away && g.away.trip?.by !== 'shuttle'), skip: !!(g?.coach && g.coach.step >= 0 && g.coach.step < 5) }; }
+export function ctxShown(g) { return { home: !!(g?.away && g.away.trip?.by !== 'shuttle'), putdown: !!g?.carry && !g.away, skip: !!(g?.coach && g.coach.step >= 0 && g.coach.step < 5) }; }
 /** the drawer offers what can be done now: tool and cart buttons wait for a tool or a cart, and with empty hands the drop button is the guide it then works as */
 export function moreShown(g, P) { const tool = !!g?.kit?.inst, cart = !!(P?.cart || g?.haul?.cartInFront?.()); return { usetool: tool, throw: tool, cart, drop: g?.carry ? 'Drop' : 'Guide' }; }
 const MORE = [['duty', 'Duty', 'KeyJ', 'tap'], ['wheel', 'Quick menu', 'KeyQ', 'tap'], ['radio', 'Radio', 'KeyH', 'tap'], ['status', 'Ship', 'status', 'act'], ['torch', 'Torch', 'KeyF', 'tap'], ['usetool', 'Use tool', 'KeyX', 'tap'], ['throw', 'Throw', 'KeyT', 'tap'], ['drop', 'Drop', 'KeyG', 'tap'], ['cart', 'Cart', 'KeyR', 'tap'], ['alert', 'Alert', 'KeyK', 'tap'], ['log', 'Log', 'KeyL', 'tap'], ['hud', 'HUD', 'KeyB', 'tap']];

@@ -214,7 +214,7 @@ html body.cdt:not(.touch) #bd-panel .dp-list { display: grid; grid-template-colu
 @media (orientation: landscape) { html body.cdt.touch #bd-panel .dp-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .5rem; } html body.cdt.touch #bd-panel .dp-list :is(h4, .dp-pop) { grid-column: 1 / -1; } html body.cdt.touch #bd-panel .dp-hd { flex-wrap: nowrap; margin-bottom: 0; } }
 html body.cdt:not(#lc-0) #ac-banner.fold .ac-card { padding: .3rem .9rem .4rem; } html body.cdt #ac-banner.fold .ac-card .n { font-size: 1.125rem; } html body.cdt.touch #ac-banner:not(.fold) .ac-card.sub { display: none; }
 html body.cdt.touch:has(#ac-banner:not(.fold) .ac-card) .cds { visibility: hidden; } @media (orientation: portrait) { html body.cdt.touch:has(#ac-banner.fold .ac-card) #bd-board { margin-top: 2.7rem; } }
-@media (orientation: portrait) { html body.cdt.touch #tc #tc-top [data-tc=home] { position: absolute; top: 9.4rem; right: 0; } }
+@media (orientation: portrait) { html body.cdt.touch #tc #tc-top :is([data-tc=home], [data-tc=putdown]) { position: absolute; top: 9.4rem; right: 0; } }
 html body.cdt.touch #cm-stack { max-height: 7.6rem; justify-content: flex-end; } html body.cdt.touch #cm-stack .cm-line:not(:last-child) { display: none; } html body.cdt.touch:not(#lc-0) #subs .sub { font-size: 1.125rem; max-width: 100%; }
 html body.cdt.touch :is(#keyhint, #caps) { bottom: calc(var(--slotb, 6rem) + 3.5rem); }
 @media (orientation: landscape) {

@@ -18,7 +18,7 @@ export async function touchTests(fail) {
   const c = T.stickVec(200, 0); ck(Math.abs(c.x - 1) < 1e-9 && c.mag === 1, 'clamped to the unit circle');
   const h = T.stickVec(28, 0); ck(h.mag > 0.3 && h.mag < 0.5 && Math.abs(Math.hypot(h.x, h.z) - h.mag) < 1e-9, 'half deflection is a partial vector');
   { const c0 = T.ctxShown(null), b = T.ctxShown({ away: { trip: { by: 'beam' } } }), sh = T.ctxShown({ away: { trip: { by: 'shuttle' } } }), tr = T.ctxShown({ coach: { step: 2 } }), done = T.ctxShown({ coach: { step: 5 } });
-    ck(!c0.home && !c0.skip && b.home && !sh.home && tr.skip && !done.skip && T.CTX.map(d => d[2]).join() === 'KeyU,KeyY', 'context buttons: Beam home on a beamed away trip only, Skip during training only'); }
+    ck(!c0.home && !c0.skip && b.home && !sh.home && tr.skip && !done.skip && T.CTX.map(d => d[2]).join() === 'KeyG,KeyU,KeyY' && T.ctxShown({ carry: {} }).putdown && !c0.putdown, 'context buttons: Beam home on a beamed away trip only, Skip during training only, Put down while carrying'); }
   ck(T.zoneOf(50, 300, 800, 400) === 'stick' && T.zoneOf(600, 300, 800, 400) === 'look' && T.zoneOf(50, 20, 800, 400) === 'look', 'zones: left = stick (below the top strip), right = look');
 }
 
@@ -56,7 +56,7 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
   ck(s0.on && s0.body && s0.shown === 'block' && s0.mode === 'play', 'touch controls on in play ' + JSON.stringify(s0));
   ck(s0.lock, 'pointer lock request is stubbed (resolves) on touch');
   const cx = await ev(() => { const b = [...document.querySelectorAll('#tc-top .ctx')]; const G = __game.G, was = G.away; G.away = { trip: { by: 'beam' } }; __touch.sync(); const on = document.querySelector('[data-tc=home]').classList.contains('on'), vis = getComputedStyle(document.querySelector('[data-tc=home]')).display; G.away = was; __touch.sync(); return { n: b.length, lit0: b.filter(x => x.classList.contains('on')).length, on, vis, off: !document.querySelector('[data-tc=home]').classList.contains('on') }; });
-  ck(cx.n === 2 && cx.on && cx.vis !== 'none' && cx.off, 'context buttons (Beam home / Skip training) show only when they apply ' + JSON.stringify(cx));
+  ck(cx.n === 3 && cx.on && cx.vis !== 'none' && cx.off, 'context buttons (Beam home / Skip training) show only when they apply ' + JSON.stringify(cx));
   const W = s0.vp.w, H = s0.vp.h;
   await step(3);
   // the Conduit layout: upright and sideways, on a small phone and a common one, no control or box covers another and none leaves the view
