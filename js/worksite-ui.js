@@ -171,6 +171,7 @@ export class WorkSites {
   }
   hint() {
     const r = this.run; if (!r || r.state !== 'work') return ''; const s = r.sites[this.at], nx = r.sites[r.next];
+    if (!s && r.hands && typeof document !== 'undefined' && document.body.classList.contains('touch')) return '';   // a phone has room for one: the job's card says where to go
     if (!s) return `${r.def.name}: go to ${nx?.name || 'the next site'} (marked) · ${r.left} left · [J] stop working`;
     if (s.act === 'fetch') return `[E] draw ${an(this.itemName(r.def))} here`;
     if (!this.hasItem()) return `[E] take the ${this.itemName(r.def)} off your belt`;

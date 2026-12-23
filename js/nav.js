@@ -35,10 +35,12 @@ export function taskIcon(text = '') {
 
 // ---- distance fields ---------------------------------------------------------------------------------------------
 // Same rules as World.field(tx, ty) (walkers: floor 1, tube 2, no ladders / upper runs / props; tubes entered through their open ends only; bends turn).
-export function gridField(d, tx, ty) {
+// tube: what a crawlway tile costs. The guide (fieldFor) counts it as 5 steps, so it leads through a crawlway only where walking round would be much longer.
+const TUBE_COST = 5;
+export function gridField(d, tx, ty, tube = 2) {
   const W = d.W, H = d.H, g = d.grid, T = d.tubeAxis || [], L = d.tubeLevel || [];
   const out = new Int16Array(W * H).fill(-1); if (tx < 0 || ty < 0 || tx >= W || ty >= H) return out;
-  const cost = (x, y, i) => { if (g[y][x] !== 0) return -1; const k = L[i]; if (k === 'up' || k === 'lad') return -1; return T[i] ? 2 : 1; };
+  const cost = (x, y, i) => { if (g[y][x] !== 0) return -1; const k = L[i]; if (k === 'up' || k === 'lad') return -1; return T[i] ? tube : 1; };
   const q0 = tx + ty * W; out[q0] = 0; const buckets = [[q0]];
   for (let c = 0; c < buckets.length; c++) {
     const b = buckets[c]; if (!b) continue;
@@ -65,7 +67,7 @@ export function fieldFor(w, tx, ty) {
   let m = FIELDS.get(w.grid); if (!m) { m = new Map(); FIELDS.set(w.grid, m); }
   const k = tx + ',' + ty; let f = m.get(k);
   if (f) { m.delete(k); m.set(k, f); return f; }
-  f = w.field(tx, ty); m.set(k, f); if (m.size > 24) m.delete(m.keys().next().value); return f;
+  f = gridField(w.d, tx, ty, TUBE_COST); m.set(k, f); if (m.size > 24) m.delete(m.keys().next().value); return f;
 }
 export function clearFields(w) { if (w) FIELDS.delete(w.grid); }
 
@@ -79,12 +81,16 @@ export function clearLine(w, ax, ay, bx, by, r = 0.3) {
   for (let i = 0; i <= n; i++) { const x = ax + dx * i / n, y = ay + dy * i / n; for (const s of [-1, 0, 1]) { const tx = Math.floor(x + nx * s), ty = Math.floor(y + ny * s); if (!walkable(w, tx, ty) || tubeAt(w, tx, ty)) return false; } }
   return true;
 }
+const LOOK = 1.6;   // tiles of the way before and after a corner that count for its direction (4 m)
+/** The turns worth telling: how the way heads over the few metres before a corner against the few after it. Stepping round a table or a crate is no turn. */
 export function maneuvers(pts, cum) {
-  const man = [];
+  const r = { pts, cum, len: cum[cum.length - 1] }, man = [];
   for (let k = 1; k < pts.length - 1; k++) {
-    const ax = pts[k][0] - pts[k - 1][0], ay = pts[k][1] - pts[k - 1][1], bx = pts[k + 1][0] - pts[k][0], by = pts[k + 1][1] - pts[k][1];
-    const a = Math.atan2(ax * by - ay * bx, ax * bx + ay * by);   // y is down (map view): positive = clockwise = right turn
-    if (Math.abs(a) > 0.35) man.push({ i: k, at: cum[k], kind: Math.abs(a) > 2.6 ? 'uturn' : a > 0 ? 'turnR' : 'turnL' });
+    const p = pts[k], q = along(r, cum[k] - LOOK), n = along(r, cum[k] + LOOK), ax = p[0] - q.x, ay = p[1] - q.y, bx = n.x - p[0], by = n.y - p[1];
+    const a = Math.atan2(ax * by - ay * bx, ax * bx + ay * by), w = Math.abs(a);   // y is down (map view): positive = clockwise = right turn
+    if (w < 0.6) continue; const t = { i: k, at: cum[k], kind: w > 2.6 ? 'uturn' : a > 0 ? 'turnR' : 'turnL', w }, last = man[man.length - 1];
+    if (last && t.at - last.at < LOOK) { const s = along(r, last.at - LOOK / 2), e = along(r, t.at + LOOK / 2), d = Math.abs(Math.atan2(Math.sin(e.a - s.a), Math.cos(e.a - s.a))); if (last.kind !== t.kind && d < 0.5) man.pop(); else if (last.kind === t.kind) { if (w > last.w) man[man.length - 1] = t; } else man.push(t); }   // a side step cancels out; two bends the same way are one turn
+    else man.push(t);
   }
   return man;
 }
@@ -99,13 +105,22 @@ function finish(pts, steps, target) {
   return { pts, cum, len, man: maneuvers(pts, cum), steps, target };
 }
 
+/** The next turn to call out, held until it is behind you: the way is worked out afresh as you walk, and near a wide corner or a table it wavers between two
+ *  readings ("left in 7 m", "right in 13 m"). held = what this returned last time, or null -> { x, y, kind, at (tiles from here), since } */
+export function nextTurn(r, held, t = 0) {
+  const m = r?.man[0], fresh = m ? { x: r.pts[m.i][0], y: r.pts[m.i][1], kind: m.kind, at: m.at, since: t } : null; if (!held || !r) return fresh;
+  let at = null; for (let s = 0; s <= Math.min(r.len, held.at + 3); s += 0.4) { const p = along(r, s), d = Math.hypot(p.x - held.x, p.y - held.y); if (d < 1.2 && (at == null || d < at.d)) at = { s, d }; }
+  if (!at || at.s < 0.5) return fresh;   // passed it, or going another way
+  const near = fresh && fresh.at < at.s - 1.6; if (near && t - (held.nearT ?? t) > 0.7) return fresh;   // another turn has come up before it, and it stays
+  return { ...held, at: at.s, nearT: near ? held.nearT ?? t : undefined };
+}
 /** Route from a float tile position to a target tile. null when unreachable. */
 export function routeTo(w, from, target) {
   if (!w || !target) return null;
   const W = w.W, [tx, ty] = target, f = fieldFor(w, tx, ty), T = w.d.tubeAxis || [];
   let x = Math.floor(from.x), y = Math.floor(from.y); const raw = [[from.x, from.y]];
-  if (!(f[x + y * W] >= 0)) {   // standing in a closed lift car / on a prop edge: step off to the best neighbour
-    let b = null; for (const [dx, dy] of D8) { const v = f[x + dx + (y + dy) * W]; if (x + dx >= 0 && x + dx < W && v >= 0 && (!b || v < b.v)) b = { x: x + dx, y: y + dy, v }; }
+  if (!(f[x + y * W] >= 0)) {   // standing in a closed lift car / on a prop edge: step off to the nearest open floor, never across the thing
+    let b = null; for (const [dx, dy] of D8) { const v = f[x + dx + (y + dy) * W]; if (x + dx >= 0 && x + dx < W && v >= 0) { const k = Math.hypot(x + dx + 0.5 - from.x, y + dy + 0.5 - from.y) + v * 0.01; if (!b || k < b.k) b = { x: x + dx, y: y + dy, k }; } }
     if (!b) return null; x = b.x; y = b.y; raw.push([x + 0.5, y + 0.5]);
   }
   const steps = [[x, y]];
@@ -139,6 +154,10 @@ export function roomTile(d, r) {
   return best || [r.x + (r.w >> 1), r.y + (r.h >> 1)];
 }
 export const roomAt = (d, tx, ty, type) => d.rooms.find(r => (!type || r.type === type) && tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h) || null;
+/** props of a kind standing in the room at c.tx, c.ty (or, with no c, in any room of `type`) */
+const stationsIn = (d, c, kind, type = c.type) => { const r = c && roomAt(d, c.tx, c.ty, type); return (d.props || []).filter(p => p.kind === kind && d.room?.[p.ty]?.[p.tx] === type && (!c || (r && p.tx >= r.x && p.tx < r.x + r.w && p.ty >= r.y && p.ty < r.y + r.h))); };
+/** can you walk up to this tile at all? (it is open floor, or a prop with open floor beside it) */
+const fieldTouches = (w, tx, ty) => walkable(w, tx, ty) || DIRS.some(([a, b]) => walkable(w, tx + a, ty + b) && !tubeAt(w, tx + a, ty + b));
 export const roomsOf = (d, type) => d.rooms.filter(r => r.type === type);
 /** the lift car tile (the deck's exit) and the corridor tile at its mouth */
 export const liftTile = (d) => d.exit.slice();
@@ -150,8 +169,10 @@ export function etaOf(legs, TS = 2.5, speed = WALK) {
   return { metres: m, eta: m / speed + s, rides };
 }
 
-/** Cross-deck plan. decks: array of deck data (or adapters); target: {type[, deck]} | {deck, tx, ty[, type]} | {lift:true[, deck]} | {deck}.
- *  o.world = the live World for fromDeck (optional), o.TS, o.max = candidate cap. Returns null when nothing is reachable. */
+/** Cross-deck plan. decks: array of deck data (or adapters); target: {type[, deck, spot]} | {deck, tx, ty[, type, at]} | {lift:true[, deck]} | {deck}.
+ *  o.world = the live World for fromDeck (optional), o.TS, o.max = candidate cap. Returns null when nothing is reachable.
+ *  at: the tile itself is the place (a job's marker, a station), not the middle of its room. spot: the kind of prop to stand at in the room (a desk, a biobed): the way
+ *  ends there, in a room that has one. */
 export function planRoute(plan, decks, fromDeck, fromTile, target, o = {}) {
   if (!target || !decks?.length) return null;
   const TS = o.TS || 2.5, N = decks.length, dataOf = (i) => decks[i]?.d || decks[i];
@@ -165,12 +186,15 @@ export function planRoute(plan, decks, fromDeck, fromTile, target, o = {}) {
     if (target.deck != null) { const same = list.filter(c => c.deck === target.deck); if (same.length) list = same; }
     cands = list.map(c => ({ ...c, type: target.type })).sort((a, b) => Math.abs(a.deck - fromDeck) - Math.abs(b.deck - fromDeck) || Math.hypot(a.tx - fromTile.x, a.ty - fromTile.y) - Math.hypot(b.tx - fromTile.x, b.ty - fromTile.y)).slice(0, o.max || 6);
   }
-  let best = null;
+  let best = null; const stood = target.spot && cands.some(c => dataOf(c.deck) && stationsIn(dataOf(c.deck), c, target.spot).length);
   for (const c of cands) {
     const d = dataOf(c.deck); if (!d) continue;
+    const st = stood ? stationsIn(d, c, target.spot) : null; if (st && !st.length && stationsIn(d, null, target.spot, c.type).length) continue;   // another room of this kind on the deck has the station: that is the one
     let dest, room = null;
     if (c.lift) dest = liftTile(d);
-    else { room = c.type ? roomAt(d, c.tx, c.ty, c.type) : null; dest = room ? roomTile(d, room) : [c.tx, c.ty]; }
+    else { room = c.type ? roomAt(d, c.tx, c.ty, c.type) : null; const s = c.deck === fromDeck ? [fromTile.x, fromTile.y] : liftTile(d);
+      const near = (st || []).map(p => ({ p, k: Math.hypot(p.tx + 0.5 - s[0], p.ty + 0.5 - s[1]) })).sort((a, b) => a.k - b.k).find(({ p }) => fieldTouches(wOf(c.deck), p.tx, p.ty))?.p;   // the nearest one you can get to
+      const exact = near || (target.at && fieldTouches(wOf(c.deck), c.tx, c.ty)); dest = near ? [near.tx, near.ty] : exact || !room ? [c.tx, c.ty] : roomTile(d, room); c.at = !!exact; }
     const legs = [];
     if (c.deck === fromDeck) { const r = routeTo(wOf(fromDeck), fromTile, dest); if (!r) continue; legs.push({ kind: 'walk', deck: fromDeck, route: r, to: { tx: dest[0], ty: dest[1], type: c.lift ? 'lift' : c.type } }); }
     else {
@@ -180,7 +204,7 @@ export function planRoute(plan, decks, fromDeck, fromTile, target, o = {}) {
       if (!c.lift) { const l2 = liftTile(d), r2 = routeTo(wOf(c.deck), { x: l2[0] + 0.5, y: l2[1] + 0.5 }, dest); if (!r2) continue; legs.push({ kind: 'walk', deck: c.deck, route: r2, to: { tx: dest[0], ty: dest[1], type: c.type }, future: true }); }
     }
     const e = etaOf(legs, TS), far = Math.abs(c.deck - fromDeck);   // the nearest deck wins, then the shortest way: the duty rows name that deck too (placeOf), and a ride to save a few steps is no saving
-    if (!best || far < best.far || (far === best.far && e.eta < best.eta)) best = { legs, far, ...e, dest: { deck: c.deck, tx: dest[0], ty: dest[1], type: c.lift ? 'lift' : c.type, lift: !!c.lift, room } };
+    if (!best || far < best.far || (far === best.far && e.eta < best.eta)) best = { legs, far, ...e, dest: { deck: c.deck, tx: dest[0], ty: dest[1], type: c.lift ? 'lift' : c.type, lift: !!c.lift, room, at: !!c.at } };
   }
   return best;
 }
@@ -194,9 +218,9 @@ export function dutyItems(duty) {
   for (const l of duty.loops || []) {
     const st = duty.status ? duty.status(l) : l.state, due = l.state === 'due' || l.state === 'doing';
     const total = l.window ?? (l.period ? l.period * 0.9 : 0), dl = l.deadline ?? (l.dueAt != null ? l.dueAt + total : null);
-    out.push({ kind: 'duty', id: l.id, label: l.label, room: l.room, icon: sysIcon(l.sys), status: st, due, late: st === 'overdue', left: due && dl != null ? Math.max(0, dl - t) : null, total, eta: l.state === 'idle' ? Math.max(0, (l.next || 0) - t) : 0 });
+    out.push({ kind: 'duty', id: l.id, label: l.label, room: l.room, icon: sysIcon(l.sys), status: st, due, late: st === 'overdue', left: due && dl != null ? Math.max(0, dl - t) : null, total, eta: l.state === 'idle' ? Math.max(0, (l.next || 0) - t) : 0, lead: duty.earlyBy?.(l) });
   }
-  (duty.tasks || []).forEach((k, i) => out.push({ kind: 'task', id: k.id, label: k.task, room: k.room, icon: taskIcon(k.task), status: k.state, due: k.state === 'active', late: false, left: null, total: null, eta: Math.max(0, (k.at_s || 0) - t), order: i }));
+  (duty.tasks || []).forEach((k, i) => out.push({ kind: 'task', id: k.id, label: k.task, room: k.room, icon: taskIcon(k.task), status: k.state, due: k.state === 'active', late: false, left: null, total: null, eta: Math.max(0, (k.at_s || 0) - t), lead: 105, order: i }));
   return out;
 }
 /** smaller = more urgent: late duties, then least time left, then open tasks (board order), then the soonest upcoming */
@@ -211,19 +235,20 @@ export class Pins {
   /** per tick: adopt an external pin (G.pin from the tasks agent), drop finished items, auto-pin the most urgent when something comes due */
   update(items, ext = null, near = false) {
     const ek = ext ? pinKey({ kind: ext.kind || 'ext', ...ext }) : '';
-    if (ek !== this.lastExt) { this.lastExt = ek; if (ext) { this.cleared = false; return this.set({ ...ext, kind: ext.kind || 'room', ext: true, auto: false }); } else if (this.pin?.ext) this.set(null); }
+    if (ek !== this.lastExt && !(ext && ['job', 'site'].includes(this.pin?.kind))) {   // a job you picked and are walking to, or working at, keeps the guide: the new task waits its turn (it led you to another room, where nothing started)
+      this.lastExt = ek; if (ext) { this.cleared = false; return this.set({ ...ext, kind: ext.kind || 'room', ext: true, auto: false }); } else if (this.pin?.ext) this.set(null); }
     const p = this.pin;
     if (p && !p.ext && (p.kind === 'duty' || p.kind === 'task')) { const it = items.find(i => i.kind === p.kind && i.id === p.id); if (it?.due) p.ahead = false; if (!it || (!it.due && !p.ahead)) { this.set(null); this.cleared = false; } }   // 'ahead': picked before it was due
     const due = this.due(items); let fresh = false;
     for (const it of due) { const k = it.kind + ':' + it.id; if (!this.seen.has(k)) { this.seen.add(k); fresh = true; } }
     for (const k of [...this.seen]) if (!due.some(it => it.kind + ':' + it.id === k)) this.seen.delete(k);   // done: its next round counts as fresh again
     if (fresh) this.cleared = false;
-    if (!due.length && !this.cleared && !this.pin) { const n = this.next(items); if (n && n.eta < 75) this.set({ ...n, auto: true }); }   // nearly due: show the way, so there is time to walk there
+    if (!due.length && !this.cleared && !this.pin) { const n = this.next(items); if (n && n.eta < n.lead) this.set({ ...n, auto: true }); }   // nearly due: show the way, so there is time to walk there
     if (due.length && !this.cleared && (!this.pin || (this.pin.auto && fresh && !(near && !this.pin.ahead)))) this.set(fromItem(due[0], true));   // near: a few steps from the job, finish that one first
     return this.pin;
   }
   /** what comes up next when nothing is due: the soonest round or task with a room of its own */
-  next(items) { const it = items.filter(i => !i.due && i.room && i.room !== 'any' && (i.status === 'idle' || i.status === 'locked' || i.status === 'pending' || i.eta > 0)).sort((a, b) => a.eta - b.eta)[0]; return it ? { ...fromItem(it, false), ahead: true, eta: it.eta } : null; }
+  next(items) { const it = items.filter(i => !i.due && i.room && i.room !== 'any' && (i.status === 'idle' || i.status === 'locked' || i.status === 'pending' || i.eta > 0)).sort((a, b) => a.eta - b.eta)[0]; return it ? { ...fromItem(it, false), ahead: true, eta: it.eta, lead: it.lead ?? 75 } : null; }
   /** G: most urgent -> next due ... -> nearest lift -> none -> most urgent. With nothing due, the next duty comes first */
   cycle(items) {
     const due = this.due(items).map(it => fromItem(it, false)), nx = due.length ? null : this.next(items), order = [...(nx ? [nx] : due), { kind: 'lift', id: 'lift', label: 'Nearest lift', icon: 'lift' }, null];

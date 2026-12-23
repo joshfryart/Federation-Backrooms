@@ -398,6 +398,9 @@ body.bd-menu-open #wsite, body.ui-menu #wsite, body:has(#nv-map.on) #wsite, body
 body.bd-menu-open #cm-stack, body.bd-menu-open #ac-pa { visibility: hidden; }
 #ws-result{position:fixed;left:50%;top:36%;transform:translateX(-50%);z-index:30;display:none;max-width:min(36rem,90vw);padding:.7rem 1.2rem;border-radius:.5rem;background:rgba(10,14,24,.94);border:2px solid #4fd18b;color:#fff;font:700 1.05rem/1.35 var(--f-d,Arial,sans-serif);text-align:center;pointer-events:none;text-shadow:none}
 #ws-result.bad{border-color:#ffb347}
+/* phones: good work is already told by the green duty card and the message line; a bad result stays between the thumbs, clear of the Use button */
+body.touch #ws-result{width:max-content;max-width:var(--slotw,88vw);box-sizing:border-box}body.touch #ws-result:not(.bad){display:none!important}
+@media (orientation:landscape){body.touch #ws-result{left:calc(50% - 3.4rem)}}
 /* round 8: the duty board is opaque; centre cards give way to it */
 body #bd-panel { background: rgb(7, 11, 19); }
 body:has(#bd-panel.show) #ws-result { display: none !important; }
