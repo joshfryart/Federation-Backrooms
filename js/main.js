@@ -1109,7 +1109,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
     if (G.voyage) { G.voyage.begin(G.player); G.voyage.dress(G.player); }
     G.player.isPlayer = true; G.mission = readMission(location.search) ?? pickMission(G.runSeed); G.role = { choice: G.roleChoice, billet: G.player.billet, mission: G.mission, miss: G.roleChoice !== 'random' && !inRoster }; }   // Systems Nominal: you are dealt (or pick) a billet; the old mode keeps a stable crew member whose voice speaks for you
   G.liftRnd = mulberry32((G.runSeed ^ 0x11f7a3) >>> 0);
-  G.raidRed = false; G.dousing = G.cleared = null; G.faultSaid = G.powerSaid = G.co2Said = G.lurchSaid = G.hazT = G.neglect = G.saidAt = null; if (G.smoke) G.smoke.sayT = -99; if (G.sayLog) G.sayLog.length = 0; /* the clock starts again at 0: a time kept from the last watch would mute its warning */ G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = new ShipCore({ shipState: G.shipState, mission: G.mission }); if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.traffic = new Traffic({ seed: G.runSeed, raids: !navigator.webdriver || new URLSearchParams(location.search).get('raids') === '1', shipName: G.ship.name.replace(/^USF /, '') }); G.shipCore.traffic.sync(G.shipCore.space); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
+  G.raidRed = false; G.dousing = G.cleared = null; G.shieldsCut = false; G.faultSaid = G.powerSaid = G.co2Said = G.lurchSaid = G.hazT = G.neglect = G.saidAt = null; if (G.smoke) G.smoke.sayT = -99; if (G.sayLog) G.sayLog.length = 0; /* the clock starts again at 0: a time kept from the last watch would mute its warning */ G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = new ShipCore({ shipState: G.shipState, mission: G.mission }); if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.traffic = new Traffic({ seed: G.runSeed, raids: !navigator.webdriver || new URLSearchParams(location.search).get('raids') === '1', shipName: G.ship.name.replace(/^USF /, '') }); G.shipCore.traffic.sync(G.shipCore.space); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
   G.director = null;   // no pacing pressure in Systems Nominal
   G.comms?.destroy(); G.comms = createShipComms({ roster: G.roster, shipState: G.shipState, seed: VS, mission: G.mission, player: G.player, sound: { alertTone: (p) => { caption('alarm klaxon'); if (G.fx?.alert !== false) sound.alertTone(p); } }, G, onLighting: (on) => { if (world && (!on || G.fx?.alert !== false)) world.setAlert(on); }, urlAlert: new URLSearchParams(location.search).get('alert') });   // bridge comms + alerts: Systems Nominal only
   if (G.voyage && G.comms) G.comms.clock.start = { alpha: 0, beta: 8, gamma: 16 }[G.comms.clock.watchOf(G.player)] + 0.5;   // a voyage: you stand your own watch each ship day
@@ -1846,6 +1846,7 @@ function step(dt, t) {
   if (!prompt && G.combat) prompt = G.combat.prompt();
   if (!prompt && G.hud2) { const lp = lookedPropObj(); if (lp && lp.kind === 'ship_ladder' && lp.cw) prompt = P.y < 0.5 ? '[E] Climb the ladder to the catwalk' : ''; else if (G.carry) prompt = `Carrying: ${plainName(G.carry.name)}. [G] put it down`; }
   if (!prompt) { const c = nearestClutter(); if (c) prompt = plainName(c.name).replace(/^./, x => x.toUpperCase()); else { const lp = lookedProp(); if (lp) prompt = lookedPropObj()?.kind === 'viewscreen' ? 'Main viewscreen' : plainName(lp.name).replace(/^./, c => c.toUpperCase()); } }
+  if (!/\[(Hold )?E\]/.test(prompt) && !G.repairT && !G.dousing && !hole) { const sd = world.sealedDoorNear(P.x, P.z); if (sd) prompt = sd.pry > 0 ? `Forcing the door… ${Math.floor(sd.pry / 3 * 100)}%` : '[Hold E] Force the door open'; }
   if (G.phase === 'play' && !wallX && !G.carry && !G.sites?.wants() && !facedCrew() && dutyHere()) prompt = '';   // the duty bar below names what E starts; no competing talk / take line
   }
   G.eatE = !!G.carry?.own && !G.doing && !G.away && !G.sites?.wants() && !/\[(Hold )?E\]/.test(prompt) && !dutyHere(); if (G.eatE) prompt = `[E] ${G.carry.own} the ${G.carry.name}`;   // your own meal or drink, when nothing else is in reach
@@ -1870,7 +1871,7 @@ function step(dt, t) {
     world.setDoorLock(mode); }
   { const sd = keys.KeyE && P.grounded ? world.pryDoor(P.x, P.z, dt) : -1;
     if (sd >= 0) { G.pryT = (G.pryT || 0) - dt; if (G.pryT <= 0) { G.pryT = 0.5; sound.pry?.(world.sealedDoorNear(P.x, P.z)?.mat); } if (sd >= 1) G.say('You force the door open.', 'good'); }
-    else if (world.sealedDoorNear(P.x, P.z)) { if (!(G.sealMsgT > 0)) { G.say(world.doorLock === 'alert' ? 'Door sealed (red alert lockdown). Hold E to pry it open.' : 'Door sealed (no power). Hold E to pry it open.', 'warn'); G.sealMsgT = 6; } }
+    else if (world.sealedDoorNear(P.x, P.z)) { if (!(G.sealMsgT > 0)) sayEvery('sealed', 120, world.doorLock === 'alert' ? 'Door sealed (red alert lockdown). Hold E to pry it open.' : 'Door sealed (no power). Hold E to pry it open.', 'warn'); }
     if (G.sealMsgT > 0) G.sealMsgT -= dt; }
   { let n = 0; world.update(dt, t); world.slideDoors(dt, P.x, P.z, ents.filter(e => e.simmed).map(e => ({ x: e.x, z: e.z, w: !!e.walk })), (d, dr, kind) => { if (d < 12 && n++ < 3) sound.door?.(kind, dr.mat, d); }); }   // at most 3 door sounds a frame (a lockdown slams every door in earshot)
   lamp.position.set(P.x, 2.4, P.z);
@@ -2024,15 +2025,17 @@ function placeRepairPoints(data) {
 }
 // gameplay effects: ShipState's (system health), plus the ship core's power brownouts in Systems Nominal (js/shipcore.js)
 function shipFx() { const base = SHIP().effects(); return G.shipCore ? G.shipCore.effects(base) : base; }
-// power comes and goes for several groups at once: one message for all of them, half a second later
-function powerNews() { return G.powerSaid ||= { t: 0.5, down: [], up: [], warp: false }; }
+// power comes and goes for several groups at once: one message for all of them, half a second later. Late in a watch the grid flickers every few seconds,
+// so the next message waits 90 s and then tells how things stand against what you were last told
+function powerNews() { const N = (G.powerSaid ||= { t: 0.5, off: new Set(), told: new Set(), warp: false, next: 0, due: false }); if (!N.due) { N.due = true; N.t = 0.5; } return N; }
 // something that comes and goes: say it the first time, then not again for secs (you can see the lights and the doors yourself)
 function sayEvery(key, secs, text, kind) { const m = (G.saidAt ||= {}), t = G.time || 0; if (t - (m[key] ?? -1e9) < secs) return; m[key] = t; G.say(text, kind); }
 function neglectTell() { const c = G.neglect; if (!c) return; G.neglect = null; G.say(`Nobody looked after ${c.name}: ${be(c.name) === 'are' ? 'they are' : 'it is'} ${c.status}.`, 'warn'); }   // a round someone else let slide
 function powerTell(dt) {
-  const N = G.powerSaid; if (!N || (N.t -= dt) > 0) return; G.powerSaid = null;
-  const list = (l) => { const u = [...new Set(l)].map(n => n === 'Lights and services' ? 'the lights' : lowFirst(n)); return u.length > 1 ? `${u.slice(0, -1).join(', ')} and ${u.at(-1)}` : u[0]; }, down = N.down.filter(n => !N.up.includes(n)), up = N.up.filter(n => !N.down.includes(n));
-  if (down.length || N.warp) G.say(`Computer: ${down.length ? `Too little power for ${list(down)}${N.warp ? ', so we are out of warp' : ''}.` : 'Dropped out of warp, not enough power to the engines.'}`, 'warn');
+  const N = G.powerSaid; if (!N?.due || (N.t -= dt) > 0 || (!N.warp && G.time < N.next)) return; N.due = false;
+  const list = (l) => { const u = [...new Set(l)].map(n => n === 'Lights and services' ? 'the lights' : lowFirst(n)); return u.length > 1 ? `${u.slice(0, -1).join(', ')} and ${u.at(-1)}` : u[0]; }, down = [...N.off].filter(n => !N.told.has(n)), up = [...N.told].filter(n => !N.off.has(n)), warp = N.warp;
+  N.told = new Set(N.off); N.warp = false; if (down.length || up.length || warp) N.next = G.time + 90;
+  if (down.length || warp) G.say(`Computer: ${down.length ? `Too little power for ${list(down)}${warp ? ', so we are out of warp' : ''}.` : 'Dropped out of warp, not enough power to the engines.'}`, 'warn');
   if (up.length) G.say(`Computer: Power is back for ${list(up)}.`, 'good');
 }
 function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power brownouts, alert condition, shields
@@ -2041,9 +2044,9 @@ function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power br
   if (ev.type === 'warp') sound.warp?.(ev.state === 'engaged');
   if (ev.type === 'warp' && ev.state !== 'engaged' && /not enough power/.test(ev.why || '')) powerNews().warp = true;
   else if (ev.type === 'warp' && ev.why !== 'ordered') G.say(ev.state === 'engaged' ? `Helm: warp ${ev.warp.toFixed(1)}, engaged.` : `Computer: dropped out of warp, ${ev.why}.`, ev.state === 'engaged' ? 'comp' : 'warn');
-  else if (ev.type === 'brownout' && ev.breaker) { G.say(`Computer: ${ev.name} breaker open, no power.`, 'warn'); sound.powerDown(); }
-  else if (ev.type === 'brownout') { powerNews().down.push(ev.name); sound.powerDown(); }
-  else if (ev.type === 'powered') { powerNews().up.push(ev.name); sound.powerUp(); }
+  else if (ev.type === 'brownout' && ev.breaker) { const N = powerNews(); N.off.add(ev.name); N.told.add(ev.name); G.say(`Computer: ${ev.name} breaker open, no power.`, 'warn'); sound.powerDown(); }
+  else if (ev.type === 'brownout') { powerNews().off.add(ev.name); sound.powerDown(); }
+  else if (ev.type === 'powered') { powerNews().off.delete(ev.name); sound.powerUp(); }
   else if (ev.type === 'scram') { G.say(ev.why === 'overheat' ? 'Computer: reactor overheating, output cut to 40 %. Open the coolant valve.' : 'Engineering: reactor scrammed. Output zero.', 'warn'); sound.powerDown(); }
   else if (ev.type === 'space') {   // js/space.js: arriving, dropping out of warp, scan results, a new system ahead
     const SAY = { arrive: [`Helm: arriving at ${ev.name}. All stop.`, 'comp'], dropout: [`Helm: dropping out of warp, ${ev.name} ahead.`, 'comp'], manual: ['Helm: autopilot off, flying by hand.', 'comp'],
@@ -2072,7 +2075,11 @@ function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power br
   else if (ev.type === 'fix') G.say(FIX_SAY[ev.key]?.[ev.on ? 1 : 0] || `Computer: ${ev.key} ${ev.on ? 'on' : 'off'}.`, ev.exposed ? 'warn' : 'comp');
   else if (ev.type === 'holo') G.say(ev.program === 'off' ? 'Computer: holo-playroom program ended.' : `Computer: holo-playroom running "${ev.program}".`, 'comp');
   else if (ev.type === 'airlock') G.say(ev.state === 'outer' ? 'Computer: airlock chamber open to space.' : ev.state === 'inner' ? 'Computer: airlock inner door open.' : 'Computer: airlock sealed.', ev.state === 'outer' ? 'warn' : 'comp');
-  else if (ev.type === 'shields') G.say(ev.up ? 'Computer: shields up.' : ev.why ? `Computer: shields cannot be raised, ${ev.why}.` : 'Computer: shields down.', 'comp');
+  else if (ev.type === 'shields') {   // a flickering grid drops them and raises them again: that is told once a minute, an order always
+    if (ev.why) { G.shieldsCut = true; sayEvery('shieldsno', 60, `Computer: shields cannot be raised, ${ev.why}.`, 'comp'); }
+    else if (ev.up && G.shieldsCut) { G.shieldsCut = false; sayEvery('shieldsback', 60, 'Computer: shields up.', 'comp'); }
+    else G.say(ev.up ? 'Computer: shields up.' : 'Computer: shields down.', 'comp');
+  }
 }
 function crewRespond(ev) {
   const S = G.sim; if (!S || !G.roster) return; const R = G.crewResp && G.crewResp.seed === G.runSeed ? G.crewResp : (G.crewResp = new CrewResponse({ seed: G.runSeed }));

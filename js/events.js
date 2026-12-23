@@ -118,7 +118,7 @@ export class ShipEvents {
       power_cascade: 'The EPS grid is overloading. Power is failing deck by deck.',
       first_contact: `An unknown ${x.vessel} has dropped out of warp nearby and is hailing us.`,
       drill: 'The captain has called a general quarters drill. The crew is being timed.',
-      fire: `Fire in the ${ROOM_NAME[x.room] || x.room}, deck ${(x.deck ?? 0) + 1}. The room is filling with smoke.` }[type], head = brief.startsWith(title) ? '' : `${title}. `;   // a title the first sentence says anyway is not said twice
+      fire: `Fire in the ${ROOM_NAME[x.room] || x.room}, deck ${(x.deck ?? 0) + 1}. The room is filling with smoke.` }[type], head = brief.toLowerCase().includes(title.toLowerCase()) ? '' : `${title}. `;   // a title the first sentence says anyway is not said twice
     this.active = { id: `${type}-${++this.seq}`, type, title, brief, x, steps: stepsFor(type, x).map(s => ({ ...s, done: false, held: 0 })), i: 0, spent: 0, idle: 0, was: {}, gave: {}, pre: settings(ctx), hits: 0, harm: 0, hitT: 0 };
     this.lastType = type;
     if (T.alert && ctx.alerts) { const a = ctx.alerts.raise(T.alert, { source: 'event', reason: brief, deck: x.deck, scope: x.deck != null ? 'deck' : undefined }); if (a) { a.fromEvent = this.active.id; a.roomType = x.room; } }
@@ -261,7 +261,7 @@ export class ShipEvents {
     if (T.alert) this.toClear.push([T.alert, a.id]);
     this.record.push({ title: a.title, type: a.type, grade, mins: Math.round(secs / 60), harm: a.harm }); this.trim();
     const done = { ion_storm: 'The storm has passed.', hull_breach: 'The breach is sealed.', outbreak: 'The outbreak is contained.', power_cascade: 'The EPS grid is stable.', first_contact: 'Contact logged.', drill: 'Drill over.', fire: 'The fire is out.' }[a.type];
-    const text = forced ? `${a.title}: ${forced.toLowerCase()}. ${a.harm} harmed along the way.` : watch ? `${done} The watch dealt with it.` : `${done} ${a.title}: ${grade}.`;
+    const text = forced ? `${a.title}: ${forced.toLowerCase()}. ${a.harm} harmed along the way.` : watch ? `${done}${a.type === 'drill' ? '' : ' The watch dealt with it.'}` : `${done} ${a.title}: ${grade}.`;
     this.note(t, text); this.active = null; this.putBack(a, this.helped); this.helped = null;
     const ev = { what: forced ? 'fail' : 'done', text, grade, type: a.type }; this.queue.push(ev); this.drain(ctx); return ev;
   }
