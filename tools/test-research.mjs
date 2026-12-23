@@ -88,6 +88,8 @@ export async function researchTests(fail) {
     const offs = PN.optsOf(all.find(c => c.id === 'msn_offer'), core, ctx); ck(offs.length === 3, 'offers listed in the select');
     PN.setControl(core, 'command', 'msn_offer', offs[1][0], ctx); ck(core.research.pick === offs[1][0], 'select picks an offer');
     PN.setControl(core, 'command', 'msn_accept', true, ctx); ck(core.research.active?.id === offs[1][0] && ctx.changed === 1, 'accept button starts the picked mission');
+    { const w = fresh(7); w.setWarp(6); PN.setControl(w, 'command', 'msn_accept', true, ctx); ck(w.research.active && w.helm.warp === 0, 'accepting at warp with no course: the helm holds, so the mission is not left behind');
+      const v = fresh(7); v.space.courseTo(v.space.sector.pois.find(p => p.kind === 'nebula').id, v); v.space.engage(v); PN.setControl(v, 'command', 'msn_accept', true, ctx); ck(v.research.active && v.helm.warp > 0, 'accepting on a plotted course: she flies on'); }
     ck(/step 1 of/.test(PN.controlValue(core, 'command', 'ro_msn', ctx)), 'mission readout shows the step');
     PN.setControl(core, 'command', 'msn_course', true, ctx); ck(core.space.target === core.research.current().poi, 'course button plots to the target');
     const model = PN.panelModel(core, 'command', ctx); ck(JSON.stringify(model).includes('Missions'), 'panel model has the Missions group');
