@@ -113,7 +113,10 @@ export class Galaxy {
 // the star chart as an SVG string (the Navigation panel draws it). Visited and charted systems with their lanes, uncharted
 // stars as dim dots; the ship's system ringed, the picked destination marked, a jump under way drawn as a dashed line.
 export function chartSVG(g, { w = 320, h = 240, jump = null } = {}) {
-  const s = Math.min(w, h) / (RADIUS_LY * 2 + 8), cx = w / 2, cy = h / 2, P = (q) => [Math.round((cx + q.x * s) * 10) / 10, Math.round((cy - q.y * s) * 10) / 10];
+  // drawn as close in as the systems she knows allow (at most 3.5 times): the whole map at once put the first few stars, and their names, on top of each other
+  const all = Math.min(w, h) / (RADIUS_LY * 2 + 8), kn = g.map.systems.filter(q => g.known(q.id)), xs = kn.map(q => q.x), ys = kn.map(q => q.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const s = kn.length ? Math.max(all, Math.min(all * 3.5, (w - 130) / (x1 - x0 || 1), (h - 70) / (y1 - y0 || 1))) : all, k0 = kn.length && s > all, mx = k0 ? (x0 + x1) / 2 : 0, my = k0 ? (y0 + y1) / 2 : 0;
+  const P = (q) => [Math.round((w / 2 + (q.x - mx) * s) * 10) / 10, Math.round((h / 2 - (q.y - my) * s) * 10) / 10];
   const hex = (n) => '#' + n.toString(16).padStart(6, '0'), esc = (t) => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   let o = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Star chart" style="background:#05070d;border-radius:10px">`;
   for (const [i, j] of g.map.lanes) { const a = g.map.systems[i], b = g.map.systems[j]; if (!(g.known(a.id) && g.known(b.id))) continue; const [x1, y1] = P(a), [x2, y2] = P(b), lit = a.id === g.cur || b.id === g.cur;
@@ -124,9 +127,16 @@ export function chartSVG(g, { w = 320, h = 240, jump = null } = {}) {
     o += `<circle cx="${x}" cy="${y}" r="${here ? 3.4 : k ? 2.6 : 1.4}" fill="${k ? hex(STAR_CLASSES[q.cls].color) : '#4a5066'}" data-sys="${q.id}"/>`;
     if (here) o += `<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="#7fd37a" stroke-width="1.5"/>`;
     if (q.id === g.pick) o += `<circle cx="${x}" cy="${y}" r="6" fill="none" stroke="#f7a541" stroke-width="1.5"/>`;
-    if (here || q.id === g.pick || (k && g.linked(g.cur, q.id))) o += `<text x="${x + 6}" y="${y - 5}" font-size="9" fill="${here ? '#7fd37a' : '#f3d9a9'}" font-family="Antonio, Arial Narrow, sans-serif">${esc(g.label(q))}</text>`;
+  }
+  // names last, over the stars, each on the first side of its star that is free
+  const put = [[4, h - 18, 150, 14]], hit = (r) => r[0] < 2 || r[1] < 2 || r[0] + r[2] > w - 2 || r[1] + r[3] > h - 2 || put.some(q => r[0] < q[0] + q[2] && q[0] < r[0] + r[2] && r[1] < q[1] + q[3] && q[1] < r[1] + r[3]);
+  for (const q of kn) put.push([P(q)[0] - 4, P(q)[1] - 4, 8, 8]);
+  for (const q of kn.filter(q => q.id === g.cur || q.id === g.pick || g.linked(g.cur, q.id)).sort((a, b) => (b.id === g.cur) - (a.id === g.cur))) {
+    const [x, y] = P(q), t = g.label(q), tw = t.length * 5.6 + 2, side = [[9, 4, 'start'], [-9, 4, 'end'], [0, -11, 'middle'], [0, 18, 'middle'], [8, -7, 'start'], [-8, -7, 'end'], [8, 15, 'start'], [-8, 15, 'end']];
+    const box = ([dx, dy, an]) => [x + dx - (an === 'end' ? tw : an === 'middle' ? tw / 2 : 0), y + dy - 10, tw, 13], c = side.find(c => !hit(box(c))) || side[0]; put.push(box(c));
+    o += `<text x="${x + c[0]}" y="${y + c[1]}" text-anchor="${c[2]}" font-size="12" font-weight="600" paint-order="stroke" stroke="#05070d" stroke-width="3" fill="${q.id === g.cur ? '#7fd37a' : '#f3d9a9'}" font-family="Saira Condensed, Arial Narrow, sans-serif">${esc(t)}</text>`;
   }
   const st = g.stats();
-  o += `<text x="8" y="${h - 8}" font-size="9" fill="#8a93ad" font-family="Antonio, Arial Narrow, sans-serif">${st.visited} visited · ${st.charted} charted · ${st.total} stars</text></svg>`;
+  o += `<text x="8" y="${h - 8}" font-size="11" fill="#a9b2cb" font-family="Saira Condensed, Arial Narrow, sans-serif">${st.visited} visited · ${st.charted} charted · ${st.total} stars</text></svg>`;
   return o;
 }
