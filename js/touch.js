@@ -39,7 +39,9 @@ const TOP = [['map', 'Map', 'KeyM', 'tap'], ['pause', 'Pause', 'pause', 'act'], 
 export const CTX = [['home', 'Beam home', 'KeyU', 'tap'], ['skip', 'Skip training', 'KeyY', 'tap']];
 /** which context buttons apply now: g = __game.G */
 export function ctxShown(g) { return { home: !!(g?.away && g.away.trip?.by !== 'shuttle'), skip: !!(g?.coach && g.coach.step >= 0 && g.coach.step < 5) }; }
-const MORE = [['wheel', 'Wheel', 'KeyQ', 'tap'], ['duty', 'Duty', 'KeyJ', 'tap'], ['radio', 'Radio', 'KeyH', 'tap'], ['status', 'Ship', 'Tab', 'hold'], ['torch', 'Torch', 'KeyF', 'tap'], ['usetool', 'Use tool', 'KeyX', 'tap'], ['throw', 'Throw', 'KeyT', 'tap'], ['drop', 'Drop', 'KeyG', 'tap'], ['cart', 'Cart', 'KeyR', 'tap'], ['alert', 'Alert', 'KeyK', 'tap'], ['log', 'Log', 'KeyL', 'tap'], ['hud', 'HUD', 'KeyB', 'tap']];
+/** the drawer offers what can be done now: tool and cart buttons wait for a tool or a cart, and with empty hands the drop button is the guide it then works as */
+export function moreShown(g, P) { const tool = !!g?.kit?.inst, cart = !!(P?.cart || g?.haul?.cartInFront?.()); return { usetool: tool, throw: tool, cart, drop: g?.carry ? 'Drop' : 'Guide' }; }
+const MORE = [['duty', 'Duty', 'KeyJ', 'tap'], ['wheel', 'Quick menu', 'KeyQ', 'tap'], ['radio', 'Radio', 'KeyH', 'tap'], ['status', 'Ship', 'Tab', 'hold'], ['torch', 'Torch', 'KeyF', 'tap'], ['usetool', 'Use tool', 'KeyX', 'tap'], ['throw', 'Throw', 'KeyT', 'tap'], ['drop', 'Drop', 'KeyG', 'tap'], ['cart', 'Cart', 'KeyR', 'tap'], ['alert', 'Alert', 'KeyK', 'tap'], ['log', 'Log', 'KeyL', 'tap'], ['hud', 'HUD', 'KeyB', 'tap']];
 
 const CSS = `
 body.touch{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -120,7 +122,7 @@ export function initTouch() {
     // a thumb can't hold Grab and press Strike too: one tap takes hold and keeps it, the next lets go; with nobody in reach it is a guard while held
     grab: (down) => { const c = G()?.combat; if (down) { if (c?.g) { c.release('let go'); return; } c?.secondary?.(true); if (c?.g) c.g.keep = true; } else if (!c?.g) window.dispatchEvent(new MouseEvent('mouseup', { button: 2, bubbles: true })); },
     pause: () => { const g = G(); if (!g || g.phase !== 'play') return; if (g.menus) { tapKey('KeyP'); return; } g.phase = 'paused'; g.scriptPaused = false; showScreen('pause'); },
-    more: () => { T.more = !T.more; T.el.more.classList.toggle('on', T.more); root.querySelector('[data-tc=more]')?.classList.toggle('lit', T.more); },
+    more: () => { T.more = !T.more; if (T.more) syncMore(); T.el.more.classList.toggle('on', T.more); root.querySelector('[data-tc=more]')?.classList.toggle('lit', T.more); },
   };
   const setSprint = (on) => { if (T.sprint === on) return; T.sprint = on; key(on ? 'keydown' : 'keyup', 'ShiftLeft'); root.querySelector('[data-tc=sprint]')?.classList.toggle('lit', on); };
   /** press / release one control by id (also the test hook) */
@@ -135,6 +137,7 @@ export function initTouch() {
   };
 
   // ---- stick + look
+  const syncMore = () => { const s = moreShown(G(), P()); for (const id in s) { const b = root.querySelector(`#tc-more [data-tc=${id}]`); if (!b) continue; b.classList.toggle('off', !s[id]); if (typeof s[id] === 'string') b.querySelector('span').textContent = s[id]; } };
   const setMove = (v) => { const g = G(); if (g) g.touchMove = v && (v.x || v.z) ? { x: v.x, z: v.z, mag: v.mag } : null; };
   const endStick = () => { if (!T.stick) return; T.stick = null; setMove(null); T.el.stick.classList.remove('on'); if (T.sprint) setSprint(false); };
   const lookBy = (dx, dy) => {
@@ -199,6 +202,7 @@ export function initTouch() {
     const m = modeOf(); if (m !== T.mode) { if (T.mode === 'play' || m === 'off') releaseAll(); T.mode = m; root.dataset.mode = m; note('mode ' + m); }
     { const sh = ctxShown(G()); for (const id in sh) root.querySelector(`[data-tc=${id}]`)?.classList.toggle('on', sh[id]); }
     { const v = m === 'play' && G().combat?.verbs?.() || {}; for (const id of ['strike', 'grab', 'crouch']) { const s = root.querySelector(`[data-tc=${id}] span`), t = v[id] || T.defs[id][1]; if (s && s.textContent !== t) s.textContent = t; } }   // in a hold the buttons say what they do now
+    { const a = document.getElementById('cdt-ask'), h = document.getElementById('bd-hint'), b = root.querySelector('[data-tc=use]'); if (a && b) b.classList.toggle('idle', m === 'play' && !a.classList.contains('on') && !(h && h.style.display !== 'none' && /\bUse\b/.test(h.textContent))); }   // yellow means there is something here to use
     document.body.classList.toggle('tc-calm', !!CFG().calm);
     stubLock();
   };

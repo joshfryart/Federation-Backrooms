@@ -126,6 +126,8 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
   await tapBtn('back'); await step(1); ck(!(await ev(() => __game.ui.frozen)), 'Back closes the wheel');
   await tapBtn('radio'); ck(await ev(() => __game.commsHud?.panel === 'radio'), 'Radio button opens the radio cards'); await tapBtn('back');
   await tapBtn('more'); const mr = await ev(() => getComputedStyle(document.getElementById('tc-more')).display); ck(mr === 'flex', 'More opens the drawer');
+  const dr = await ev(() => { const vis = () => [...document.querySelectorAll('#tc-more button')].filter(b => b.offsetWidth).map(b => b.dataset.tc), G = __game.G, K = G.kit, h = K.hand, o = {}; K.hand = -1; __touch.press('more'); __touch.press('more'); o.empty = vis(); K.hand = 0; const has = !!K.inst; __touch.press('more'); __touch.press('more'); o.tool = has ? vis() : ['throw', 'usetool']; K.hand = h; return o; });
+  ck(!dr.empty.includes('throw') && !dr.empty.includes('cart') && dr.empty.includes('duty') && dr.tool.includes('throw') && dr.tool.includes('usetool'), 'the drawer offers what can be done now ' + JSON.stringify(dr));
   const torch0 = await ev(() => !!__game.P.torch); await tapBtn('torch'); const torch1 = await ev(() => ({ t: !!__game.P.torch, more: __touch.state().more }));
   ck(torch1.t !== torch0 && !torch1.more, 'drawer Torch toggles the torch and closes the drawer');
   // Ship status: held

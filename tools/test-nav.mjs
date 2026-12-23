@@ -38,6 +38,7 @@ export async function navTests(fail) {
         ck(p.eta > p.legs[1].secs && p.metres > 0, 'eta includes the ride');
         const best = plan[type].map(c => Math.abs(c.deck)).sort((a, b) => a - b)[0]; ck(p.dest.deck <= best + 3, 'chose a near deck');
       }
+      for (const t of Object.keys(plan)) { if (t === 'jefferies' || !plan[t].some(c => c.deck === 0)) continue; const h = N.planRoute(plan, decks, 0, from, { type: t }); if (!ck(!h || h.dest.deck === 0, `${t} is on this deck: no ride to another one`)) break; }
       const pl = N.planRoute(plan, decks, 0, from, { deck: decks.length - 1 }); ck(pl && pl.legs.map(l => l.kind).join() === 'walk,ride', 'go-to-deck = walk to lift + ride');
       const ll = N.planRoute(plan, decks, 0, { x: d0.start[0] + 0.5, y: d0.start[1] + 0.5 }, { lift: true }); ck(ll && ll.legs.length === 1 && ll.dest.lift, 'nearest lift on this deck');
     }
