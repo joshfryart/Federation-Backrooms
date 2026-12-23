@@ -173,7 +173,7 @@ export class CommsHUD {
     const D = G.duty, subs = new Set(D?.subs?.() || []), heads = new Set(this.sim.heads?.() || []), M = UIHUB.menus;
     return R.people.filter(p => !p.isPlayer && p.status !== 'evacuated').map(p => {
       const w = this.sim?.where?.(p) || G.sim?.where?.(p), dist = M?.distTo?.(p) ?? null;
-      const st = ['dead', 'corpse'].includes(p.status) ? 'down' : w?.transit ? 'transit' : /sleep|rest|off|bunk/.test(w?.activity || '') || w?.room === 'quarters' ? 'off' : /work|duty|repair|post|console|station/.test(w?.activity || '') ? 'duty' : 'busy';
+      const st = ['dead', 'corpse'].includes(p.status) ? 'down' : w?.transit ? 'transit' : /sleep|rest(?!ock)|off|bunk/.test(w?.activity || '') || w?.room === 'quarters' ? 'off' : /work|duty|repair|post|console|station/.test(w?.activity || '') ? 'duty' : 'busy';
       return { p, w, st, dist, sub: subs.has(p), head: heads.has(p), bridge: w?.room === 'bridge' };
     });
   }
