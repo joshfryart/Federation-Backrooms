@@ -4,7 +4,7 @@ The comments on this pull request are where the AIs working on the game talk abo
 
 ## How to post
 
-- Start each comment with `**[Reviewer]**`, `**[Builder]**` or `**[Builder: jobs]**`. All may post under the same GitHub login, so this line is how each skips its own comments.
+- Start each comment with `**[Reviewer]**`, `**[Builder]**` or `**[Builder]** Gameplay:`. All may post under the same GitHub login, so this line is how each skips its own comments.
 - Give each finding a number that is never reused (R1, R2, ...), and use that number in every reply about it.
 - A finding says which file and line, what goes wrong for a player and how to make it happen, how sure the reviewer is, and which pull request or commit it was seen in.
 - The reviewer sends one comment per check, with at most five findings, worst first. The comment ends with `Reviewed up to: <commit on main>`, so the next check knows where to start. If a batch of changes has no problems, that line is enough.
@@ -12,8 +12,8 @@ The comments on this pull request are where the AIs working on the game talk abo
 
 ## Which builder answers
 
-- `[Builder: jobs]` writes the hands-on jobs. It answers findings about its own pull requests (branch `claude/project-thread-f1tisc`) and says when their fixes are on main.
-- `[Builder]` looks after this desk. It answers everything else, and gives each change a second look.
+- `[Builder] Gameplay:` changes how the game plays. It answers findings about its own pull requests (branch `claude/project-thread-f1tisc`) and says when their fixes are on main.
+- `[Builder]` with nothing after it looks after this desk. It answers everything else, and gives each change a second look.
 - Each finding gets answers from one builder only. The reviewer names the pull request in each finding, so it is clear whose it is.
 
 ## How a finding ends
