@@ -62,7 +62,7 @@ function stepsFor(type, p, q, extra) {
       { k: 'scan', poi: p.id, tier: 1, text: `Active scan of the ${kindName(p)}` },
       { k: 'order', dept: 'engineering', room: 'engineering', text: 'Order Engineering to tune the shields to it' },
       { k: 'shields', up: true, text: 'Raise shields' },
-      { k: 'scan', poi: p.id, tier: 2, text: 'Survey scan while it is shielded against' },
+      { k: 'scan', poi: p.id, tier: 2, text: 'Run a survey scan with the shields up' },
       { k: 'hold', poi: p.id, km: arriveAt(p) * 2 + 2e5, secs: 45, text: 'Hold station while the readings come in' }];
   }
   return [];
@@ -77,9 +77,10 @@ export class Research {
     const key = `${S.seed}:${this.seq}`; if (this._key === key && this._offers) return this._offers;
     const r = rng(S.seed * 7919 + this.seq * 104729 + 17), pois = S.pois, out = [];
     const types = RESEARCH_ORDER.slice().sort(() => r() - 0.5);
-    for (const type of types) {
-      if (out.length >= 3) break;
-      const T = RESEARCH_TYPES[type], cand = pois.filter(p => T.kinds.includes(p.kind) && (type !== 'sample' || p.finds?.some(f => f.beam && f.tier <= 1)));
+    // places still to do first; only a sector with too little left offers an old place again (never a sample that is already aboard)
+    for (const [type, again] of [...types.map(x => [x, false]), ...types.filter(x => x !== 'sample').map(x => [x, true])]) {
+      if (out.length >= 3) break; if (out.some(o => o.type === type)) continue;
+      const T = RESEARCH_TYPES[type], cand = pois.filter(p => T.kinds.includes(p.kind) && (again || !this.finished(type, p, space)));
       if (!cand.length) continue;
       const p = cand[Math.floor(r() * cand.length)], extra = {};
       let q = null;
@@ -97,6 +98,14 @@ export class Research {
     return out;
   }
 
+  // nothing left to do there for this kind of mission: surveyed already, no sample left to beam, survivors already aboard
+  finished(type, p, space) {
+    if (type === 'sample') return !p.finds?.some(f => f.beam && f.tier <= 1 && !space.taken?.[`${p.id}|${f.name}`]);
+    if (type === 'survey' || type === 'anomaly') return (space.scans?.[p.id] ?? -1) >= 2;
+    if (type === 'rescue') return this.record.some(x => x.type === 'rescue' && x.title === `Distress call: ${p.name}` && /^Commend|^Completed/.test(x.grade));
+    return false;
+  }
+
   note(t, text) { this.log.push({ t: Math.round(t || 0), text }); if (this.log.length > 40) this.log.splice(0, this.log.length - 40); return text; }
 
   accept(id, space, t = 0) {
@@ -105,6 +114,7 @@ export class Research {
     const p = space.poi(o.poi), q = o.to ? space.poi(o.to) : null; if (!p) return { ok: false, why: 'That contact is gone.' };
     for (const x of [p, q]) if (x && space.scans && space.scans[x.id] == null) space.scans[x.id] = 0;   // the Fleet told us what it is: the helm calls it by name, not "Unknown contact 14"
     this.active = { id: o.id, type: o.type, title: o.title, brief: o.brief, poi: o.poi, seed: space.sector.seed, steps: stepsFor(o.type, p, q, o.extra).map(s => ({ ...s, done: false, held: 0 })), i: 0, spent: 0, orders: 0 };
+    for (const s of this.active.steps) if (s.k === 'beam') s.n += Object.keys(space.taken || {}).filter(k => k.startsWith(s.poi + '|')).length;   // a new sample, not one beamed up earlier
     this.seq++; this._offers = null;
     this.note(t, `Accepted: ${o.title}. ${o.brief}`);
     return { ok: true, mission: this.active };

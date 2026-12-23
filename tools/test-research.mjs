@@ -42,6 +42,14 @@ export async function researchTests(fail) {
         ck(R.record.at(-1)?.title === o.title && R.log.some(l => l.text.startsWith('Accepted')), `${o.type}: in the service record and the log`);
         ck(R.offers(core.space)[0]?.id !== o.id, `${o.type}: new offers after it`); done.add(o.type); } }
     ck(done.size === RESEARCH_ORDER.length, `all five kinds run end to end (${[...done]})`); }
+  { // six missions in a row in one sector: no offer sends you somewhere with nothing left to do, and a sample mission wants a new sample
+    let samples = 0;
+    for (let sd = 1; sd <= 12; sd++) { const core = fresh(sd), R = core.research, S = core.space;
+      for (let k = 0; k < 6; k++) { const os = R.offers(S); ck(os.length === 3, `sector ${sd}, board ${k + 1}: three offers`);
+        for (const o of os) ck(!R.finished(o.type, S.poi(o.poi), S), `sector ${sd}, board ${k + 1}: ${o.title} still has work to do`);
+        const o = os.find(x => x.type === 'sample') || os[k % 3], had = S.hold.length; R.accept(o.id, S); finish(core);
+        ck(!R.active, `sector ${sd}: ${o.title} finishes`); if (o.type === 'sample') { samples++; ck(S.hold.length === had + 1, `sector ${sd}: ${o.title} brought a new sample aboard`); } } }
+    ck(samples > 12, `sample missions played (${samples})`); }
   { // the board's buttons say no out of turn; hold needs time near the target; the step bar fills
     const core = fresh(7), R = core.research, o = R.offers(core.space)[0]; R.accept(o.id, core.space);
     ck(!R.order().ok && !R.transport(core).ok, 'orders / energize refused when the step is something else');
