@@ -444,7 +444,7 @@ function walkStep(e, dt, d) {   // true while still walking. Natural gait: eased
       const free = (q, i) => !ents.some(o => o !== e && o.kind === 'crew' && o.mesh && !o.board && (o.liftWait === i || (o.liftWait == null && !(o.walk && (o.v || 0) > 0.1) && Math.hypot(o.x - q[0], o.z - q[1]) < 0.5)));
       const cost = (q, i) => i < nd ? Math.hypot(q[0] - e.x, q[1] - e.z) + i * 0.15 : 50 + i;   // the nearest door spot, else the front-most free place in the line
       let k = e.liftWait ?? -1; if (k < 0 || k >= spots.length || !free(spots[k], k) || (k >= nd && spots.some((q, i) => i < k && free(q, i)))) { k = -1; let bd = 1e9; spots.forEach((q, i) => { const dd = cost(q, i); if (dd < bd && free(q, i)) { bd = dd; k = i; } }); }   // in the line: move up when a place ahead frees
-      if (k >= 0) { e.liftWait = k; liftWait = true; const [qx, qz] = spots[k], dq = Math.hypot(qx - e.x, qz - e.z); if (dq < 0.2) { gx = car.x; gz = car.z; slow = 0; atSpot = true; } else if (dq < 1.5 || world.los(e.x, e.z, qx, qz)) { gx = qx; gz = qz; slow = Math.max(0.05, Math.min(1, dq / 1.2)); }
+      if (k >= 0) { e.liftWait = k; liftWait = true; const [qx, qz] = spots[k], dq = Math.hypot(qx - e.x, qz - e.z); if (dq < 0.12) { gx = car.x; gz = car.z; slow = 0; atSpot = true; } else if (dq < 1.5 || world.los(e.x, e.z, qx, qz)) { gx = qx; gz = qz; slow = Math.max(0.05, Math.min(1, dq / 1.2)); }
         else { const [sx, sy] = world.tile(qx, qz), f2 = pathField(sx, sy); let ax = tx, ay = ty, pick = null;   /* a place in the line round a corner: follow the path to it (its own field) until it is in sight. Was the car's field, whose goal is the car: someone */
           for (let s = 0; s < 4; s++) { let bv = f2[ax + ay * W], nx = -1, ny = -1; for (const [dx, dy] of WALK_DIRS) { const v = f2[ax + dx + (ay + dy) * W]; if (v >= 0 && (bv < 0 || v < bv)) { bv = v; nx = ax + dx; ny = ay + dy; } } if (nx < 0) break; ax = nx; ay = ny; const [cx, cz] = world.center(ax, ay); if (!pick || world.los(e.x, e.z, cx, cz)) pick = [cx, cz]; else break; }   /* stepping out of a held car crept back to its centre (pathing iteration 6) */
           [gx, gz] = pick || [qx, qz]; } }
@@ -1978,7 +1978,7 @@ const panelCtx = {
   terminal() { G.panels?.hide?.(); standUp(); terminalMenu(); },
   medScan() { const t = `Biobed: health ${Math.round(G.hp)} of ${G.maxHp}, stamina ${Math.round(G.stamina)} %.${G.hp < G.maxHp * 0.5 ? ' Treatment advised.' : ' No treatment needed.'}`; G.say(t, 'comp'); return t; },
   heal(n, msg) { if (G.hp >= G.maxHp) { G.say('Biobed: no injuries to treat.', 'comp'); return 0; } const was = G.hp; G.hp = Math.min(G.maxHp, G.hp + n); sound.heal?.(); G.say(`${msg} (+${Math.round(G.hp - was)} health)`, 'good'); updateHUD(); return G.hp - was; },
-  lastMessage() { const m = G.comms?.bus.recent(1)[0]; return m ? `${m.from?.short || '?'}: ${String(m.text).slice(0, 38)}` : null; },
+  lastMessage() { const m = G.comms?.bus.recent(1)[0]; return m ? `${m.from?.short || '?'}: ${String(m.text).replace(/^(.{44}\S*)\s.+$/, '$1…')}` : null; },
   internalScan(grain) {
     const n = G.ship?.decks || 5, by = []; let all = 0;
     for (let d = 1; d <= n; d++) { const k = G.sim ? G.sim.onDeck(d).length : 0; all += k; by.push(k); }
