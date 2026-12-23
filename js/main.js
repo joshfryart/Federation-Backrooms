@@ -86,6 +86,7 @@ import { jobsReady } from './jobs-lazy.js';
 import { mountPhone } from './phone.js';   // full screen, stay awake, vibration, quiet when hidden
 import { touchWanted } from './touch.js';   // auto-quality ladder (dynamic resolution, shadow size, cones, Performance) + crowd draw culling (js/perfcull.js)
 import { cullCrowd, uncullCrowd, cullStats as cullStatsRef, lodCfg } from './perfcull.js';
+import { clearFields } from './nav.js';
 import { lostContainer, buttonBot } from './lostprop.js';
 import { cullRooms, showRooms, roomCull } from './roomcull.js';
 import { lodStats, lodsSettled } from './meshlod.js';   // crowd LODs built in a worker (js/humans.js queues them)
@@ -986,6 +987,7 @@ function careerNews(ev) {
   if (ev.what === 'reported') { if (D.boss) G.sim?.release(D.boss, 1.5); unpin(); return; }
   if (ev.what === 'taken') { G.careerGo = true; return; }
   if (ev.what === 'settled') { clearJobGo(); unpin(); return; }
+  if (ev.what === 'evening') { const C = G.comms.clock, h = C.localHour(G.player); if (h < 8) C.skip(8.5 - h); return; }   // your watch is over: the ship's clock says so too, and the crew change over
   if (ev.what === 'dip') { storyDip(); return; }
   if (ev.what === 'alarm') { storyAlert(true); storyDip(); G.say('The lights go down and stay down for a breath. Somewhere an alarm starts.', 'warn'); sound.chirp?.(); return; }
   if (ev.what === 'stage') { if (ev.stage === 'close') { storyAlert(false); later(() => { if (G.duty === D && D.ep?.s.stage === 'close') pinRoom('mess', 'The galley: see who woke up', 'heart'); }, 1500); } return; }
@@ -1000,9 +1002,10 @@ function overBadge(id) { const D = G.duty, b = D.boss, c = D.choices().find(x =>
 // ---- an episode (js/episode.js) on the ship: its scenes on cards, its people where they said they would be, its things in the rooms (js/lostprop.js)
 const pinRoom = (r, label, icon = 'person') => G.nav?.setPin?.({ kind: 'room', id: 'room:' + r, type: r, room: r, label, icon }, false);
 function storyDip() { if (!world || G.away || G.blackout > 0) return; G.blackout = 1.4; world.setPower(false); sound.setPower(false); }
+const STORY_ALERT = 'Something is draining life support.';
 function storyAlert(on) {
-  const A = G.comms?.alerts; if (!A) return; if (!on) { if (A.has('yellow')) A.clear('yellow'); G.shipState.repair('life'); return; }
-  if (!A.has('yellow')) A.raise('yellow', { source: 'auto', reason: 'Something is draining life support.' }); if (G.shipState.hp('life') > 0.7) G.shipState.damage('life', G.shipState.hp('life') - 0.65, { quiet: true });
+  const A = G.comms?.alerts; if (!A) return; if (!on) { if (A.map.get('yellow')?.reason === STORY_ALERT) A.clear('yellow'); G.shipState.repair('life'); return; }
+  if (!A.has('yellow')) A.raise('yellow', { source: 'auto', reason: STORY_ALERT }); if (G.shipState.hp('life') > 0.7) G.shipState.damage('life', G.shipState.hp('life') - 0.65, { quiet: true });
 }
 function storyCard() {
   const D = G.duty, E = D.ep, v = E.card(); if (!v) { E.s.card = null; return; } const e = (x) => String(x).replace(/[&<>]/g, ''); G.phase = 'briefing'; document.exitPointerLock?.();
@@ -1015,22 +1018,26 @@ function clearStoryProps() { for (const o of G.storyObjs || []) scene.remove(o.m
 function storyTile(room) {
   const d = world.d, open = (x, y) => d.grid[y]?.[x] === 0 && d.room[y]?.[x] === room, l = []; const S = G.shipDecks?.[G.shipDeck]?.st, kept = S?.story?.[room]; if (kept) return kept;
   for (let y = 1; y < d.grid.length - 1; y++) for (let x = 1; x < d.grid[0].length - 1; x++) { if (!open(x, y)) continue; let n = 0, clear = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (a || b) n += open(x + a, y + b); let dir = 0, best = -1; [[0, 1], [1, 0], [0, -1], [-1, 0]].forEach(([dx, dy], i) => { let k = 0; while (k < 5 && open(x + dx * (k + 1), y + dy * (k + 1))) k++; if (k > best) { best = k; dir = i; } }); clear = best; l.push({ x, y, dir, k: n * 10 + clear }); }
-  const t = l.sort((a, b) => b.k - a.k || a.y - b.y || a.x - b.x)[0] || null; if (t && S) (S.story = S.story || {})[room] = t; return t;
+  const whole = (skip) => { let s0 = null, n = 0; const seen = new Set(), q = []; for (let y = 0; y < d.grid.length && !s0; y++) for (let x = 0; x < d.grid[0].length; x++) if (d.grid[y][x] === 0 && !(skip && skip.x === x && skip.y === y)) { s0 = [x, y]; break; } if (s0) { q.push(s0); seen.add(s0.join()); } while (q.length) { const [x, y] = q.pop(); n++; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = `${x + dx},${y + dy}`; if (seen.has(k) || d.grid[y + dy]?.[x + dx] !== 0 || (skip && skip.x === x + dx && skip.y === y + dy)) continue; seen.add(k); q.push([x + dx, y + dy]); } } return n; }, all = whole(null);
+  const t = l.sort((a, b) => b.k - a.k || a.y - b.y || a.x - b.x).slice(0, 12).find(c => whole(c) === all - 1) || l[0] || null;   // never where it would shut off part of the deck
+  if (t && S) (S.story = S.story || {})[room] = t; return t;
 }
 function storyProps() {
   const E = G.duty?.ep, s = E?.s; if (!s || !world || G.away || G.phase === 'ride') { if (G.storyObjs?.length) clearStoryProps(); return; }
-  const dark = s.choice === 'cut' || s.choice === 'other', home = ['close', 'done'].includes(s.stage) && !dark, key = [G.shipDeck, s.open, dark, home].join(); if (G.storyKey === key && G.storyWorld === world) return; clearStoryProps(); G.storyKey = key; G.storyWorld = world;
+  if (!s.here && (s.stage !== 'work' || E.part.here || (s.n > 0 && G.duty.place?.room !== 'cargo'))) s.here = true;   // brought in while you were elsewhere, never in front of your eyes
+  const empty = ['close', 'done'].includes(s.stage), dark = s.choice === 'cut' || s.choice === 'other', home = ['close', 'done'].includes(s.stage) && !dark, key = [G.shipDeck, s.here, s.open, dark, empty].join(); if (G.storyKey === key && G.storyWorld === world) return; clearStoryProps(); G.storyKey = key; G.storyWorld = world;
   const put = (mesh, x, z, yaw, x0 = {}) => { mesh.position.set(x, 0, z); mesh.rotation.y = yaw; scene.add(mesh); const o = { mesh, x, z, ...x0 }; G.storyObjs.push(o); return o; }, has = (r) => world.d.rooms.some(q => q.type === r);
-  if (has('cargo')) {
-    const t = storyTile('cargo'); if (t) { const [x, z] = world.center(t.x, t.y), yaw = t.dir * Math.PI / 2, f = (a, b) => [x + a * Math.cos(yaw) + b * Math.sin(yaw), z - a * Math.sin(yaw) + b * Math.cos(yaw)]; put(lostContainer(s.open, !dark), x, z, yaw, { box: true }); world.grid[t.y][t.x] = 2; world.propExt[t.x + t.y * world.W] = [0, 0, 1.15, 1.15]; if (s.open && !home) { const [bx, bz] = f(0.75, 1.75); put(buttonBot(!dark), bx, bz, yaw); } }
+  if (s.here && has('cargo')) {
+    const t = storyTile('cargo'); if (t) { const [x, z] = world.center(t.x, t.y), yaw = t.dir * Math.PI / 2, f = (a, b) => [x + a * Math.cos(yaw) + b * Math.sin(yaw), z - a * Math.sin(yaw) + b * Math.cos(yaw)]; put(lostContainer(s.open, !dark && !empty, empty), x, z, yaw, { box: true }); if (world.grid[t.y][t.x] !== 2) { world.grid[t.y][t.x] = 2; clearFields(world); } world.propExt[t.x + t.y * world.W] = [0, 0, 1.15, 1.15]; if (s.open && !home) { const [bx, bz] = f(0.75, 1.75); put(buttonBot(!dark), bx, bz, yaw, { bot: true }); } }
   }
-  if (home && has('mess')) { const t = storyTile('mess'); if (t) { const [x, z] = world.center(t.x, t.y); put(buttonBot(true), x, z, t.dir * Math.PI / 2); } }
+  if (home && has('mess')) { const t = storyTile('mess'); if (t) { const [x, z] = world.center(t.x, t.y); put(buttonBot(true), x, z, t.dir * Math.PI / 2, { bot: true }); } }
 }
 const storyHere = () => { if (G.phase !== 'play' || G.away || !G.duty?.ep) return null; const o = G.storyObjs?.find(q => q.box); if (!o) return null; const dx = o.x - P.x, dz = o.z - P.z, d = Math.hypot(dx, dz); return d < 2.9 && (-Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz) / (d || 1) > 0.7 ? o : null; };
 const storyPrompt = () => G.duty.order?.kind === 'place' ? '[E] Open the container' : '[E] Look at the container';
 function storyTouch() { const t = G.duty.ep.touch(); if (t) G.say(t, ''); else if (G.duty.ep.s.card) { clearJobGo(); unpin(); storyProps(); sound.pickup(); } }
 function storyTick() {
   const D = G.duty, E = D.ep, S = G.sim; if (!E) return; storyProps(); if (D.place?.room) E.enter(D.place.room);
+  for (const o of G.storyObjs) if (o.bot) { const dx = P.x - o.x, dz = P.z - o.z, d = Math.hypot(dx, dz); if (d < 0.6 && d > 0.001 && P.y < 0.9) { const nx = o.x + dx / d * 0.6, nz = o.z + dz / d * 0.6; if (!world.solidAt(nx, nz)) { P.x = nx; P.z = nz; } } }   // you do not walk through Button
   for (const x of E.people()) if (S && !S.overrideAt(x.p, 1.5)) S.redirect(x.p, x.room, 'door', 240, 'spending the evening', { prio: 1.5 });
   if (E.s.card && G.phase === 'play' && !handsBusy() && !D.busy) storyCard();
 }
@@ -1059,7 +1066,7 @@ function careerMenu() {
     ...(o?.state === 'asked' ? D.choices().map(at) : []),
     ...(D.shift === 'report' ? [{ label: `Show me the way to ${name}`, person: b, run: () => { pinBoss(); say(`The guide leads to ${name}.`, 'comp'); } }, { label: 'Report in over the badge', run: () => overBadge('report') }] : []),
     ...(o?.state === 'active' ? [{ label: 'Show me the way', note: o.label, run: () => { if (o.kind === 'place') { pinRoom(o.room, o.label, 'mission'); return; } const r = goJob(D.picked); if (!r.ok) say(r.why, 'warn'); } }, call, ...fake] : []),
-    ...(D.ep?.people() || []).map(x => ({ label: `${x.p.short}, ${x.p.title}`, person: x.p, note: x.done ? 'you have talked' : `${W.where(x.room)}: ${x.label.replace('Ask about', 'about').toLowerCase()}`, run: () => { G.menus.locate(x.p); say(`The guide leads to ${x.p.short}.`, 'comp'); } })),
+    ...(D.ep?.people() || []).map(x => ({ label: `${x.p.short}, ${x.p.title}`, person: x.p, note: x.done ? 'you have talked' : x.late ? 'it is getting late' : `${W.where(x.room)}: ${x.label.replace('Ask about', 'about').toLowerCase()}`, run: () => { G.menus.locate(x.p); say(`The guide leads to ${x.p.short}.`, 'comp'); } })),
     ...(!o && D.shift !== 'report' ? [call, ...W.drop, { label: 'Find someone to talk to', keepOpen: true, run: off }, extra] : []),
     ...(D.shift === 'off' ? [{ label: 'Turn in for the night', note: 'ends the day', run: careerEnd }] : []), record, { label: 'The crew and the mission', keepOpen: true, run: () => H.openMenu('The crew and the mission', W.crew) }, save], o?.state === 'asked' ? `You have ${sayTime(o.limit)} for it. It starts when you say yes.` : '');
 }

@@ -11,7 +11,7 @@ import { hash01 } from './clock.js';
 
 const LIVE = (p) => p && !['dead', 'corpse', 'evacuated'].includes(p.status);
 export const EPISODES = ['lost_property'];
-export const EP_POINTS = { clue: 5, kind: 5, tell: 30, bridge: 30, quiet: 30, cut: 15, other: 5, sleeper: -5, found: -20 };
+export const EP_POINTS = { clue: 5, kind: 5, tell: 30, bridge: 30, quiet: 30, cut: 15, other: 0, sleeper: -5, found: -20 };
 export const SLEEPERS = 11;
 const LATE_EVENING = 600, CALL_IN = 40;   // seconds: an evening nobody hurries; from the second story to the alarm
 const STAGES = ['work', 'evening', 'trouble', 'fix', 'close', 'done'], CARDS = ['open', 'tag', 'inside', 'choice', 'result', 'wake', 'end'], CHOICES = ['cut', 'tell', 'bridge', 'quiet', 'other'];
@@ -20,6 +20,7 @@ export const nextEpisode = (file) => EPISODES.find(id => !file?.story?.done?.som
 
 // What your job adds to the story: a real round of your own post (assets/data/duties.json), what it is called today, and how your boss puts it.
 //   work: bringing the container in.   fix: eleven sleepers have to reach sickbay
+//   here: it is in the cargo bay already when your day begins (the others see it after their first job)
 export const PARTS = {
   yeoman: { work: ['relay_messages', 'Tell every section about the container', 'The captain wants every section told that we are taking a container aboard.'],
     fix: [['log_and_roster', 'Find eleven people to carry pods', 'Go through the roster and find me people who can carry. All of them.'], ['relay_messages', 'Keep sickbay and the bridge talking', 'Sickbay and the bridge need to hear from each other every minute. That is you.']] },
@@ -27,23 +28,23 @@ export const PARTS = {
     fix: [['cargo_sled', 'Load the first pods onto sleds', 'You know the sleds better than anyone. Get those pods moving, and keep them level.'], ['bay_door_check', 'Keep the bay warm and sealed', 'The spare pods wait in the bay. It has to hold its air and its heat.']] },
   ttech: { work: ['pad_diagnostic', 'Get the pads ready to shift the container', 'It is too heavy to drag. We shift it to the cargo bay by transporter, so the pads must be perfect.'],
     fix: [['pattern_buffer_flush', 'Clear the buffers for eleven people', 'Some of them are too weak to carry. We beam those, one at a time, through clean buffers.'], ['power_draw_check', 'Hold the pad power steady', 'If the power dips with somebody in the beam, we lose them. Watch the feed.']] },
-  comp: { work: ['core_sweep', 'Look the container up in the core', 'It has a registry number. Nobody can read it. See if the core can.'],
+  comp: { work: ['core_sweep', 'Look the container up in the core', 'There is a registry number under all that dust. See if the core knows it.'],
     fix: [['relay_check', 'Patch the pods into sickbay’s screens', 'The pods speak a language thirty years old. Make sickbay’s screens understand it.'], ['core_sweep', 'Free up the core for the pods', 'The doctor needs all the computer she can get. Clear out whatever is not keeping someone alive.']] },
-  eps: { work: ['load_balance', 'Give the container a power feed', 'It has a warm core and a dead cell. Give it a trickle so we can read it, and balance the rest.'],
+  eps: { here: true, work: ['load_balance', 'Give the container a power feed', 'It has a warm core and a dead cell. Give it a trickle so we can read it, and balance the rest.'],
     fix: [['swap_worn_tap', 'Build a tap that fits the old pods', 'Their plugs are thirty years out of date. Make one that fits.'], ['junction_round', 'Keep sickbay’s junction up', 'Eleven pods on one junction. Stay on it and do not let it trip.']] },
   dc: { work: ['seal_rounds', 'Check the cargo bay seals', 'I do not trust anything that has been outside for thirty years. Check the bay seals before it comes in.'],
     fix: [['locker_audit', 'Bring breathers for eleven', 'They will wake up gasping. Breathers, eleven of them, and check every gauge.'], ['suppression_test', 'Make the coolant lines safe', 'Those pods leak old coolant. Make sure it goes nowhere near a hot pipe.']] },
   guard: { work: ['door_watch', 'Stand watch while it comes aboard', 'Something strange is coming aboard. I want a pair of eyes on who comes and goes.'],
     fix: [['corridor_round', 'Clear the way to sickbay', 'Eleven pods are coming through. Clear the corridors and keep them clear.'], ['armory_check', 'Lock the weapons away', 'Eleven frightened strangers are about to wake up. I want every weapon counted and locked away.']] },
-  lab: { work: ['contamination_check', 'Swab the container', 'Swab it before anybody touches it. Thirty years is a long time for something to grow.'],
+  lab: { here: true, work: ['contamination_check', 'Swab the container', 'Swab it before anybody touches it. Thirty years is a long time for something to grow.'],
     fix: [['process_samples', 'Test the sleepers’ blood', 'The doctor needs to know what has kept them asleep. Run their blood, and run it right.'], ['calibrate_bench', 'Set the bench for thirty-year-old medicine', 'Their drugs are older than you are. Set the bench so we can copy them.']] },
-  medtech: { work: ['sample_run', 'Test the air inside the container', 'Before anybody opens that thing, I want its air in a bottle and the bottle in the lab.'],
+  medtech: { here: true, work: ['sample_run', 'Test the air inside the container', 'Before anybody opens that thing, I want its air in a bottle and the bottle in the lab.'],
     fix: [['sterile_sweep', 'Make eleven beds ready', 'We do not have eleven beds. Make eleven beds.'], ['vitals_round', 'Watch the sleepers wake', 'Go from one to the next and do not stop. If a number moves, shout.']] },
-  cook: { work: ['meal_service', 'Feed the late shift in the cargo bay', 'Cargo is working through its break to bring this thing in. Nobody lifts on an empty stomach.'],
+  cook: { here: true, work: ['meal_service', 'Feed the late shift in the cargo bay', 'Cargo is working through its break to bring this thing in. Nobody lifts on an empty stomach.'],
     fix: [['replicator_stock', 'Make soup for eleven', 'They have not eaten for thirty-one years. Thin soup, and a great deal of it.'], ['galley_clean', 'Turn the galley into a waiting room', 'Sickbay is full. The ones who can sit up come here, so I want it spotless.']] },
   rep: { work: ['pattern_diagnostics', 'Find out why the replicators run slow', 'Ever since that container came near us the food units have been slow. Find out why.'],
     fix: [['industrial_queue', 'Print couplings for the old pods', 'Nobody has made these couplings for twenty years. Print them.'], ['feedstock_count', 'Find enough stock for blankets', 'Eleven blankets, eleven sets of clothes. See that we have the stock for it.']] },
-  cargo: { work: ['secure_load', 'Strap the container down', 'It is in the cargo bay and it is not strapped down. You know how I feel about that.'],
+  cargo: { here: true, work: ['secure_load', 'Strap the container down', 'It is in the cargo bay and it is not strapped down. You know how I feel about that.'],
     fix: [['stage_transfer', 'Move the pods, one at a time', 'Glass, wire and people. You have never moved anything that mattered more.'], ['restock_stores', 'Bring blankets and water', 'Everything warm in stores goes to sickbay. All of it.']] },
   holo: { work: ['archive_audit', 'Find an old map of the Marigold', 'The markings look like the USF Marigold. See if the archive still has her plans.'],
     fix: [['session_reset', 'Turn the holo-playroom into a ward', 'Sickbay is full. Give me a warm, quiet room with places to lie down.'], ['interlock_check', 'Make the holo-ward safe', 'Sick people will be lying in there. Every safety on, and I want to see the log.']] },
@@ -52,25 +53,28 @@ export const PARTS = {
 const CAST = {
   galley: { who: ['cook', 'galley', 'rep'], room: 'mess', label: 'Ask about the ladle',
     ask: ['I hear something went missing here?', 'My good ladle. It hangs right there, every night. Now there is a tag on the hook, very polite. And listen: twice today I heard something small walking inside the wall. Not a rat. Rats do not hum.'],
-    offer: ['Can I help you look?', 'Would you? Nobody else even believed me. Thank you. If you ever need something from the galley, you come to me.'] },
+    offer: ['Can I help you look?', 'Would you? Nobody else even believed me. Thank you. If you ever need something from the galley, you come to me.'],
+    favour: 'switches off every oven in the galley. A minute later a thick orange cable comes down through the ceiling, smelling of onions, and life support has its power back.' },
   power: { who: ['eps', 'reactor', 'env', 'ace'], room: 'lounge', label: 'Ask about the power',
     ask: ['Do you know why the lights dip?', 'I have been chasing it all day. Something is drinking our power, a sip at a time. And it stops. Every time I open the panel and look, it stops. As if it did not want to be a bother.'],
-    offer: ['I will keep my eyes open for you.', 'That would help. And if you ever need a line run somewhere without a lot of questions, well. I owe you one now.'] },
+    offer: ['I will keep my eyes open for you.', 'That would help. And if you ever need a line run somewhere without a lot of questions, well. I owe you one now.'],
+    favour: 'does not ask why. A minute later a cable comes down through the ceiling, humming, and life support has its power back.' },
   hold: { who: ['qm', 'cargo', 'cmo', 'counsel', 'so'], room: 'mess', label: 'Ask about the container',
     ask: ['What do you make of the container?', 'Those markings. The USF Marigold. She was lost thirty-one years ago, with everyone aboard. I knew someone on her. We were going to open a bakery. I keep walking past that box, and I keep thinking I should knock.'],
-    offer: ['Do you want to talk about it?', 'You are kind to ask. Not tonight, I think. But sit with me a minute. There. That helped more than you know.'] },
+    offer: ['Do you want to talk about it?', 'You are kind to ask. Not tonight, I think. But sit with me a minute. There. That helped more than you know.'],
+    favour: 'is quiet for a moment. “The Marigold,” they say. “I am coming.” They bring every spare power cell they can sign for, on a cart, and life support has its power back.' },
 };
 const KEYS = Object.keys(CAST);
 const int = (v, lo, hi, d = 0) => { v = +v; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; };
 
 export class LostProperty {
   constructor(D, state = null) {
-    this.D = D; this.id = 'lost_property'; this.title = 'Lost Property'; this.s = state || { id: this.id, stage: 'work', n: 0, t: 0, card: 'open', heard: [], kind: [], mug: false, proof: false, named: false, choice: null, fast: false, saved: SLEEPERS, found: false, open: false };
+    this.D = D; this.id = 'lost_property'; this.title = 'Lost Property'; this.s = state || { id: this.id, stage: 'work', n: 0, t: 0, card: 'open', heard: [], kind: [], mug: false, proof: false, named: false, fresh: !D.file?.met?.includes(D.boss?.id), here: false, late: false, faked: false, said: null, choice: null, fast: false, saved: SLEEPERS, found: false, open: false };
     this.cast = this._cast();
   }
   static clean(o) {
     if (!o || typeof o !== 'object' || !EPISODES.includes(o.id)) return null; const keys = (a) => KEYS.filter(k => Array.isArray(a) && a.includes(k));
-    const s = { id: o.id, stage: STAGES.includes(o.stage) ? o.stage : 'work', n: int(o.n, 0, 9), t: int(o.t, 0, 1e5), card: CARDS.includes(o.card) ? o.card : null, heard: keys(o.heard), kind: keys(o.kind), mug: !!o.mug, proof: !!o.proof, named: !!o.named, choice: CHOICES.includes(o.choice) ? o.choice : null, fast: !!o.fast, saved: int(o.saved, 0, SLEEPERS, SLEEPERS), found: !!o.found, open: !!o.open };
+    const s = { id: o.id, stage: STAGES.includes(o.stage) ? o.stage : 'work', n: int(o.n, 0, 9), t: int(o.t, 0, 1e5), card: CARDS.includes(o.card) ? o.card : null, heard: keys(o.heard), kind: keys(o.kind), mug: !!o.mug, proof: !!o.proof, named: !!o.named, fresh: !!o.fresh, here: !!o.here, late: !!o.late, faked: !!o.faked, said: ['truth', 'gentle', 'sit'].includes(o.said) ? o.said : null, choice: CHOICES.includes(o.choice) ? o.choice : null, fast: !!o.fast, saved: int(o.saved, 0, SLEEPERS, SLEEPERS), found: !!o.found, open: !!o.open };
     if (!s.choice && (['fix', 'close', 'done'].includes(s.stage) || ['result', 'wake', 'end'].includes(s.card))) { s.stage = 'trouble'; s.card = null; }   // a story cannot be past a choice nobody made
     return s;
   }
@@ -84,18 +88,26 @@ export class LostProperty {
   get bunk() { const l = this.people_.filter(p => LIVE(p) && p !== this.me && p !== this.boss && p.rank === 0); return l.sort((a, b) => hash01('bunk', this.D.file?.crewSeed || 1, a.id) - hash01('bunk', this.D.file?.crewSeed || 1, b.id))[0] || this.boss; }
   /** what your boss calls you on the first morning: somebody else's name */
   get wrong() { const mine = this.me.family || ''; const l = this.people_.map(p => p.family).filter(f => f && f !== mine && f !== this.boss?.family); return l.find(f => f[0] === mine[0]) || l[Math.floor(hash01('wrong', this.D.file?.crewSeed || 1) * l.length)] || 'Smith'; }
-  _cast() { const used = new Set([this.me, this.boss]), out = {}; for (const k of KEYS) { const p = CAST[k].who.map(b => this.people_.find(x => x.billet === b && LIVE(x) && !used.has(x))).find(Boolean) || this.people_.find(x => LIVE(x) && !used.has(x)); if (p) { used.add(p); out[k] = p; } } return out; }
+  _cast() { const used = new Set([this.me, this.boss, this.bunk]), out = {}; for (const k of KEYS) { const p = CAST[k].who.map(b => this.people_.find(x => x.billet === b && LIVE(x) && !used.has(x))).find(Boolean) || this.people_.find(x => LIVE(x) && !used.has(x)); if (p) { used.add(p); out[k] = p; } } return out; }
   get part() { return PARTS[this.me.billet] || PARTS.cargo; }
   get friend() { return this.s.kind.map(k => this.cast[k]).find(LIVE) || null; }
   _go(stage) { Object.assign(this.s, { stage, n: 0, t: 0 }); this.D.emit({ type: 'career', what: 'stage', stage }); }
   _mark(points, label, how = 'story') { if (points) this.D._mark(points, label, how); }
 
   // ---- your orders
-  get welcome() { return `Good, you found me. Crewman ${this.wrong}, is it? We have a busy day. The tractor beam caught a cargo container last night. It has been drifting out there for thirty-one years.`; }
+  get intro() { return 'The tractor beam caught a cargo container last night. It has been drifting out there for thirty-one years.'; }
+  get welcome() { return `${this.s.fresh ? `Good, you found me. Crewman ${this.wrong}, is it?` : 'Good, you are here.'} We have a busy day. ${this.intro}`; }
+  /** your boss is the captain (the yeoman's is): there is no chain to go up, and nobody to skip */
+  get direct() { return this.boss === this.captain; }
+  get _cut() {
+    const up = this.people_[this.boss?.reportsTo], why = 'It is that container. It is drinking our power, and now life support is failing.';
+    if (this.direct) return `${why} I could send this down through five people, but you are the one I trust to be quick. Cut its power.`;
+    return `${why} ${up?.billet === 'xo' ? 'The captain told the First Officer, the First Officer told me' : 'The captain gave the order, it came all the way down the line to me'}, and I am telling you: cut its power.`;
+  }
   next() {
     const s = this.s, D = this.D, P = this.part, story = ([loop, label, say], x = {}) => ({ loop, label, say, ...x });
     if (s.stage === 'work') return s.n === 0 ? story(P.work) : { any: true };
-    if (s.stage === 'trouble') return { place: 'cargo', label: 'Cut the power to the container', urgent: true, say: `Listen. The drain has reached life support. The captain told the First Officer, the First Officer told me, and I am telling you: cut the container’s power. You are ${D.place?.room === 'cargo' ? 'right there' : 'the one I can spare'}.` };
+    if (s.stage === 'trouble') return { place: 'cargo', label: 'Cut the power to the container', urgent: true, say: `Listen. ${this._cut}` };
     if (s.stage === 'fix') return story(P.fix[Math.min(1, s.n)], { urgent: s.choice === 'cut' || s.choice === 'other' || !s.fast });
     return null;
   }
@@ -103,9 +115,10 @@ export class LostProperty {
   closed(how, late = false) {
     const s = this.s, D = this.D, failed = ['lost', 'gave up'].includes(how);
     if (s.stage === 'work') { s.n++; if (s.n === 1) D.emit({ type: 'career', what: 'dip' }); else { s.card = 'tag'; this._go('evening'); } }
-    else if (s.stage === 'trouble') { s.choice = 'other'; s.open = true; s.card = 'result'; this._mark(EP_POINTS.other, 'The container was opened without you'); this._go('fix'); }
+    else if (s.stage === 'trouble') { s.choice = 'other'; s.late = how !== 'gave up'; s.open = true; s.card = 'result'; this._mark(EP_POINTS.other, 'The container was opened without you'); this._go('fix'); }
     else if (s.stage === 'fix') {
       if ((s.choice === 'cut' || s.choice === 'other') && (failed || late)) { const n = failed ? 2 : 1; s.saved -= n; this._mark(EP_POINTS.sleeper * n, n === 1 ? 'One sleeper did not live' : 'Two sleepers did not live'); }
+      else if (how === 'faked') { s.faked = true; s.saved--; this._mark(EP_POINTS.sleeper, 'You signed for work nobody did. One sleeper did not live'); }
       if (++s.n >= 2) this._go('close');
     }
   }
@@ -126,11 +139,11 @@ export class LostProperty {
     const s = this.s, o = this.D.order; if (s.card) return null;
     if (s.stage === 'trouble' && o?.kind === 'place') { if (o.state === 'asked') this.D._take(); s.open = true; s.card = 'inside'; return null; }
     if (s.open) return s.stage === 'fix' ? 'The pods are going to sickbay, one after another.' : 'Empty now. It is still warm inside.';
-    return 'USF MARIGOLD, it says, under thirty-one years of dust. The metal is warm. Something inside hums, and stops when you listen.';
+    return 'USF MARIGOLD, it says, in letters you can only just read under the dust. The metal is warm. Something inside hums, and stops when you listen.';
   }
 
   // ---- the evening
-  people() { const s = this.s; if (s.stage !== 'evening') return []; return KEYS.filter(k => LIVE(this.cast[k])).map(k => ({ key: k, p: this.cast[k], room: this._room(CAST[k].room), label: CAST[k].label, done: s.heard.includes(k) })); }
+  people() { const s = this.s; if (s.stage !== 'evening') return []; return KEYS.filter(k => LIVE(this.cast[k])).map(k => ({ key: k, p: this.cast[k], room: this._room(CAST[k].room), label: CAST[k].label, done: s.heard.includes(k), late: !s.heard.includes(k) && s.heard.length >= 2 })); }
   _room(r) { const plan = this.D.sim?.plan; return !plan || plan[r]?.length ? r : 'mess'; }
   choicesFor(p) {
     const e = this.people().find(x => x.p === p); if (!e) return []; const C = CAST[e.key];
@@ -146,16 +159,16 @@ export class LostProperty {
 
   // ---- scenes
   card() {
-    const s = this.s, me = this.me, boss = this.boss?.short || 'your boss', B = this.bunk, c = (id, label, sub) => ({ id, label, sub }), first = (this.D.file?.day || 1) === 1;
+    const s = this.s, me = this.me, boss = this.boss?.short || 'your boss', B = this.bunk, c = (id, label, sub) => ({ id, label, sub }), first = s.fresh;
     if (s.card === 'open') return { title: this.title, text: [first ? 'Your first morning aboard. You are still looking for your left boot.' : 'Morning. You are looking for your left boot.', `Your bunkmate, ${B.short}, has turned out both lockers and is now looking under your pillow.`, '“My mug. Blue, with a chip in it. It was on the shelf last night. Mugs do not walk.”'], head: 'You are due on shift',
       actions: [c('look', 'Help them look', 'You can spare a minute.'), c('go', 'Go to work', 'It will turn up.')] };
     if (s.card === 'tag') return { title: 'Borrowed', text: ['You put your tools away, and one is missing. In its place hangs a small paper tag, cut very straight. The handwriting is neat and old-fashioned.', '“Borrowed. Will return.”', 'The lights dip, just for a moment, and come back.'], head: 'What do you do with the tag?',
       actions: [c('keep', 'Keep it', 'It may prove something later.'), c('show', `Show ${boss}`, 'They should know about it.')] };
-    if (s.card === 'inside') return { title: 'Inside the container', text: ['The door opens without a sound. Somebody has oiled the hinges. With cooking oil, by the smell.', 'Eleven sleep pods stand in two rows, eleven people in them, all breathing. The tool you were missing holds a cable in place. A ladle feeds coolant from one pipe to the next, drop by drop. And in the middle stands a small round robot, holding a blue mug.', '“Good evening. I am Button. I am the caretaker. I am sorry about the power. I took as little as I could. They were getting cold.”', 'It holds out the mug. “This one I did not need after all. It is only a nice mug.”'], head: '', actions: [c('on', 'Take the mug', 'And think, quickly.')] };
-    if (s.card === 'choice') { const f = this.friend; return { title: 'The order was to cut the power', text: ['The big red handle is right beside you. Life support has about eight minutes of margin. The pods have about four minutes of battery.', 'Nobody above you knows there are people in here. Only you do.'], head: 'What do you do?',
-      actions: [c('cut', 'Pull the handle', 'You were given an order. Then it is a race.'), c('tell', `Call ${boss}`, 'Tell them what you see. They take it up the chain.'), c('bridge', 'Call the captain yourself', `The quickest way. ${boss} will not forget it.`), ...(f ? [c('quiet', `Ask ${f.short} for a favour`, 'Run power from somewhere else, and tell nobody.')] : [])] }; }
+    if (s.card === 'inside') return { title: 'Inside the container', text: ['The door opens without a sound. Somebody has oiled the hinges. With cooking oil, by the smell.', 'Eleven sleep pods are stacked to the ceiling, a face behind every window, all breathing. The tool you were missing holds a cable in place. A ladle feeds coolant from one pipe to the next, drop by drop. And in front of them stands a small round robot, holding a blue mug.', '“Good evening. I am Button. I am the caretaker. I am sorry about the power. I took as little as I could. They were getting cold.”', 'It holds out the mug. “This one I did not need after all. It is only a nice mug.”'], head: '', actions: [c('on', 'Take the mug', 'And think, quickly.')] };
+    if (s.card === 'choice') { const f = this.friend; return { title: 'The order was to cut the power', text: ['The big red handle is right beside you. Life support can wait a few minutes more. The pods have a battery, but it is as old as they are.', 'Nobody above you knows there are people in here. Only you do.'], head: 'What do you do?',
+      actions: [c('cut', 'Pull the handle', 'You were given an order. Then it is a race.'), ...(this.direct ? [c('tell', `Call ${boss}`, 'Tell the captain what you see.')] : [c('tell', `Call ${boss}`, 'Tell them what you see. They take it up the chain.'), c('bridge', 'Call the captain yourself', `The quickest way. ${boss} will not forget it.`)]), ...(f ? [c('quiet', `Ask ${f.short} for a favour`, 'Get power from somewhere else, and tell nobody.')] : [])] }; }
     if (s.card === 'result') return { title: { cut: 'You pull the handle', tell: `You call ${boss}`, bridge: 'You call the bridge', quiet: 'A quiet favour', other: 'Someone else got there first' }[s.choice], text: this._result(), head: '', actions: [c('on', 'Get to work', 'Eleven people have to reach sickbay.')] };
-    if (s.card === 'wake') return { title: 'In the galley', text: ['She sits by the wall in a borrowed blanket, both hands round a blue mug. She looks at the lights, at the hair, at you.', '“Excuse me. Nobody will tell me. What year is it?”'], head: 'You say',
+    if (s.card === 'wake') return { title: 'In the galley', text: ['She sits by the wall in a borrowed blanket, both hands round a bowl of soup. She looks at the lights, at the hair, at you.', '“Excuse me. Nobody will tell me. What year is it?”'], head: 'You say',
       actions: [c('truth', 'Tell her: thirty-one years', 'She asked. She should know.'), c('gentle', 'Ask what she remembers', 'Let her get there by herself.'), c('sit', 'Sit down with her first', 'Some answers can wait a minute.')] };
     if (s.card === 'end') return { title: 'Lost Property', text: this._end(), head: '', actions: [c('bed', 'Turn in', 'See how the day went.'), c('stay', 'Stay up a while', 'The evening is yours.')] };
     return null;
@@ -163,23 +176,25 @@ export class LostProperty {
   _result() {
     const s = this.s, boss = this.boss?.short || 'Your boss', f = this.friend, cap = this.captain?.short || 'The captain';
     if (s.choice === 'cut') return ['The hum stops. All over the ship the lights come up bright and steady.', 'Button looks at its hands. “Oh,” it says. “I see. Please hurry, then.” And it goes dark, still standing at its post.', `${boss}, on your badge: “Good work, that did it. Wait. What do you mean, people?”`, 'The pods are on battery now. If you are late, not all of them will live.'];
-    if (s.choice === 'other') return [`You did not get there in time, so ${boss} sent somebody else. They pulled the handle, as ordered. Then they looked inside.`, 'Eleven people, asleep in pods, with the power gone. A small robot stands in the middle, dark, holding a blue mug.', 'The pods are on battery now. If you are late, not all of them will live.'];
+    if (s.choice === 'other') return [`${s.late ? 'You did not get there in time' : 'You handed it back'}, so ${boss} sent somebody else. They pulled the handle, as ordered. Then they looked inside.`, 'Eleven people, asleep in pods, with the power gone. A small robot stands in front of them, dark, with a blue mug at its feet.', 'The pods are on battery now. If you are late, not all of them will live.'];
     if (s.choice === 'bridge') return [`“This is the captain. Who is this?” You say your name. You say: eleven people. It is quiet for about one breath.`, `“Leave that power on. All sections, this is ${cap}. We have survivors.”`, `A moment later ${boss} is on your badge. “I heard it from the bridge,” they say. “I would have liked to hear it from you.”`];
-    if (s.choice === 'quiet') return [`${f?.short || 'Your friend'} does not ask why. A minute later a cable comes down through the ceiling, humming, and life support has its power back.`, 'You report that the drain is dealt with. It is nearly true. Then you report that you have found eleven people, which is completely true.', s.found ? 'Only later does somebody compare the logs. The cable has your name on it.' : 'Nobody ever asks about the cable.'];
-    return s.fast ? [`“Say that again,” says ${boss}. You do${s.proof ? ', and you read out the tag' : ''}. “Do not touch that handle. I am calling the First Officer now.”`, 'It goes up the chain in under a minute, and an answer comes back down: leave it on. We will turn off something else.', 'One deck goes cold and dark for an hour. Nobody complains when they hear why.']
+    if (s.choice === 'quiet') return [`${f?.short || 'Your friend'} ${CAST[s.kind[0]]?.favour || CAST.power.favour}`, 'You report that the drain is dealt with. It is nearly true. Then you report that you have found eleven people, which is completely true.', s.found ? 'Only later does somebody compare the logs. Your name is on the wrong line.' : 'Nobody ever asks where the power came from.'];
+    if (this.direct) return [`“Say that again,” says ${cap}. You do${s.proof ? ', and you read out the tag' : ''}. It is quiet for about one breath.`, '“Leave that power on. All sections, this is the captain. We have survivors. We will turn off something else.”', 'One deck goes cold and dark for an hour. Nobody complains when they hear why.'];
+    return s.fast ? [`“Say that again,” says ${boss}. You do${s.proof ? ', and you read out the tag' : ''}. “Do not touch that handle. I am calling this in now.”`, 'It goes up the chain in under a minute, and an answer comes back down: leave it on. We will turn off something else.', 'One deck goes cold and dark for an hour. Nobody complains when they hear why.']
       : [`“People?” says ${boss}. “In a box?” They want to believe you. They ask you twice more. Then they call it in.`, 'It takes a long time to go up the chain, and a long time for the answer to come down. Leave it on. By then one deck is cold and dark, and the pods have had a bad few minutes.', 'There is no time to lose now.'];
   }
   _end() {
-    const s = this.s, me = this.me, boss = this.boss?.short || 'Your boss', robot = s.choice !== 'cut' && s.choice !== 'other';
-    return [s.saved === SLEEPERS ? 'Eleven people went to sleep on the Marigold. Eleven people woke up here.' : `Eleven people went to sleep on the Marigold. ${s.saved} woke up here.`,
+    const s = this.s, last = s.faked ? 'Somebody signed for work that was not done tonight. I think you know who. Ten is not eleven.' : s.choice === 'bridge' ? 'Next time, call me first. But you were right, and I will say so.' : s.choice === 'quiet' && s.found ? 'We need to talk about where that power came from. Tomorrow. You did well by those people.' : s.saved < SLEEPERS ? 'You did what you could with the time there was. Sleep, if you can.' : s.fresh ? 'I will not get it wrong again.' : 'That was good work today.', me = this.me, boss = this.boss?.short || 'Your boss', robot = s.choice !== 'cut' && s.choice !== 'other';
+    return [s.saved === SLEEPERS ? 'Eleven people went to sleep on the Marigold. Eleven people woke up here.' : `Eleven people went to sleep on the Marigold. ${s.saved} woke up here.`, ...(s.said ? [{ truth: 'You told her: thirty-one years. She looked into her soup for a long time. “Then I am very late for work,” she said.', gentle: 'She remembered a cold room, and a small voice saying good night to each of them by name.', sit: 'You sat with her until the soup was gone. Then you told her. She held on to your sleeve for a while, and nodded.' }[s.said]] : []),
       robot ? 'Late that evening the galley door opens. Button rolls in, hangs the ladle back on its hook, straightens it, and takes down its own tag. “Returned,” it says.' : 'Button still stands in the cargo bay, in the dark. Somebody has hung a paper tag on it. “Borrowed. Will return.”',
-      `${boss} finds you before you turn in. “${me.family}. ${me.given} ${me.family}. I had it wrong this morning. ${s.choice === 'bridge' ? 'Next time, call me first. But you were right, and I will say so.' : s.choice === 'quiet' && s.found ? 'We need to talk about a cable. Tomorrow. You did well by those people.' : s.saved < SLEEPERS ? 'You did what you were told, and then you did what you could. Sleep, if you can.' : 'I will not get it wrong again.'}”`,
+      `${boss} finds you before you turn in. ${s.fresh ? `“${me.family}. ${me.given} ${me.family}. I had it wrong this morning.` : `“${me.given},” they say. They have never used your first name before. “`}${s.fresh ? ' ' : ''}${last}”`,
+      `You put the blue mug back on the shelf. In the morning ${this.bunk.short} will say it was there all along.`,
       'One more thing. The shipping label on the container is not thirty-one years old. It is two months old. Somebody found those people before you did, and sent them your way.'];
   }
   choose(id) {
     const s = this.s, D = this.D, v = this.card(), b = this.boss; if (!v || !v.actions.some(a => a.id === id)) return false; const was = s.card; s.card = null;
     if (was === 'open' && id === 'look') { s.mug = true; D._bump(this.bunk, 0.1); this._mark(EP_POINTS.kind, `Helped ${this.bunk.short} look for a mug`); }
-    else if (was === 'tag') { if (id === 'keep') s.proof = true; else if (b) { D._bump(b, 0.04); this._mark(EP_POINTS.clue, 'Reported the tag'); } }
+    else if (was === 'tag') { D.emit({ type: 'career', what: 'evening' }); if (id === 'keep') s.proof = true; else if (b) { D._bump(b, 0.04); this._mark(EP_POINTS.clue, 'Reported the tag'); D._tell('note', 'Another one? That is the ninth thing to go missing today. Thank you for telling me. Keep your eyes open.'); } }
     else if (was === 'inside') s.card = 'choice';
     else if (was === 'choice') {
       s.choice = id; s.card = 'result'; D.storyDone(); if (b) D._bump(b, { cut: 0.04, tell: 0.03, bridge: -0.1, quiet: 0 }[id]);
@@ -189,7 +204,7 @@ export class LostProperty {
       if (s.found) { this._mark(EP_POINTS.found, 'An unlogged power cable', 'caught'); if (b) D._bump(b, -0.12); }
       this._go('fix'); D.wait = 4;
     }
-    else if (was === 'wake') s.card = 'end';
+    else if (was === 'wake') { s.said = id; s.card = 'end'; }
     else if (was === 'end') { this._go('done'); }
     D.emit({ type: 'career', what: 'scene', was, id }); return true;
   }

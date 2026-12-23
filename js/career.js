@@ -160,7 +160,7 @@ export class CareerDuty extends RoamDuty {
   report(id, honest) { return id === undefined ? this._begin(false) : super.report(id, honest); }
   _begin(tardy) {
     if (this.shift !== 'report') return null; this.shift = 'duty'; this.wait = 6; if (tardy) this._mark(POINTS.tardy, 'Did not report in', 'late');
-    const text = tardy ? this.line('tardy') : this.ep ? this.ep.welcome : this.line(this.file?.day > 1 ? 'morning' : 'welcome'); this.emit({ type: 'career', what: 'reported', tardy }); return text;
+    const text = tardy ? `${this.line('tardy')}${this.ep ? ` ${this.ep.intro}` : ''}` : this.ep ? this.ep.welcome : this.line(this.file?.day > 1 ? 'morning' : 'welcome'); this.emit({ type: 'career', what: 'reported', tardy }); return text;
   }
   /** what your boss could ask of you now: your own post's jobs that can be done safely, fewest repeats first, then where the ship needs it most */
   candidates() {
@@ -176,6 +176,7 @@ export class CareerDuty extends RoamDuty {
   }
   /** an order out of the story (js/episode.js): a round of your own post under another name, or a place to be */
   _giveStory(st) {
+    if (st.place && this.unsafe?.(st.place)) { this.wait = 15; return null; }   // nobody is sent where it is deadly
     let o = st.place ? null : this._loops().find(x => x.src.billet === this.player.billet && x.src.id === st.loop && !this.unsafe?.(x.room)); if (!st.place && !o) o = this.candidates()[0]; if (!st.place && !o) { this.wait = 20; return null; }
     const room = st.place || o.room; this.order_ = { offer: o, kind: st.place ? 'place' : o.kind, key: st.place ? 'place' : o.kind === 'task' ? o.src.task : o.src.id, billet: o?.src.billet || '', label: st.label, room, state: 'asked', asked: 0, urgent: !!st.urgent, limit: timeFor(this.walk(room), st.place ? 20 : 45, !!st.urgent), left: 0, called: false, helped: false, more: false };
     this.given++; return this._tell('order', `${st.say} ${this.line('story')}`, { order: this.order_ });
@@ -205,7 +206,7 @@ export class CareerDuty extends RoamDuty {
     if (this.shift === 'report') { if ((this.wait -= dt) > 0) return; if (this.nudges++ < 1) { this.wait = this._reportTime() * 0.7; this._tell('nudge', this.line('nudge')); } else this._tell('tardy', this._begin(true)); return; }
     if (o) {
       if (o.state === 'asked') { if ((o.asked += dt) >= ANSWER_IN) { this._take(); this._tell('silence', this.line('silence')); } return; }
-      if (!this._hold()) return; if (this.working || this.busy) return;   // the clock stands still while your hands are on it
+      if (!this._hold()) return; if (this.working || this.busy || (o.kind === 'place' && this.unsafe?.(o.room))) return;   // the clock stands still while your hands are on it
       if ((o.left -= dt) > 0) return;
       if (!o.called) { o.called = true; o.left = Math.max(60, o.limit * 0.5); this._tell('call', this.line('call')); return; }
       const who = this._someone(o.room); this.drop(); if (o.offer) this.crew.covered?.(o.offer.src); this._close('lost', POINTS.lost, who); const b = this.boss; if (b) this._bump(b, -0.04); this._tell('lost', this.line('lost', { who: who?.short || 'someone else' })); this._maybeOff(); return;
@@ -222,7 +223,7 @@ export class CareerDuty extends RoamDuty {
   choices() {
     const o = this.order_, c = (id, icon, label, desc, you) => ({ id, icon, label, desc, you });
     if (this.shift === 'report') return [c('report', 'check', 'Report in', 'Say you are here and ready', this.file?.day > 1 ? 'Reporting for duty.' : 'Reporting for duty. It is my first day.')];
-    if (o?.state === 'asked') return [c('ack', 'do', 'On my way', 'Take the job', 'Understood. I am on my way.'), ...(this.ep && this.ep.s.stage === 'work' && this.ep.s.n === 0 && !this.ep.s.named ? [c('name', 'person', `It is ${this.player.family}`, 'They got your name wrong', `It is ${this.player.family}, actually.`)] : []), c('what', 'ask', 'What is it?', 'Ask what the job involves', 'What does that involve?'), c('help', 'hand', 'I need help', 'Ask for a second pair of hands', 'Could someone give me a hand with that?'), c('no', 'skip', 'I cannot', 'Say why you cannot do it', this.unsafe?.(o.room) ? 'It is not safe in there right now.' : this.hurt ? 'I am hurt. I do not think I should.' : 'I would rather not do that one.')];
+    if (o?.state === 'asked') return [c('ack', 'do', 'On my way', 'Take the job', 'Understood. I am on my way.'), ...(this.ep && this.ep.s.stage === 'work' && this.ep.s.n === 0 && this.ep.s.fresh && !this.ep.s.named ? [c('name', 'person', `It is ${this.player.family}`, 'They got your name wrong', `It is ${this.player.family}, actually.`)] : []), c('what', 'ask', 'What is it?', 'Ask what the job involves', 'What does that involve?'), c('help', 'hand', 'I need help', 'Ask for a second pair of hands', 'Could someone give me a hand with that?'), c('no', 'skip', 'I cannot', 'Say why you cannot do it', this.unsafe?.(o.room) ? 'It is not safe in there right now.' : this.hurt ? 'I am hurt. I do not think I should.' : 'I would rather not do that one.')];
     if (o) return [c('left', 'clock', 'How long?', 'Ask how much time is left', 'How long have I got?'), ...(o.helped ? [] : [c('help', 'hand', 'I need help', 'Ask for a second pair of hands', 'I could use a hand with this.')]), c('more', 'clock', 'More time', 'Say you will be late', 'I am going to need a bit longer.'), c('giveup', 'skip', 'Hand it back', 'Tell them you cannot finish', 'I cannot get this one done.')];
     if (this.shift === 'duty') return [c('next', 'duty', 'What is next?', 'Ask for the next job', 'That is done. What is next?'), c('how', 'ask', 'How am I doing?', 'Ask what they think', 'How am I doing, honestly?')];
     return [c('how', 'ask', 'How am I doing?', 'Ask what they think', 'How am I doing, honestly?')];

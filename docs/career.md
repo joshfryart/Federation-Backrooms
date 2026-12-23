@@ -43,7 +43,7 @@ The game saves at any moment: **Save** in the pause menu or the `J` menu, and by
 | `fix` | Two jobs of your own post to get eleven sleepers to sickbay | Both are done or given away |
 | `close` | The galley, where one of them is awake | You turn in |
 
-The choice: obey (15 points, and lateness then costs lives), tell your boss (30; how fast they act depends on their trust, what you heard and the tag), call the captain (30, and your boss minds), or a quiet favour (30, needs a friend, and may be found out for -20). Jobs count double on an episode day. A strong run is worth about 100.
+The choice: obey (15 points, and lateness then costs lives; a rescue job logged without doing it costs one whatever you chose), tell your boss (30; how fast they act depends on their trust, what you heard and the tag), call the captain (30, and your boss minds; not for the yeoman, whose boss is the captain), or a quiet favour (30, needs a friend, and may be found out for -20). Jobs count double on an episode day. A strong run is worth about 100.
 
 To write another: add its id to `EPISODES` and a class with the same methods. Every starting post needs its own part (`PARTS`: a real round of that post, today's name for it, and the boss's words). Scenes are cards (`card()` / `choose()`); all state goes in `.s` as plain data, and `clean()` must accept it back.
 
