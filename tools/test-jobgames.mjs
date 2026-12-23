@@ -326,7 +326,7 @@ export async function jobsiteBrowser(page, fail) {
     const H = G.hud2; H.openBoard(); const blk = (H._tl = H.timeline()).lanes.flatMap(L => L.blocks).find(b => b.ref.loop === l.id && (b.st === 'due' || b.st === 'overdue' || b.ref.live)); H.pop = blk?.k; H.renderPanel();
     const btn = document.querySelector('#duty-panel [data-do="q:proper"], [data-do="q:proper"]'); out.btn = { found: !!btn, off: btn?.classList.contains('off'), sub: btn?.querySelector('em')?.textContent };
     btn?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    out.routed = { go: G.jobGo?.id === l.id, pin: G.nav?.pin?.kind, game: !!g.jobgame.active, board: H.boardOpen, state: l.state, hint: H.hintEl?.textContent || '' }; step(2); out.routed.hint = H.hintEl?.textContent || '';
+    out.routed = { go: G.jobGo?.id === l.id, pin: G.nav?.pin?.kind, game: !!g.jobgame.active, board: H.boardOpen, state: l.state, hint: H.hintEl?.textContent || '' }; step(12); out.routed.hint = H.hintEl?.textContent || ''; out.routed.card = document.querySelector('#nv-card .ttl.pinned')?.textContent || ''; out.routed.names = out.routed.card.includes(l.label);
     const [sx, sz] = w.center(cp.tx, cp.ty), side = __T.openSideOf(sx, sz, 1.9, 1.3); goTo([side.x, side.z], side.yaw); step(3);
     out.arrive = { go: !!G.jobGo, game: !!g.jobgame.active, phase: g.jobgame.phase, pin: G.nav?.pin?.kind || null }; g.jobgame.cancel();
     // 2) the J menu path (Duty menu -> Do a duty or task -> the job -> Do it properly) from another room routes the same way
@@ -372,7 +372,7 @@ export async function jobsiteBrowser(page, fail) {
   console.log('jobsites:', JSON.stringify(R));
   const chk = (c, m) => { if (!c) fail('jobsites browser: ' + m + ' ' + JSON.stringify(R)); };
   chk(R.btn.found && !R.btn.off && /go there/.test(R.btn.sub || ''), 'board: Properly is live from another room and says it sends you there');
-  chk(R.routed.go && R.routed.pin === 'job' && !R.routed.game && !R.routed.board && /starts when you get there/.test(R.routed.hint), 'J board Properly from another room: route pinned, hint shown, no game yet, board closed');
+  chk(R.routed.go && R.routed.pin === 'job' && !R.routed.game && !R.routed.board && (R.routed.names || /starts when you get there/.test(R.routed.hint)), 'J board Properly from another room: route pinned, the route card (or the hint) names the job, no game yet, board closed');
   chk(!R.arrive.go && R.arrive.game && R.arrive.pin !== 'job', 'arriving at the station opens the mini-game by itself and clears the pin');
   chk(R.menu.go && !R.menu.game && !R.menu.open, 'J menu "Do it properly" from another room routes too');
   chk(R.site0.routed && R.site0.go && !R.site0.active, 'site job from elsewhere: routed, not started');

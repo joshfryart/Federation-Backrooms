@@ -138,6 +138,8 @@ export async function combatBrowser(page, mad, fail) {
     let downed = false, kdSecs = 0; const KD = 20; for (let i = 0; i < 30 * KD && !downed; i++) { G.hp = Math.min(G.hp, 3); if (h.cb.ai !== 'fight') { M.start(h, 'fight'); } tick(1); downed = M.ko > 0; kdSecs = (i + 1) / 30; }   // budget 20 s at 1-3 HP: the fighter walks back up after each shove
     out.hurt = { hp0, kdSecs: +kdSecs.toFixed(1), hpLow: +hpLow.toFixed(1), staggered: minSlow < 1, flash, downed, hpAfter: +G.hp.toFixed(1), phase: G.phase, alive: G.hp > 0 && G.phase === 'play', grabbedYou: !!M.grabbedBy, h: h.person.short, trace };
     M.grabbedBy = null; M.calm(h);
+    // only squaring up on purpose keeps the fists up: after lowering the hands, fists raised by a later grab come down by themselves
+    M.setStance('fists'); const up = M.squared; M.setStance('relaxed'); out.stance = { up, down: M.squared };
     // 5) quick wheel 'Hands' kids + armory gating
     out.wheel = M.wheelKids().map(k => k.id); const S = G.menus.sectors().find(s => s.id === 'tools'); out.toolsHands = !!S?.kids.some(k => k.id === 't.hands');
     out.hudIds = ['cb-hud', 'cb-stance', 'cb-ring', 'cb-target', 'cb-restrained', 'cb-hint'].every(id => document.getElementById(id));
@@ -151,6 +153,7 @@ export async function combatBrowser(page, mad, fail) {
   if (!gr.wasOp) console.log('combat: note — no console operator to grab on this layout');
   const h = r.hurt; if (!(h.hpLow < h.hp0 && h.staggered && h.flash && h.downed && h.alive && h.hpAfter > 0)) fail('combat: player HP / stagger / knock-down ' + JSON.stringify(h));
   const sc = r.security; if (!(sc.over && sc.phase === 'play' && (sc.restrained || sc.chain.some(c => /logged/.test(c))) && sc.chain.length)) fail('combat: security response ' + JSON.stringify(sc));
+  if (!r.stance.up || r.stance.down) fail('combat: lowering the hands clears squared up ' + JSON.stringify(r.stance));
   if (!(r.wheel.length >= 6 && ['h.grab', 'h.release', 'h.restrain', 'h.subdue', 'h.fists', 'h.up'].every(k => r.wheel.includes(k)) && r.toolsHands && r.hudIds)) fail('combat: wheel / HUD ids ' + JSON.stringify({ w: r.wheel, t: r.toolsHands, h: r.hudIds }));
   if (mad) await combatMadness(mad, fail);
   return r;
