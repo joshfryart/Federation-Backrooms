@@ -934,12 +934,23 @@ function eventsHTML() {   // ship events handled this watch and before (js/event
 // the end of a watch or of a person: how it went in four numbers, what went wrong in plain words, everything else folded away
 const VERDICT = (score, bad) => score >= 85 ? 'An excellent watch.' : score >= 65 ? 'A good watch.' : score >= 40 ? 'A rough watch.' : bad ? 'A bad watch.' : 'A poor watch.';
 function wentWrong(c) {   // a line of the causal chain as a heading and what came of it
-  const t = String(c).replace(/[&<>]/g, ''), m = /^Unfinished at end of shift: (.+?)(?: \(never reached\))? — (.+)$/.exec(t) || /^(.+?) — (.+)$/.exec(t), up = (x) => x[0].toUpperCase() + x.slice(1);
+  const t = String(c).replace(/&/g, '&amp;').replace(/[<>]/g, ''), m = /^Unfinished at end of shift: (.+?)(?: \(never reached\))? — (.+)$/.exec(t) || /^(.+?) — (.+)$/.exec(t), up = (x) => x[0].toUpperCase() + x.slice(1);
+  if (m && NEGLECT.test(t)) return `<div class="c"><b>${up(m[1].replace(': neglected duty', ''))}</b>${up(countRounds(m[2]))}.</div>`;
   return m ? `<div class="c"><b>${up(m[1])}</b>${/^Unfinished/.test(t) ? 'Not finished. ' : ''}${up(m[2])}</div>` : `<div class="c"><b>${up(t)}</b></div>`;
+}
+const NEGLECT = /^(.+) \S+: neglected duty — /;
+/** "A (missed), A (missed), B (rushed)" reads "missed A twice, rushed B" */
+function countRounds(list) {
+  const n = new Map(); for (const [, label, q] of list.matchAll(/(?:^|, )(.+?) \((\w+)\)(?=, |$)/g)) { const k = `${q} ${label}`; n.set(k, (n.get(k) || 0) + 1); }
+  return [...n].map(([k, v]) => v === 1 ? k : `${k} ${v === 2 ? 'twice' : `${v} times`}`).join(', ') || list;
+}
+/** newest first; a system that kept getting worse is one entry, its latest */
+function chainRows(chain) {
+  const seen = new Set(); return chain.slice(-12).reverse().filter(c => { const m = NEGLECT.exec(c); if (!m) return true; if (seen.has(m[1])) return false; seen.add(m[1]); return true; });
 }
 function summaryHTML(title, lead, log = '') {
   const D = G.duty, sm = D.summary(), st = sm.stats, ph = G.phases?.status(), mp = D.missionProgress(ph?.index || 0), md = MISSIONS[G.mission] || G.mission, n = (k, a, b) => `${k} ${k === 1 ? a : b}`;
-  const tile = (v, l, bad) => `<div class="${bad ? 'bad' : ''}"><b>${v}</b>${l}</div>`, chain = D.chain.slice(-12).reverse(), done = st.proper + st.rushed;
+  const tile = (v, l, bad) => `<div class="${bad ? 'bad' : ''}"><b>${v}</b>${l}</div>`, chain = chainRows(D.chain), done = st.proper + st.rushed;
   const mission = md[0].toUpperCase() + md.slice(1);
   return `<h2>${title}</h2><div class="lead">${lead}</div>
     <div class="tiles">${tile(sm.score + '%', 'Your duty', sm.score < 65)}${tile(done, done === 1 ? 'Round done' : 'Rounds done')}${tile(st.missed + st.skipped, 'Missed', st.missed + st.skipped > 0)}${sm.tasks.total ? tile(`${sm.tasks.done} of ${sm.tasks.total}`, 'Mission tasks', sm.tasks.done < sm.tasks.total) : ''}${tile(Math.round(sm.trust * 100) + '%', 'Crew trust', sm.trust < 0.4)}</div>
@@ -1444,6 +1455,7 @@ function interact() {
   const near = personHere();
   if (near && near.kind === 'crew' && near.person && G.hud2) { if (G.talk && world) hemi.intensity = 1.9 * (0.03 + 0.97 * world.powerAmt);   /* the world freezes during the talk: never start it inside a flicker dip (intensity only, no program change) */ if (!G.talk?.begin(near)) talkMenu(near); return; }   // close-up conversation (js/talk.js); the list menu is the fallback
   if (!near && G.hud2) {
+    const zz = sleeperHere(); if (zz) { G.say(`${zz.person.short} is asleep. Let them rest.`, 'comp'); return; }
     const lp = lookedPropObj(), st = lp && G.shipCore && stationFor(lp.kind, world.d.room[lp.ty]?.[lp.tx]);
     if (st && sitAt(lp, st)) return;   // a station: its control panel (js/panels.js)
     if (lp && (lp.kind === 'console' || lp.kind === 'servers')) { terminalMenu(); return; }
@@ -1567,11 +1579,14 @@ function nearest(r, pred) {
 }
 /** whoever E would talk to: the person you face. Somebody beside or behind you only counts when you are not looking at something you can use, so a crew member at your elbow does not stand between you and a console */
 function personHere() {
-  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), ok = (e) => ['crew', 'emh'].includes(e.kind) && !e.used && !['fight', 'hostile', 'arrest'].includes(e.cb?.ai);   // nobody chats with somebody swinging at them
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), ok = (e) => ['crew', 'emh'].includes(e.kind) && !e.used && !asleep(e) && !['fight', 'hostile', 'arrest'].includes(e.cb?.ai);   // nobody chats with somebody swinging at them
   const facing = (e) => { const dx = e.x - P.x, dz = e.z - P.z; return (dx * fx + dz * fz) / (Math.hypot(dx, dz) || 1); };
   const busy = G.hud2 && usableHere();
   return nearest(2.2, e => ok(e) && facing(e) > (busy ? 0.85 : 0.5)) || (busy ? null : nearest(2.2, ok));
 }
+const asleep = (e) => !!e.wear?.lie && /^(bunk|platform_bed)$/.test(e.simProp || '');   // lying on a bunk (js/wearglue.js)
+/** somebody asleep right in front of you: no chat with a blanket, and their bunk is taken */
+function sleeperHere() { const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); return nearest(2.4, e => e.kind === 'crew' && e.person && asleep(e) && ((e.x - P.x) * fx + (e.z - P.z) * fz) / (Math.hypot(e.x - P.x, e.z - P.z) || 1) > 0.7); }
 function usableHere(lp = lookedPropObj()) {
   if (lp && (lp.kind === 'console' || lp.kind === 'servers' || (G.shipCore && stationFor(lp.kind, world.d.room[lp.ty]?.[lp.tx]))) && Math.hypot((lp.tx + 0.5) * 2.5 - P.x, (lp.ty + 0.5) * 2.5 - P.z) < 3.4) return true;
   return !!(stowTarget(lp) || fixtureAt(lp));
@@ -1738,13 +1753,14 @@ function step(dt, t) {
   // prompt
   let prompt = '';
   if (G.doing) prompt = G.doing.prompt(); else if (G.away) prompt = awayPrompt(); else {
-  const npc = personHere(), ladder = wellLadder();
+  const npc = personHere(), ladder = wellLadder(), zz = !npc && G.hud2 && sleeperHere();
   const rp = nearestRepair(true);
   if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
   else if (ladder) prompt = ladderPrompt();
   else if (G.haul?.atHand()) prompt = G.haul.prompt();
   else if (G.combat?.prompt()) prompt = G.combat.prompt();   // the arms locker: E asks it before anybody or anything beside it
   else if (npc) prompt = npc.kind === 'emh' ? '[E] Speak to hologram' : `[E] Talk to ${npc.mesh.userData.rank || 'crewman'}`;
+  else if (zz) prompt = `${zz.person.short} is asleep`;
   else if (G.hud2 && G.shipCore && !G.carry && (() => { const lp = lookedPropObj(); return lp && stationFor(lp.kind, world.d.room[lp.ty]?.[lp.tx]) && Math.hypot((lp.tx + 0.5) * 2.5 - P.x, (lp.ty + 0.5) * 2.5 - P.z) < 3.4; })()) { const lp = lookedPropObj(); prompt = `[E] Use the ${PANELS[stationFor(lp.kind, world.d.room[lp.ty]?.[lp.tx])]?.title.toLowerCase() || 'station'} panel`; }
   else if (G.hud2 && ['console', 'servers'].includes(lookedPropObj()?.kind)) prompt = '[E] Use terminal';   // before a loose item, as interact() has it
   else if (takeable()) prompt = `[E] Take the ${lowFirst(plainName(takeable().name))}`;
