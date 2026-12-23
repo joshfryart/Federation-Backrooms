@@ -14,7 +14,7 @@ tool in your hand. Your finger or the mouse is the hand: drag to sweep, haul, wi
 |---|---|---|---|
 | Phone | finger | touch | yellow Back |
 | Mouse | move | left button | Esc, "Step away" |
-| Keys | arrows or WASD (Shift: slow) | E, Space or Enter | Esc |
+| Keys | arrows or WASD (a tap nudges; Shift: slow) | E, Space or Enter | Esc |
 | Gamepad | left stick or d-pad | A, X or RT | B |
 
 ## Files
