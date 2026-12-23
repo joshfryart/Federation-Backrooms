@@ -113,7 +113,7 @@ export class ShipEvents {
       first_contact: `An unknown ${x.vessel} has dropped out of warp nearby and is hailing us.`,
       drill: 'The captain has called a general quarters drill. The crew is being timed.',
       fire: `Fire in the ${ROOM_NAME[x.room] || x.room}, deck ${(x.deck ?? 0) + 1}. The room is filling with smoke.` }[type];
-    this.active = { id: `${type}-${++this.seq}`, type, title, brief, x, steps: stepsFor(type, x).map(s => ({ ...s, done: false, held: 0 })), i: 0, spent: 0, idle: 0, was: {}, hits: 0, harm: 0, hitT: 0 };
+    this.active = { id: `${type}-${++this.seq}`, type, title, brief, x, steps: stepsFor(type, x).map(s => ({ ...s, done: false, held: 0 })), i: 0, spent: 0, idle: 0, was: {}, gave: {}, hits: 0, harm: 0, hitT: 0 };
     this.lastType = type;
     if (T.alert && ctx.alerts) { const a = ctx.alerts.raise(T.alert, { source: 'event', reason: brief, deck: x.deck, scope: x.deck != null ? 'deck' : undefined }); if (a) { a.fromEvent = this.active.id; a.roomType = x.room; } }
     if (ship) {   // the first blow
@@ -202,20 +202,25 @@ export class ShipEvents {
     if (s.k !== 'order' && s.k !== 'answer' && this.met(s, ctx)) { a.idle = 0; return; }
     a.idle += dt; if (a.idle < ctx.crew) return; a.idle = 0; this.helped = core;
     const was = (k, v) => { if (!(k in a.was)) a.was[k] = v; }, need = s.k === 'hold' ? { shields: 'shields', sif: 'sif', scrub: 'scrub', red: 'alert' }[s.need] : s.k;
-    if (need === 'shields') { was('shields', core.shields.manual); core.setShields(s.up ?? true); }
-    else if (need === 'slow') { if (core.helm.warp > 0 || core.helm.impulse > s.max) { was('helm', { ...core.helm }); core.setWarp(0); core.setImpulse(s.max); } }   // still slowing down: the helm is already set
-    else if (need === 'sif') { was('sif', core.fields.sif); core.setSif(1); }
-    else if (need === 'scrub') { was('scrub', core.atmo.scrubbers); core.setScrubbers(s.mode); }
-    else if (need === 'reactor') { was('reactor', core.reactor.setting); core.setReactor(s.max ?? Math.max(s.min, a.was.reactor)); }
-    else if (need === 'alert') { was('alert', core.alert.manual); core.setAlert(s.level ?? 'red'); }
+    if (need === 'shields') { was('shields', core.shields.manual); core.setShields(s.up ?? true); a.gave.shields = core.shields.manual; }
+    else if (need === 'slow') { if (core.helm.warp > 0 || core.helm.impulse > s.max) { was('helm', { ...core.helm }); core.setWarp(0); core.setImpulse(s.max); a.gave.helm = `${core.helm.warp}/${core.helm.impulse}`; } }   // still slowing down: the helm is already set
+    else if (need === 'sif') { was('sif', core.fields.sif); core.setSif(1); a.gave.sif = core.fields.sif; }
+    else if (need === 'scrub') { was('scrub', core.atmo.scrubbers); core.setScrubbers(s.mode); a.gave.scrub = core.atmo.scrubbers; }
+    else if (need === 'reactor') { was('reactor', core.reactor.setting); core.setReactor(s.max ?? Math.max(s.min, a.was.reactor)); a.gave.reactor = core.reactor.setting; }
+    else if (need === 'alert') { was('alert', core.alert.manual); core.setAlert(s.level ?? 'red'); a.gave.alert = core.alert.manual; }
     else if (need === 'answer') this.answer('greet', ctx, t);
     else if (need === 'order') { const o = this.order(t); if (o.ok) this.queue.unshift({ what: 'order', dept: o.dept, room: o.room, text: o.text }); }
   }
-  /** over: the settings the watch changed go back to what they were */
+  /** over: the settings the watch changed go back to what they were, but only those nobody has touched since */
   putBack(a, core) {
-    const w = a.was; if (!core) return;   // the watch never had to step in
-    if ('shields' in w) core.setShields(w.shields); if (w.helm && !(core.helm.warp > 0)) { if (w.helm.warp > 0) core.setWarp(w.helm.warp); else core.setImpulse(w.helm.impulse); }
-    if ('sif' in w) core.setSif(w.sif); if ('scrub' in w) core.setScrubbers(w.scrub); if ('reactor' in w) core.setReactor(w.reactor); if ('alert' in w) core.setAlert(w.alert);
+    const w = a.was, g = a.gave; if (!core) return;   // the watch never had to step in
+    const mine = (k, now) => k in w && g[k] === now;
+    if (mine('shields', core.shields.manual)) core.setShields(w.shields);
+    if (mine('helm', `${core.helm.warp}/${core.helm.impulse}`)) { if (w.helm.warp > 0) core.setWarp(w.helm.warp); else core.setImpulse(w.helm.impulse); }
+    if (mine('sif', core.fields.sif)) core.setSif(w.sif);
+    if (mine('scrub', core.atmo.scrubbers)) core.setScrubbers(w.scrub);
+    if (mine('reactor', core.reactor.setting)) core.setReactor(w.reactor);
+    if (mine('alert', core.alert.manual)) core.setAlert(w.alert);
   }
   /** someone patched the breach, or put the fire out, with their own hands: that ends it */
   seal(ctx = {}, t = 0, type = 'hull_breach') { const a = this.active; if (a?.type !== type) return false; for (const s of a.steps) s.done = true; this.finish(t, ctx, null); return true; }

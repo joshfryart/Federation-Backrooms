@@ -48,6 +48,7 @@ export class Traffic {
   constructor({ seed = 1, raids = true, shipName = 'Saint John' } = {}) {   // shipName: what other ships call you (the ship you boarded, without USF)
     this.seed = seed >>> 0; this.raids = raids; this.shipName = shipName; this.sectorRef = null; this.charge = 1; this.evade = 0; this.evadeCd = 0; this.shot = null;
     this.dock = null; this.talk = null; this.incoming = null; this.raidT = 0; this.n = 0; this.reply = null;
+    this.heard = [];   // whose distress call has been heard: the same ship does not call again two systems later
     this.crew = 0; this.idle = 0; this.wasShields = undefined;   // crew: seconds the watch waits for you in a fight before they do it themselves (0 = never; js/main.js)
     this.helped = []; this.log = []; this.stats = { traded: 0, helped: 0, beaten: 0, escaped: 0, robbed: 0, hits: 0 };
   }
@@ -65,7 +66,7 @@ export class Traffic {
     const worlds = sec.pois.filter(p => ['planet', 'giant', 'moon'].includes(p.kind)), w = pick(worlds) || station;
     this.add(space, 'science', pick(SHIP_TYPES.science.names), near(w, w.r + 1.5e5));
     if (r() < 0.6) { const by = pick(sec.pois.filter(p => p.kind === 'derelict' || p.kind === 'moon')) || w, nm = pick(SHIP_TYPES.distress.names);
-      if (!this.helped.includes(`${sec.seed}|${nm}`)) this.add(space, 'distress', nm, near(by, by.r + 2e5), { souls: 6 + Math.floor(r() * 30) }); }
+      if (!this.helped.includes(`${sec.seed}|${nm}`) && !this.heard.includes(nm)) this.add(space, 'distress', nm, near(by, by.r + 2e5), { souls: 6 + Math.floor(r() * 30) }); }
     this.raidT = this.raids && r() < 0.65 ? 90 + r() * 210 : 0; this.raidName = pick(SHIP_TYPES.raider.names);
   }
   add(space, type, name, pos, extra = {}) {
@@ -106,7 +107,7 @@ export class Traffic {
   }
   tickDistress(dt, core, S, p) {
     const s = p.ship;
-    if (s.state === 'stranded' && !s.called && S.dist(p) < COMM_KM) { s.called = true; this.incoming = p.id; this.say(core, 'distress', `Comms: distress call from the ${p.name}. Engines dead, life support failing, ${s.souls} aboard.`, 'warn', { id: p.id }); }
+    if (s.state === 'stranded' && !s.called && S.dist(p) < COMM_KM) { s.called = true; this.heard.push(s.short); this.incoming = p.id; this.say(core, 'distress', `Comms: distress call from the ${p.name}. Engines dead, life support failing, ${s.souls} aboard.`, 'warn', { id: p.id }); }
     if (this.crew > 0 && s.state === 'stranded' && s.called && !s.accepted && (s.wait = (s.wait || 0) + dt) > 240) { if (this.incoming === p.id) this.incoming = null; this.say(core, 'towed', `Comms: a rescue tug has the ${p.name} in tow. Everyone aboard is safe.`, 'comp'); this.remove(S, p.id); return; }   // nobody here answered: somebody else does
     if (s.state === 'helping') { if (S.dist(p) > BEAM_KM * 3) { s.state = 'stranded'; s.help = 0; this.say(core, 'help_lost', `Transporter: lost the lock on our engineers aboard the ${p.name}. Come back in range.`, 'warn'); }
       else if ((s.help += dt) >= HELP_SECS) { s.state = 'saved'; s.t = 0; this.stats.helped++; this.helped.push(`${S.sector.seed}|${s.short}`); if (this.helped.length > 60) this.helped.shift(); this.say(core, 'saved', `Comms: the ${p.name} has engines again. Our engineers are back aboard. Her captain sends thanks to the ${this.shipName}.`, 'good'); } }
@@ -135,7 +136,7 @@ export class Traffic {
   // nobody at tactical: the watch raises the shields and shoots back
   tickWatch(dt, core, S) {
     const p = this.raider(S), on = p?.ship.state === 'attack';
-    if (!on) { this.idle = 0; if (this.wasShields !== undefined && !['closing', 'demand'].includes(p?.ship.state)) { core.setShields(this.wasShields); this.wasShields = undefined; } return; }
+    if (!on) { this.idle = 0; if (this.wasShields !== undefined && !['closing', 'demand'].includes(p?.ship.state)) { if (core.shields.manual === true) core.setShields(this.wasShields); this.wasShields = undefined; } return; }
     if (!(this.crew > 0) || (this.idle += dt) < this.crew) return;
     if (!core.shields.up && core.shields.manual !== true) { this.wasShields = core.shields.manual; core.setShields(true); }
     if (this.charge >= 1) { const f = S.focus; S.setFocus(p.id); if (this.canFire(core).ok) this.fire(core, true); S.focus = f; }
