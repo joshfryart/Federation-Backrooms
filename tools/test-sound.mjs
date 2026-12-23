@@ -57,6 +57,9 @@ export async function soundTests(fail) {
       ck(s.verbKind === 'hall' && lite > 0 && lite < full * 0.6 && lite <= Math.ceil(s.ctx.sampleRate * 1.1) + 1, `lite reverb tail shorter (${lite} vs ${full} samples)`); }
     catch (e) { ck(false, 'lite reverb: ' + e.message); }
     finally { if (hadW) globalThis.window = w0; else delete globalThis.window; } }
+  { const { Sound } = await imp('js/audio.js'), { Music } = await imp('js/music.js'), ctx = mockAudio({ n: 0 }), m = new Music(Sound.offline(ctx, {}));   // back from a long pause: the music goes on, the missed bars are not all started at once
+    m.set('crisis'); for (let i = 0; i < 20; i++) { ctx.currentTime += 0.1; m.tick(); } const n0 = m.played; ctx.currentTime += 600; m.tick(); const n1 = m.played - n0;
+    ck(n0 > 0 && n1 > 0 && n1 < 60, `music after a 10 min pause starts ${n1} notes`); }
   if (bad.length) fail('sound: ' + bad.join('; '));
 }
 
