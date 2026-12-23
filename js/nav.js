@@ -213,17 +213,20 @@ export class Pins {
     const ek = ext ? pinKey({ kind: ext.kind || 'ext', ...ext }) : '';
     if (ek !== this.lastExt) { this.lastExt = ek; if (ext) { this.cleared = false; return this.set({ ...ext, kind: ext.kind || 'room', ext: true, auto: false }); } else if (this.pin?.ext) this.set(null); }
     const p = this.pin;
-    if (p && !p.ext && (p.kind === 'duty' || p.kind === 'task')) { const it = items.find(i => i.kind === p.kind && i.id === p.id); if (!it || !it.due) { this.set(null); this.cleared = false; } }
+    if (p && !p.ext && (p.kind === 'duty' || p.kind === 'task')) { const it = items.find(i => i.kind === p.kind && i.id === p.id); if (it?.due) p.ahead = false; if (!it || (!it.due && !p.ahead)) { this.set(null); this.cleared = false; } }   // 'ahead': picked before it was due
     const due = this.due(items); let fresh = false;
     for (const it of due) { const k = it.kind + ':' + it.id; if (!this.seen.has(k)) { this.seen.add(k); fresh = true; } }
     for (const k of [...this.seen]) if (!due.some(it => it.kind + ':' + it.id === k)) this.seen.delete(k);   // done: its next round counts as fresh again
     if (fresh) this.cleared = false;
+    if (!due.length && !this.cleared && !this.pin) { const n = this.next(items); if (n && n.eta < 75) this.set({ ...n, auto: true }); }   // nearly due: show the way, so there is time to walk there
     if (due.length && !this.cleared && (!this.pin || (this.pin.auto && fresh))) this.set(fromItem(due[0], true));
     return this.pin;
   }
-  /** G: most urgent -> next due ... -> nearest lift -> none -> most urgent */
+  /** what comes up next when nothing is due: the soonest round or task with a room of its own */
+  next(items) { const it = items.filter(i => !i.due && i.room && i.room !== 'any' && (i.status === 'idle' || i.status === 'locked' || i.status === 'pending' || i.eta > 0)).sort((a, b) => a.eta - b.eta)[0]; return it ? { ...fromItem(it, false), ahead: true, eta: it.eta } : null; }
+  /** G: most urgent -> next due ... -> nearest lift -> none -> most urgent. With nothing due, the next duty comes first */
   cycle(items) {
-    const order = [...this.due(items).map(it => fromItem(it, false)), { kind: 'lift', id: 'lift', label: 'Nearest lift', icon: 'lift' }, null];
+    const due = this.due(items).map(it => fromItem(it, false)), nx = due.length ? null : this.next(items), order = [...(nx ? [nx] : due), { kind: 'lift', id: 'lift', label: 'Nearest lift', icon: 'lift' }, null];
     const k = pinKey(this.pin), idx = this.pin ? order.findIndex(o => o && pinKey(o) === k) : order.length - 1;
     const next = order[(idx + 1) % order.length]; this.cleared = !next; return this.set(next);
   }

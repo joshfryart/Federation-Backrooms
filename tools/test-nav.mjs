@@ -46,10 +46,12 @@ export async function navTests(fail) {
   ck(routes > 100 && bad === 0, `routes ok (${routes - bad}/${routes})`); ck(shortened > routes * 0.3, 'string pulling shortens routes'); ck(cross >= 3, 'cross-deck cases ran');
   // ---- pins: auto-pin when due, G cycles due -> next -> lift -> none -> first, external pin adopted
   const duty = { t: 100, status: (l) => l.state === 'due' && duty.t - l.dueAt > 60 ? 'overdue' : l.state, loops: [
-    { id: 'a', label: 'Alpha rounds', room: 'engineering', sys: 'reactor', state: 'idle', next: 150, period: 200 },
+    { id: 'a', label: 'Alpha rounds', room: 'engineering', sys: 'reactor', state: 'idle', next: 250, period: 200 },
     { id: 'b', label: 'Bravo log', room: 'sickbay', sys: 'sickbay', state: 'idle', next: 300, period: 200 }],
     tasks: [{ id: 't0', task: 'Deliver the coil', room: 'lab', state: 'pending', at_s: 400 }] };
   const P = new N.Pins(); let items = N.dutyItems(duty); ck(!P.update(items), 'nothing due -> no pin');
+  { const Q = new N.Pins(), q = Q.cycle(items); ck(q?.id === 'a' && q.ahead, 'nothing due: G leads to the duty that comes up next'); ck(Q.update(items) === q, 'and stays on it until it is due'); { const S = new N.Pins(), near = items.map(i => i.id === 'a' ? { ...i, eta: 40 } : i), s = S.update(near); ck(s?.id === 'a' && s.auto, 'nearly due: the way is shown without asking'); S.set(null); S.cleared = true; ck(!S.update(near), 'unless the guide was turned off'); } ck(Q.cycle(items)?.id === 'lift' && Q.cycle(items) === null, 'then the lift, then none');
+    Q.cycle(items); duty.loops[0].state = 'due'; duty.loops[0].dueAt = 100; ck(Q.update(N.dutyItems(duty))?.id === 'a', 'due now: the pin holds'); duty.loops[0].state = 'idle'; ck(!Q.update(N.dutyItems(duty)), 'done: the pin goes'); }
   duty.loops[0].state = 'due'; duty.loops[0].dueAt = 100; items = N.dutyItems(duty); let p = P.update(items);
   ck(p && p.kind === 'duty' && p.id === 'a' && p.auto, 'auto-pin when a duty comes due');
   ck(items[0].left > 0 && items[0].left <= 180 && items[2].left === null, 'duty has time left, task has none');

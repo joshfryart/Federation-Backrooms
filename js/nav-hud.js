@@ -15,7 +15,7 @@ import { Compass, bearing, relAngle } from './compass.js';
 import { schematicHTML, SCHEMATIC_CSS } from './schematic.js';
 import { mountBrief } from './briefmap.js';
 import { ROOMS } from './data.js';
-import { deckZone } from './ships.js';
+import { deckZone, deckName } from './ships.js';
 
 const ZCOL = { Command: '#6ea8ff', Habitat: '#58c9b9', Services: '#c6d25e', Engineering: '#e8892b' };
 const OPEN = '#8fb8ff';   // an open task (due by end of shift: no countdown)
@@ -232,7 +232,7 @@ export class NavHUD {
     this.map.querySelector('.decks').innerHTML = decks.map((d, i) => {
       const z = deckZone(G.ship, i).label, has = this.findType && d.rooms.some(r => r.type === this.findType);
       const mk = due.filter(x => x.deck === i).map(x => { const s = this.status(x.i); return `<svg width="14" height="14" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="rgba(5,8,14,.8)" stroke="${s.color}" stroke-width="2.4"/><g transform="translate(5 5) scale(.58)" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="${ICONS[x.i.icon] || ICONS.dots}"/></g></svg>`; }).join('');
-      return `<div class="dk ${i === cur ? 'cur' : ''} ${i === this.selDeck ? 'sel' : ''} ${has ? 'has' : ''}" style="--z:${ZCOL[z] || '#6f8fb8'}" data-d="${i}"><span>D${i + 1}</span><span class="z" style="color:${ZCOL[z] || '#6f8fb8'}">${z.slice(0, 4).toUpperCase()}</span><span class="mk">${i === cur ? ico('guide', 13, ROUTE) : ''}${this.dest?.deck === i ? ico('pin', 13, ROUTE) : ''}${mk}</span></div>`;
+      return `<div class="dk ${i === cur ? 'cur' : ''} ${i === this.selDeck ? 'sel' : ''} ${has ? 'has' : ''}" style="--z:${ZCOL[z] || '#6f8fb8'}" data-d="${i}"><span>D${i + 1}</span><span class="z" style="color:${ZCOL[z] || '#6f8fb8'}">${esc(deckName(G.ship, i))}</span><span class="mk">${i === cur ? ico('guide', 13, ROUTE) : ''}${this.dest?.deck === i ? ico('pin', 13, ROUTE) : ''}${mk}</span></div>`;
     }).join('');
   }
   drawMap() {

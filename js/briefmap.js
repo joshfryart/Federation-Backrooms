@@ -11,7 +11,7 @@ const ease = (x) => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
 /** card: element to prepend into; d: deck data shown; stations: [{type, tx, ty}] on this deck; away: [{type, deck}] on other decks */
 export function mountBrief(card, { d, stations = [], away = [], deckNo = 1 }) {
   if (!card || !d || card.querySelector('.nv-brief')) return null;
-  const cv = document.createElement('canvas'); cv.className = 'nv-brief'; cv.width = 900; cv.height = 470;
+  const cv = document.createElement('canvas'); cv.className = 'nv-brief'; { const small = Math.min(innerWidth, innerHeight) < 560; cv.width = small ? 520 : 900; cv.height = small ? 300 : 470; }   // a phone shows it small: fewer pixels, so the badges and words stay readable
   cv.style.cssText = 'display:block;width:100%;height:auto;max-height:34vh;object-fit:contain;margin:0 0 10px;background:#050912;border:1px solid rgba(150,180,210,.26)';
   card.prepend(cv); const g = cv.getContext('2d');
   // round order: nearest neighbour from the lift, routes chained into one polyline

@@ -62,6 +62,8 @@ export class Duty {
   get avgTrust() { const l = this.roster.people.filter(p => LIVE(p) && p !== this.player); return l.reduce((a, p) => a + this.trust(p), 0) / Math.max(1, l.length); }
   loop(id) { return this.loops.find(l => l.id === id); }
   status(l) { return l.state === 'doing' ? 'doing' : l.state === 'due' ? (this.t - l.dueAt > 60 * (this.pace.T || 1) ? 'overdue' : 'due') : 'idle'; }
+  /** a round that is nearly due can be done early if you are already there (its next one is counted from when you do it) */
+  early(l) { return l.state === 'idle' && l.next - this.t < Math.min(120, l.period * 0.4); }
   get shiftLeft() { return Math.max(0, this.shiftLen - this.t); }
   // the first mission task of the run (earliest opening): the one that gets the guided intro (js/main.js G.pin)
   firstTask() { return this.tasks.reduce((a, t) => !a || t.at_s < a.at_s ? t : a, null); }

@@ -65,7 +65,7 @@ html body.cdt .cds > i { position: absolute; left: .5rem; top: 50%; width: 1.75r
 html body.cdt .cds .bx { position: relative; display: flex; align-items: center; gap: .7rem; width: 15rem; box-sizing: border-box; min-height: 3.6rem; padding: .4rem 1rem .45rem .95rem; }
 html body.cdt .cds .bx .ico { flex: none; width: 1.6rem; height: 1.6rem; color: var(--ccream); }
 html body.cdt .cds .bx span { min-width: 0; } html body.cdt .cds b { font: 700 1.0625rem/1.12 var(--f-d); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-html body.cdt .cds em { display: block; font: 700 1.1875rem/1.1 var(--f-d); font-style: normal; color: #ffc98a; }
+html body.cdt .cds small { display: block; margin-top: .1rem; font: 600 .9375rem/1.15 var(--f-d); color: inherit; opacity: .85; } html body.cdt .cds em { display: block; font: 700 1.1875rem/1.1 var(--f-d); font-style: normal; color: #ffc98a; }
 html body.cdt .cds.nx { --art: var(--cd-lit); --stop: var(--cd-yel); color: var(--cink); } html body.cdt .cds.nx .bx { width: 17rem; } html body.cdt .cds.nx .bx .ico, html body.cdt .cds.nx em { color: var(--cink); }
 html body.cdt .cds.nx > i { left: .2rem; width: 2.35rem; height: 2.35rem; margin-top: -1.175rem; }
 html body.cdt .cds.s-overdue { --stop: var(--cd-red); } html body.cdt .cds.s-overdue em { color: #ff9d8b; } html body.cdt .cds.nx.s-overdue em { color: #a3231c; }
@@ -250,7 +250,7 @@ html body.cdt:not(#lc-0) :is(.lc-tab, .ac-panel .chips button, .lc-seg > button,
 html body.cdt:not(#lc-0) :is(.lc-tab, .ac-panel .chips button, .lc-seg > button):is([aria-pressed=true], [aria-selected=true], [aria-checked=true], .on, .sel), html body.cdt:not(#lc-0) .pace > button.on { --art: var(--cd-yel); color: var(--cink); }
 html body.cdt:not(#lc-0) :is(.act, .lc-tile) { --art: var(--cd-mut); --aw: .8rem; min-width: 6rem; min-height: 4.4rem; padding: .6rem .8rem; color: #fff; font: 700 1rem/1.1 var(--f-d); } html body.cdt:not(#lc-0) :is(.act, .lc-tile):hover { --art: var(--cd-key); color: var(--cink); } html body.cdt:not(#lc-0) :is(.act, .lc-tile):hover .ico { color: var(--cink); } html body.cdt:not(#lc-0) :is(.act, .lc-tile):is(.off, :disabled) { --art: var(--cd-ink); color: #8d84a3; } html body.cdt:not(#lc-0) .act em { font: 600 .875rem/1.1 var(--f-d); }
 html body.cdt:not(#lc-0) :is(#bd-menu .o, #liftui .lr, .lc-row) { --art: var(--cd-mut); --aw: .7rem; min-height: 2.7rem; padding: .3rem 1.1rem .35rem .7rem; color: #fff; font: 700 1.125rem/1.15 var(--f-d); } html body.cdt:not(#lc-0) :is(#bd-menu .o, #liftui:not(.ride) .lr, .lc-row):hover { --art: var(--cd-key); color: var(--cink); } html body.cdt:not(#lc-0) :is(#bd-menu .o, #liftui:not(.ride) .lr, .lc-row):hover :is(b, i, span, small, .ico) { color: var(--cink); }
-html body.cdt:not(#lc-0) #liftui .lr :is(b, span) { font: 700 1.125rem/1.15 var(--f-d); } html body.cdt:not(#lc-0) #liftui .lr i { border-radius: .3rem; background: var(--cink); color: #fff; font: 700 1.0625rem/1 var(--f-d); } html body.cdt:not(#lc-0) #liftui .lr.here { --art: var(--cd-grn); color: var(--cink); } html body.cdt:not(#lc-0) #liftui .lr.here :is(b, span) { color: var(--cink); } html body.cdt:not(#lc-0) #liftui .lr:is(.dest, .pinned) { --art: var(--cd-yel); } html body.cdt:not(#lc-0) #liftui .lr:is(.dest, .pinned) :is(b, span) { color: var(--cink); }
+html body.cdt:not(#lc-0) #liftui .lr :is(b, span) { font: 700 1.125rem/1.15 var(--f-d); } html body.cdt:not(#lc-0) #liftui .lr i { border-radius: .3rem; background: var(--cink); color: #fff; font: 700 1.0625rem/1 var(--f-d); } html body.cdt:not(#lc-0) #liftui .lr.here { --art: var(--cd-grn); color: var(--cink); } html body.cdt:not(#lc-0) #liftui .lr.here :is(b, span) { color: var(--cink); } html body.cdt:not(#lc-0) #liftui .lr:is(.dest, .pinned) { --art: var(--cd-yel); } html body.cdt:not(#lc-0) #liftui .lr:is(.dest, .pinned) :is(b, span) { color: var(--cink); } html body.cdt:not(#lc-0) #liftui .lr:is(.dest, .pinned, .here) .bds { color: var(--cink); }
 html body.cdt:not(#lc-0) :is(.lc-key, kbd, .nv-k, #bd-menu .o b, .ac-panel .act b, .ac-panel .act kbd) { border-radius: .25em; background: var(--ccream); color: var(--cink) !important; font-family: var(--f-d); font-weight: 700; }
 /* radio cards, duty board, big map, ship status */
 html body.cdt:not(#lc-0) #cm-radio .card { --art: var(--cd-mut); --aw: .85rem; width: auto; padding: .6rem .9rem .6rem .8rem; } html body.cdt:not(#lc-0) #cm-radio .card:is(:hover, .sel) { --art: var(--cd-yel); color: var(--cink); } html body.cdt:not(#lc-0) #cm-radio .card:is(:hover, .sel) :is(.nm, .tt, .mt, .dg, span, small) { color: var(--cink); } html body.cdt #cm-radio .card .nm { font: 700 1.125rem/1.1 var(--f-d); } html body.cdt #cm-radio .card .tt { font: 600 .9375rem/1.15 var(--f-d); }
@@ -306,7 +306,7 @@ html body.cdt:not(#lc-0) :is(#cm-log, #cm-radio, #ac-details, #bd-menu, #bd-brie
 html body.cdt:not(#lc-0) #bd-menu .o.info { --art: none; border-image: none; padding: .15rem .3rem; background: none; } html body.cdt:not(#lc-0) #bd-end button { max-width: 100%; white-space: normal !important; }
 html body.cdt #nv-map .dk { align-content: center; }
 html body.cdt.touch #nv-map :is(.leg, .tools) { display: none; } html body.cdt.touch:is(.ui-menu, .bd-menu-open) :is(#toast, #subs, #ac-pa, #bd-hint, #cb-hint, #cm-stack) { display: none; } html body.cdt.touch #ui-wheel svg.wv { height: min(130vh, 135vw); max-width: none; flex: none; }
-@media (orientation: portrait) { html body.cdt.touch #nv-map .col { width: 6.6rem; box-sizing: border-box; } }
+@media (orientation: portrait) { html body.cdt.touch #nv-map .col { width: 8rem; box-sizing: border-box; } }
 
 html body.cdt.touch #jobgame :is(.go, .no) kbd { display: none; } @media (orientation: portrait) { html body.cdt.touch #jobgame .jg-sd { display: none; } html body.cdt.touch #jobgame .jg-ttl { font-size: 1.35rem; } }
 @media (max-height: 480px) { html body.cdt:not(#lc-0) #jobgame { left: .5rem; width: min(40rem, calc(100vw - 9.6rem)); transform: translateY(-50%); } html body.cdt:not(#lc-0) #jobgame.shake { animation: none; } html body.cdt #jobgame canvas { width: auto; max-width: 100%; max-height: calc(100vh - 13.4rem); margin: 0 auto; } html body.cdt #jobgame .jg-lbl { display: none; } }
@@ -322,8 +322,15 @@ html body.cdt:has(#liftui.show) #cdt-r :is(#ac-pa, #nv-legend, #nv-card), html b
   html body.cdt.touch:not(#lc-0) :is(#bd-menu) { bottom: 4.4rem; max-height: calc(100vh - 5rem); overflow: auto; }
 }
 @media (prefers-reduced-motion: reduce) { html body.cdt #tc button { transition: none; } html body.cdt.hp-low #bars .mrow.hp .ico { animation: none; } }
+@media (max-height: 480px) { #boot-crew.on ~ #boot-sub { display: none; } #boot h1 { margin: .2rem 0; } }
+/* the briefing on a phone held sideways: the plan and the button on the left, the words get the full height */
+@media (orientation: landscape) and (max-height: 520px) {
+  html body.cdt:not(#lc-0) #bd-brief .card { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 17rem) minmax(0, 1fr); gap: .5rem 1.2rem; width: min(56rem, 96vw); height: 94vh; max-height: none; box-sizing: border-box; }
+  html body.cdt #bd-brief .nv-brief { max-height: 100% !important; margin: 0 !important; align-self: start; } html body.cdt #bd-brief .bdc { grid-area: 1 / 2 / 3 / 3; } html body.cdt:not(#lc-0) #bd-brief button { grid-area: 2 / 1; width: 100%; align-self: end; margin: 0; } html body.cdt #bd-brief h2 { font-size: 1.9rem; } html body.cdt #bd-brief h4 { margin-top: .6rem; }
+}
 /* small sideways phones: a smaller stick, and the gauges and the message keep to the gap between the thumbs */
-@media (orientation: landscape) { html body.cdt.touch .cds:nth-child(n + 4) { display: none; } }
+html body.cdt.touch .cds.nx :is(em, small) { display: inline; } html body.cdt.touch .cds.nx small { margin-left: .4rem; }
+@media (orientation: landscape) { html body.cdt.touch .cds:nth-child(n + 3) { display: none; } } @media (orientation: portrait) and (max-height: 700px) { html body.cdt.touch .cds:nth-child(n + 4) { display: none; } }
 @media (orientation: landscape) and (max-width: 780px) {
   html body.cdt.touch #tc #tc-hint, html body.cdt.touch #tc[data-mode=play] #tc-hint.gone { width: 7.4rem; height: 7.4rem; border-image-width: 2.2rem; } html body.cdt.touch #tc-hint i { width: 3rem; height: 3rem; margin: -1.5rem 0 0 -1.5rem; }
   html body.cdt.touch { --slotw: calc(100vw - 24.6rem); } html body.cdt.touch #bars { left: 8.7rem; right: calc(15.6rem + env(safe-area-inset-right)); width: auto; margin: 0; } html body.cdt.touch:not(#lc-0) :is(#cdt-ask, #toast, #subs, #ac-pa, #bd-hint, #cb-hint, #cm-stack) { left: calc(50% - 3.4rem); font-size: 1rem; }

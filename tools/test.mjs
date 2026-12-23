@@ -52,6 +52,7 @@ import { combatTests, combatBrowser } from './test-combat.mjs';   // grapple + m
 import { wiringTests, wiringBrowser } from './test-wiring.mjs';   // art wiring pass: system hosts, art carts, wear glue, animations, stretcher, icons (tools/test-wiring.mjs)
 import { padBrowser } from './test-gamepad.mjs';   // gamepad: mocked navigator.getGamepads (tools/test-gamepad.mjs)
 import { handsTests, planTests, handsBrowser } from './test-hands.mjs';   // jobs done by hand in the close-up (docs/hands.md)
+import { coachBrowser } from './test-coach.mjs';   // first-shift training by finger, mouse and pad
 import { jobgameTests, jobgameBrowser, jobsiteBrowser, jobmoduleBrowser } from './test-jobgames.mjs';   // job mini-games + first-use tool instructions (tools/test-jobgames.mjs)
 import { saveTests, saveBrowser } from './test-save.mjs';   // versioned save, boards, export/import/reset (tools/test-save.mjs)
 import { conduitTests } from './test-conduit.mjs';   // the console look: room colours, key names on a phone, duty stops, list form of the talk choices
@@ -1576,6 +1577,7 @@ S('save', 'nominal3', (p) => saveBrowser(p, fail));
 S('jobgames', 'nominal3', (p) => jobgameBrowser(p, fail));
 S('jobsites', 'nominal3', (p) => jobsiteBrowser(p, fail));
 S('hands', 'nominal3', (p) => handsBrowser(p, fail));   // the hands-on close-up in the real game: a desk job by finger, keys, Esc, mistakes (tools/test-hands.mjs)
+S('coach', 'nominal3', (p) => coachBrowser(p, fail));   // the first-shift training can be finished on every kind of control (tools/test-coach.mjs)
 S('jobmodules', 'nominal3', (p) => jobmoduleBrowser(p, fail));   // three jobs with their own mechanic module (js/jobs/) through startJob: two console overlays, one in-room (tools/test-jobgames.mjs)   // J board / J menu route to the job and start it on arrival; a work-site job end to end (tools/test-jobgames.mjs)   // job mini-games: instruction card once per tool (fb_cfg), win / fail -> quality + time, Esc cancels, no soft-lock (tools/test-jobgames.mjs)   // clothes cache, repair points, breathers, sleepers, pod / field / sight animation, stretcher bracket, art carts, handheld icons (tools/test-wiring.mjs)
 S('pace-repair', 'nominal3', async (page3) => {   // pace wiring (title control, standard newRun), crew repair response, world pause, shift-end tasks (the preset maths is the node section pace-presets)
 const rep = await page3.evaluate(async () => {
