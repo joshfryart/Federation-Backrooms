@@ -127,6 +127,7 @@ export class WorkSites {
     // which site is in reach and in view (the next one wins)
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); let at = -1, bd = 1e9;
     r.sites.forEach((s, i) => { if (s.done) return; const [cx, cz] = w.center(s.tx, s.ty), dx = cx - P.x, dz = cz - P.z, d = Math.hypot(dx, dz), facing = (dx * fx + dz * fz) / (d || 1); if (d > REACH || (d > 1.1 && facing < 0.35)) return; const sc = d - (i === r.next ? 1 : 0); if (sc < bd) { bd = sc; at = i; } });
+    if (G.duty && G.duty.place.room !== this.job.it.room) at = -1;   // from the corridor, over the threshold or through the wall, the job could be done but not logged
     let inp;
     if (this.inputOverride) inp = { ...this.inputOverride, at: this.inputOverride.at ?? at };
     else {   // scan: the hidden reading is a bearing relative to where you first faced the site (stable even standing on a floor site)
