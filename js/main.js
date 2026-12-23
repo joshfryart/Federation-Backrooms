@@ -2035,7 +2035,8 @@ function loadSite(trip) {
   const rnd = d.rnd || Math.random, add = (kind, x, z, mesh, extra = {}) => { mesh.position.x = x; mesh.position.z = z; scene.add(mesh); const e = { kind, mesh, x, z, t: rnd() * 6, ...extra }; ents.push(e); return e; };
   trip.finds.forEach((f, i) => { if (f.got) return; const [cx, cz] = world.center(f.tile[0], f.tile[1]); add('awayfind', cx, cz, makeItem('chip'), { idx: i }); });
   add('awayexit', P.x, P.z, awayMarker(trip.by));
-  trip.team.forEach((m, i) => { const mesh = makeSurvivor(rnd, m.person) || makeCrew(0x2a5fb0); mesh.userData.rank = m.person.short; const e = add('awaymate', P.x + (i - 1) * 0.5, P.z + 0.3, mesh, { person: m.person, k: i }); e.mesh.rotation.y = P.yaw + Math.PI; });
+  trip.team.forEach((m, i) => { const mesh = makeSurvivor(rnd, m.person) || makeCrew(0x2a5fb0); mesh.userData.rank = m.person.short; const side = [-1, 1, 0][i % 3] * 0.75, q = { x: P.x, z: P.z, y: 0 }; for (const ah of [2.6 + (i % 3) * 0.5, 1.7, -1.4]) { q.x = P.x + dx * ah - dy * side; q.z = P.z + dy * ah + dx * side; if (!world.solidAt(q.x, q.z) && world.los(P.x, P.z, q.x, q.z)) break; }   // down with you a few steps ahead, not in your face
+    world.resolve(q, 0.3); const e = add('awaymate', q.x, q.z, mesh, { person: m.person, k: i }); e.mesh.rotation.y = Math.atan2(P.x - q.x, P.z - q.z); });
   world.setLiftOpen(false); world.setAlert(false); world.setPower(!!trip.power); sound.setPower(!!trip.power);
   P.torch = !trip.power; torch.visible = P.torch; if (beamCone) beamCone.visible = P.torch && CFG.quality === 'high';
   G.blackout = 0; G.blackT = 1e9; G.lurchT = 1e9; G.repairT = 0; G.hints = { tube: 1 };
@@ -2048,8 +2049,11 @@ function loadSite(trip) {
 function mateStep(e, dt, d, tr) {   // the team follows your trail, a few steps apart, and stops short of you
   const H = e.mesh.userData.human, tgt = tr[Math.max(0, tr.length - 1 - (e.k + 1) * 4)], dx = tgt[0] - e.x, dz = tgt[1] - e.z, dist = Math.hypot(dx, dz);
   let v = 0, a;
-  if (dist > 0.15 && d > 1.4 + e.k * 0.6) { v = Math.min(dist * 2, d > 6 ? 3.4 : 1.4); const s = Math.min(dist, v * dt); e.x += dx / dist * s; e.z += dz / dist * s; a = Math.atan2(dx, dz); }
+  if (dist > 0.15 && d > 1.9 + e.k * 0.6) { v = Math.min(dist * 2, d > 6 ? 3.4 : 1.4); const s = Math.min(dist, v * dt); e.x += dx / dist * s; e.z += dz / dist * s; a = Math.atan2(dx, dz); }
   else a = Math.atan2(P.x - e.x, P.z - e.z);
+  if (d < 1.1) {   // you walk into them: they step aside, to whichever side of your view they are on
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), sd = (e.x - P.x) * -fz + (e.z - P.z) * fx >= 0 ? 1 : -1, s = (1.1 - d) * 4 * dt, q = { x: e.x - fz * sd * s + (e.x - P.x) * s, z: e.z + fx * sd * s + (e.z - P.z) * s, y: 0 }; world.resolve(q, 0.3); e.x = q.x; e.z = q.z;
+  }
   let da = a - e.mesh.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); e.mesh.rotation.y += da * Math.min(1, dt * (v ? 6 : 2));
   e.mesh.position.x = e.x; e.mesh.position.z = e.z;
   if (H) { const clip = v > 2.2 ? 'jog_fwd' : v > 0.1 ? 'walk' : 'idle'; if (e.clip !== clip) { try { H.play(clip, { fade: 0.25 }); } catch (er) { H.play('idle'); } e.clip = clip; } if (d < 22) { liveFace(H, e.t, e.mesh.id); H.update(dt); } }
@@ -2084,7 +2088,10 @@ function awayPrompt() {
 }
 function awayInteract() {
   const T = AWT()?.trip; if (!T || G.phase !== 'play') return;
-  if (awayExitNear()) { endAway(); return; }
+  if (awayExitNear()) {
+    if (!T.finds.some(f => f.got) && AWT().left() && !(G.time - G.away.askT < 5)) { G.away.askT = G.time; G.say(`Nothing picked up yet. [E] again to ${T.by === 'shuttle' ? 'fly home' : 'beam up'} anyway.`, 'warn'); return; }   // you land on the way home: the first press must not end the trip
+    endAway(); return;
+  }
   const left = AWT().left(); G.say(`${left ? `${left} find${left > 1 ? 's' : ''} left here.` : 'Nothing left here.'} ${T.by === 'shuttle' ? 'Walk back to the shuttle to leave.' : '[U] beams you up.'}`, 'comp');
 }
 function endAway() {
