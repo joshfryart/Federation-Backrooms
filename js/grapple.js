@@ -124,7 +124,7 @@ export class Melee {
     const e = this.front(CB.ACTIONS.grab.range + 0.15, 0.55); if (e) { this.grab(e); return true; }
     this.guarding = true; if (this.stance === 'relaxed') this.setStance('fists', true); return true;
   }
-  setStance(s, quiet = false) { this.stance = s; this.squared = !quiet; if (!quiet) this.C.G.say(s === 'fists' ? 'You square up. [LMB] strike · [RMB] grab / block' : s === 'handsup' ? 'Hands up — you back off. Most people calm down.' : 'You lower your hands.', ''); }
+  setStance(s, quiet = false) { this.stance = s; this.squared = s === 'fists' && !quiet; if (!quiet) this.C.G.say(s === 'fists' ? 'You square up. [LMB] strike · [RMB] grab / block' : s === 'handsup' ? 'Hands up — you back off. Most people calm down.' : 'You lower your hands.', ''); }
   grab(e) {
     const C = this.C, G = C.G; if (this.g) return false; if (G.carry || C.P.pushing) { G.say(G.carry ? `Hands full — [G] put the ${G.carry.name} down first.` : 'Let go of the cart first.', 'warn'); return false; }
     const c = this.takeOver(e); c.engT = G.time; const gs = CB.newGrapple(G.player.id, e.person.id); CB.gReach(gs); this.g = { e, gs, keep: true, t: 0 }; this.n++;   // each attempt rolls afresh (the grapple step seeds with runSeed + this.n: without the bump a missed grab missed again on every retry)

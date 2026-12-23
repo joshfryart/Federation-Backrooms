@@ -196,7 +196,7 @@ export class Menus {
     const due = D?.loops.find(l => l.state === 'due' && l.room === D.place.room);
     const belt = (K?.belt || []).map((x, i) => it('t.' + i, HH_ICON(x.id), HANDHELDS[x.id]?.name.replace(/^./, c => c.toUpperCase()) || x.id, `Slot ${i + 1}${K.hand === i ? ' · in hand' : ''}`, () => this.quickSlot(i + 1, true), { def: K.hand === i }));
     return [
-      { id: 'this', icon: f?.icon || 'eye', label: 'This', sub: f ? f.name : 'nothing in view', ctx: true, off: !f, why: 'Nothing in view', kids: ctx },
+      { id: 'this', icon: f?.icon || 'eye', label: 'In view', sub: f ? f.name : 'nothing in view', ctx: true, off: !f, why: 'Nothing in view', kids: ctx },
       { id: 'duty', icon: 'duty', label: 'Duty', sub: D?.roam ? 'pick up work' : 'do · delegate · report', off: !D, kids: D?.roam ? [
         it('duty.pick', 'do', 'Pick up work', 'Work anyone could do, here or elsewhere', () => c.dutyMenu(), { def: true }), it('duty.crew', 'person', 'The crew', 'What everyone is doing', () => this.runOpt(() => c.dutyMenu(), /^What the crew/)), it('duty.msn', 'mission', 'Mission', 'How the mission stands', () => this.runOpt(() => c.dutyMenu(), /^Mission/))] : [
         it('duty.do', 'do', 'Do duty', due ? due.label : 'Do a due round here', () => due ? this.runOpt(() => c.dutyMenu(), /^Do a duty/) && this.runOpt(() => { }, new RegExp('^' + due.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))) : H?.openBoard(), { def: true }),
@@ -217,7 +217,7 @@ export class Menus {
     ];
   }
   openCards(filter) { const C = this.comms; if (!C) return; C.cardFilter = filter; C.openPanel('radio'); if (C.panel !== 'radio') C.openPanel('radio'); }
-  openStatus() { this.c.showStatus?.(true); this.UI.open('status', { close: () => this.c.showStatus?.(false), toggle: 'Tab' }); }
+  openStatus() { if (this.G.phase !== 'play') return; this.c.showStatus?.(true); this.UI.open('status', { close: () => this.c.showStatus?.(false), toggle: 'Tab' }); }
   hail(p) { return this.comms?.hail(p); }
   locate(p) { const N = this.G.nav; if (N?.setPin) try { const w = this.G.sim?.where(p); if (w?.deckNo) N.setPin({ kind: 'person', id: 'p' + p.id, label: p.short, icon: 'person', person: p, deck: w.deckNo - 1, room: w.room }); } catch { } }
   alertTop() { const A = this.G.comms?.alerts, a = A?.top?.(); return a ? { label: a.def.label, colour: alertColour(a.def), elapsed: A.elapsed(a) } : null; }
