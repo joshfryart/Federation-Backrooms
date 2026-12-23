@@ -14,6 +14,7 @@
 import { hash, hash01 } from './clock.js';
 import { RANK_SHORT } from './crew.js';
 import { PACES } from './pace.js';
+import { theRoom } from './data.js';
 
 export const QUALITIES = ['proper', 'rushed', 'faked', 'skipped'];
 export const Q_LABEL = { proper: 'Do it properly', rushed: 'Rush it', faked: 'Fake the log', skipped: 'Skip it' };
@@ -95,10 +96,10 @@ export class Duty {
   findTask(id) { return this.tasks.find(x => x.id === id); }
   check(id) {
     const t = this.findTask(id);
-    if (t) return t.state !== 'active' ? { ok: false, why: 'not active' } : t.room !== this.place.room ? { ok: false, why: `Go to the ${t.room}` } : { ok: true };
+    if (t) return t.state !== 'active' ? { ok: false, why: 'not active' } : t.room !== this.place.room ? { ok: false, why: `Go to ${theRoom(this.placeOf?.(t.room) || t.room)}` } : { ok: true };
     const l = this.loop(id); if (!l || l.state === 'doing') return { ok: false, why: 'busy' };
     if (l.state !== 'due' && l.state !== 'idle') return { ok: false, why: 'not due' };
-    if (l.room !== this.place.room) return { ok: false, why: `Do this in the ${this.placeOf?.(l.room) || l.room}` };
+    if (l.room !== this.place.room) return { ok: false, why: `Do this in ${theRoom(this.placeOf?.(l.room) || l.room)}` };
     return { ok: true };
   }
   cancel() { if (this.busy) { const l = this.busy.loop; this.busy = null; this._finish(l, 'skipped', { cancelled: true }); } }

@@ -320,7 +320,7 @@ html body.cdt:not(#lc-0) :is(#cm-log, #cm-radio, #ac-details, #bd-menu, #bd-brie
 html body.cdt #bd-end .c { font-size: 1rem; line-height: 1.25; padding: .45rem .8rem; margin: .3rem 0; } html body.cdt:not(#lc-0) #bd-end button { margin: .6rem .5rem 0 0; } html body.cdt:not(#lc-0) #bd-end button:first-child { --art: var(--cd-yel); } @media (orientation: landscape) and (max-height: 480px) { html body.cdt #bd-end .acts.pick { grid-template-columns: repeat(3, 1fr); } html body.cdt #bd-end h4 { margin: .4rem 0 .2rem; } html body.cdt:not(#lc-0) #bd-end .acts.pick button { padding: .3rem .8rem .35rem; margin-top: .35rem; min-height: 3.2rem; font-size: 1.125rem; line-height: 1.05; } html body.cdt:not(#lc-0) #bd-end .acts.pick button small { margin: .1rem 0 0; line-height: 1.05; } html body.cdt #bd-end .acts.pick { margin: 0; } }
 html body.cdt:not(#lc-0) #bd-menu .o.info { --art: none; border-image: none; padding: .15rem .3rem; background: none; } html body.cdt:not(#lc-0) #bd-end button { max-width: 100%; white-space: normal !important; }
 html body.cdt #nv-map .dk { align-content: center; }
-html body.cdt.touch #card { justify-content: flex-start; padding-top: 32vh; letter-spacing: 0; text-transform: none; } html body.cdt.touch #card b { font: 800 3.4rem/1 var(--f-t, var(--f-d)); letter-spacing: 0; text-indent: 0; margin: 0; } html body.cdt.touch #card span { font: 700 1.25rem/1.2 var(--f-d); letter-spacing: 0; color: #ffc98a; } html body.cdt #nv-map .tools { font: 700 1rem/1 var(--f-d); } html body.cdt #nv-map .tools .nv-k + .nv-k { margin-left: 0; } html body.cdt.touch #nv-map :is(.leg, .tools) { display: none; } html body.cdt.touch:is(.ui-menu, .bd-menu-open) :is(#toast, #subs, #ac-pa, #bd-hint, #cb-hint, #cm-stack) { display: none; } html body.cdt.touch #ui-wheel svg.wv { height: min(130vh, 135vw); max-width: none; flex: none; }
+html body.cdt #card { justify-content: flex-start; padding-top: 32vh; letter-spacing: 0; text-transform: none; } html body.cdt #card b { font: 800 3.4rem/1 var(--f-t, var(--f-d)); letter-spacing: 0; text-indent: 0; margin: 0; } html body.cdt #card span { font: 700 1.25rem/1.2 var(--f-d); letter-spacing: 0; color: #ffc98a; } html body.cdt #nv-map .tools { font: 700 1rem/1 var(--f-d); } html body.cdt #nv-map .tools .nv-k + .nv-k { margin-left: 0; } html body.cdt.touch #nv-map :is(.leg, .tools) { display: none; } html body.cdt.touch:is(.ui-menu, .bd-menu-open) :is(#toast, #subs, #ac-pa, #bd-hint, #cb-hint, #cm-stack) { display: none; } html body.cdt.touch #ui-wheel svg.wv { height: min(130vh, 135vw); max-width: none; flex: none; }
 /* the map on a phone: decks to pick, the plan, and the rooms of that deck by name */
 html body #nv-map .rooms { display: none; } html body.cdt.touch #nv-map :is(.find, .note, .h) { display: none; }
 html body.cdt.touch #nv-map .rooms { display: grid; gap: .4rem; align-content: start; overflow: auto; box-sizing: border-box; overscroll-behavior: contain; }
@@ -432,11 +432,23 @@ html body.cdt.touch:not(#lc-0) #bd-panel .dp-hd .x, html body.cdt.touch:not(#lc-
   html body.cdt.touch:has(#bd-panel.show):not(#lc-0) #tc #tc-back { top: 1.1rem; right: calc(1.5rem + env(safe-area-inset-right)); bottom: auto; }
   html body.cdt.touch:has(#cm-radio.show):not(#lc-0) #tc #tc-back { top: 4.4rem; right: calc(1.4rem + env(safe-area-inset-right)); bottom: auto; }
 }
-/* the comm badge on a phone: the quick calls and the filters stay put, the crew scroll under them and stop at the frame */
-html body.cdt.touch:not(#lc-0) #cm-radio.show { display: flex; flex-direction: column; overflow: hidden; padding-bottom: .8rem; }
-html body.cdt.touch:not(#lc-0) #cm-radio.show > * { flex: none; } html body.cdt.touch:not(#lc-0) #cm-radio.show > .cards { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; grid-auto-rows: max-content; }
-html body.cdt.touch:not(#lc-0) #cm-radio .chips button { padding-left: .9rem; padding-right: .9rem; text-align: center; }
-html body.cdt.touch:not(#lc-0) #cm-radio .dg, html body.cdt.touch:not(#lc-0) #cm-radio .tray:not(:has(.act)), html body.cdt.touch:not(#lc-0) #cm-radio .tray :is(.who, .act.off) { display: none; }
-html body.cdt.touch:not(#lc-0) #cm-radio .tray { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .4rem; margin-top: .5rem; padding: 0; border: 0; } html body.cdt.touch:not(#lc-0) #cm-radio .tray .act { width: auto; min-width: 0; margin: 0; }
+/* the comm badge: the quick calls and the filters stay put, the crew scroll under them and stop at the frame */
+html body.cdt:not(#lc-0) #cm-radio.show { display: flex; flex-direction: column; overflow: hidden; padding-bottom: .8rem; }
+html body.cdt:not(#lc-0) #cm-radio.show > * { flex: none; } html body.cdt:not(#lc-0) #cm-radio.show > .cards { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; grid-auto-rows: max-content; }
+html body.cdt:not(#lc-0) #cm-radio .chips button { padding-left: .9rem; padding-right: .9rem; text-align: center; }
+html body.cdt:not(#lc-0) #cm-radio .dg, html body.cdt:not(#lc-0) #cm-radio .dist b, html body.cdt:not(#lc-0) #cm-radio .tray:not(:has(.act)), html body.cdt:not(#lc-0) #cm-radio .tray :is(.who, .act.off) { display: none; }
+html body.cdt:not(#lc-0) #cm-radio .tray { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .4rem; margin-top: .5rem; padding: 0; border: 0; } html body.cdt:not(#lc-0) #cm-radio .tray .act { width: auto; min-width: 0; margin: 0; }
 /* a call to you, or from you: only that line, until it fades */
 html body.cdt.touch #cm-stack.mine .cm-line { display: none; } html body.cdt.touch #cm-stack.mine .cm-line.me:not(:has(~ .cm-line.me)) { display: block; }
+@media (orientation: landscape) and (max-height: 520px) {
+  html body.cdt.touch:not(#lc-0) #bd-menu.show:has(.o ~ .o ~ .o ~ .o ~ .o ~ .o) { inset: .3rem .3rem calc(.3rem + env(safe-area-inset-bottom)) .3rem; width: auto; max-width: none; max-height: none; transform: none; align-content: start; grid-auto-rows: max-content; }
+  html body.cdt.touch:has(#bd-menu.show .o ~ .o ~ .o ~ .o ~ .o ~ .o):not(#lc-0) #tc #tc-back { top: 1rem; right: calc(1.4rem + env(safe-area-inset-right)); bottom: auto; }
+  html body.cdt.touch #bd-menu.show:has(.o ~ .o ~ .o ~ .o ~ .o ~ .o) > h3 { margin-right: 9rem; min-height: 2.9rem; }
+}
+/* a choice and its note: the note keeps to the right edge, so the choices read as a list */
+html body.cdt:not(#lc-0) #bd-menu .o:not(.info) { display: flex; align-items: center; gap: .6rem; } html body.cdt:not(#lc-0) #bd-menu .o:not(.info) > span { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; } html body.cdt:not(#lc-0) #bd-menu .o:not(.info) > span > small { flex: none; max-width: 45%; text-align: right; }
+html body.cdt:not(.touch):not(#lc-0) #cm-radio .cards { grid-template-columns: 1fr 1fr; }   /* two to a row: names and posts in full */
+html body.cdt:not(.touch) #card { padding-top: 24vh; } html body.cdt:not(.touch) #card b { font-size: 4.4rem; }
+/* nothing due yet: one line at the top, and what is coming gets the whole board */
+html body.cdt:not(.touch) #bd-panel .dp-list > section:first-child:not(:has(.dpl)), html body.cdt:not(.touch) #bd-panel .dp-list > section:first-child:not(:has(.dpl)) ~ section { grid-column: 1 / -1; }
+html body.cdt:not(.touch) #bd-panel .dp-list > section:first-child:not(:has(.dpl)) ~ section { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; } html body.cdt:not(.touch) #bd-panel .dp-list > section > :is(h4, .dp-pop) { grid-column: 1 / -1; }

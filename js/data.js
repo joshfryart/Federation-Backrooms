@@ -47,3 +47,5 @@ export function mulberry32(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+/** a room in the middle of a sentence: "the Beam Room, deck 4", but "Engineering, deck 5" */
+export const theRoom = (label) => /^(Engineering|Sickbay|Stores|Crew Quarters|EVA Prep)\b/.test(label || '') ? label : `the ${label}`;

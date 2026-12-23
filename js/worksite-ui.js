@@ -6,6 +6,7 @@
 //   W.cancel(why)   W.active   W.run   W.at (site index in reach, -1)   W.hint()   W.inputOverride (tests: { at?, hold, press, look, wipe })
 // Item in hand: def.item (any of). On the belt but not in hand -> the first E at a site takes it out (auto-equip). Not on the belt -> a fetch
 // site at the room's supply point comes first; E there issues one. Calm visuals: no pulsing. Colour-blind: done = blue, faults amber.
+import { theRoom } from './data.js';
 import { createSiteRun, resolveSites, ACTS, siteRushNote } from './worksites.js';
 import { HANDHELDS, newInstance, isBroken } from './handhelds.js';
 import { stepsFor, TOOLFOR } from './hands/plan.js';
@@ -60,7 +61,7 @@ export class WorkSites {
 
   start(it, def, opts = {}) {
     if (this.active) return { ok: false, why: `Finish ${this.run.def.name.toLowerCase()} first (J: stop working)` };
-    const w = this.world, rect = this.roomRect(it.room); if (!w || !rect) return { ok: false, why: `Do this in the ${this.G.duty?.placeOf?.(it.room) || it.room}` };
+    const w = this.world, rect = this.roomRect(it.room); if (!w || !rect) return { ok: false, why: `Do this in ${theRoom(this.G.duty?.placeOf?.(it.room) || it.room)}` };
     if (opts.mod) return this.startJob(it, opts.mod, opts, w, rect);
     const seed = opts.seed || 1, fetch = def.item.length > 0 && this.onBelt(def) < 0, d = w.d;
     const sites = resolveSites(def, { rect, props: d.props, free: (tx, ty) => d.grid[ty]?.[tx] === 0 }, seed, { fetch, variant: opts.variant });

@@ -1204,6 +1204,23 @@ console.log('smoke-haze:', JSON.stringify(r));
 const I = r.inRoom || {};
 if (!(r.src && r.spot && I.dens >= 0.45 && I.hpLost > 2 && I.slow < 0.9 && I.fog > 1.5 && /you cough/.test(I.caps) && r.other.srcs === 0 && r.other.dens === 0)) fail('smoke-haze ' + JSON.stringify(r));
 });
+S('prompt-truth', 'nominal', async (page) => {   // the prompt names what E does: at every kind of fitting on two decks, with a loose item in front of it and without
+await installHelpers(page);
+const r = await page.evaluate(async () => {
+  const g = __game, G = g.G, P = g.P; G.forceShip = null; G.forceSeed = 5; g.setQuality('low'); document.querySelectorAll('.screen').forEach(s => s.classList.remove('show')); g.newRun(); await new Promise(r => setTimeout(r, 150)); G.phase = 'play';
+  const out = [], seen = new Set(); let t = 0, n = 0; const st = (k) => { for (let i = 0; i < k; i++) g.step(1 / 60, t += 1 / 60); };
+  for (const d of [2, 3]) { if (d >= G.ship.decks) continue; g.loadDeck(d + 1);
+    for (const L of g.world.d.props.slice()) for (const loose of [false, true]) {
+      const key = L.kind + '|' + g.world.d.room[L.ty]?.[L.tx] + loose, o = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => !g.world.solid(L.tx + a, L.ty + b)); if (!o || seen.has(key) || ['ship_ladder', 'cart', 'viewscreen'].includes(L.kind)) continue; seen.add(key); n++;
+      for (const e of g.ents) e.used = true; G.carry = null; G.kit.belt.length = 0; P.mode = 'walk'; P.x = (L.tx + .5) * 2.5 + o[0] * 1.9; P.z = (L.ty + .5) * 2.5 + o[1] * 1.9; P.vx = P.vz = 0; P.yaw = Math.atan2(o[0], o[1]); P.pitch = -.35;
+      const W = g.world, clutter = W.clutter, take = W.takeClutter; W.clutter = loose ? [{ x: P.x - o[0] * .9, z: P.z - o[1] * .9, name: 'Test mug', real: 'mug' }] : []; W.takeClutter = () => true; st(3);
+      const said = document.getElementById('prompt').textContent, belt = G.kit.belt.length; let msg = false; const say = G.say; G.say = () => { msg = true; };
+      for (const ty of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(ty, { code: 'KeyE', key: 'e', cancelable: true })); st(1); G.say = say;
+      const did = !!(G.carry || G.doing || G.menus.UI.stack.length || G.kit.belt.length > belt || G.phase !== 'play' || msg), took = !!G.carry; if (/\[E\]/.test(said) !== did || /Take the test mug/.test(said) !== took) out.push([d + 1, key, said, did, took]);
+      G.doing = null; W.clutter = clutter; W.takeClutter = take; for (let i = 0; i < 4 && G.menus.UI.stack.length; i++) { dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', cancelable: true })); st(2); } g.standUp?.(); G.phase = 'play'; } }
+  return { n, out: out.slice(0, 8) }; });
+console.log('prompt truth:', JSON.stringify(r)); if (r.n < 30 || r.out.length) fail('prompt truth ' + JSON.stringify(r));
+});
 S('ladder-well', 'nominal', async (page) => {   // the service ladder in a dead-end corridor climbs to the next deck (and back up with Shift)
 await installHelpers(page);
 const lw = await page.evaluate(async () => {
