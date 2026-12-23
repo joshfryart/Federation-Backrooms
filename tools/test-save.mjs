@@ -61,10 +61,15 @@ export async function saveBrowser(page, fail) {
     document.getElementById('sv-reset').click(); document.getElementById('sv-reset').click(); out.afterReset = S.board('nominal').length;
     const f = new File([txt], 'save.json', { type: 'application/json' }), dt = new DataTransfer(); dt.items.add(f); const inp = document.getElementById('sv-file'); inp.files = dt.files; inp.dispatchEvent(new Event('change'));
     await new Promise((res) => setTimeout(res, 300)); out.afterImport = S.board('nominal').length; out.msg = document.getElementById('sv-msg').textContent;
+    // a save imported while a voyage is in memory: neither closing the page nor the next watch writes the old voyage over it
+    { const G = g.G, tm = G.testMode, fs = G.forceSeed, man = G.manual, has = () => localStorage.getItem('fb_save').includes('"seed":4242'); G.testMode = false; G.forceSeed = null; G.manual = true; g.newRun(); dispatchEvent(new Event('pagehide'));
+      const txt = localStorage.getItem('fb_save').replaceAll(`"seed":${G.voyage.seed}`, '"seed":4242'), dt = new DataTransfer(), f = document.getElementById('sv-file'); dt.items.add(new File([txt], 's.json')); f.files = dt.files; f.dispatchEvent(new Event('change'));
+      await new Promise((res) => setTimeout(res, 300)); dispatchEvent(new Event('pagehide')); out.keptOnClose = has(); g.newRun(); dispatchEvent(new Event('pagehide')); out.keptNext = has() && G.voyage?.seed === 4242;
+      G.testMode = tm; G.forceSeed = fs; G.voyage = null; g.newRun(); G.manual = man; }
     S.reset(); g.G.time = 0; g.titleBoard(); return out;
   });
   console.log('save:', JSON.stringify(r));
-  if (!(r.emptyTitle && r.rank === 1 && r.rows === 1 && r.ctl.every(Boolean) && r.legacy === 1 && r.afterReset === 0 && r.afterImport === 1 && /imported/.test(r.msg))) fail('save browser');
+  if (!(r.emptyTitle && r.rank === 1 && r.rows === 1 && r.ctl.every(Boolean) && r.legacy === 1 && r.afterReset === 0 && r.afterImport === 1 && r.keptOnClose && r.keptNext && /imported/.test(r.msg))) fail('save browser');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) { let bad = 0; await saveTests((m) => { bad++; console.error('FAIL', m); }); console.log(bad ? 'FAILED' : 'OK'); process.exit(bad ? 1 : 0); }
