@@ -209,15 +209,23 @@ export class DutyHUD {
   /** the duty rounds as boxes bolted to the left pipe; hudMode 1 (key B) = times only */
   renderStops(D) {
     const done = D.tasks.filter(t => t.state === 'done').length, bad = D.tasks.some(t => t.state === 'missed'), reps = this.repairs(), alert = UIHUB.menus?.alertTop?.();
-    const trip = UIHUB.menus?.G?.away?.trip, rows = (trip ? awayStops(D, trip) : D.roam ? roamStops(D) : dutyStops(D)).map(r => `<div class="cds s-${r.st}${r.next ? ' nx' : ''}${r.roam ? ' rm' : ''}"><i></i><div class="bx">${ico(r.icon)}<span><b>${esc(r.label)}</b><em>${esc(r.txt)}</em>${r.where ? `<small>${esc(r.where)}</small>` : ''}</span></div></div>`); if (!trip) rows.splice(1, 0, this.faultRow(D)); const h = rows.join('')
+    const trip = UIHUB.menus?.G?.away?.trip, rows = (trip ? awayStops(D, trip) : D.roam ? roamStops(D) : dutyStops(D)).map(r => `<div class="cds s-${r.st}${r.next ? ' nx' : ''}${r.roam ? ' rm' : ''}"${!trip && !r.roam && r.room && r.room !== 'any' ? ` data-go="${esc(r.id)}"` : ''}><i></i><div class="bx">${ico(r.icon)}<span><b>${esc(r.label)}</b><em>${esc(r.txt)}</em>${r.where ? `<small>${esc(r.where)}</small>` : ''}</span></div></div>`); if (!trip) rows.splice(1, 0, this.faultRow(D)); const h = rows.join('')
       + (D.tasks.length || reps.length || alert ? `<div class="cds tk${bad ? ' bad' : ''}"><i></i><div class="bx">${D.tasks.length ? `${ico('mission')}<span>Tasks ${done} of ${D.tasks.length}</span>` : ''}${reps.map(r => `<span class="rp ${r.status}" title="${esc(r.label)} · ${r.status}">${ico(r.status === 'needs' ? 'box' : 'repair')}</span>`).join('')}${alert ? `<span style="color:${alert.colour || '#ffb347'}">${ico('alert')}</span>` : ''}</div></div>` : '');
     if (h === this._stops && this.boardEl.firstChild) return; this._stops = h; this.boardEl.innerHTML = `<div class="cdu${this.big ? ' small' : ''}">${h}</div>`;
+  }
+  /** a quick tap on one of the boxes (js/touch.js; they take no touches themselves, so the stick still works under them): the guide leads there */
+  tapStop(x, y) {
+    const N = UIHUB.menus?.G?.nav; if (!N?.setPin || !this.boardEl || !conduitOn() || this.hudMode === 2) return false;
+    const el = [...this.boardEl.querySelectorAll('.cds[data-go], .cds[data-fault]')].find(e => { const r = e.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }); if (!el) return false;
+    if (el.dataset.fault) return !!N.pinFault(el.dataset.fault);
+    const it = N.items?.find(i => i.id === el.dataset.go); if (!it) return false;
+    N.setPin({ kind: it.kind, id: it.id, room: it.room, label: it.label, icon: it.icon, ahead: !it.due }); return true;   // 'ahead': picked before it was due
   }
   /** phones have no fault list in the corner, so what is broken gets a row under the first round */
   faultRow(D) {
     const F = D.broken?.() || [], f = F[0]; if (!f || !document.body.classList.contains('touch')) return '';
     const N = UIHUB.menus?.G?.nav, m = N?.pin?.sys === f.id && N.route ? Math.round(N.route.len * N.TS) : f.d;   // on the way there: the same metres as the compass
-    return `<div class="cds s-fault"><i></i><div class="bx"><span><b>${esc(f.name)} ${f.offline ? 'is out' : 'is failing'}</b><em>${m} m${F.length > 1 ? `, ${F.length - 1} more` : ''}</em></span></div></div>`;
+    return `<div class="cds s-fault" data-fault="${esc(f.id)}"><i></i><div class="bx"><span><b>${esc(f.name)} ${f.offline ? 'is out' : 'is failing'}</b><em>${m < 2 ? 'Here' : `${m} m`}${F.length > 1 ? `, ${F.length - 1} more` : ''}</em></span></div></div>`;
   }
   setHint(t, icon = null) { if (!this.hintEl) return; this.hintEl.innerHTML = t ? (icon ? ico(icon) : '') + `<span>${conduitOn() ? esc(t).replace(/\[([^\]]{1,10})\]/g, (all, k) => `<kbd>${(document.body.classList.contains('touch') && touchName(k)) || { LMB: 'Left click', RMB: 'Right click' }[k] || k}</kbd>`) : esc(t)}</span>` : ''; this.hintEl.style.display = t ? 'flex' : 'none'; }
 

@@ -2242,7 +2242,7 @@ function onShipEvent(ev) {
   const r = repairPts.find(r => r.sys === ev.id);
   if (ev.type === 'fault') {
     const dist = r ? Math.round(Math.hypot(r.x - P.x, r.z - P.z)) : null;
-    if (G.fx.comms < 2 || ev.id === 'comms') G.say(`${ev.name} ${be(ev.name)} ${ev.status === 'offline' ? 'offline' : 'failing'}.` + (r ? ` Mend ${be(ev.name) === "are" ? "them" : "it"} at the ${r.where.replace(/^the /i, "")}, ${dist} m away.` : ''), 'warn');   // what broke and where to mend it stay readable even when the comms are the thing that broke
+    if (G.fx.comms < 2 || ev.id === 'comms') G.say(`${ev.name} ${be(ev.name)} ${ev.status === 'offline' ? 'offline' : 'failing'}.` + (r ? ` Mend ${be(ev.name) === "are" ? "them" : "it"} at ${/^junction/i.test(r.where) ? "" : "the "}${r.where.replace(/^the /i, "")}, ${dist} m away.` : ''), 'warn');   // what broke and where to mend it stay readable even when the comms are the thing that broke
     sound.zap(); sound.chirp(); P.shake = Math.max(P.shake, 0.15);
     if (r) for (let i = 0; i < 30; i++) sparks.add(r.x, r.y, r.z, (Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3, SPARK, 0.6);
     if (ev.id === 'eps' || ev.id === 'reactor') { G.blackT = Math.min(G.blackT, 0.5); sound.powerDown(); }
