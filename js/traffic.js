@@ -116,6 +116,10 @@ export class Traffic {
   }
   tickRaider(dt, core, S, p) {
     const s = p.ship, rel = sub(S.pos, p.pos), d = len(rel), toUs = norm(rel), warp = core.flight.warp > 0;
+    // a jump to another system ends it: in the corridor nobody follows or shoots, and the sector she leaves is dropped with the raider in it
+    if (S.jump && warp && ['closing', 'demand', 'attack'].includes(s.state)) {
+      this.stats.escaped++; this.say(core, 'escaped', s.state === 'closing' ? 'Science: the unknown vessel has fallen behind. We outran it.' : `Helm: we are clear. The ${p.name} cannot follow us through the jump.`, 'good'); this.remove(S, p.id); return;
+    }
     const moveTo = (want, kms) => { const gap = d - want, step = Math.min(Math.abs(gap), kms * dt) * Math.sign(gap); for (let i = 0; i < 3; i++) p.pos[i] += toUs[i] * step; };
     if (s.state === 'closing') {
       if (warp && d > 2e7) { this.stats.escaped++; this.say(core, 'escaped', 'Science: the unknown vessel has fallen behind. We outran it.', 'good'); this.remove(S, p.id); return; }
