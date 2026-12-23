@@ -23,6 +23,14 @@ const SYS_RULES = [
   [/armory|charging racks|weapon/i, 'armory'], [/replicator|matter stores|feedstock/i, 'replicators'], [/hydro|bed|blight|grow/i, 'hydro'],
   [/sickbay|monitors|biobed|pharmacy|medical supplies|supplies/i, 'sickbay'], [/holo|interlock|program loop/i, 'holo'], [/light/i, 'lighting'],
 ];
+// Whoever's department a broken system belongs to calls it in with their line tagged with that system (js/comms.js onShip, checkInLine), so a tag must mean "this is what I say when
+// it breaks". The keyword rules cannot tell that from a line that only mentions it: checked first, by message; null = about people or an order, never a system fault.
+const SYS_FIX = [
+  [/hand short at nav|I can give that, but|give you that much without|Unidentified individual on the crew deck|Unknown person in the armory|count is off by one|zapper unaccounted|Unidentified contact closing|lifesigns where the roster/i, null],
+  [/same illness|same fever|matching symptoms|stocks are low|Multiple injuries|Contamination confirmed|Casualty inbound|off watch, fatigue|Mass casualties|Patient crashing|Serious injury|Patient is deteriorating|Multiple casualties|status on the casualty|lockdown recommended|minor injury, program is halted/i, null],
+  [/Lost lock on the away team|lock through shields|can't raise the reactor spec|thruster leak/i, null],
+  [/Bed monitors dropping out|Pharmacy replicator reads low/i, 'sickbay'], [/Long-range sensors drifting|Array drift out of tolerance/i, 'sensors'], [/Coolant loop losing pressure/i, 'coolant'], [/^Bridge, Computer\. Core is down/i, 'computer'],
+];
 const ALERT_RULES = [
   [/abandon/i, 'abandon_ship'], [/fire|arcing/i, 'fire'], [/breach|pressure|seal(ing)? failing|vacuum/i, 'hull_breach'],
   [/contaminat|spore|pathogen|toxin|quarantine|outbreak|spoilage/i, 'contamination'], [/intruder|unauthori[sz]ed|unknown person|unidentified person|hostile|restricted room|without a badge/i, 'intruder'],
@@ -39,7 +47,7 @@ export function classify(c) {
   let k = START.test(c.trigger) ? 'start' : c.priority === 'routine' && CHECKIN.test(c.trigger) ? 'checkin' : c.priority === 'emergency' ? 'emergency' : 'fault';
   if (k === 'fault' && c.priority === 'routine') k = 'checkin';
   const out = { k, t: c.trigger, m: c.message, p: c.priority[0], to: c.to };
-  const sys = k === 'checkin' || k === 'start' ? null : first(SYS_RULES, c.trigger + ' ' + c.message);
+  const fixed = SYS_FIX.find(([re]) => re.test(c.message)), sys = k === 'checkin' || k === 'start' ? null : fixed ? fixed[1] : first(SYS_RULES, c.trigger + ' ' + c.message);
   if (sys) out.sys = sys; if (al) out.al = al;
   return out;
 }
@@ -78,6 +86,7 @@ export function validate(data) {
     if (!b.to?.length || !b.from?.length) bad.push(`${k}: calls`);
     const day = b.day || []; if (!day.length || day[0][0] !== 0 || day[day.length - 1][1] !== 24) bad.push(`${k}: daily template does not cover 0..24`);
     for (let i = 1; i < day.length; i++) if (Math.abs(day[i][0] - day[i - 1][1]) > 1e-6) bad.push(`${k}: daily template gap at ${day[i][0]}`);
+    for (const c of b.to || []) if (c.sys && /illness|fever|casualt|injur|patient|lockdown|unidentified (individual|person)|on watch|relief/i.test(c.m)) bad.push(`${k}: "${c.m}" is not what to say when ${c.sys} breaks (SYS_FIX)`);
     for (const c of b.to || []) if (!c.m || !'rue'.includes(c.p) || !['start', 'checkin', 'fault', 'emergency'].includes(c.k)) bad.push(`${k}: bad call ${c.t}`);
   }
   return bad;
