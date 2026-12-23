@@ -75,10 +75,11 @@ export class Stowage {
     l.qty--; if (l.qty <= 0) c.lines.splice(i, 1);
     return { name: l.name, use: l.use, tool: l.tool };
   }
+  // is there room for it? 24 lines at most, more of what is there already always fits
+  room(key, name) { const c = this.map.get(key); return !!c && (c.lines.length < 24 || c.lines.some(l => l.name === name)); }
   // put one back (or something new in): merges with a line of the same name
   put(key, item) {
-    const c = this.map.get(key); if (!c || !item?.name) return false;
-    if (c.lines.length >= 24 && !c.lines.some(l => l.name === item.name)) return false;
+    const c = this.map.get(key); if (!c || !item?.name || !this.room(key, item.name)) return false;
     const l = c.lines.find(x => x.name === item.name); if (l) l.qty++; else c.lines.push({ name: item.name, qty: 1, use: item.use || classifyStock(item.name, c.room).use, tool: item.tool || null });
     return true;
   }
@@ -133,7 +134,7 @@ export class StowUI {
     if (!r.ok) { this.o.say?.(r.why, 'warn'); this.render(); return r; }
     this.o.stow().take(c.key, i); this.render(); return r;
   }
-  putIn(id) { const c = this.cur; if (!c) return null; const it = this.o.put?.(id, c); if (it) { this.o.stow().put(c.key, it); this.o.say?.(`You stow the ${it.name} in the ${c.name}.`, 'good'); } this.render(); return it; }
+  putIn(id) { const c = this.cur; if (!c) return null; const w = this.o.stowables?.().find(s => s.id === id); if (w && !this.o.stow().room(c.key, w.name)) { this.o.say?.(`The ${c.name} is full.`, 'warn'); return null; } const it = this.o.put?.(id, c); if (it) { this.o.stow().put(c.key, it); this.o.say?.(`You stow the ${it.name} in the ${c.name}.`, 'good'); } this.render(); return it; }
   render() {
     if (!this.el || !this.cur) return; const c = this.cur, esc = (s) => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     const lines = c.lines.map((l, i) => `<div class="ln"><span class="k">${i < 9 ? i + 1 : ''}</span><span class="n">${esc(l.name)}</span><span class="q">×${l.qty}</span><span class="u">${USE_LABEL[l.use]}</span><button data-take="${i}">Take</button></div>`).join('');
