@@ -981,8 +981,8 @@ const aw = await page.evaluate(async () => {
     const E = () => (g.ents || []).filter(e => e.kind?.startsWith('away'));
     G.hud2.renderBoard(); o.plate = /0 of \d/.test(document.getElementById('bd-board').textContent) || !W.trip.finds.length; { const c = document.getElementById('nv-compass'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); G.nav.drawT = 0; G.nav.awayFrame(1, E()); o.compass = x.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0); }
     o.finds = W.trip.finds.length; o.team = W.trip.team.length; o.mates = E().filter(e => e.kind === 'awaymate').length; o.exit = E().some(e => e.kind === 'awayexit');
-    { const D = G.duty, t0 = D.t, n0 = G.sayLog.length, trip = G.away.trip, pw = trip.power; G.comms.alerts.raise('red', { source: 'test' }); C.setAlert('red'); G.blackT = 0; G.shipState.damage('eps', 0.6); run(100);   // trouble on the ship stays on the ship: no blackout, no sealed doors, no red light down here, and your rounds wait
-      const heard = G.sayLog.slice(n0).map(l => l.msg || '').join('|'); o.leaks = [D.t !== t0 && 'the rounds ran on', w.alertTarget && 'red light', w.doorLock && 'doors sealed', !!w.powerTarget !== !!trip.power && 'ship power', /Main power failure|lockdown/.test(heard) && 'ship messages'].filter(Boolean).join(', ');
+    { const D = G.duty, t0 = D.t, n0 = G.sayLog.length, trip = G.away.trip, pw = trip.power; G.comms.alerts.raise('red', { source: 'test' }); C.setAlert('red'); G.blackT = 0; G.shipState.damage('eps', 0.6); G.shipState.damage('life', 1); G.shipState.damage('gravity', 1); G.hp = 60; run(100); const air = G.hp < 60, grav = P.gMul !== 1; G.shipState.repair('life'); G.shipState.repair('gravity'); G.hp = 100;   // trouble on the ship stays on the ship: no blackout, no sealed doors, no red light down here, and your rounds wait
+      const heard = G.sayLog.slice(n0).map(l => l.msg || '').join('|'); o.leaks = [air && 'bad air', grav && 'ship gravity', D.t !== t0 && 'the rounds ran on', w.alertTarget && 'red light', w.doorLock && 'doors sealed', !!w.powerTarget !== !!trip.power && 'ship power', /Main power failure|lockdown/.test(heard) && 'ship messages'].filter(Boolean).join(', ');
       G.comms.alerts.clear('red'); C.setAlert(null); G.shipState.repair('eps'); trip.power = pw; trip.time = 0; trip.calls = {}; w.setPower(!!pw); G.phase = 'play'; }
     o.onSolid = w.solidAt(P.x, P.z); o.power0 = w.powerTarget; o.label = document.getElementById('roomname').textContent;
     run(30, 100); const m0 = E().find(e => e.kind === 'awaymate'); const mz0 = m0 && [m0.x, m0.z];
@@ -1606,6 +1606,17 @@ S('second-watch', 'nominal3', async (page) => {   // the clock starts again at 0
   const o = await page.evaluate(() => { const g = __game, G = g.G; G.time = 1000; G.hazT = G.co2Said = G.lurchSaid = 1000; (G.smoke ||= { srcs: [], here: 0, fx: null, fog: 1, coughT: 0 }).sayT = 1000; G.say('Said in the first watch.');
     g.newRun(); return { time: G.time, late: [G.hazT, G.co2Said, G.lurchSaid, G.smoke.sayT].filter(x => x > G.time), old: G.sayLog.filter(x => /first watch/.test(x.msg)).length }; });
   console.log('second watch:', JSON.stringify(o)); if (o.time > 1 || o.late.length || o.old) fail(`second-watch: ${JSON.stringify(o)}`);
+});
+S('extinguisher', 'nominal3', async (page) => {   // a fire aboard: the extinguisher on the wall can be taken with E, and only then; the hint says where the nearest one is
+  const o = await page.evaluate(async () => { const g = __game, G = g.G, P = g.P, w = () => g.world, wait = (ms) => new Promise(r => setTimeout(r, ms)); let t = 0; const run = (n) => { for (let i = 0; i < n; i++) { t += 0.05; g.step(0.05, t); } };
+    g.newRun(); G.phase = 'play'; G.manual = true; await wait(300); run(5); const out = {};
+    const E = w().extinguishers; out.n = E.length; if (!E.length) return out;
+    const ask = () => { for (const e of E) { P.x = e.x + e.nx * 0.9; P.z = e.z + e.nz * 0.9; P.vx = P.vz = 0; P.yaw = Math.atan2(e.nx, e.nz); g.step(0.001, t); if (/Take the fire extinguisher/.test(document.getElementById('prompt').textContent)) return true; } return false; };
+    const press = () => { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e', bubbles: true })); };
+    G.carry = null; out.before = ask(); G.comms.alerts.raise('fire', { source: 'test', deck: G.shipDeck }); run(3); out.burning = !!G.smoke.srcs.find(s => s.id === 'fire' && s.room);
+    out.offered = ask(); G.carry = { name: 'Mug', real: 'mug', item: 'cup' }; press(); out.full = G.carry?.item; G.carry = null; press(); out.took = G.carry?.item; out.again = ask();
+    G.carry = null; const f = G.smoke.srcs.find(s => s.room); P.x = f.cx; P.z = f.cz; const n0 = G.sayLog.length; G.dousing = null; G.hp = 100; run(2); out.hint = G.sayLog.slice(n0).map(x => x.msg).find(m => /Beat it out/.test(m)); G.comms.alerts.clear('fire'); G.carry = null; G.hp = 100; run(2); return out; });
+  console.log('extinguisher:', JSON.stringify(o)); if (!(o.n > 1 && !o.before && o.burning && o.offered && o.full === 'cup' && o.took === 'extinguisher' && !o.again && /extinguisher .+, \d+ m away/.test(o.hint || ''))) fail(`extinguisher: ${JSON.stringify(o)}`);
 });
 S('early-enter', 'nominal3', async (page) => {   // Enter while Begin still says "Loading": nothing starts, and the title is still there to press when the files are in
   const p = await page.context().browser().newPage(), held = []; let hold = true;
