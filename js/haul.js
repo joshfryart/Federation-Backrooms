@@ -226,7 +226,7 @@ export class Haul {
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
     if (it.heal) opts.push({ label: `Treat their scrapes (${cr.name})`, run: () => { D._bump(pr, 0.08); say(pick(['Ow — thanks. Didn\'t even notice that cut.', 'You carry a medkit? Good thinking.', 'That stings. Thank you.'])); G.say(`You patch up ${pr.short}. (+trust)`, 'good'); cr.uses = (cr.uses ?? 3) - 1; if (cr.uses <= 0) { G.carry = null; G.say('The medkit is used up.', 'warn'); } } });
     const gift = it.gift || 0.06, food = ['cup', 'glass', 'tray', 'ration'].includes(cr.item);
-    opts.push({ label: food ? `Offer them the ${cr.name}` : `Give them: ${cr.name}`, run: () => { D._bump(pr, gift); say(food ? pick(['For me? You are a lifesaver.', 'Oh, I have not eaten all watch. Thank you.', 'Now that is a proper officer.']) : pick(['Oh — thanks. I was looking for that.', 'Appreciated.', 'Where did you find this? Thank you.'])); G.say(`You give ${cr.name} to ${pr.short}.${gift > 0.07 ? ' (+trust)' : ''}`, 'good'); hand(); G.carry = null; } });
+    opts.push({ label: food ? `Offer them the ${cr.name}` : `Give them: ${cr.name}`, run: () => { D._bump(pr, gift); say(food ? pick(['For me? You are a lifesaver.', 'Oh, I have not eaten all watch. Thank you.', G.player?.rank > 0 ? 'Now that is a proper officer.' : 'Now that is a proper crewmate.']) : pick(['Oh — thanks. I was looking for that.', 'Appreciated.', 'Where did you find this? Thank you.'])); G.say(`You give ${cr.name} to ${pr.short}.${gift > 0.07 ? ' (+trust)' : ''}`, 'good'); hand(); G.carry = null; } });
     return opts;
   }
 }
