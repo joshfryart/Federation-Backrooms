@@ -203,6 +203,8 @@ unmeasured.
 - **Graphics** in Options and the pause menu: *High* (bloom, shadows) or *Performance*, plus an opt-in *Ambient occlusion* box.
   On High the governor steps down by itself when frames get slow: render scale 100 % → 85 % (ambient occlusion off)
   → 70 % (smaller shadow map) → 55 % (no light cones) → Performance. Phones start at the 70 % step.
+- Frames are paced to the screen: 60, 75, 90 and 100 Hz screens draw every refresh, faster ones every second or later one (120 Hz: 60 a
+  second, 144 Hz: 72). Phones at 90 Hz stay at 45.
 - The first load shows a loading screen and prerenders every crew portrait; press **Enter the ship** when it is ready.
 - Touch controls and gamepad support exist, tested only with an emulated phone and a mocked pad.
 

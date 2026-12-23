@@ -70,7 +70,7 @@ function build(base, S) {
 }
 let MAT = null;
 function mat() {
-  if (MAT) return MAT; MAT = new THREE.MeshStandardMaterial({ name: 'specs', vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+  if (MAT) return MAT; MAT = new THREE.MeshStandardMaterial({ name: 'specs', vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide }); MAT.userData.shared = true;   // everyone's: js/portraits.js must not dispose it with a face
   Object.defineProperty(MAT, 'visible', { get: () => LOOK.value > 0.5, set() {}, configurable: true }); return MAT;
 }
 /** sm: the person's toonhead mesh; base: the body kind's head geometry (js/toonhead.js buildToonHead); S: specsOf() */

@@ -7,7 +7,7 @@ import { Loading, paint } from './loading.js';
 import { SHIPS, ROOMS, pick } from './data.js';
 import { World, TS, genShip, shipPlan, setSpaceFlight, viewscreenCanvas } from './world.js';
 import { tubeStep } from './tube.js';
-import { Sound } from './audio.js';
+import { Sound, primeVerbs } from './audio.js';
 import { Music } from './music.js';   // procedural music: travel and crisis moods (musicMood), into the mixer's music bus
 import { loadModels, loadEnv, loadTextures, MODEL_FILES, PBR_SETS } from './assets.js';
 import { makeCrew, makeHologram, animateCrew, makeTribble, makeItem, makeHands, dressCrew, prewarmOutfits, outfitStats } from './actors.js';
@@ -64,7 +64,7 @@ import { readRole, saveRole, resolveRole, readMission, mountRoleControl } from '
 import { readPace, savePace, mountPaceControl, paceFor } from './pace.js';   // shift length / pace presets (title screen, ?pace=)
 import { RepairCrew } from './repair.js';   // NPC repair response (Systems Nominal)
 import { barkGate, gestureFor } from './etiquette.js';   // NPC speech etiquette (when crew may speak / nod)
-import { holdItem, dropItem, makeCart } from './carry.js';
+import { holdItem, dropItem, makeCart } from './carry.js'; import { ITEM_KINDS, buildItem } from './itemart.js'; import { CARTS } from './equipment.js';
 import { HANDHELDS, newInstance } from './handhelds.js';
 import { makeGait, gaitNow, describeGait } from './gait.js';
 import { Fidgeter } from './movement.js';
@@ -77,7 +77,7 @@ import { PadInput } from './gamepad.js';   // gamepad: synthetic keys + right-st
 import { Menus } from './menus.js';   // Systems Nominal menus: UI layer stack (Esc pops one), quick wheel, belt slots, name tags, portraits, icon toasts (docs/ui.md)
 import { briefNotes, rumourFor } from './socialui.js';   // run-start crew notes + rumours (docs/social.md)
 import { Talk } from './talk.js';   // Systems Nominal conversation close-up: E on crew -> phase 'talk' (docs/talk.md)
-import { Governor, LEVELS, applyLevel } from './perfgov.js';
+import { Governor, LEVELS, applyLevel } from './perfgov.js'; import { Pacer } from './pacer.js';
 import { touchWanted } from './touch.js';   // auto-quality ladder (dynamic resolution, shadow size, cones, Performance) + crowd draw culling (js/perfcull.js)
 import { cullCrowd, uncullCrowd, cullStats as cullStatsRef, lodCfg } from './perfcull.js';
 import { lodStats, lodsSettled } from './meshlod.js';   // crowd LODs built in a worker (js/humans.js queues them)
@@ -1206,6 +1206,8 @@ async function startRun() {
     Loading.set(0.08, 'Generating the ship, crew and first deck…'); await paint();
     mark('run:start'); earlyCompile = true; let enter; try { enter = newRun({ hold: true }); } finally { earlyCompile = false; } mark('run:newRun');   // the heavy part: blocks for a moment, the overlay keeps its CSS motion
     Loading.set(0.5, 'Compiling shaders…'); await paint();
+    // what the crew bring into view later: loaded carts and things in hand. Three of their programs were first built mid-play. Drawn once with the rest below, then taken out
+    let props = null; if (!TEST_MODE && world) try { props = new THREE.Group(); props.name = 'carried-standins'; ownRand(() => { for (const k of Object.keys(CARTS)) props.add(makeCart(k, true)); for (const k of ITEM_KINDS) { const m = buildItem(k); if (m) props.add(m); } }); mark('run:props'); scene.add(props); let lit = 0; props.traverse(o => { if (o.isLight) lit++; }); if (lit) scene.remove(props); } catch (e) { console.warn('stand-ins', e.message); }
     try { world && prewarmPrograms(); } catch (e) { console.warn('compile', e.message); } mark('run:compile');
     // the post passes (and the conversation's depth of field) first, in both buffer orders: they draw onto the canvas, and presenting the canvas waits for all the GPU
     // work queued before it, so this goes before the big warm-up below (when it went after, the main thread sat ~7 s in that wait, headless). The world is skipped here
@@ -1225,10 +1227,11 @@ async function startRun() {
       if (prev) show(await prev);
     }
     dropPortraitPrograms(); mark('run:portraits');
+    if (!TEST_MODE) try { primeVerbs(sound.lite); } catch (e) { console.warn('reverbs', e.message); }
     // every object's first draw into both post buffers (warmDraws: no canvas, so nothing waits on it here): the first play frames after Enter did ~70 of them
     // (tools/loadtime.mjs enterFrames). Queued last, so the faces above are not stuck behind it; the GPU works through it while the player reads the button,
     // and a click before it is done keeps the overlay up ("Almost ready…") until a fence says the GPU is idle, instead of a frozen first frame.
-    let idle = null; if (!TEST_MODE && world) { try { warmDraws(); idle = gpuIdle().then(() => mark('run:gpuIdle')); } catch (e) { console.warn('warm draws', e.message); } } mark('run:warmDraws');
+    let idle = null; if (!TEST_MODE && world) { try { warmDraws(); idle = gpuIdle().then(() => mark('run:gpuIdle')); } catch (e) { console.warn('warm draws', e.message); } } if (props) scene.remove(props); mark('run:warmDraws');
     Loading.set(0.99, 'Almost ready…'); await paint();
     mark('run:ready'); runRetries = 0; Loading.ready('Enter the ship', enter, idle ? { until: idle, onPress: requestLock } : undefined);
   } catch (e) {
@@ -1527,7 +1530,7 @@ function buildViewmodel() {
   vmScene.environment = scene.environment; vmScene.environmentIntensity = 0.25; updateHUD();
 }
 G.testMode = TEST_MODE;
-let lastT = performance.now(), elapsed = 0; let mapT = 0, flickT = 0;
+const pacer = new Pacer({ keepSlow: touchWanted(new URLSearchParams(location.search).get('touch'), window.matchMedia?.('(pointer: coarse)').matches) }); let elapsed = 0; let mapT = 0, flickT = 0;
 // game timers: setTimeout normally; under the test clock (G.manual, tools/test.mjs) they wait for __game.advance() game time instead of the wall clock
 let manT = 0; const timers = [];
 // alert smoke (js/smoke.js): each smoking alert fills one source room on one deck (the alert's deck, else the deck you were on
@@ -2314,11 +2317,10 @@ function liftStep(dt, t) {
   camera.rotation.order = 'YXZ'; camera.rotation.set(P.pitch + (Math.random() - 0.5) * sh * 0.5, P.yaw + (Math.random() - 0.5) * sh * 0.5, (Math.random() - 0.5) * sh * 0.4);
 }
 
-function frame() {
+function frame(ts = performance.now()) {
   requestAnimationFrame(frame);
-  const now = performance.now(), raw = now - lastT;
-  if (!TEST_MODE && !G.manual && raw < 12) return;   // frame cap ~60-70 fps: 120/144/240 Hz displays drew 2-4x the frames (heat, fans) for no gameplay gain
-  const dt = Math.min(0.05, raw / 1000); lastT = now;
+  const raw = pacer.tick(ts); if (!raw) return;   // js/pacer.js: 0 = not this refresh. About 60 to 100 frames a second, evenly spaced: 120/144/240 Hz displays drew 2-4x the frames (heat, fans) for no gameplay gain
+  const dt = Math.min(0.05, raw / 1000);   // whole refreshes, so motion advances by even steps
   if (G.manual) return;   // test clock (tools/test.mjs): nothing runs on the wall clock (world, UI frame incl. portrait warm-up, drawing); tests drive __game.step / advance / menus.frame / renderOnce
   elapsed += dt; tickWorld(dt, elapsed); G.menus?.frame(dt); G.pad?.tick(dt); G.jobgame?.tick(dt);   // UI: wheel hold, gamepad, name tags, portraits, belt (runs while the world is paused)
   if (G.talk?.active && G.phase !== 'talk') G.talk.abort();   // death / lift / end of watch took over mid-conversation: restore camera + speaker at once

@@ -24,6 +24,13 @@ export const CREW_KINDS = ['crew_m', 'crew_f', 'crew_f2'];
 export const DIVISIONS = [0xa3231c, 0xc79a1e, 0x2456a6];
 const SKINS = [0xe8b896, 0xd9a47c, 0xb97e58, 0x8f5d3d, 0x5e3b27, 0xf0cdb4];
 const HAIRS = [[0.25, 0.2, 0.18], [0.6, 0.45, 0.35], [1.2, 0.95, 0.7], [1.9, 1.6, 1.0], [1.7, 1.7, 1.75], [1.3, 0.55, 0.35], [0.14, 0.13, 0.14], [0.42, 0.28, 0.2], [0.85, 0.6, 0.4], [1.0, 0.98, 0.95], [1.5, 0.75, 0.3], [0.5, 0.5, 0.55]];
+// three.js wants the centre of every skinned mesh once, to sort what it draws, and finds it by posing every vertex on the CPU: 5 to 15 ms per person, in the
+// frame they first come into view (and again for every portrait). Posing 64 vertices spread over the mesh gives the same centre to within a few centimetres.
+const _sv = new THREE.Vector3();
+THREE.SkinnedMesh.prototype.computeBoundingSphere = function () {
+  const n = this.geometry.getAttribute('position').count, step = Math.max(1, Math.floor(n / 64)), pts = []; for (let i = 0; i < n; i += step) pts.push(this.getVertexPosition(i, _sv.clone()));
+  this.boundingSphere = (this.boundingSphere || new THREE.Sphere()).setFromPoints(pts); if (step > 1) this.boundingSphere.radius *= 1.15;   // a little slack for the vertices not looked at
+};
 const UAL_HIP = 0.917;
 const pickOf = (a, r = Math.random) => a[Math.floor(r() * a.length)];
 export const humansReady = () => has('human_anims') && has('crew_m');

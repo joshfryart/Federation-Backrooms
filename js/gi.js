@@ -197,6 +197,9 @@ export function giPatch(shader) {
 let installed = false;
 export function installGI() {
   if (installed) return; installed = true;
+  // A light that adds exactly nothing here (switched off, or out of its range) is not worked out. The light count is fixed (seven point lights), but only one or
+  // two reach any one spot, and three.js ran the full material for all seven at every pixel. Same picture: a skipped light's colour is exactly 0.
+  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight', 'if ( directLight.visible ) RE_Direct( directLight');
   // one shared function: Material.customProgramCacheKey() is onBeforeCompile.toString(), the same for every material that does not set its own
   THREE.Material.prototype.onBeforeCompile = function giOnBeforeCompile(shader) { giPatch(shader); };
 }
