@@ -220,7 +220,7 @@ export class AwayTeam {
     if (Number.isFinite(+o.trips)) this.trips = Math.max(0, Math.min(9999, +o.trips | 0));
     if (Number.isFinite(+o.older)) this.older = Math.max(0, Math.min(9999, +o.older | 0));
     if (Number.isFinite(+o.got)) this.got = Math.max(0, Math.min(99999, +o.got | 0));
-    if (Array.isArray(o.towed)) this.towed = o.towed.filter(s => typeof s === 'string' && s.length < 40).slice(0, 60);
+    if (Array.isArray(o.towed)) this.towed = o.towed.filter(s => typeof s === 'string' && s.length < 40).slice(-60);
     if (Array.isArray(o.log)) this.log = o.log.filter(l => l && typeof l.name === 'string' && SITES[l.kind]).slice(-30).map(l => ({ poi: String(l.poi || '').slice(0, 40), name: l.name.slice(0, 60), kind: l.kind, by: l.by === 'shuttle' ? 'shuttle' : 'transporter', items: (Array.isArray(l.items) ? l.items : []).filter(s => typeof s === 'string').slice(0, 10).map(s => s.slice(0, 60)), secs: Math.max(0, +l.secs || 0) }));
     return this;
   }
