@@ -2543,7 +2543,7 @@ function carStep(dt) {
   const c = world.car, L = G.lift; if (!c || G.phase !== 'play') return;
   const dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz), inT = inCarTile(), s = dx * c.dx + dz * c.dy, locked = !!G.fx.liftLocked;
   world.setCarLocked(locked);
-  if (!inT) L.armed = true;   // the panel only pops up when you walk into the car, not when you arrive in it
+  if (!inT && (Math.abs(dx) > 1.25 || Math.abs(dz) > 1.25)) L.armed = true;   // the panel only pops up when you walk into the car, not when you arrive in it or jump in it
   if (d > 10) { L.far = true; if (L.rider) clearRider(); } else if (d < 6.5 && L.far) { L.far = false; rollRider(); }   // wander off and the rider is gone; come back and someone may be waiting
   // crew use the car too (simBodies): the doors open for someone walking up or stepping out (npcT), and shut for a moment (shutT) when
   // someone has boarded or is about to arrive while the player looks in — nobody appears or vanishes in an open car
