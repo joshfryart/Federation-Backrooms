@@ -116,7 +116,7 @@
     "idle": ["Seventeen crates of beans. I counted twice.", "Anyone seen my slate?", "Quiet shift. Suspicious."],
     "working": ["Sign here, please.", "Third shelf, left. No, left.", "If it isn't on the ledger, it doesn't exist."],
     "greeting_player": ["Need something? Put it in writing.", "Morning. Stores are fine.", "Hello. What can I get you?"],
-    "greeting_player_higher_rank": ["Sir, stores are in order.", "Ma'am, anything you need?", "Yes sir, the count is current."],
+    "greeting_player_higher_rank": ["Sir, stores are in order.", "Sir, anything you need?", "Yes sir, the count is current."],
     "greeting_player_lower_rank": ["Requisition form, please.", "Fill out the slip and I'll see.", "Take a ration bar, you look thin."],
     "tired": ["I need coffee. The real kind.", "Too many crates, too few hours.", "Bunk first, inventory later."],
     "hungry": ["Funny. I feed the ship and forget myself.", "Is anything left in the galley?", "Wait, I have a ration bar somewhere."],

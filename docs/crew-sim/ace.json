@@ -104,7 +104,7 @@
 "idle":["Coffee's gone cold again.","Anyone seen my torque driver?","Hum of the core, that's the sound of peace."],
 "working":["Hold that panel steady.","Rerouting the feed, one second.","Log it, then fix it."],
 "greeting_player":["Morning. Anything I should know?","Watch your step, the deck's wet.","Engineering, how can I help?"],
-"greeting_player_higher_rank":["Sir, engineering is steady.","Ma'am, all stations reporting.","Welcome, I'll update you."],
+"greeting_player_higher_rank":["Sir, engineering is steady.","Sir, all stations reporting.","Welcome, I'll update you."],
 "greeting_player_lower_rank":["Need something? I'm busy.","Stay clear of the junction.","Hand me that, will you?"],
 "tired":["I need a bunk and a quiet hour.","My eyes are going on this readout.","Four coffees and counting."],
 "hungry":["I could eat a replicator.","Is the mess still serving?","Skipped lunch again, fine."],

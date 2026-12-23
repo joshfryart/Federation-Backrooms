@@ -108,7 +108,7 @@
     "idle": ["Still no word on the drift.", "Anyone seen my tea?", "Let me check that reading."],
     "working": ["Rerunning the scan.", "Hold on, the data is coming in.", "Log it first, then argue."],
     "greeting_player": ["Morning. Anything on the scopes?", "Hello. Mind the samples.", "Good to see you."],
-    "greeting_player_higher_rank": ["Sir, science is ready.", "Ma'am, data is on your console.", "Good day, sir. Report ready."],
+    "greeting_player_higher_rank": ["Sir, science is ready.", "Sir, data is on your console.", "Good day, sir. Report ready."],
     "greeting_player_lower_rank": ["Come in, take a look.", "Something I can help you with?", "Careful with that tray."],
     "tired": ["Need caffeine and a bunk.", "My eyes ache from the scopes.", "Another long watch."],
     "hungry": ["I skipped lunch again.", "Is the mess still open?", "Food first, then data."],

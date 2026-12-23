@@ -108,7 +108,7 @@
     "idle": ["Coffee's cold again.", "Anyone seen my stylus?", "Quiet ward, quiet mind."],
     "working": ["Hold still, this won't sting.", "Let me check that chart.", "Pulse is steady, good."],
     "greeting_player": ["Morning. Feeling all right?", "Hello. Any aches I should know about?", "You look tired. Sit a moment."],
-    "greeting_player_higher_rank": ["Sir, ma'am, sickbay's yours.", "Good day. Is it a check or a social call?", "Welcome. Anything I can help with?"],
+    "greeting_player_higher_rank": ["Sir, sickbay's yours.", "Good day. Is it a check or a social call?", "Welcome. Anything I can help with?"],
     "greeting_player_lower_rank": ["Come in, take a seat.", "Hey. Don't forget your physical.", "Good to see you. Eating enough?"],
     "tired": ["Two hours of sleep is not rest.", "I'd kill for a cot right now.", "Eyes are crossing on this chart."],
     "hungry": ["Is anyone bringing sandwiches?", "My stomach has opinions.", "Skipped lunch again, didn't I."],

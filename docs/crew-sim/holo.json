@@ -109,7 +109,7 @@
     "idle": ["Anyone want a booking?", "Another quiet shift in the grid.", "I wonder if the archive's bored of me."],
     "working": ["Interlocks green.", "Purging the stray matter.", "Loading the next program."],
     "greeting_player": ["Hi, fancy a session?", "Safeties are green today.", "Need a program recommendation?"],
-    "greeting_player_higher_rank": ["Sir, ma'am, the room's yours.", "Playroom is at your disposal.", "Nothing booked, take what you need."],
+    "greeting_player_higher_rank": ["Sir, the room's yours.", "Playroom is at your disposal.", "Nothing booked, take what you need."],
     "greeting_player_lower_rank": ["Come on in, mind the rules.", "Keep it tidy and we'll be fine.", "Booking sheet's on the console."],
     "tired": ["I could sleep through a reset.", "Too many sessions in a row.", "Coffee, then the grid."],
     "hungry": ["I'm skipping lunch again.", "Is there anything left in the mess?", "Cook, save me a bowl."],

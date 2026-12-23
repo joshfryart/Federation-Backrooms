@@ -106,7 +106,7 @@
     "idle": ["Holding steady. Nice and boring.", "Anyone else hear that creak?", "Course is true, coffee is cold."],
     "working": ["Trimming thrusters, hold on.", "Coming around two degrees.", "Logging the deviation."],
     "greeting_player": ["Morning. Mind the deck, it lurches.", "Helm here. Need a heading?", "Hey. Don't touch the console."],
-    "greeting_player_higher_rank": ["Sir, helm is nominal.", "Ma'am, course is steady.", "Good watch, sir. All green."],
+    "greeting_player_higher_rank": ["Sir, helm is nominal.", "Sir, course is steady.", "Good watch, sir. All green."],
     "greeting_player_lower_rank": ["Take a seat, I'm flying.", "Quiet on the bridge, please.", "Stay clear of the console."],
     "tired": ["I've been staring at the same star for hours.", "Need a coffee and a nap.", "Hands are going numb."],
     "hungry": ["Is the mess still open?", "I'd fly through a nebula for a sandwich.", "My stomach just lurched worse than the deck."],

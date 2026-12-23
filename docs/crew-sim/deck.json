@@ -107,7 +107,7 @@
     "idle": ["Strap check, strap check.", "Nice and quiet down here.", "Anyone seen my thermos?"],
     "working": ["Hold that line, please.", "Pressure's good, doors are good.", "Mind the wet floor, fuel spill."],
     "greeting_player": ["Hey, mind the yellow line.", "Morning. Need a lift?", "Bay's open, watch your step."],
-    "greeting_player_higher_rank": ["Sir, bay is ready for inspection.", "Ma'am, all craft are logged.", "Afternoon, sir. Anything you need?"],
+    "greeting_player_higher_rank": ["Sir, bay is ready for inspection.", "Sir, all craft are logged.", "Afternoon, sir. Anything you need?"],
     "greeting_player_lower_rank": ["Hand me that wrench, would you?", "Stay behind the line, please.", "New here? I'll show you around."],
     "tired": ["I've done this walk a hundred times.", "Need coffee. Real coffee.", "My back's telling me to quit."],
     "hungry": ["Is it lunch yet?", "Mess closes soon, right?", "I'd trade a thruster for a sandwich."],

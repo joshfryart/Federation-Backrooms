@@ -113,7 +113,7 @@
     "idle": ["Wonder what the soup of the day is. Oh, it's me.", "Chopping onions. No, I'm not crying.", "Nobody ever compliments the dishwasher."],
     "working": ["Careful, it's hot!", "Two more minutes on the rice.", "Hands off the bread, it's resting."],
     "greeting_player": ["Hungry? Sit, I'll find something.", "You look like you skipped breakfast.", "Pull up a stool, eat something hot."],
-    "greeting_player_higher_rank": ["Sir, the stew's fresh. Can I get you a bowl?", "Ma'am, tray for you? Just say.", "Honored, sir. Table's yours."],
+    "greeting_player_higher_rank": ["Sir, the stew's fresh. Can I get you a bowl?", "Sir, tray for you? Just say.", "Honored, sir. Table's yours."],
     "greeting_player_lower_rank": ["Come on, don't be shy, grab a tray.", "Careful with the pot, kid.", "You eat yet? Thought not."],
     "tired": ["Three services in a row. My feet hate me.", "I could sleep standing in the cold store.", "Someone else peel potatoes. Please."],
     "hungry": ["Cooks eat last, and I'm starving.", "I smell dinner. Not allowed to taste it yet.", "My own stomach is growling at me."],

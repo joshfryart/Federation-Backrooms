@@ -101,7 +101,7 @@
     "idle": ["Quiet grid, quiet life.", "Anyone seen my spare fuse?", "Coffee's gone cold again."],
     "working": ["Tap's reading warm.", "Reset the breaker, see what happens.", "Nearly through this panel."],
     "greeting_player": ["Morning. Mind the panel.", "Need power somewhere?", "Everything's running, so far."],
-    "greeting_player_higher_rank": ["Sir. Grid's holding.", "Ma'am, want a status?", "Aye, sir. Anything you need."],
+    "greeting_player_higher_rank": ["Sir. Grid's holding.", "Sir, want a status?", "Aye, sir. Anything you need."],
     "greeting_player_lower_rank": ["Hey. Keep your hands off that panel.", "Watch the cables.", "Need something?"],
     "tired": ["Been in this conduit too long.", "I need a bunk.", "Eyes are crossing on these readings."],
     "hungry": ["Thinking about the mess.", "Skipped breakfast, regret it.", "Is the replicator working?"],

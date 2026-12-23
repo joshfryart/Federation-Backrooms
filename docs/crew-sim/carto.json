@@ -109,7 +109,7 @@
     "idle": ["Is that star where it was yesterday?", "Nice view if you ignore the deadlines.", "I should draw this nebula."],
     "working": ["Overlaying the new sweep.", "Drift's within a hair.", "Rendering the plot, hold on."],
     "greeting_player": ["Hi. Need a map to somewhere?", "Morning. Careful with that bulkhead.", "Charts are current if you need them."],
-    "greeting_player_higher_rank": ["Sir, plot's current.", "Ma'am, charts are ready.", "At your disposal, sir."],
+    "greeting_player_higher_rank": ["Sir, plot's current.", "Sir, charts are ready.", "At your disposal, sir."],
     "greeting_player_lower_rank": ["Hey, need a hand finding something?", "Come see the chart, it's pretty.", "Ask away, I like questions."],
     "tired": ["Three coffees and the stars still blur.", "I need a bunk and silence.", "Eyes are full of dots."],
     "hungry": ["I'd trade a quadrant for a sandwich.", "Is the mess serving yet?", "My stomach is not on the plot."],

@@ -112,7 +112,7 @@
     "idle": ["Cold tea again.", "Eyes up, folks.", "Everything's locked and logged."],
     "working": ["Door check. Seal's good.", "Counting twice, signing once.", "Logging that."],
     "greeting_player": ["Morning. Need something?", "Anything to report?", "Keep it tidy out there."],
-    "greeting_player_higher_rank": ["Sir, deck is secure.", "Ma'am, no incidents to report.", "At your orders."],
+    "greeting_player_higher_rank": ["Sir, deck is secure.", "Sir, no incidents to report.", "At your orders."],
     "greeting_player_lower_rank": ["Stay out of trouble, yes?", "Badge visible, please.", "Carry on."],
     "tired": ["Too many double shifts.", "I could nap in the brig.", "Need coffee. Real coffee."],
     "hungry": ["Is mess still serving?", "My stomach is louder than the alarm.", "Lunch, then lock-ups."],

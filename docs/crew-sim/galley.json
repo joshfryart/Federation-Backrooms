@@ -111,7 +111,7 @@
     "idle": ["Soup's thinking about itself.", "Anyone seen my ladle?", "Another day, another pot."],
     "working": ["Mind the pan, it's hot.", "Two minutes to service.", "Stir, taste, repeat."],
     "greeting_player": ["Hungry? Sit, I'll find you something.", "Morning. Coffee's fresh.", "Mind the floor, it's wet."],
-    "greeting_player_higher_rank": ["Sir, ma'am, the line is yours.", "Welcome, sir. Hot plate or quick?", "Mess is open, ma'am."],
+    "greeting_player_higher_rank": ["Sir, the line is yours.", "Welcome, sir. Hot plate or quick?", "Mess is open, sir."],
     "greeting_player_lower_rank": ["Eat up, you look thin.", "Grab a tray and sit.", "Don't skip meals, kid."],
     "tired": ["I smell like onions and sleep.", "Five more minutes of standing.", "My feet are filing a complaint."],
     "hungry": ["The cook who forgets to eat.", "I'm tasting every pot.", "Cooking makes me hungrier."],

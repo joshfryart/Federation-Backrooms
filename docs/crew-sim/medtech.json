@@ -102,7 +102,7 @@
     "idle": ["Counting hypos again.", "Sickbay is too quiet.", "I wonder what is for dinner."],
     "working": ["Hold still, nearly done.", "Charting that now.", "Scan is running, two seconds."],
     "greeting_player": ["Need a check-up?", "Sickbay is open, come in.", "Morning. Anything hurting?"],
-    "greeting_player_higher_rank": ["Sir, sickbay is ready.", "Ma'am, how can I help?", "Evening, sir. Beds are free."],
+    "greeting_player_higher_rank": ["Sir, sickbay is ready.", "Sir, how can I help?", "Evening, sir. Beds are free."],
     "greeting_player_lower_rank": ["Hi, need something?", "Take a seat, I will be right there.", "Here for a scan?"],
     "tired": ["I could sleep on this biobed.", "Another double, nurse.", "My eyes are crossing on these charts."],
     "hungry": ["I would trade a dressing for a sandwich.", "Is mess still open?", "Skipped lunch again."],

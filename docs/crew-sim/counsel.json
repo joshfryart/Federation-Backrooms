@@ -105,7 +105,7 @@
     "idle": ["Tea's still warm if anyone wants it.", "Quiet. Too quiet, maybe.", "I should walk the deck."],
     "working": ["Take your time. I'm not going anywhere.", "Mm. Tell me more about that.", "Writing this down. It stays with me."],
     "greeting_player": ["Hello. How are you sleeping?", "Good to see you. Got a minute?", "Door's always open."],
-    "greeting_player_higher_rank": ["Sir, I'll have the crew report for you.", "Ma'am. Morale is holding.", "Welcome. Anything I can do?"],
+    "greeting_player_higher_rank": ["Sir, I'll have the crew report for you.", "Sir. Morale is holding.", "Welcome. Anything I can do?"],
     "greeting_player_lower_rank": ["Come in, sit down.", "How are you holding up?", "No rank in here. Talk to me."],
     "tired": ["I could use some of my own advice.", "Long day of other people's feelings.", "Bunk first, questions later."],
     "hungry": ["Mess is calling me.", "I skipped lunch again.", "Soup. Anything hot."],

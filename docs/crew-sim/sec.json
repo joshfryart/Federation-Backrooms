@@ -111,7 +111,7 @@
     "idle": ["Quiet. I like quiet.", "Anyone seen the Chief's coffee mug?", "Tap, tap. Checking doors again."],
     "working": ["Doors checked, lock tested.", "Logging it now.", "Nothing here, moving on."],
     "greeting_player": ["Evening. All well?", "Security. Need anything?", "Hello, you're a long way from your post."],
-    "greeting_player_higher_rank": ["Sir, ma'am, all secure.", "Good watch, sir. Nothing to report.", "Officer on deck. Carry on."],
+    "greeting_player_higher_rank": ["Sir, all secure.", "Good watch, sir. Nothing to report.", "Officer on deck. Carry on."],
     "greeting_player_lower_rank": ["Crewman. Move along.", "Stay out of the red zones.", "Eyes up, keep your badge visible."],
     "tired": ["Too many double shifts.", "My feet are in pieces.", "Need a bunk, not a patrol."],
     "hungry": ["Is the mess still open?", "Skipped lunch again.", "I'd trade my zapper for a sandwich."],

@@ -110,7 +110,7 @@
     "idle": ["Anyone hear that hum on deck two?", "Coffee's on, if you want one.", "Quiet board. I don't trust it."],
     "working": ["Pinging the relays.", "Don't touch the junction, please.", "Hold on, signal's drifting."],
     "greeting_player": ["Comms here. Need a line?", "Morning. All channels are open.", "Hello. Badge working okay?"],
-    "greeting_player_higher_rank": ["Sir, the line is yours.", "Ma'am, channels are clear.", "Comms is ready, sir."],
+    "greeting_player_higher_rank": ["Sir, the line is yours.", "Sir, channels are clear.", "Comms is ready, sir."],
     "greeting_player_lower_rank": ["Need something? Go ahead.", "Report in, and be quick.", "Keep your badge on, please."],
     "tired": ["I've listened to static for hours.", "Need sleep more than signal.", "Too many hails, too little coffee."],
     "hungry": ["I'd trade a relay for a sandwich.", "Is the mess still open?", "Skipped lunch. Again."],
