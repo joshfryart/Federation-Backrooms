@@ -2228,6 +2228,7 @@ function powerTell(dt) {
   if (down.length || warp) G.say(`Computer: ${down.length ? `Too little power for ${list(down)}${warp ? ', so we are out of warp' : ''}.` : 'Dropped out of warp, not enough power to the engines.'}`, 'warn');
   if (up.length) G.say(`Computer: Power is back for ${list(up)}.`, 'good');
 }
+function raidOver() { G.raidRed = false; G.shipCore?.setAlert(null); if ((G.phases?.index || 0) < 4) G.comms?.alerts?.clear('red'); }
 function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power brownouts, alert condition, shields
   G.fx = shipFx(); if (!world || G.phase !== 'play') return;
   crewRespond(ev);   // the crew answer it: engineers go, the bay clears, someone near you says something (js/crewresp.js)
@@ -2253,7 +2254,7 @@ function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power br
     if (['fire_hit', 'fire_miss', 'friendly_fire', 'miss'].includes(ev.what)) sound.phaser?.();
     if (ev.what === 'hit' || ev.what === 'hull') { sound.phaser?.(); sound.hit?.(); P.shake = Math.max(P.shake, ev.what === 'hull' ? 0.6 : 0.3); if (ev.what === 'hull') flash('#c00', 0.25); }
     if (ev.what === 'attack' || ev.what === 'contact') { if (G.shipCore?.alert.level !== 'red' && ev.what === 'attack') { G.raidRed = true; try { panelCtx.condition('red'); } catch (er) { G.shipCore?.setAlert('red'); } } else sound.klaxon?.(); }
-    if (G.raidRed && ['disabled', 'escaped', 'gone'].includes(ev.what)) { G.raidRed = false; G.shipCore?.setAlert(null); if ((G.phases?.index || 0) < 4) G.comms?.alerts?.clear('red'); }   // the fight is over: the red alert it raised comes down
+    if (G.raidRed && ['disabled', 'escaped', 'gone'].includes(ev.what)) raidOver();   // the fight is over: the red alert it raised comes down
     if (['saved', 'trade', 'disabled', 'escaped', 'comply', 'bluff_ok'].includes(ev.what)) saveShip();
   }
   else if (ev.type === 'heat') G.say('Computer: reactor core heat high. Open the coolant valve or lower the setting.', 'warn');
@@ -2562,6 +2563,7 @@ function onShipEvent(ev) {
 }
 function updateShipSystems(dt) {
   neglectTell(); powerTell(dt);
+  if (G.raidRed && !['closing', 'demand', 'attack', 'fleeing', 'leaving'].includes(G.shipCore?.traffic?.raider(G.shipCore.space)?.ship.state)) raidOver();   // it ended while you rode the lift or talked, or she jumped away: nobody heard the event
   const S = SHIP(); if (!worldPaused()) { S.tick(dt, { deckTime: G.deckTime, tension: 0, deck: G.deck }); G.shipCore?.tick(dt, G.comms?.alerts?.condition()); } bridgeTick(dt); G.fx = shipFx();
   const t = performance.now() / 1000;
   // repair: E at a faulted point opens the close-up (mendByHand); the key held without it (tests) still fills the bar

@@ -965,10 +965,14 @@ const br = await page.evaluate(async () => {
   const fire = {}; { G.comms.alerts.clearAll(); const E = G.shipCore.events, ctx = { core: G.shipCore, alerts: G.comms.alerts, ship: G.shipState, plan: G.ship.plan }; E.active = null; E.start('fire', ctx, 0); const x = E.active.x; g.loadDeck(x.deck + 1); G.phase = 'play'; let t = 40; const run = (n) => { for (let i = 0; i < n; i++) { G.phase = 'play'; G.hp = 1e6; g.step(0.05, t += 0.05); } }; run(4);
     const F = G.smoke.srcs.find(s => s.id === 'fire'), R = F?.room; fire.room = R?.type === x.room; if (R) { const [cx, cz] = g.world.center(R.x + (R.w >> 1), R.y + (R.h >> 1)); P.x = cx; P.z = cz; run(2); fire.ask = /fire/i.test(document.getElementById('prompt').textContent);
       dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); run(100); fire.half = G.dousing?.k > 0.2 && !!E.active; run(220); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' })); fire.out = !E.active && !G.comms.alerts.has('fire'); } }
-  return { breach: true, spot: true, fire, pulled: +(d0 - d1).toFixed(2), hpLost: +hpLost.toFixed(1), sealed: !!B.sealed };
+  // a raider that is gone by the time you are out of the lift: the red alert the fight raised comes down all the same
+  const C = G.shipCore, q = C.traffic.add(C.space, 'raider', 'Test', [1e5, 0, 0]), al = G.comms.alerts; q.ship.state = 'attack'; G.phase = 'play'; C.setAlert(null); al.clearAll(); C.updateAlert(null); C.emit({ type: 'traffic', what: 'attack', text: 'raid' }); const up = al.has('red'); C.traffic.remove(C.space, q.id); g.step(0.05, 90.05); const raid = { up, down: !al.has('red') };
+  // an alert that moves to another deck: its banner says so
+  const sc = () => document.querySelector('#ac-banner .sc')?.textContent; al.clearAll(); al.raise('fire', { deck: 0 }); g.step(0.05, 91); const s0 = sc(); al.raise('fire', { deck: 3 }); g.step(0.05, 91.05); const moved = s0 === 'Deck 1' && sc() === 'Deck 4'; al.clearAll();
+  return { breach: true, spot: true, raid, moved, fire, pulled: +(d0 - d1).toFixed(2), hpLost: +hpLost.toFixed(1), sealed: !!B.sealed };
 });
 console.log('breach:', JSON.stringify(br));
-if (!(br.breach && br.spot && br.pulled > 0.5 && br.hpLost > 1 && br.sealed && br.fire.room && br.fire.ask && br.fire.half && br.fire.out)) fail('breach ' + JSON.stringify(br));
+if (!(br.breach && br.spot && br.pulled > 0.5 && br.hpLost > 1 && br.sealed && br.fire.room && br.fire.ask && br.fire.half && br.fire.out && br.raid.up && br.raid.down && br.moved)) fail('breach ' + JSON.stringify(br));
 });
 S('away', 'nominal', async (page) => {   // away teams (js/away.js): beam / shuttle to a site of each kind, the team follows and helps, finds picked up come back to the pad
 await installHelpers(page);
