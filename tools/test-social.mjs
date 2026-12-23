@@ -60,6 +60,7 @@ export async function socialTests(fail) {
       const above = (a, b) => { for (let x = P[a].reportsTo, k = 0; x != null && k < 8; x = P[x]?.reportsTo, k++) if (x === b) return true; return false; };
       for (let a = 0; a < n; a++) for (const r of g.out[a].values()) {
         if (['friend', 'close-friend', 'old-shipmate'].includes(r.type)) ck(WE.test(r.reason), `${tag}: ${r.type} reason does not read after "we": ${r.reason}`);
+        if (['friend', 'close-friend', 'old-shipmate', 'rival'].includes(r.type)) ck(!/\b(us|our|their)\b/.test(r.reason), `${tag}: reads wrong after "we" or after "you": ${r.reason}`);
         ck(!/in the (mess|holodeck|gym|lab|workshop|lounge|plant|transporter|datacore|stores|sickbay|bridge) /.test(r.reason), `${tag}: a room by its code name, not the name on its door: ${r.reason}`);
         if (r.attitude) { ck(S.ATTITUDES[r.attitude], `${tag}: unknown attitude ${r.attitude}`); if (!S.ATTITUDES[r.attitude].inverse && g.relation(r.b, a).attitude !== r.attitude) stats.oneWay++; }
         if (r.type === 'spouse' || r.type === 'romance') ck(!above(a, r.b) && !above(r.b, a) && P[a].billet !== 'co', `${tag}: couple ${P[a].billet}/${P[r.b].billet} inside a reporting line`);
