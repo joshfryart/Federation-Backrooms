@@ -2027,7 +2027,7 @@ function placeRepairPoints(data) {
 function shipFx() { const base = SHIP().effects(); return G.shipCore ? G.shipCore.effects(base) : base; }
 // power comes and goes for several groups at once: one message for all of them, half a second later. Late in a watch the grid flickers every few seconds,
 // so the next message waits 90 s and then tells how things stand against what you were last told
-function powerNews() { const N = (G.powerSaid ||= { t: 0.5, off: new Set(), told: new Set(), warp: false, next: 0, due: false }); if (!N.due) { N.due = true; N.t = 0.5; } return N; }
+function powerNews() { const N = (G.powerSaid ||= { t: 0.5, off: new Set(), told: new Set(), byHand: new Set(), warp: false, next: 0, due: false }); if (!N.due) { N.due = true; N.t = 0.5; } return N; }
 // something that comes and goes: say it the first time, then not again for secs (you can see the lights and the doors yourself)
 function sayEvery(key, secs, text, kind) { const m = (G.saidAt ||= {}), t = G.time || 0; if (t - (m[key] ?? -1e9) < secs) return; m[key] = t; G.say(text, kind); }
 function neglectTell() { const c = G.neglect; if (!c) return; G.neglect = null; G.say(`Nobody looked after ${c.name}: ${be(c.name) === 'are' ? 'they are' : 'it is'} ${c.status}.`, 'warn'); }   // a round someone else let slide
@@ -2044,9 +2044,9 @@ function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power br
   if (ev.type === 'warp') sound.warp?.(ev.state === 'engaged');
   if (ev.type === 'warp' && ev.state !== 'engaged' && /not enough power/.test(ev.why || '')) powerNews().warp = true;
   else if (ev.type === 'warp' && ev.why !== 'ordered') G.say(ev.state === 'engaged' ? `Helm: warp ${ev.warp.toFixed(1)}, engaged.` : `Computer: dropped out of warp, ${ev.why}.`, ev.state === 'engaged' ? 'comp' : 'warn');
-  else if (ev.type === 'brownout' && ev.breaker) { const N = powerNews(); N.off.add(ev.name); N.told.add(ev.name); G.say(`Computer: ${ev.name} breaker open, no power.`, 'warn'); sound.powerDown(); }
+  else if (ev.type === 'brownout' && ev.breaker) { const N = powerNews(); N.off.add(ev.name); N.told.add(ev.name); N.byHand.add(ev.name); G.say(`Computer: ${ev.name} breaker open, no power.`, 'warn'); sound.powerDown(); }
   else if (ev.type === 'brownout') { powerNews().off.add(ev.name); sound.powerDown(); }
-  else if (ev.type === 'powered') { powerNews().off.delete(ev.name); sound.powerUp(); }
+  else if (ev.type === 'powered') { const N = powerNews(); N.off.delete(ev.name); if (N.byHand.delete(ev.name)) N.next = 0; sound.powerUp(); }
   else if (ev.type === 'scram') { G.say(ev.why === 'overheat' ? 'Computer: reactor overheating, output cut to 40 %. Open the coolant valve.' : 'Engineering: reactor scrammed. Output zero.', 'warn'); sound.powerDown(); }
   else if (ev.type === 'space') {   // js/space.js: arriving, dropping out of warp, scan results, a new system ahead
     const SAY = { arrive: [`Helm: arriving at ${ev.name}. All stop.`, 'comp'], dropout: [`Helm: dropping out of warp, ${ev.name} ahead.`, 'comp'], manual: ['Helm: autopilot off, flying by hand.', 'comp'],
@@ -2161,8 +2161,9 @@ const panelCtx = {
   lastMessage() { const m = G.comms?.bus.recent(1)[0]; return m ? `${m.from?.short || '?'}: ${String(m.text).replace(/^(.{44}\S*)\s.+$/, '$1…')}` : null; },
   internalScan(grain) {
     const n = G.ship?.decks || 5, by = []; let all = 0;
-    for (let d = 1; d <= n; d++) { const k = G.sim ? G.sim.onDeck(d).length : 0; all += k; by.push(k); }
-    const text = grain === 'fine' ? `Internal scan: ${all} crew aboard. ${by.map((k, i) => `Deck ${i + 1}: ${k}`).join(', ')}.` : `Internal scan (coarse): about ${Math.round(all / 5) * 5} life signs aboard.`;
+    for (let d = 1; d <= n; d++) { const k = (G.sim ? G.sim.bodies(d).size : 0) + (d === G.shipDeck + 1 ? 1 : 0); all += k; by.push(k); }   // with the ones walking, and you
+    const lifts = G.sim ? G.sim.inTransit().filter(t => t.lift).length : 0; all += lifts;
+    const text = grain === 'fine' ? `Internal scan: ${all} crew aboard. ${by.map((k, i) => `Deck ${i + 1}: ${k}`).join(', ')}${lifts ? `, in the lifts: ${lifts}` : ''}.` : `Internal scan (coarse): about ${Math.round(all / 5) * 5} life signs aboard.`;
     G.say(text, 'comp'); return text;
   },
 };
