@@ -337,13 +337,14 @@ function fidgetStep(e, dt, d) {
 
 // ---- dodging: step aside when the player sprints at someone standing still, then drift back to the spot
 const DODGE_LINES = ['Whoa!', 'Watch it!', 'Hey, careful!', 'Coming through, huh?'];
+const DODGE_POLITE = ['Whoa! Sorry.', 'Excuse me!', 'Oh! After you.', 'Sorry. All yours.'];   // to somebody two ranks up or more: nobody snaps at the captain
 function dodgeCheck(e, dt, d) {
   if (e.retT > 0) { e.retT -= dt; if (e.retT <= 0 && !e.walk && e.returnTo) { const r = e.returnTo; e.returnTo = null; startWalk(e, 0, 0, false, { point: r, run: false }); } }
   e.dodgeCool = (e.dodgeCool || 0) - dt; if (e.walk || e.dodgeCool > 0 || d > 2.6 || G.phase !== 'play') return;
   const sp = Math.hypot(P.vx || 0, P.vz || 0); if (!P.sprint || sp < 4.6 || G.menuPause) return;   // only a real sprint at someone makes them hop aside; walking up to people never scatters them
   const vx = P.vx / sp, vz = P.vz / sp, rx = e.x - P.x, rz = e.z - P.z, ahead = rx * vx + rz * vz, lat = rx * -vz + rz * vx; if (ahead < 0.1 || ahead > 2.3 || Math.abs(lat) > 0.7) return;
   const s = lat >= 0 ? 1 : -1, home = e.returnTo || [e.x, e.z];
-  for (const k of [s, -s]) { const px = e.x + -vz * k * 0.95, pz = e.z + vx * k * 0.95; if (world.los(e.x, e.z, px, pz) && world.los(e.x + -vz * k * 0.3, e.z + vx * k * 0.3, px + -vz * k * 0.3, pz + vx * k * 0.3)) { e.dodgeCool = 5; startWalk(e, 0, 0, false, { point: [px, pz], run: true, returnTo: home }); if (e.person && Math.random() < 0.5) { const t = DODGE_LINES[Math.floor(Math.random() * DODGE_LINES.length)]; G.say(`${e.person.short}: ${t}`, 'npc'); try { speak(e.person, t); } catch (er) { } } return; } }
+  for (const k of [s, -s]) { const px = e.x + -vz * k * 0.95, pz = e.z + vx * k * 0.95; if (world.los(e.x, e.z, px, pz) && world.los(e.x + -vz * k * 0.3, e.z + vx * k * 0.3, px + -vz * k * 0.3, pz + vx * k * 0.3)) { e.dodgeCool = 5; startWalk(e, 0, 0, false, { point: [px, pz], run: true, returnTo: home }); if (e.person && Math.random() < 0.5) { const L = (G.player?.rank ?? 0) - e.person.rank >= 2 ? DODGE_POLITE : DODGE_LINES, t = L[Math.floor(Math.random() * L.length)]; G.say(`${e.person.short}: ${t}`, 'npc'); try { speak(e.person, t); } catch (er) { } } return; } }
 }
 // collapse: the crew make for the shuttlebay (running, crawling through tubes when it is quicker) and the sim keeps them there
 /** where the open life support fault is, as " at junction 04-08", or '' */
@@ -1458,7 +1459,8 @@ function earlyHere() { const D = G.duty; if (!D || D.roam || !world) return null
 // service ladder well (Systems Nominal): E at the ship's ladder in a dead-end corridor climbs down to the next deck, or up when you look up the ladder (or hold Shift); you arrive at that deck's own ladder well. Fades out and in over ~1.7 s.
 const LADDER_UP = 0.22;   // look this far above level and the ladder means up
 function ladderDir() {
-  const well = (i) => !!G.shipDecks?.[i]?.data?.ladderWell, down = well(G.shipDeck + 1), up = well(G.shipDeck - 1);
+  const well = (i) => !!G.shipDecks?.[i]?.data?.ladderWell, down = well(G.shipDeck + 1), up = well(G.shipDeck - 1), way = G.nav?.plan?.legs[0]?.to?.ladder ? G.nav.rideTarget() : null;
+  if (up && down && way != null && way < G.shipDeck && P.pitch > -0.5) return -1;   // the guide sends you up this ladder (the lift is out): up, unless you look at your feet
   return up && (!down || P.pitch > LADDER_UP || keys.ShiftLeft || keys.ShiftRight) ? -1 : 1;
 }
 function ladderPrompt() {
@@ -2474,7 +2476,7 @@ function openLiftPanel() {
   if (!world?.car || G.phase !== 'play') return;
   if (G.fx.liftLocked) { sound.denied(); G.say('The tubelift is out of order. Mend its controls, just outside the doors.', 'warn'); return; }
   G.phase = 'select'; G.lift.state = 'select'; world.setLiftOpen(false, true); sound.clang(0.2); sound.thud(0.3);
-  P.vx = P.vz = 0; P.kbx = P.kbz = 0; $('prompt').textContent = ''; renderLiftPanel(); document.exitPointerLock?.();
+  P.vx = P.vz = 0; P.kbx = P.kbz = 0; $('prompt').textContent = ''; renderLiftPanel(); if (locked && G.menus) G.menus.UI.expectUnlock = true; document.exitPointerLock?.();   // our own unlock: should its event land late, it is no pause
 }
 function closeLiftPanel() {
   if (G.phase !== 'select') return;
