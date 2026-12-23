@@ -200,7 +200,8 @@ export class NavHUD {
     this.drawT -= dt;
     if (this.drawT <= 0) {
       this.drawT = 1 / 30; const mm = document.getElementById('minimap');
-      if (mm) { if (mm.width !== 416) { mm.width = mm.height = 416; } this.drawMini(mm, f, ld); }
+      if (this.t - (this._miniAt ?? -9) > 1) { this._miniAt = this.t; this._miniOn = !!mm && getComputedStyle(mm.parentElement).display !== 'none'; }   // a phone has no deck plan in the corner: drawing it anyway took a quarter of the game's own work per frame
+      if (mm && this._miniOn) { if (mm.width !== 416) { mm.width = mm.height = 416; } this.drawMini(mm, f, ld); }
       const car = w.car || { tx: w.d.exit[0], ty: w.d.exit[1] };
       const cm = [{ x: car.tx + 0.5, y: car.ty + 0.5, icon: 'lift', color: '#cfe1f3' }, ...this.markers.filter(m => !m.dest && m.item?.due).map(m => ({ x: m.x, y: m.y, icon: m.icon, color: m.color, frac: m.frac }))];
       // the big marker points at the next stretch of the ROUTE (~2 tiles ahead), not straight at the destination through the walls; the metres are the path length
