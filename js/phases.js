@@ -23,7 +23,7 @@ export const PHASE_TEXT = {
 // failure modes: the systems they eat, the alert they raise in a crisis, how fast they grow, and what the crew sees first
 export const FAILURE_MODES = {
   reactor_drift: { label: 'Reactor drift', systems: ['reactor', 'coolant', 'eps'], alert: 'power_failure', rate: 0.07, watch: 'reactor', first: 'Engineering: core temperature is drifting out of tolerance.', lethal: { rate: 5, cause: 'radiation burns in Engineering', zone: 'engineering' } },
-  contamination: { label: 'Contamination', systems: ['life', 'hydro', 'sickbay'], alert: 'contamination', rate: 0.06, watch: 'life', first: 'Life support: scrubbers are reporting a contaminant in the air.', lethal: { rate: 2.2, cause: 'toxic atmosphere' } },
+  contamination: { label: 'Contamination', systems: ['life', 'hydro', 'sickbay'], alert: 'contamination', rate: 0.06, watch: 'life', first: 'Life support: scrubbers are reporting a contaminant in the air.', lethal: { rate: 1.3, cause: 'toxic atmosphere' } },
   computer_rot: { label: 'Computer rot', systems: ['computer', 'comms', 'lifts', 'sensors'], alert: 'yellow', rate: 0.075, watch: 'computer', first: 'Computer: isolinear stacks are returning corrupted records.', lethal: null },
   hull_fatigue: { label: 'Hull fatigue', systems: ['dampers', 'gravity', 'lighting'], alert: 'hull_breach', rate: 0.06, watch: 'dampers', first: 'Operations: stress readings on the hull are above tolerance.', lethal: { rate: 9, cause: 'decompression', breach: true } },
   sabotage: { label: 'Sabotage', systems: ['security', 'lifts', 'lighting', 'coolant'], alert: 'intruder', rate: 0.08, watch: 'security', first: 'Security: someone has tampered with a junction panel.', lethal: null },

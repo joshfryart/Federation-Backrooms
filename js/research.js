@@ -86,7 +86,7 @@ export class Research {
       if (type === 'escort') { const o = pois.filter(x => x !== p && ['planet', 'moon', 'giant', 'station', 'comet'].includes(x.kind)); if (!o.length) continue; q = o[Math.floor(r() * o.length)]; extra.probe = `${PROBES[Math.floor(r() * PROBES.length)]}-${1 + Math.floor(r() * 9)}`; }
       if (type === 'rescue') { extra.survivors = 2 + Math.floor(r() * 5); extra.ship = p.kind === 'derelict' ? p.name : `${p.name} crew`; }
       const title = { survey: `Survey ${p.name}`, sample: `Sample from ${p.name}`, rescue: `Distress call: ${p.name}`, escort: `Escort probe ${extra.probe}`, anomaly: `Study the ${kindName(p)}` }[type];
-      const brief = { survey: `Fleet Cartography wants a full survey of the ${kindName(p)} ${p.name}.`,
+      const brief = { survey: `Fleet Cartography wants a full survey of ${/belt$/.test(p.name) ? 'the' : `the ${kindName(p)}`} ${p.name}.`,
         sample: `The science council asks for a physical sample from ${p.name}.`,
         rescue: `A distress beacon at ${p.name}: ${extra.survivors} life signs, failing life support.`,
         escort: `Meet the survey probe ${extra.probe} at ${p.name} and see it safely to ${q?.name}.`,
@@ -103,6 +103,7 @@ export class Research {
     if (this.active) return { ok: false, why: `Already on a mission: ${this.active.title}.` };
     const o = this.offers(space).find(x => x.id === (id || this.pick)); if (!o) return { ok: false, why: 'No mission picked.' };
     const p = space.poi(o.poi), q = o.to ? space.poi(o.to) : null; if (!p) return { ok: false, why: 'That contact is gone.' };
+    for (const x of [p, q]) if (x && space.scans && space.scans[x.id] == null) space.scans[x.id] = 0;   // the Fleet told us what it is: the helm calls it by name, not "Unknown contact 14"
     this.active = { id: o.id, type: o.type, title: o.title, brief: o.brief, poi: o.poi, seed: space.sector.seed, steps: stepsFor(o.type, p, q, o.extra).map(s => ({ ...s, done: false, held: 0 })), i: 0, spent: 0, orders: 0 };
     this.seq++; this._offers = null;
     this.note(t, `Accepted: ${o.title}. ${o.brief}`);

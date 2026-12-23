@@ -14,6 +14,7 @@
 // calls core.persist() after a change and core.loadPersist() when a shift starts).
 import { POWER_GROUPS, ALERT_LEVELS, MAX_WARP, REACTOR_MW, SENSOR_MODES, VIEWSCREEN_MODES, SCRUBBER_MODES, HOLO_PROGRAMS, AIRLOCK } from './shipcore.js';
 import { fmtKm, KIND_NAME, SCAN_MODES } from './space.js';
+import { COMM_KM } from './traffic.js';
 import { chartSVG, jumpSecs } from './galaxy.js';
 
 const pct = (x) => `${Math.round(x * 100)} %`;
@@ -33,7 +34,8 @@ const R = {   // readouts used on several panels
 const cap = (w) => w[0].toUpperCase() + w.slice(1);
 // ---- the sector outside (js/space.js, on core.space in the game): contacts, course, scans, the transporter's finds
 const SP = (c) => c.space || null;
-const contacts = (c) => { const S = SP(c); return S ? S.nearest(8, [S.target, S.focus].filter(Boolean)).map(p => [p.id, `${S.label(p)} · ${fmtKm(S.dist(p))}`]) : []; };
+// the eight nearest, and always the course, the mission's target, and any ship that called or can be hailed: a distress call you hear is one you can answer
+const contacts = (c) => { const S = SP(c); return S ? S.nearest(8, [S.target, S.focus, c.research?.current?.()?.poi, ...S.sector.pois.filter(p => p.kind === 'ship' && (p.ship?.called || S.dist(p) < COMM_KM)).map(p => p.id)].filter(Boolean)).map(p => [p.id, `${S.label(p)} · ${fmtKm(S.dist(p))}`]) : []; };
 const secs = (t) => t == null ? '' : t < 90 ? `${Math.round(t)} s` : t < 5400 ? `${Math.round(t / 60)} min` : `${(t / 3600).toFixed(1)} h`;
 const SPACE = {
   dest: { id: 'dest', type: 'select', label: 'Plot course to', opts: contacts, get: (c) => SP(c)?.target ?? null, set: (c, v) => SP(c)?.courseTo(v, c) || { ok: false, why: 'no sector data' } },
