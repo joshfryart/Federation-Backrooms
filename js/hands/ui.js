@@ -3,7 +3,8 @@
 //   const H = new Hands({ G, P, CFG, sound, caption, paint(roomType), store })     G.hands = H
 //   H.start(run, site, { room, done() })   open at a site of a js/hands/run.js run     H.close()     H.open     H.tick(dt)     H.render(renderer)
 // The world keeps running behind it (js/ui-mode.js live layer): a call, an alert or a crewmate at the door still happens. Esc / Back steps away; what you did stays done.
-import { autoStep } from './acts.js';
+import { autoStep, make } from './acts.js';
+import { R as RECIPES } from './plan.js';
 import { Stage } from './stage.js';
 import { show } from './views.js';
 import { handsRun } from './run.js';
@@ -25,7 +26,7 @@ body.hands-on>:not(#view):not(#hands):not(#tc):not(.screen):not(#fade):not(#dang
 #hands .hw-g::after{content:'Like this';position:absolute;left:50%;top:115%;transform:translateX(-50%);white-space:nowrap;background:#120a18;color:#ffe14a;font:700 .95rem var(--f-d,Arial);padding:.05rem .5rem;border-radius:.4rem}
 #hands .hw-w{position:absolute;inset:0;background:#0b0d14;opacity:0;pointer-events:none;transition:opacity .16s}#hands .hw-w.on{opacity:1;transition:none}
 @media (max-height:480px){#hands .hw-top{left:calc(.7rem + env(safe-area-inset-left));transform:none;width:15.5rem;text-align:left}#hands .hw-n{justify-content:flex-start;flex-wrap:wrap}#hands .hw-s{font-size:1.15rem}}
-#hands.tch .hw-x{display:none}@media (max-height:480px){body.hands-on #tc-back{right:auto!important;left:calc(.7rem + env(safe-area-inset-left))!important}}`;
+#hands .hw-k{position:absolute;right:1rem;bottom:1rem;padding:.35rem .8rem;border-radius:.6rem;background:rgba(18,10,24,.82);color:#ffe8c4;font:700 1rem/1.3 var(--f-d,Arial);pointer-events:none}#hands .hw-k:empty,#hands.tch .hw-x,#hands.tch .hw-k{display:none}@media (max-height:480px){body.hands-on #tc-back{right:auto!important;left:calc(.7rem + env(safe-area-inset-left))!important}}`;
 const KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1] }, GRIP = ['KeyE', 'Space', 'Enter'], SLOW = ['ShiftLeft', 'ShiftRight'];
 
 export class Hands {
@@ -33,8 +34,8 @@ export class Hands {
   get open() { return !!this.run; }
   mount() {
     if (this.el) return; const st = document.createElement('style'); st.id = 'hands-css'; st.textContent = CSS; document.head.appendChild(st);
-    const el = this.el = document.createElement('div'); el.id = 'hands'; el.className = 'ui-layer'; el.innerHTML = '<div class="hw-w"></div><div class="hw-g"></div><div class="hw-top"><div class="hw-j"></div><div class="hw-n"></div><div class="hw-s" aria-live="polite"></div><div class="hw-b"><b></b></div><div class="hw-h" role="status"></div></div><div class="hw-ok">Done</div><div class="hw-f" role="status"></div><button type="button" class="hw-x">Step away</button>'; document.body.appendChild(el);
-    const $ = (c) => el.querySelector('.' + c); this.$ = { w: $('hw-w'), g: $('hw-g'), top: $('hw-top'), n: $('hw-n'), j: $('hw-j'), s: $('hw-s'), h: $('hw-h'), b: el.querySelector('.hw-b b'), ok: $('hw-ok'), f: $('hw-f'), x: $('hw-x') };
+    const el = this.el = document.createElement('div'); el.id = 'hands'; el.className = 'ui-layer'; el.innerHTML = '<div class="hw-w"></div><div class="hw-g"></div><div class="hw-top"><div class="hw-j"></div><div class="hw-n"></div><div class="hw-s" aria-live="polite"></div><div class="hw-b"><b></b></div><div class="hw-h" role="status"></div></div><div class="hw-ok">Done</div><div class="hw-f" role="status"></div><div class="hw-k"></div><button type="button" class="hw-x">Step away [Esc]</button>'; document.body.appendChild(el);
+    const $ = (c) => el.querySelector('.' + c); this.$ = { w: $('hw-w'), g: $('hw-g'), top: $('hw-top'), n: $('hw-n'), j: $('hw-j'), s: $('hw-s'), h: $('hw-h'), b: el.querySelector('.hw-b b'), ok: $('hw-ok'), f: $('hw-f'), x: $('hw-x'), k: $('hw-k') };
     const at = (e, down) => { const p = this.K?.toPlane(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); if (p) this.target = { x: Math.max(-0.75, Math.min(0.75, p.x)), y: Math.max(-0.75, Math.min(0.75, p.y)) }; if (down != null) this.want = down; this.byKeys = false; };
     el.addEventListener('pointerdown', (e) => { if (e.target === this.$.x || this.pid != null || e.button > 0) return; e.preventDefault(); this.pid = e.pointerId; try { el.setPointerCapture(e.pointerId); } catch { } at(e, true); this.q.x = this.target?.x ?? this.q.x; this.q.y = this.target?.y ?? this.q.y; });
     el.addEventListener('pointermove', (e) => { if (this.pid == null ? e.pointerType === 'mouse' : e.pointerId === this.pid) { e.preventDefault(); at(e); } });
@@ -42,6 +43,11 @@ export class Hands {
     this.$.x.addEventListener('click', (e) => { e.stopPropagation(); this.close(); });
     for (const t of ['mousedown', 'contextmenu', 'touchmove']) el.addEventListener(t, (e) => { if (t !== 'mousedown') e.preventDefault(); e.stopPropagation(); }, { passive: false });
     addEventListener('keyup', (e) => this.keys.delete(e.code), true); addEventListener('blur', () => { this.keys.clear(); this.want = false; this.pid = null; });
+  }
+  // build the close-ups' shader programs ahead of time, one kind of view per idle moment, while `go()` holds (the title screen): the first job then opens without a hitch
+  warm(R, go = () => true) {
+    const L = ['sweep', 'mop', 'wipetable', 'wipeglass', 'wipescreen', 'wipecase', 'release', 'curtain', 'meds', 'torchlook', 'torchcrate'], idle = (f) => typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(f, 40);
+    return new Promise((ok) => { const next = () => { const k = L.shift(); if (!k || this.run || !go()) { ok(L.length); return; } try { this.K ||= new Stage(); const q = RECIPES[k]; show(this.K, make(q.act, q.p, () => 0.5, {}), q.p, {}); this.K.compile(R); this.K.clear(); } catch (e) { console.warn('hands warm', k, e.message); } idle(next); }; idle(next); });
   }
   start(run, site, o = {}) {
     if (this.run) this.close(true); this.mount(); this.K ||= new Stage(); this.run = run; this.site = site; this.o = o; this.keys.clear(); this.kt = 0; this.want = false; this.pid = null; this.target = null; this.byKeys = false; this.faultT = 0;
@@ -57,7 +63,7 @@ export class Hands {
   cancel() { this.close(); }
   next() {   // the next step at this site: a fresh view
     const r = this.run, i = this.site, s = r.stepAt(i); this.step = s; this.act = r.act(i); this.room = { ...this.o.paint, sleeve: this.sleeve?.() }; this.draw = show(this.K, this.act, s.p, this.room); this.q = { x: 0, y: -0.25, down: false }; this.target = null; this.okT = 0; this.idle = 0; this.prog0 = this.act.prog; this.ghost = null; this.size = '';
-    this.$.j.textContent = r.def?.name || ''; const S = r.steps(i); this.$.n.innerHTML = (S.length > 1 ? S.map((_, k) => `<i class="${k < r.cur[i] ? 'd' : k === r.cur[i] ? 'c' : ''}"></i>`).join('') : '') + `<span></span>`; this.$.n.lastChild.textContent = s.name; this.$.ok.classList.remove('on'); this.$.w.classList.add('on'); requestAnimationFrame(() => this.$?.w.classList.remove('on')); this.text = ''; this.say(); this.showGhost = true; this.log.push(s.act);
+    this.$.j.textContent = r.def?.name || ''; const S = r.steps(i); this.$.n.innerHTML = (S.length > 1 ? S.map((_, k) => `<i class="${k < r.cur[i] ? 'd' : k === r.cur[i] ? 'c' : ''}"></i>`).join('') : '') + `<span></span>`; this.$.n.lastChild.textContent = s.name; this.$.ok.classList.remove('on'); this.$.w.classList.add('on'); requestAnimationFrame(() => this.$?.w.classList.remove('on')); this.text = ''; this.say(); this.showGhost = true; this.log.push(s.act); this.$.k.textContent = this.log.length <= 4 ? 'Hold the mouse button and move. Or use the arrow keys and E; Shift goes slower' : '';   // the first few times on a PC
   }
   close(silent) { if (!this.run) return; this.hp0 = undefined; this.hurtT = 0; const o = this.o; this.run = null; this.act = null; this.draw = null; this.K.clear(); this.el.classList.remove('on'); this.$.g.classList.remove('on'); this.$.f.classList.remove('on'); document.body.classList.remove('hands-on'); this.keys.clear(); this.G.menus?.UI.closed('hands'); if (!silent) o.closed?.(); }
   say() { const a = this.act, t = this.step.p.note || a.note, u = a.note && a.note !== t && a.prog > 0 ? a.note : a.said && !a.prog ? a.said : a.note || t; if (u !== this.text) { this.text = u; this.$.s.textContent = u; } }

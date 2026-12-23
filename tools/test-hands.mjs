@@ -9,6 +9,7 @@ export function handsTests(fail = (m) => { console.log('FAIL', m); process.exitC
     if (!r.done) fail(`hands: ${k} ${JSON.stringify(p)} seed ${s}${calm ? ' calm' : ''} not finished: prog ${a.prog.toFixed(2)} (${a.note})`); else if (r.faults) fail(`hands: ${k} ${JSON.stringify(p)} seed ${s}: ${r.faults} faults in good play (${r.why})`);
     const b = make(k, p, rng(s * 977), { calm }); for (let i = 0; i < 300; i++) b.tick(1 / 30, { x: 0, y: -0.3, down: false }); if (b.done) fail(`hands: ${k} finishes by itself`);
   }
+  for (const k of ['scan', 'shine']) for (const p of [{ n: 2 }, { n: 3, W: 0.32, H: 0.06 }]) for (let s = 1; s <= 200; s++) { const S = make(k, p, rng(s * 977), {}).spots; for (let i = 0; i < S.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(S[i].x - S[j].x, S[i].y - S[j].y) < 0.03) fail(`hands: ${k} seed ${s}: two spots on top of each other`); }
   return { n, times };
 }
 // ---- browser: a desk job and a room job done by hand in the real game: finger, keys, Back, both modes
@@ -27,7 +28,7 @@ export async function handsBrowser(page, fail) {
     // a desk job by finger, start to end
     let o = out.desk = {}; set('co', 'loop', 'Department status review'); const x0 = P.x, z0 = P.z; const r = g.startJob(l); o.ok = r.ok && r.hands; o.open = H.open; o.layer = G.ui.has('hands'); o.faultsRef = H.bench; byFinger(o); o.faults = o.faultsRef.faults; o.why = o.faultsRef.events.filter(e => e.type === 'fault').map(e => e.why).join('|'); delete o.faultsRef; o.closed = !H.open && !G.ui.has('hands') && !document.body.classList.contains('hands-on'); o.q = D.busy?.q; o.stood = Math.hypot(P.x - x0, P.z - z0) < 0.05;
     // keys move the hand and do not walk; the second job is refused; Esc leaves it due
-    o = out.keys = {}; set('co', 'loop', 'Department status review'); g.startJob(l); step(2); const q0 = H.q.x; key('ArrowRight', true); step(8); key('ArrowRight', false); o.moved = H.q.x - q0; key('KeyE', true); step(2); o.grip = H.q.down; key('KeyE', false); step(1); o.let = !H.q.down; o.second = g.startJob(l).ok; key('Escape', true); key('Escape', false); step(2); o.left = !H.open && l.state === 'due' && !D.busy;
+    o = out.keys = {}; set('co', 'loop', 'Department status review'); g.startJob(l); step(2); const q0 = H.q.x; key('ArrowRight', true); step(8); key('ArrowRight', false); o.moved = H.q.x - q0; const q1 = H.q.x; key('ShiftLeft', true); key('ArrowLeft', true); step(16); key('ArrowLeft', false); key('ShiftLeft', false); o.slow = (q1 - H.q.x) / 2; key('KeyE', true); step(2); o.grip = H.q.down; key('KeyE', false); step(1); o.let = !H.q.down; o.second = g.startJob(l).ok; key('Escape', true); key('Escape', false); step(2); o.left = !H.open && l.state === 'due' && !D.busy;
     // three mistakes: still done, logged as rushed
     o = out.rush = {}; set('co', 'loop', 'Department status review'); g.startJob(l); const b = H.bench; for (let i = 0; i < 3; i++) { H.act.fault('Test.'); step(1); } byFinger(o); o.state = b.state; o.q = D.busy?.q; if (D.busy) D.busy = null;
     // broken hardware: E opens the repair, done by finger it is restored; a crew fix in the middle closes it
@@ -41,7 +42,7 @@ export async function handsBrowser(page, fail) {
   const chk = (c, m) => { if (!c) fail('hands-on: ' + m + ' ' + JSON.stringify(R)); };
   chk(R.desk.ok && R.desk.open && R.desk.layer, 'a desk job opens the close-up straight away'); chk(R.desk.closed && !R.desk.faults && R.desk.q === 'proper' && R.desk.stood, 'played by finger to a proper result, standing still');
   chk(!R.mend.sys || (R.mend.bad !== 'nominal' && R.mend.open && R.mend.after === 'nominal' && R.mend.hp > 0.95 && R.mend.again && R.mend.crew), 'E at broken hardware: mended by hand, restored; a crew fix in the middle closes the close-up');
-  chk(R.keys.moved > 0.08 && R.keys.grip && R.keys.let && !R.keys.second && R.keys.left, 'arrow keys move the hand, E grips, Esc steps away and the job stays due'); chk(R.rush.state === 'fail' && R.rush.q === 'rushed', 'three mistakes: done but rushed'); chk(R.phase.closed, 'a phase change closes it');
+  chk(R.keys.slow > 0.03 && R.keys.slow < R.keys.moved, 'Shift slows the hand'); chk(R.keys.moved > 0.08 && R.keys.grip && R.keys.let && !R.keys.second && R.keys.left, 'arrow keys move the hand, E grips, Esc steps away and the job stays due'); chk(R.rush.state === 'fail' && R.rush.q === 'rushed', 'three mistakes: done but rushed'); chk(R.phase.closed, 'a phase change closes it');
 }
 if (process.argv[1]?.endsWith('test-hands.mjs')) { const r = handsTests(); console.log(r.n, 'plays'); for (const k in r.times) console.log(k.padEnd(8), (r.times[k].reduce((a, b) => a + b) / r.times[k].length).toFixed(1), 's'); }
 export async function planTests(fail) {
