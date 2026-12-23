@@ -42,6 +42,8 @@ export function briefing(player, roster, mission, duties, MISSIONS) {
   };
 }
 
+/** the duty data's `report`, when it is something to say ("Bridge, Sickbay. Ward status nominal..."); many are notes on when to report, and those nobody says aloud */
+export const spokenReport = (r) => /^[A-Z][a-z]+, [A-Z][A-Za-z ]*\. /.test(r || '') ? r.replace(/ Only sent .*$/, '') : '';
 export class Duty {
   constructor({ player, roster, clock, sim = null, duties, shipState = null, say = () => {}, seed = 1, mission = 'quiet_watch', pace = PACES.standard }) {
     Object.assign(this, { player, roster, clock, sim, duties, shipState, say, seed, mission, pace }); const T = pace.T || 1;
@@ -162,7 +164,7 @@ export class Duty {
   // reports: honest or not. False reports raise trust now and cost far more when found out.
   report(id, honest = true) {
     const l = this.loop(id); if (!l) return null; const last = l.last, truthful = honest || last === 'proper';
-    const text = (honest && last && last !== 'proper') ? `Bridge, ${this.player.short}. ${l.label}: I ${last === 'skipped' ? 'did not get to it' : 'cut it short'}.` : (l.report || `Bridge, ${this.player.short}. ${l.label} complete.`);
+    const text = (honest && last && last !== 'proper') ? `Bridge, ${this.player.short}. ${l.label}: I ${last === 'skipped' ? 'did not get to it' : 'cut it short'}.` : (spokenReport(l.report) || `Bridge, ${this.player.short}. ${l.label} complete.`);
     if (!truthful) { const e = [...this.entries].reverse().find(x => x.loop === id); if (e) e.falseReport = true; for (const p of this.roster.people) if (LIVE(p) && p.dept === this.player.dept) this._bump(p, 0.01); }
     else if (honest && last && last !== 'proper') { const b = this.player.reportsTo != null ? this.roster.people[this.player.reportsTo] : null; if (b) this._bump(b, 0.04); }
     this.say({ from: this.player, text, kind: 'report', truthful, loop: id }); return { text, truthful };
