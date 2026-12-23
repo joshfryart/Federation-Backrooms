@@ -94,7 +94,7 @@ export class Phases {
     this.severity = Math.min(1, this.severity + def.rate * (0.6 + this.index * 0.35));
     const amt = (0.12 + this.index * 0.08 + this.severity * 0.1) * ((this.weak[sys] || 0) > this.t ? 1.5 : 1);   // a crew patch (onRepair npc) is weak for a while
     if (this.index >= 1 && up.length && this.shipState.sys[sys] && this.shipState.status(sys) !== 'offline') { const ev = this.shipState.damage(sys, amt); this.emit({ type: 'pulse', sys, status: ev.status, name: ev.name, part: ev.part }); }
-    if (this.mode === 'sabotage' && this.saboteur && this.index >= 2 && this.severity > 0.2 && this.t >= (this.badgeAt ?? 0)) { this.badgeAt = this.t + 150; this.emit({ type: 'sabotage', who: this.saboteur.short, sys }); }
+    if (this.mode === 'sabotage' && this.saboteur && this.index >= 2 && this.severity > 0.2 && this.t >= (this.badgeAt ?? 0)) { const again = this.badgeAt != null; this.badgeAt = this.t + 150; this.emit({ type: 'sabotage', who: this.saboteur.short, sys, again }); }
     if (this.mode === 'psychological') { this.stress += 1; this.duty?.roster?.people?.forEach?.(p => { if (!p.isPlayer && this.duty) this.duty._bump(p, -0.02); }); if (this.index >= 2 && this.t >= (this.nervesAt ?? 0)) { this.nervesAt = this.t + 60 + 40 * hash01('nerves', this.seed, this.stress); this.say(NERVES[(hash('nerves', this.seed) + (this.nerves = (this.nerves ?? -1) + 1)) % NERVES.length], 'warn'); } }
   }
   // called when any ship system is repaired. { npc: true } = a crew patch (js/repair.js): only 40% of the relief (the hidden failure
