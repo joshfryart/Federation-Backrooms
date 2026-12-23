@@ -60,6 +60,11 @@ export async function soundTests(fail) {
   { const { Sound } = await imp('js/audio.js'), { Music } = await imp('js/music.js'), ctx = mockAudio({ n: 0 }), m = new Music(Sound.offline(ctx, {}));   // back from a long pause: the music goes on, the missed bars are not all started at once
     m.set('crisis'); for (let i = 0; i < 20; i++) { ctx.currentTime += 0.1; m.tick(); } const n0 = m.played; ctx.currentTime += 600; m.tick(); const n1 = m.played - n0;
     ck(n0 > 0 && n1 > 0 && n1 < 60, `music after a 10 min pause starts ${n1} notes`); }
+  { const SP = await imp('js/speech.js'), g = globalThis, had = ['speechSynthesis', 'SpeechSynthesisUtterance'].map(k => [k, k in g, g[k]]), said = [], mode0 = SP.getMode();   // system voices follow the volume, the voice slider and the distance, like the babble does
+    try { g.speechSynthesis = { getVoices: () => [{ name: 'Test', lang: 'en-GB' }], speak: (u) => said.push(u.volume), cancel() {} }; g.SpeechSynthesisUtterance = function (t) { this.text = t; }; SP.setMode('synth');
+      const p = { short: 'Test', voice: { ...SP.NEUTRAL_VOICE, volume: 0.8 } }; SP.attach({ vol: 1, mix: { voice: 1 } }); SP.speak(p, 'Aye.'); SP.speak(p, 'Aye.', { gain: 0.5 }); SP.attach({ vol: 0, mix: { voice: 1 } }); SP.speak(p, 'Aye.'); SP.attach({ vol: 1, mix: { voice: 0 } }); SP.speak(p, 'Aye.');
+      ck(JSON.stringify(said) === '[0.8,0.4,0,0]', 'system voice volumes ' + JSON.stringify(said)); }
+    finally { SP.setMode(mode0); SP.attach(null); for (const [k, h, v] of had) if (h) g[k] = v; else delete g[k]; } }
   if (bad.length) fail('sound: ' + bad.join('; '));
 }
 

@@ -117,11 +117,11 @@ export function pickOsVoice(p, list = osVoices()) {
   const g = pool.filter(x => (fem ? FEM : MALE).test(x.name)), g2 = g.length ? g : pool.filter(x => !(fem ? MALE : FEM).test(x.name)), use = g2.length ? g2 : pool;
   return use[(p.voice?.hash ?? 1) % use.length];
 }
-function synth(p, text) {
+function synth(p, text, gain = 1) {
   try {
     if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return null; const list = osVoices(); if (!list.length) return null;
     const v = p.voice || NEUTRAL_VOICE, u = new SpeechSynthesisUtterance(String(text).replace(/…/g, '...')), ov = pickOsVoice(p, list); if (ov) { u.voice = ov; u.lang = ov.lang; }
-    u.pitch = Math.min(2, Math.max(0, v.pitch)); u.rate = Math.min(2, Math.max(0.5, v.rate)); u.volume = Math.min(1, Math.max(0, v.volume)); speechSynthesis.speak(u);
+    u.pitch = Math.min(2, Math.max(0, v.pitch)); u.rate = Math.min(2, Math.max(0.5, v.rate)); u.volume = Math.min(1, Math.max(0, v.volume * gain * (sound?.vol ?? 1) * (sound?.mix?.voice ?? 1))); speechSynthesis.speak(u);
     return String(text).split(/\s+/).length * 0.4 / v.rate + 0.4;
   } catch (e) { return null; }
 }
@@ -145,7 +145,7 @@ export function speak(person, text, opts = {}) {
   const p = person || { voice: NEUTRAL_VOICE, short: 'Crew' }; let m = getMode(), dur = estimate(text, p.voice);
   try {
     if (!text) return { dur: 0, mode: m, text: '' };
-    if (!opts.silent && m === 'synth') { const d = synth(p, text); if (d === null) m = 'babble'; else dur = d; }   // no OS voices: fall back to Babble
+    if (!opts.silent && m === 'synth') { const d = synth(p, text, opts.gain ?? 1); if (d === null) m = 'babble'; else dur = d; }   // no OS voices: fall back to Babble
     if (!opts.silent && m === 'babble') { if (sound && !sound.ctx) sound.init?.(); dur = babble(p, text, opts.delay || 0, opts.gain ?? 1); }
     subtitle(p, text, dur, opts.delay || 0);
   } catch (e) { /* a broken audio stack must never break the game */ }
