@@ -16,10 +16,12 @@ export function handsRun(mod, sites, steps, seed = 1, o = {}) {
   Object.defineProperty(run, 'next', { get: () => sites.findIndex(s => !s.done) });
   Object.defineProperty(run, 'left', { get: () => sites.filter(s => !s.done).length });
   run.stepAt = (i) => run.steps(i)[run.cur[i]] || null;
-  run.act = (i) => { const s = run.stepAt(i); if (!s) return null; const a = run.acts[i] || (run.acts[i] = make(s.act, s.p, rng((seed * 131 + i * 17 + run.cur[i] * 7 + 1) >>> 0), { calm: o.calm })); if (s.say && !a.said) { a.said = s.say; } return a; };
-  run.fresh = (i) => { const s = run.stepAt(i); return s ? make(s.act, s.p, rng((seed * 131 + i * 17 + run.cur[i] * 7 + 1) >>> 0), { calm: o.calm }) : null; };   // a copy of the same motion, untouched (the ghost finger plays it)
+  // what the job has found and done so far: the readings taken, and the names of the steps finished. here(key) = the readings just taken at this stop
+  const kept = { read: [], did: [] }, opts = (i) => ({ calm: o.calm, kept: { ...kept, here: (key) => kept.read.findLast(q => q.site === i && q.of === key) } });
+  run.act = (i) => { const s = run.stepAt(i); if (!s) return null; const a = run.acts[i] || (run.acts[i] = make(s.act, s.p, rng((seed * 131 + i * 17 + run.cur[i] * 7 + 1) >>> 0), opts(i))); if (s.say && !a.said) { a.said = s.say; } return a; };
+  run.fresh = (i) => { const s = run.stepAt(i); return s ? make(s.act, s.p, rng((seed * 131 + i * 17 + run.cur[i] * 7 + 1) >>> 0), opts(i)) : null; };   // a copy of the same motion, untouched (the ghost finger plays it)
   run.sync = (i) => { const s = sites[i], a = run.acts[i], n = run.steps(i).length; if (a && a.faults > (a.seen || 0)) { for (let k = a.seen || 0; k < a.faults; k++) { run.faults++; ev({ type: 'fault', site: i, why: a.why }); } a.seen = a.faults; } if (!s.done) s.prog = Math.min(0.99, (run.cur[i] + (a ? a.prog : 0)) / n); };
-  run.stepDone = (i) => { const s = sites[i]; run.sync(i); run.cur[i]++; run.acts[i] = null; if (run.cur[i] >= run.steps(i).length) { s.done = true; s.prog = 1; ev({ type: 'site', site: i }); if (!run.left) { run.state = run.faults >= MAX_FAULTS ? 'fail' : 'win'; run.why = run.state === 'fail' ? 'strikes' : ''; } return true; } run.sync(i); return false; };
+  run.stepDone = (i) => { const s = sites[i]; run.sync(i); const q = run.stepAt(i), a = run.acts[i], n = kept.read.length; if (a?.keep) { a.keep(kept); if (kept.read.length > n) Object.assign(kept.read[n], { site: i, of: q.key }); } if (q && !kept.did.includes(q.name)) kept.did.push(q.name); run.cur[i]++; run.acts[i] = null; if (run.cur[i] >= run.steps(i).length) { s.done = true; s.prog = 1; ev({ type: 'site', site: i }); if (!run.left) { run.state = run.faults >= MAX_FAULTS ? 'fail' : 'win'; run.why = run.state === 'fail' ? 'strikes' : ''; } return true; } run.sync(i); return false; };
   run.blocked = (i) => fetchLeft() && i !== 0 ? 'fetch' : null;
   run.fetched = () => { if (off) { sites[0].done = true; sites[0].prog = 1; ev({ type: 'site', site: 0 }); } };
   run.step = (dt, inp = {}) => {
