@@ -54,6 +54,9 @@ The older console game of each desk job (`create()` in `js/jobs/*.js`) is still 
 ## Details worth knowing
 
 - `tick` with `write: [...]` is a form you fill in by dragging the pencil along each line; with `read: 1` its rows are dials, named after the room you are in (`DIALS` in `plan.js`).
+- What a job finds, it goes on with (`kept` in `run.js`: the readings taken and the steps done so far). `swap` with `after: 'metercell'` is the rack just measured at that stop: same slots, same readings, and the tagged one is the one to pull. A `tick` with `read: 1` takes the readings of the job before it falls back on dials; one with `not: [...]` lists the work done on this job plus one line that was not done, which stays blank.
+- `count` ends at the list: say if it matches your count. Four times in ten it does not, and that is the right answer.
+- `press` with `test: 1` goes in any order, and about half the time one bulb is dead: drag the new one onto it and press again. Without it the order is the lit one (`shuffle: false` = left to right).
 - `dock` draws a live window: `scene` is stars (gates), dock, pad, planet or dish (`SPACE` in `views.js`).
 - `wave` takes `card: [[wrong texts], [right texts]]` for passes, `tagged` for triage tags, `craft` for the shuttle and light wands.
 - `cable` with `skin: 'patient'` and `to` puts the sockets on a person. Keep the pads clear of the straight line from a lead to another pad.
