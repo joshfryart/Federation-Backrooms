@@ -66,11 +66,15 @@ export async function uiTests(fail) {
   const Ws = Wh.newWheel(S); Wh.stepSel(Ws, 1); Wh.stepSel(Ws, -1); ck(Ws.sel === 7, 'stepping wraps');
   ck(Wh.wheelSVG(W).includes('whub') && (Wh.wheelSVG(Object.assign(Wh.newWheel(S), { sel: 1 })).match(/class="wkid/g) || []).length === 3, 'svg renders hub + outer ring');
 
-  // ---- toasts: icon + 3-5 words
+  // ---- toasts: icon + one short line, never cut off in the middle of a thought
   const t1 = T.toastOf('Duty: Engineering rounds (engineering). [J]', 'comp'); ck(t1.icon === 'duty' && t1.text === 'Due: Engineering rounds', 'duty toast ' + JSON.stringify(t1));
   const t2 = T.toastOf('Ens. Park takes the job: Coolant sweep.', 'comp'); ck(t2.icon === 'delegate' && t2.text.split(' ').length <= 5, 'order toast');
   const t3 = T.toastOf('Lt. Varga: "The core is running warm again, I would not stand there long if I were you."', 'npc'); ck(t3.icon === 'greet' && t3.text.split(' ').length <= 7, 'speech toast short ' + t3.text);
-  const t4 = T.toastOf('Something odd happened somewhere on the ship and it is quite long indeed', 'warn'); ck(t4.icon === 'warn' && t4.text.split(' ').length <= 6, 'fallback');
+  const t4 = T.toastOf('Something odd happened somewhere on the ship and it is quite long indeed', 'warn'); ck(t4.icon === 'warn' && t4.text === 'Something odd happened somewhere on the ship and it is quite long indeed', 'a message that fits is shown whole: ' + t4.text);
+  const t5 = T.toastOf('Thick smoke — you can hardly breathe. Get low and get out. ' + 'More and more of it. '.repeat(6), 'warn').text; ck(t5.length <= 88 && /Get low and get out/.test(t5) && !/…/.test(t5), 'a long one stops at the end of a sentence: ' + t5);
+  const t6 = T.toastOf('word '.repeat(60), 'warn').text; ck(t6.length <= 89 && /word…$/.test(t6), 'one endless sentence stops at a word'); ck(T.toastMs('x') === 3200 && T.toastMs('x'.repeat(88)) > 6000, 'longer text stays up longer');
+  ck(T.toastOf('Nothing to put down here.', 'warn').text === 'Nothing to put down here' && T.toastOf('Helm: arriving at the station. All stop.', 'comp').text === 'Helm: arriving at the station. All stop', 'no message loses its second half');
+  ck(T.toastOf('Duty: Pharmacy and controlled meds count (sickbay). [J]', 'comp').text === 'Due: Pharmacy and controlled meds count', 'the whole duty name');
   ck(T.toastOf('x', '', { icon: 'lift', short: 'Lift' }).icon === 'lift', 'explicit icon wins'); ck(T.toastOf('Reactor log: faked.', 'warn').icon === 'fake', 'quality icon');
   for (const [, ic] of T.SAY_RULES) if (ic) ck(I.hasIcon(ic), 'toast icon exists: ' + ic);
 
@@ -138,6 +142,8 @@ export async function uiBrowser(page, fail) {
     // (someone with a clear line from 2.2 m away: rooms are full of wall props since the art batches 5-11, so the spot due south can be behind a desk)
     let e = null, off = [0, 2.2]; for (const x of g.ents.filter(x => x.simmed && x.mesh)) { const o = [[0, 2.2], [2.2, 0], [0, -2.2], [-2.2, 0]].find(([a, b]) => !g.world.solidAt(x.x + a, x.z + b) && g.world.los(x.x + a, x.z + b, x.x, x.z)); if (o) { e = x; off = o; break; } }
     if (e) { G.phase = 'play'; g.P.x = e.x + off[0]; g.P.z = e.z + off[1]; g.P.yaw = Math.atan2(off[0], off[1]); g.P.pitch = 0; g.camera.position.set(g.P.x, 1.6, g.P.z); g.camera.rotation.set(0, g.P.yaw, 0); g.camera.updateMatrixWorld(); g.menus.tags.t = 0; g.menus.frame(0.016); out.tags = { shown: g.menus.tags.shown, text: document.querySelector('.ntag')?.textContent || '' }; }
+    { const W = g.world, ds = (W.doors || []).filter(d => { const k = d.f.ax ? [1.2, 0] : [0, 1.2]; return W.los(d.f.x - k[0], d.f.z - k[1], d.f.x + k[0], d.f.z + k[1]); }), d = ds[0], k = d?.f.ax ? [1.2, 0] : [0, 1.2];   // a shut door hides who is behind it
+      if (d) { const o = d.open, see = (v) => { d.open = v; return W.seen(d.f.x - k[0], d.f.z - k[1], d.f.x + k[0], d.f.z + k[1]); }; out.door = { shut: see(0), open: see(1) }; d.open = o; } }
     // toasts
     G.say('Duty: Engineering rounds (engineering). [J]', 'comp'); out.toast = { icon: !!document.querySelector('#toast .tst svg'), text: document.querySelector('#toast .tst span')?.textContent };
     // last, since it changes deck: // decks 2 to 4 (js/fixtures.js, panels.js): cook at the range, replicate coffee, beam to another deck

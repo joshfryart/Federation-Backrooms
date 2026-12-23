@@ -956,6 +956,16 @@ export class World {
     return true;
   }
 
+  // what an eye can see: line of sight, and no shut door in between (los() is for sound and pathing, a door there is no wall)
+  seen(ax, az, bx, bz) {
+    if (!this.los(ax, az, bx, bz)) return false;
+    for (const d of this.doors || []) {
+      if (d.open > 0.35) continue; const x = d.f.ax, p = x ? d.f.x : d.f.z, a = (x ? ax : az) - p, b = (x ? bx : bz) - p; if (a * b >= 0) continue;
+      const k = a / (a - b), at = x ? az + (bz - az) * k - d.f.z : ax + (bx - ax) * k - d.f.x; if (Math.abs(at) < TS / 2) return false;
+    }
+    return true;
+  }
+
   // distance field from a tile (lower = closer), over walkable tiles. Weighted: tubes cost 2, ladders/upper runs 3,
   // vaulting over a climbable prop 4, so hostiles prefer the floor. Tubes are entered end-on only.
   // noTube = too big to crawl; climb = can vault props and use ladders / upper runs.

@@ -98,9 +98,15 @@ function mount() {
   };
   const WORDS = ['toast', 'ac-banner', 'keyhint', 'nv-card', 'liftfoot', 'cb-hint', 'ac-details', 'bd-panel', 'cm-radio', 'cm-log'];
   // one message at a time on a phone, most important first
-  const SLOT = ['ac-banner', 'cb-hint', 'cdt-ask', 'subs', 'toast', 'ac-pa', 'bd-hint', 'cm-stack'];
+  const SLOT = ['ac-banner', 'cb-hint', 'cdt-ask', 'subs', 'toast', 'ac-pa', 'bd-hint', 'cm-stack'], SAID = ['ac-banner', 'cb-hint', 'toast', 'cdt-ask', 'subs', 'ac-pa', 'bd-hint', 'cm-stack'];
   const live = (e) => { if (!e || !e.textContent.trim()) return false; if (e.id === 'cdt-ask') return e.classList.contains('on'); if (e.id === 'ac-pa') return e.classList.contains('on'); if (e.id === 'cm-stack') return !!e.querySelector('.cm-line:not(.fade)'); return e.style.display !== 'none' && e.style.opacity !== '0'; };
-  const slot = () => { if (!touch()) return; let got = false; for (const id of SLOT) { const e = $(id); if (!e) continue; const on = !got && live(e); got = got || on; e.classList.toggle('cdt-wait', !on); } };
+  // a fresh message goes before the prompt for a few seconds: the prompt stays as long as you stand there, the answer to what you just did would never be seen
+  let said = '', saidAt = 0;
+  const order = () => {
+    const e = $('toast'), t = live(e) ? e.textContent : ''; if (t !== said) { said = t; saidAt = performance.now(); } if (!t || e.classList.contains('npc') || performance.now() - saidAt > (e.classList.contains('warn') ? 4500 : 2600)) return SLOT;
+    return SAID;
+  };
+  const slot = () => { if (!touch()) return; let got = false; for (const id of order()) { const e = $(id); if (!e) continue; const on = !got && live(e); got = got || on; e.classList.toggle('cdt-wait', !on); } };
   // the plate in the top left corner: how long the watch still runs
   const left = document.createElement('span'); left.id = 'cdt-left';
   const watch = () => { const D = window.__game?.G?.duty, el = $('decklbl'); if (el && !left.isConnected) el.after(left); const s = D?.shiftLen ? Math.max(0, Math.round(D.shiftLen - D.t)) : null, t = s == null ? '' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} left`; if (left.textContent !== t) left.textContent = t; document.body.classList.toggle('cdt-away', !!window.__game?.G?.away); };

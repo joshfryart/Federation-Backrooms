@@ -27,7 +27,7 @@ export class NameTags {
       const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); if (d > this.far || d < 0.3) continue;
       const dot = (dx * fx + dz * fz) / d; if (dot < 0.2) continue;
       const look = dot > 0.97 - Math.min(0.1, 0.25 / d); if (d > this.near && !look) continue;
-      if (world?.los && !world.los(P.x, P.z, e.x, e.z)) continue;
+      if (world?.seen ? !world.seen(P.x, P.z, e.x, e.z) : world?.los && !world.los(P.x, P.z, e.x, e.z)) continue;   // not through a shut door
       c.push({ e, d, look });
     }
     c.sort((a, b) => (b.look - a.look) || a.d - b.d); this.list = c.slice(0, this.max); return this.list;
