@@ -95,5 +95,9 @@ export async function researchTests(fail) {
     const model = PN.panelModel(core, 'command', ctx); ck(JSON.stringify(model).includes('Missions'), 'panel model has the Missions group');
     for (const c of all) { try { c.type === 'readout' ? PN.controlValue(core, 'command', c.id, ctx) : null; } catch (e) { ck(false, `${c.id} throws: ${e.message}`); } }
     const bare = fresh(7); delete bare.research; for (const c of all) { try { c.type === 'readout' ? PN.controlValue(bare, 'command', c.id, ctx) : c.type === 'button' ? PN.setControl(bare, 'command', c.id, true, ctx) : null; } catch (e) { ck(false, `${c.id} throws with no board: ${e.message}`); } } }
+  { // a long voyage: the list keeps 50, the totals go on (they pay merit), through a save too
+    const { ShipEvents } = await imp('js/events.js');
+    for (const [X, k, g] of [[Research, 'done', 'Completed'], [ShipEvents, 'handled', 'Handled']]) { const E = new X(); for (let i = 0; i < 70; i++) { E.record.push({ title: 't' + i, type: 'survey', grade: i % 2 ? 'Commendation' : g, mins: 1 }); E.trim(); }
+      const F = new X().load(JSON.parse(JSON.stringify(E.toJSON()))); for (const q of [E, F]) { const s = q.stats(); ck(q.record.length === 50 && s[k] === 70 && s.commended === 35 && s.total === 70, `70 records counted (${JSON.stringify(s)})`); } } }
   console.log(`research: ${bad.length} problems`); if (bad.length) fail('research: ' + bad.slice(0, 8).join('; '));
 }

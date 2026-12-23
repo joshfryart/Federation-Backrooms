@@ -69,7 +69,7 @@ function stepsFor(type, p, q, extra) {
 }
 
 export class Research {
-  constructor() { this.seq = 0; this.active = null; this.log = []; this.record = []; this.pick = null; this._offers = null; this._key = ''; }
+  constructor() { this.seq = 0; this.active = null; this.log = []; this.record = []; this.old = { done: 0, commended: 0, total: 0 }; this.pick = null; this._offers = null; this._key = ''; }
 
   // three offers for the sector, one each of three kinds, the same for the same sector and seq
   offers(space) {
@@ -125,7 +125,8 @@ export class Research {
     this.record.push({ title: a.title, type: a.type, grade: 'Abandoned', mins: Math.round(a.spent / 60) }); this.trim();
     return { ok: true };
   }
-  trim() { if (this.record.length > 50) this.record.splice(0, this.record.length - 50); }
+  // the list keeps the last 50; what falls off it still counts (js/voyage.js pays merit by these totals)
+  trim() { if (this.record.length > 50) for (const x of this.record.splice(0, this.record.length - 50)) { this.old.total++; if (/^Commend|^Completed/.test(x.grade)) this.old.done++; if (x.grade === 'Commendation') this.old.commended++; } }
   step() { const a = this.active; return a ? a.steps[a.i] || null : null; }
 
   current() {
@@ -177,13 +178,14 @@ export class Research {
     this.note(t, `Mission complete: ${a.title}. ${grade}.`); this.active = null;
     return { what: 'done', text: `Mission complete: ${a.title}. ${grade}.`, grade };
   }
-  stats() { const c = this.record.filter(r => /^Commend|^Completed/.test(r.grade)); return { done: c.length, commended: c.filter(r => r.grade === 'Commendation').length, total: this.record.length }; }
+  stats() { const c = this.record.filter(r => /^Commend|^Completed/.test(r.grade)); const o = this.old; return { done: o.done + c.length, commended: o.commended + c.filter(r => r.grade === 'Commendation').length, total: o.total + this.record.length }; }
 
-  toJSON() { return { seq: this.seq, active: this.active ? JSON.parse(JSON.stringify(this.active)) : null, log: this.log.slice(-40), record: this.record.slice(-50) }; }
+  toJSON() { return { seq: this.seq, active: this.active ? JSON.parse(JSON.stringify(this.active)) : null, log: this.log.slice(-40), record: this.record.slice(-50), old: { ...this.old } }; }
   load(o, space = null) {
     if (!o || typeof o !== 'object') return this;
     if (Number.isFinite(+o.seq)) this.seq = Math.max(0, Math.min(1e6, +o.seq | 0));
     if (Array.isArray(o.log)) this.log = o.log.filter(e => e && typeof e.text === 'string').slice(-40).map(e => ({ t: +e.t || 0, text: e.text.slice(0, 160) }));
+    if (o.old && typeof o.old === 'object') for (const k of Object.keys(this.old)) this.old[k] = Math.max(0, Math.min(1e6, +o.old[k] | 0));
     if (Array.isArray(o.record)) this.record = o.record.filter(e => e && typeof e.title === 'string').slice(-50).map(e => ({ title: e.title.slice(0, 80), type: RESEARCH_TYPES[e.type] ? e.type : 'survey', grade: String(e.grade || '').slice(0, 20), mins: Math.max(0, +e.mins | 0) }));
     const a = o.active;
     if (a && RESEARCH_TYPES[a.type] && Array.isArray(a.steps) && a.steps.length && a.steps.length <= 8 && (!space || (a.seed === space.sector.seed && space.poi(a.poi)))) {
