@@ -67,7 +67,7 @@ export class WorkSites {
     if (!sites.length) return { ok: false, why: 'no room to work' };
     this.job = { it, def, opts, rect, world: w, label: it.label || it.task }; this.run = createSiteRun(def, seed, sites, { calm: !!this.CFG?.calm, variant: opts.variant }); this.how = def.how || ''; this.lenient();
     this.at = -1; this.pressed = false; this.lastYaw = null; this.anchor = null; this.buildMarks(); this.render(true); this.el?.classList.add('on'); this.pinNext();
-    const first = this.run.sites[0]; this.G.say?.(`${def.name}: ${sites.filter(s => s.act !== 'fetch' && !s.hub).length} ${def.site.toLowerCase()}s marked${def.item.length ? ` · needs a ${this.itemName(def)}${fetch ? ' (draw one at the marked supply point)' : ''}` : ''}. ${def.how}`, 'good');
+    const first = this.run.sites[0]; this.G.say?.(this.opening(sites.filter(s => s.act !== 'fetch' && !s.hub).length, def, fetch), 'good');
     this.sound?.tone?.(660, 0.08, 'sine', 0.06); this.note(`start ${def.id} ${sites.length}${fetch ? ' fetch' : ''}`); void first;
     return { ok: true, sites: sites.length, fetch };
   }
@@ -78,7 +78,7 @@ export class WorkSites {
     const sites = resolveJobSites(game, { rect, props: d.props, free: (tx, ty) => d.grid[ty]?.[tx] === 0 }, seed, { fetch }); if (!sites.length) return { ok: false, why: 'no room to work' };
     this.run = steps ? handsRun(mod, sites, steps, seed, { calm: !!this.CFG?.calm }) : jobRun(mod, game, sites); this.how = steps ? '' : mod.how || ''; if (steps && (it.label || mod.job?.label)) this.run.def.name = it.label || mod.job.label; this.lenient(); this.job = { it, def: this.run.def, opts, rect, world: w, label: it.label || it.task };
     this.at = -1; this.pressed = false; this.lastYaw = null; this.anchor = null; this.buildMarks(); this.render(true); this.el?.classList.add('on'); this.pinNext();
-    this.G.say?.(`${steps ? it.label || mod.title : mod.title}: ${game.sites.length} marked${mod.item ? ` · needs a ${this.itemName(this.run.def)}${fetch ? ' (draw one at the marked supply point)' : ''}` : ''}. ${steps ? 'Go to the first one.' : mod.how}`, 'good');
+    this.G.say?.(this.opening(game.sites.length, mod.item ? this.run.def : null, fetch), 'good');
     this.sound?.tone?.(660, 0.08, 'sine', 0.06); this.note(`start job ${mod.id} ${sites.length}${fetch ? ' fetch' : ''}`);
     return { ok: true, sites: sites.length, fetch };
   }
@@ -91,6 +91,8 @@ export class WorkSites {
   // E went down: true if it was meant for a site (main.js interact() asks first)
   press() { if (!this.active || this.at < 0) return false; this.pressed = true; return true; }
   faultSay(msg) { this.G.say?.(msg, 'warn'); this.card(`FAULT ${this.run?.faults ?? ''} — ${msg}`, 'bad'); }   // the reason, full width, not a truncated toast
+  /** the first thing to do, in one line: the job's card already carries its name and steps */
+  opening(n, def, fetch) { return `${fetch ? `First pick up a ${this.itemName(def)}: follow the marker.` : n > 1 ? 'Follow the marker to the first one.' : 'Follow the marker.'}${n > 1 ? ` ${n} places to see to.` : ''}`; }
   target() { const r = this.run, s = r && r.sites[r.next]; return s && !s.done ? { x: s.tx + 0.5, y: s.ty + 0.5, name: s.name } : null; }   // the next marked item, in tile coords (the guide card / compass / TURN chip aim here)
   near() { if (!this.active || !this.run) return false; const w = this.job?.world, P = this.P; if (!w || !P) return false; return this.run.sites.some(s => { if (s.done) return false; const [cx, cz] = w.center(s.tx, s.ty); return Math.hypot(cx - P.x, cz - P.z) <= REACH + 0.8; }); }   // a site is close but not faced: E must not fall through to talking
   wants() { return this.active && this.at >= 0; }

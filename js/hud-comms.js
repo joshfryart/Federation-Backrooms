@@ -125,7 +125,7 @@ export class CommsHUD {
     }).join('') + (act.length > 3 ? `<div class="ac-card sub" style="--c:#999"><div class="h"><span class="n">+${act.length - 3} more</span><span class="sc">[K] details</span></div></div>` : '');
   }
   // the card says what to do, then folds to its name and clock: an alert can last for minutes and you have to see where you are going
-  fold() { const act = this.alerts.active(); this.elBanner.classList.toggle('fold', act.length > 0 && act.every(a => this.alerts.elapsed(a) > 9)); }
+  fold() { const act = this.alerts.active(); this.elBanner.classList.toggle('fold', act.length > 0 && (act.every(a => this.alerts.elapsed(a) > 9) || document.body.classList.contains('cb-engaged'))); }
   renderDetails() {
     const act = this.alerts.active(), cond = this.alerts.condition();
     const steps = (d) => { const parts = String(d.doThis || '').split(/(?<=[.;])\s+/).filter(Boolean).slice(0, 3); return `<div class="steps">${parts.map((t, i) => `<div>${iconSvg(stepIcon(t, i))}<span>${esc(t.replace(/[.;]$/, ''))}</span></div>`).join('')}</div>`; };

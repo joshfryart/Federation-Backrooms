@@ -117,7 +117,8 @@ export function initTouch() {
   const showScreen = (id) => { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id); };
   const ACT = {
     fire: () => window.__game?.fire?.(),
-    grab: (down) => { const c = G()?.combat; if (down) c?.secondary?.(true); else window.dispatchEvent(new MouseEvent('mouseup', { button: 2, bubbles: true })); },
+    // a thumb can't hold Grab and press Strike too: one tap takes hold and keeps it, the next lets go; with nobody in reach it is a guard while held
+    grab: (down) => { const c = G()?.combat; if (down) { if (c?.g) { c.release('let go'); return; } c?.secondary?.(true); if (c?.g) c.g.keep = true; } else if (!c?.g) window.dispatchEvent(new MouseEvent('mouseup', { button: 2, bubbles: true })); },
     pause: () => { const g = G(); if (!g || g.phase !== 'play') return; if (g.menus) { tapKey('KeyP'); return; } g.phase = 'paused'; g.scriptPaused = false; showScreen('pause'); },
     more: () => { T.more = !T.more; T.el.more.classList.toggle('on', T.more); root.querySelector('[data-tc=more]')?.classList.toggle('lit', T.more); },
   };
@@ -197,6 +198,7 @@ export function initTouch() {
   T.sync = () => {
     const m = modeOf(); if (m !== T.mode) { if (T.mode === 'play' || m === 'off') releaseAll(); T.mode = m; root.dataset.mode = m; note('mode ' + m); }
     { const sh = ctxShown(G()); for (const id in sh) root.querySelector(`[data-tc=${id}]`)?.classList.toggle('on', sh[id]); }
+    { const v = m === 'play' && G().combat?.verbs?.() || {}; for (const id of ['strike', 'grab', 'crouch']) { const s = root.querySelector(`[data-tc=${id}] span`), t = v[id] || T.defs[id][1]; if (s && s.textContent !== t) s.textContent = t; } }   // in a hold the buttons say what they do now
     document.body.classList.toggle('tc-calm', !!CFG().calm);
     stubLock();
   };

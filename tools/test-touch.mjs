@@ -193,6 +193,11 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
     await ev(() => { __game.sites.cancel?.('test'); __game.duty.busy = null; });
   }
 
+  // ---- 5c) a hold: one tap on Grab takes it and keeps it, the buttons say what they do now, the next tap lets go
+  const hold = await ev(() => { const g = __game, C = g.G.combat, P = g.P, w = g.world, e = g.ents.find(e => e.kind === 'crew' && e.person); if (!e || !C) return null; const at = [P.x, P.z, P.yaw], T = (id) => document.querySelector(`[data-tc=${id}] span`).textContent; __touch.sync(); const o = { before: T('grab') + T('strike') };
+    e.walk = null; e.x = P.x - Math.sin(P.yaw); e.z = P.z - Math.cos(P.yaw); e.mesh.position.x = e.x; e.mesh.position.z = e.z; g.duty && (g.duty.busy = null); __touch.press('grab', true); __touch.press('grab', false); o.kept = !!C.g; if (C.g) C.g.gs.state = 'held'; __touch.sync(); o.held = T('grab') + ',' + T('strike') + ',' + T('crouch');
+    __touch.press('grab', true); __touch.press('grab', false); o.let = !C.g; __touch.sync(); o.after = T('grab') + T('strike'); [P.x, P.z, P.yaw] = at; C.reset(); return o; });
+  ck(hold && hold.kept && hold.held === 'Let go,Throw,Subdue' && hold.let && hold.after === hold.before, 'one tap holds a person, the next lets go, and the buttons say so ' + JSON.stringify(hold));
   // ---- 6) Calm visuals: the overlay drops its press animation
   const calm = await ev(() => { __game.CFG.calm = true; __touch.sync(); const on = document.body.classList.contains('tc-calm'); __game.CFG.calm = false; __touch.sync(); return on && !document.body.classList.contains('tc-calm'); });
   ck(calm, 'Calm visuals toggles the calm touch styling');
