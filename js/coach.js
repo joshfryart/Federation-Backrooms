@@ -22,7 +22,7 @@ body.bd-menu-open :is(#fc-card,#fc-keys,#fc-tag),body.ui-menu :is(#fc-card,#fc-k
 /* phones: under the compass, clear of the thumbs. Upright, the lesson takes the place of the duty times until it is done */
 body.touch #fc-card{top:calc(4.6rem + env(safe-area-inset-top));width:min(23rem,var(--slotw,23rem))}body.touch #fc-card .in{padding:.55rem 1rem .65rem}body.touch #fc-card .t{font-size:1.25rem}
 @media (orientation:landscape) and (max-width:780px){body.touch #fc-card{left:calc(50% - 3.4rem)}body.touch #fc-card .s{font-size:1rem;line-height:1.2}}
-@media (orientation:portrait){body.touch #fc-card{top:calc(9.6rem + env(safe-area-inset-top));width:94vw}body.touch.fc-on .cds{visibility:hidden}body.touch.fc-on #tc #tc-top [data-tc=skip]{position:absolute;top:18.2rem;right:0}}
+@media (orientation:portrait){body.touch #fc-card{top:calc(9.6rem + env(safe-area-inset-top));width:94vw}body.touch #fc-card.fin{top:auto;bottom:calc(var(--slotb,16rem) + 4.6rem)}body.touch.fc-on .cds{visibility:hidden}body.touch.fc-on #tc #tc-top [data-tc=skip]{position:absolute;top:18.2rem;right:0}}
 `;
 const KEYS = [['W A S D', 'move'], ['Mouse', 'look'], ['Shift', 'run'], ['C', 'creep'], ['Space', 'jump / climb'], ['E', 'use · repair'], ['J', 'duty board'], ['M', 'map'], ['Q', 'wheel (hold)'], ['G', 'guide · put down'], ['Tab', 'ship status'], ['H', 'radio'], ['P / Esc', 'pause']];
 /** what the player holds right now: 'touch', 'pad' or 'keys' */
@@ -92,7 +92,7 @@ export class Coach {
     else if (this.step >= 0 && this.step < 5) {
       const st = this.steps()[this.step], sub = typeof st.s === 'function' ? st.s() : st.s, ok = this.ok > 0;
       html = `<div class="in"><div class="h"><span>First shift training</span><em>${this.step + 1} of 5${how() === 'keys' ? ` · ${k('Y')} skip` : ''}</em></div><div class="t">${ok ? '✓ Good.' : st.t}</div><div class="s">${ok ? '&nbsp;' : sub}</div><div class="fcb">${[0, 1, 2, 3, 4].map(i => `<i class="${i < this.step + (ok ? 1 : 0) ? 'on' : ''}"></i>`).join('')}</div></div>`; cls = 'show' + (ok ? ' ok' : ' pulse');
-    } else if (this.step === 5) { html = `<div class="in"><div class="h"><span>Training complete</span></div><div class="t">You know the loop.</div><div class="s">Your duties are listed on the left. A yellow one is due.${how() === 'keys' ? ` ${k('J')} duty board · ${k('?')} controls` : ''}</div></div>`; cls = 'show ok'; }
+    } else if (this.step === 5) { html = `<div class="in"><div class="h"><span>Training complete</span></div><div class="t">You know the loop.</div><div class="s">Your duties are listed on the left. A yellow one is due.${how() === 'keys' ? ` ${k('J')} duty board · ${k('?')} controls` : ''}</div></div>`; cls = 'show ok fin'; }
     else if ((v = this.voy.view(this.voyQ()))) { html = `<div class="in"><div class="h"><span>${v.head}</span>${v.of ? `<em>${v.of}${how() === 'touch' ? '' : ` · ${k('Y')} skip`}</em>` : ''}</div><div class="t">${v.t}</div><div class="s">${v.s || '&nbsp;'}</div>${v.end ? '' : `<div class="fcb">${[1, 2, 3].map(i => `<i class="${v.frac * 3 >= i - 0.01 ? 'on' : ''}"></i>`).join('')}</div>`}</div>`; cls = 'show' + (v.ok ? ' ok' : ' pulse'); }
     const sig = cls + html; if (force || sig !== this._sig) { this._sig = sig; c.innerHTML = html; c.className = cls; }
     document.body.classList.toggle('fc-on', this.step >= 0 && this.step < 5); const kk = this.keysOn; this.keysEl.classList.toggle('show', kk); this.tag.classList.toggle('show', !kk);

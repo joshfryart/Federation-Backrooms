@@ -311,6 +311,7 @@ html body.cdt:not(#lc-0) #jobgame button { --art: var(--cd-key); --aw: .75rem; m
 
 /* panels that scroll: the edge is a real border, so the text scrolls inside it and never over it */
 html body.cdt:not(#lc-0) :is(#cm-log, #cm-radio, #ac-details, #bd-menu, #bd-brief .card, #bd-end .card, .report, #jobgame) { border-width: .8rem; } html body.cdt:not(#lc-0) :is(#cm-log, #cm-radio, #ac-details) { padding: .7rem 1rem; } html body.cdt:not(#lc-0) #bd-menu { padding: .5rem .8rem; } html body.cdt:not(#lc-0) :is(#bd-brief .card, #bd-end .card, .report) { padding: .8rem 1.1rem; } html body.cdt:not(#lc-0) #jobgame { padding: .45rem .4rem .4rem; }
+html body.cdt #bd-end .c { font-size: 1rem; line-height: 1.25; padding: .45rem .8rem; margin: .3rem 0; } html body.cdt:not(#lc-0) #bd-end button { margin: .6rem .5rem 0 0; } html body.cdt:not(#lc-0) #bd-end button:first-child { --art: var(--cd-yel); }
 html body.cdt:not(#lc-0) #bd-menu .o.info { --art: none; border-image: none; padding: .15rem .3rem; background: none; } html body.cdt:not(#lc-0) #bd-end button { max-width: 100%; white-space: normal !important; }
 html body.cdt #nv-map .dk { align-content: center; }
 html body.cdt.touch #nv-map :is(.leg, .tools) { display: none; } html body.cdt.touch:is(.ui-menu, .bd-menu-open) :is(#toast, #subs, #ac-pa, #bd-hint, #cb-hint, #cm-stack) { display: none; } html body.cdt.touch #ui-wheel svg.wv { height: min(130vh, 135vw); max-width: none; flex: none; }

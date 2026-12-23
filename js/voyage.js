@@ -10,6 +10,7 @@
 //   V.begin(person) / V.rankFor(person) / V.endWatch(report) -> { promoted, entry } / V.died(person, cause, next) / V.toJSON() / V.load(o)
 import { RANKS } from './data.js';
 import { RANK_SHORT } from './crew.js';
+import { shipIs } from './phases.js';
 
 export const MAX_RANK = 5;                    // Commander; the captain's chair is the CO's billet, not a promotion
 export const PROMO_GAP = 2;                   // at least this many watches between promotions
@@ -66,7 +67,7 @@ export class Voyage {
     bits.push(missions ? `${missions} research mission${missions > 1 ? 's' : ''} completed${commended ? `, ${commended} commended` : ''}` : 'No research mission completed');
     if (events) bits.push(`${events} ship event${events > 1 ? 's' : ''} handled`);
     if (trips) bits.push(`${trips} away trip${trips > 1 ? 's' : ''}, ${finds} find${finds === 1 ? '' : 's'} brought home`);
-    bits.push(good ? 'The ship is in good order' : `The ship is ${s(rep.phase, 20)}`);
+    bits.push(good ? 'The ship is in good order' : `The ship is ${shipIs(rep.phase)}`);
     const entry = this.note(sd, `Watch ${this.watches}`, `${who}. ${bits.join('. ')}. Merit ${merit}.`);
     // promotion: enough merit, not too soon after the last, not past Commander
     let promoted = null; const p = this.player, need = needFor(this.rankUps), last = this.promos.length ? this.promos[this.promos.length - 1].watch : 0;

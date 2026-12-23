@@ -35,7 +35,8 @@ const CSS = `
 #bd-menu .o{cursor:pointer;padding:1px 4px;display:flex;gap:6px;align-items:center}#bd-menu .o:hover{background:rgba(242,160,61,.14)}#bd-menu .o b{display:inline-block;min-width:18px;color:var(--lc1,#f2a03d)}#bd-menu .o.off{opacity:.45}#bd-menu .o.info{cursor:default}#bd-menu .o img{width:22px;height:22px}#bd-menu .o .ico{width:16px;height:16px;color:#9fd0ee}#bd-menu .hint{font-size:11px;opacity:.55;margin-top:6px}
 #bd-hint{position:fixed;left:50%;bottom:15%;transform:translateX(-50%);z-index:5;pointer-events:none;font:700 12px var(--f-d,Arial);letter-spacing:.14em;text-transform:uppercase;color:#ffe9a8;background:rgba(5,8,14,.7);padding:4px 12px;display:none;align-items:center;gap:6px}#bd-hint .ico{width:16px;height:16px}
 #bd-end{position:fixed;inset:0;z-index:21;display:none;align-items:center;justify-content:center;background:rgba(3,6,12,.92);font:14px/1.45 'Helvetica Neue',Arial,sans-serif;color:#e6eef7}#bd-end.show{display:flex}
-#bd-end .card{width:min(720px,94vw);max-height:92vh;overflow:auto;border:1px solid rgba(150,180,210,.3);border-top:3px solid #ff5a4a;padding:22px 26px;background:rgba(8,12,20,.97)}
+#bd-end .card{width:min(720px,94vw);max-height:92vh;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box;border:1px solid rgba(150,180,210,.3);border-top:3px solid #ff5a4a;padding:22px 26px;background:rgba(8,12,20,.97)}
+#bd-end .scr{overflow:auto;min-height:0;flex:1 1 auto}#bd-end .acts{flex:none;max-height:42vh;overflow:auto}#bd-end .tiles{display:flex;gap:8px;margin:12px 0}#bd-end .tiles>div{flex:1;padding:8px 6px;text-align:center;border-radius:8px;background:rgba(255,255,255,.08)}#bd-end .tiles b{display:block;font-size:1.5em;line-height:1.1;white-space:nowrap}#bd-end .tiles .bad b{color:#ff9d8f}#bd-end .c b{display:block}#bd-end .merit{height:10px;margin:4px 0 6px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden}#bd-end .merit i{display:block;height:100%;background:#ffd23a}#bd-end summary{cursor:pointer;padding:8px 0;font-weight:700}
 #bd-end h2{margin:0 0 6px;font:800 24px var(--f-d,Arial);letter-spacing:.16em;text-transform:uppercase;color:#ff8a7a}#bd-end h4{margin:14px 0 4px;font:700 11px var(--f-d,Arial);letter-spacing:.2em;text-transform:uppercase;color:var(--lc1,#f2a03d)}
 #bd-end .c{padding:3px 0 3px 12px;border-left:2px solid #567;margin:2px 0;font-size:13px}#bd-end button{margin:14px 10px 0 0;padding:9px 18px;font:700 13px var(--f-d,Arial);letter-spacing:.14em;text-transform:uppercase;background:#1b2a3c;color:#e6eef7;border:1px solid #567;cursor:pointer}#bd-end button:hover{background:var(--lc1,#f2a03d);color:#08101a}
 #bd-panel{position:fixed;inset:5% 3% 6% 3%;z-index:10;display:none;flex-direction:column;background:rgba(7,11,19,.985);border:1px solid rgba(150,180,210,.26);border-top:3px solid var(--lc1,#f2a03d);font:12px/1.35 'Helvetica Neue',Arial,sans-serif;color:#e8eef6}
@@ -328,7 +329,7 @@ export class DutyHUD {
   }
   showEnd(html, actions) {
     if (this.menuOpen) this.closeMenu(); if (this.boardOpen) this.closeBoard();
-    this.endEl.innerHTML = `<div class="card">${html}<div class="acts"></div></div>`; const a = this.endEl.querySelector('.acts');
+    this.endEl.innerHTML = `<div class="card"><div class="scr">${html}</div><div class="acts"></div></div>`; const a = this.endEl.querySelector('.acts');
     for (const x of actions) { const b = document.createElement('button'); b.textContent = x.label; b.onclick = () => { this.endEl.classList.remove('show'); x.run(); }; a.appendChild(b); }
     this.endEl.classList.add('show');
   }

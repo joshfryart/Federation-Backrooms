@@ -10,6 +10,8 @@ import { hash, hash01 } from './clock.js';
 import { PACES } from './pace.js';
 
 export const PHASES = ['nominal', 'anomalies', 'degraded', 'crisis', 'collapse'];
+/** how the ship is, after 'The ship is': the phase names are the game's own and do not read as English */
+export const shipIs = (phase) => ({ nominal: 'in good order', anomalies: 'playing up', degraded: 'running badly', crisis: 'in crisis', collapse: 'coming apart' })[phase] || phase || 'in good order';
 export const PHASE_AT = [0, 150, 330, 540, 780];     // Standard pace: run seconds when time alone pushes the next phase (20 min = 1200 s); per preset in js/pace.js
 export const RUN_LENGTH = 1200;
 export const QUIET_FOR = 150;   // and once all is quiet, small troubles leave it alone this long

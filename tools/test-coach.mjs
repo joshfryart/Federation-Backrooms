@@ -17,9 +17,12 @@ export async function coachBrowser(page, fail) {
     }
     // a round that is nearly due may be done early by someone who is there; one that is far off may not
     { const D = G.duty, l = D.loops[0], s0 = [l.state, l.next]; l.state = 'idle'; l.next = D.t + 30; out.early = D.early(l); l.next = D.t + 400; out.late = D.early(l); [l.state, l.next] = s0; }
+    // the end of a watch on a phone held sideways: the buttons are in view without scrolling, and the ship's state reads as English
+    { cl.add('touch'); const H = G.hud2, ph0 = G.phase, i0 = G.phases.index, rec = G.recorded; G.recorded = true; G.phases.index = 4; g.nomEnd(); const b = [...document.querySelectorAll('#bd-end .acts button')], t = document.getElementById('bd-end').innerText;
+      out.end = { n: b.length, inView: b.every(x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight; }), text: /coming apart/.test(t) && !/is collapse|undefined|NaN/.test(t), tiles: document.querySelectorAll('#bd-end .tiles > div').length }; H.hideEnd(); G.phase = ph0; G.phases.index = i0; G.recorded = rec; }
     cl.remove('touch', 'pad-on'); for (const c of had) cl.add(c); if (old) localStorage.setItem('fb_coach', old); else localStorage.removeItem('fb_coach'); restore(); return out;
   });
   await page.setViewportSize(vp);
   const chk = (c, m) => { if (!c) fail('training: ' + m + ' ' + JSON.stringify(R)); };
-  chk(R.early && !R.late, 'a round can be started early, but not long before'); for (const how of ['keys', 'touch', 'pad']) { const o = R[how]; chk(o.steps.join() === '1,2,3,4', how + ': every lesson can be finished'); chk(o.inView === true, how + ': the card is in view'); chk(o.first && o.routed, how + ': it leads to the duty that is due first'); if (how !== 'keys') chk(!o.keys && !/Mouse|WASD|Shift|\bskip\b/.test(o.said.join(' ')), how + ': no keyboard or mouse words'); else chk(/Mouse/.test(o.said[0]) && o.keys, 'keys: mouse and keys are named'); }
+  chk(R.end.n >= 2 && R.end.inView && R.end.text && R.end.tiles >= 4, 'the end of a watch: buttons in view, plain words'); chk(R.early && !R.late, 'a round can be started early, but not long before'); for (const how of ['keys', 'touch', 'pad']) { const o = R[how]; chk(o.steps.join() === '1,2,3,4', how + ': every lesson can be finished'); chk(o.inView === true, how + ': the card is in view'); chk(o.first && o.routed, how + ': it leads to the duty that is due first'); if (how !== 'keys') chk(!o.keys && !/Mouse|WASD|Shift|\bskip\b/.test(o.said.join(' ')), how + ': no keyboard or mouse words'); else chk(/Mouse/.test(o.said[0]) && o.keys, 'keys: mouse and keys are named'); }
 }
