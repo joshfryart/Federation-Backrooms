@@ -207,6 +207,14 @@ const G = {
 const P = { x: 0, z: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, crouch: false, sprint: false, bob: 0, stepD: 0, torch: true, shake: 0, kbx: 0, kbz: 0 };
 resetMover(P);
 const keys = {}, pressed = { jump: false, crouch: false, grappleCancel: false };
+// Leaving the window (Alt-Tab) with a key down: its keyup goes to the other window, and she would walk on by herself on the way back. Let go of every real key here, for
+// everyone who listens (walking, piloting, a job, the wheel). Listens before the others, so a key that a menu swallows is counted too.
+const downKeys = new Set(); addEventListener('keydown', (e) => { if (e.isTrusted) downKeys.add(e.code); }, true); addEventListener('keyup', (e) => downKeys.delete(e.code), true);
+addEventListener('blur', () => {
+  const M = G.menus; if (M?.hold) { const open = M.hold.opened; M.cancelHold(); if (open && M.view.W?.held) M.pin(); }   // a held wheel stays, pinned: letting go here must not choose for her
+  for (const code of [...downKeys]) dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })); downKeys.clear();
+  dispatchEvent(new MouseEvent('mouseup', { button: 2 }));   // a grab or a guard on the right button too
+});
 let beamCone = null, world = null, ents = [], ship = null, mapOn = true, locked = false, invuln = 0;
 
 
@@ -1030,7 +1038,7 @@ function talkMenu(e) {
   const w = G.sim?.where(pr), t = D.trust(pr), mood = t > 0.7 ? 'warm' : t < 0.3 ? 'cold' : 'neutral';
   const opts = [
     { label: 'Greet them', run: () => say(pickOf(pool, voiceBark(pr, 'idle'))) },
-    { label: 'Ask what they are doing', run: () => say(`${doingLine(w?.activity, w?.room)} ${mood === 'cold' ? 'Anything else, sir?' : mood === 'warm' ? 'Good to see you.' : ''}`.trim()) },
+    { label: 'Ask what they are doing', run: () => say(`${doingLine(w?.activity, w?.room)} ${mood === 'cold' ? `Anything else${rank > 0 ? ', sir' : ''}?` : mood === 'warm' ? 'Good to see you.' : ''}`.trim()) },
     { label: 'Ask about their duty', run: () => { const l = DUTIES.billets?.[pr.billet]?.loops?.[0]; say(l ? `My regular round: ${l.label.charAt(0).toLowerCase() + l.label.slice(1)}.` : 'Keeping the ship running.'); } },
     { label: 'Ask how they feel about you', run: () => say(mood === 'warm' ? 'You pull your weight. That counts for a lot here.' : mood === 'cold' ? 'I hear things. Make sure they are not true.' : 'Fine, I suppose. Ask me again later.') },
     { label: 'Ask who they hang out with', run: () => say(G.social ? G.social.talkLine(pr, me) : 'Whoever is on my watch, I suppose.') },   // js/social.js
@@ -1047,7 +1055,7 @@ function terminalMenu() {
   const rows = (title, list, hint) => H.openMenu(title, list.length ? list.map(l => ({ label: l, off: true })) : [{ label: 'Nothing to show.', off: true }], hint);
   H.openMenu('Ship terminal', [
     { label: 'Ship status', keepOpen: true, run: () => rows('Ship status', SYSTEMS.filter(s => S.status(s.id) !== 'nominal').map(s => `${s.name}: ${S.status(s.id)}`).concat(S.faulted().length ? [] : ['All systems nominal.']), `phase: ${G.phases?.phase || 'nominal'} · Backspace back`) },
-    { label: 'Mission progress', keepOpen: true, run: () => { const mp = D.missionProgress(G.phases?.index || 0); rows(`Mission: ${G.mission.replace(/_/g, ' ')}`, [`Crew tasks on track: ${mp.pct}% (${mp.done}/${mp.due} due)`, ...(D.roam ? D.crew.tasks : D.tasks).map(t => `${t.state === 'done' ? '✓' : t.state === 'missed' ? '✗' : '·'} ${t.task} (${roomLabel(t.room)})`)]); } },
+    { label: 'Mission progress', keepOpen: true, run: () => { const mp = D.missionProgress(G.phases?.index || 0); rows(`Mission: ${G.mission.replace(/_/g, ' ')}`, [mp.due ? `The crew: ${mp.done} of ${mp.due} jobs due so far are done` : 'The crew: nothing due yet', ...(D.roam ? D.crew.tasks : D.tasks).map(t => `${D.roam ? '' : 'You: '}${t.task}, ${roomLabel(t.room)}${t.state === 'done' ? ', done' : t.state === 'missed' ? ', missed' : t.state === 'active' ? ', due now' : ''}`)]); } },
     { label: 'Locate crew', keepOpen: true, run: () => { const who = [...D.subs().slice(0, 4), ...G.roster.people.filter(p => ['co', 'xo', 'ce', 'cmo', 'cso', 'cos'].includes(p.billet) && !p.isPlayer)].slice(0, 9); H.openMenu('Locate whom?', who.map(p => ({ label: `${p.short} — ${p.title}`, keepOpen: true, run: () => { const w = G.sim?.where(p); rows(p.short, [w ? (w.transit ? `In transit${w.deckNo ? ' on deck ' + w.deckNo : ' (tubelift)'}` : `Deck ${w.deckNo}, ${roomLabel(w.room)}`) + `: ${doingShort(w.activity)}` : 'Not on the roster board.']); } }))); } },
     { label: 'Alert log', keepOpen: true, run: () => rows('Active alerts', (G.comms?.alerts?.active() || []).map(a => `${a.def.label}: ${a.def.meaning.slice(0, 70)}`).concat(G.comms?.alerts?.active().length ? [] : ['Condition green.'])) },
   ], 'digit to choose · Esc to leave');
