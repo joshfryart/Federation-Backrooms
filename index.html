@@ -290,7 +290,7 @@
 (function () {
   var $ = function (i) { return document.getElementById(i); }, said = false;
   function say(why, late) {   // late: also while boarding; before the title screen every error is fatal, after it the game copes with small ones itself
-    var el = $('boot'), bg = $('begin'); if (!late && bg && !bg.disabled) return; if (said || !el || (!el.classList.contains('show') && !(bg && bg.disabled))) return; said = true; el.classList.add('show');   // the title can be up while Begin still loads
+    var el = $('boot'), bg = $('begin'); if (!late && bg && !bg.disabled) return; if (said || !el || (!el.classList.contains('show') && !(bg && bg.disabled))) return; said = window.__bootStopped = true; el.classList.add('show');   // the title can be up while Begin still loads
     $('boot-title').textContent = 'The game could not start'; $('boot-status').textContent = 'Stopped'; $('boot-sub').textContent = String(why).slice(0, 180);
     var b = $('boot-go'); b.textContent = 'Load it again'; b.style.display = 'inline-block';
     b.onclick = function (e) {   // fetch every script again past the cache first: a plain reload could mix old and new files once more
