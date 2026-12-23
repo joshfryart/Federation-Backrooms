@@ -1327,7 +1327,7 @@ function a11y() { const r = applyA11y(document, CFG, sysRM()); G.reduceMotion = 
   if (rm) rm.onchange = (e) => { CFG.rm = e.target.checked; a11y(); saveCfg(); };
   if (cr) cr.onclick = () => { try { localStorage.removeItem('fb_coach'); localStorage.removeItem('fb_vcoach'); } catch { /* private window */ } cr.textContent = 'Training plays next shift'; }; }
 { const set = document.querySelector('#pause .settings'), home = set?.parentNode;   // one settings block: the title's Options screen borrows it from the pause menu
-  $('optbtn').onclick = () => { if (set) $('optslot').appendChild(set); showScreen('options'); $('optback').focus(); };
+  $('optbtn').onclick = () => { if (set) $('optslot').appendChild(set); showScreen('options'); $('optback').focus({ preventScroll: true }); $('options').scrollTop = 0; };
   $('optback').onclick = () => { if (set && home) home.appendChild(set); showScreen('title'); $('optbtn').focus(); }; }
 $('sharebtn').onclick = async () => { const m = $('sharemsg'), data = { title: 'Starfarers: The Backdecks', text: 'A free starship ship-life sim in your browser.', url: SHARE_URL };
   try { if (navigator.share) { await navigator.share(data); m.textContent = ''; } else { await navigator.clipboard.writeText(SHARE_URL); m.textContent = 'Link copied: ' + SHARE_URL; } }

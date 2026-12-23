@@ -46,6 +46,13 @@ export function schematicHTML(shipState, o = {}) {
   const leg = ['nominal', 'degraded', 'offline'].map(v => `<span class="nv-chip" style="border-color:${COL[v]};color:${COL[v]}">${{ nominal: 'OK', degraded: '! degraded', offline: '× offline' }[v]}</span>`).join('');
   return `<div class="nv-sch-head">${o.head || ''}<span class="nv-sch-leg">${leg}</span></div><svg class="nv-sch" viewBox="0 0 800 310">${h}</svg><div class="nv-sch-rows">${rows || '<div class="nv-sr nominal"><b>All systems nominal</b></div>'}</div>${o.foot ? `<div class="nv-sch-foot">${o.foot}</div>` : ''}`;
 }
+/** phones: the same state as a list to read. What is broken comes first with what it does and where to mend it, then what is fine, by name */
+export function statusListHTML(shipState, o = {}) {
+  const v = (s) => shipState.status(s.id), bad = SYSTEMS.filter(s => v(s) !== 'nominal').sort((a, b) => (v(b) === 'offline') - (v(a) === 'offline')), ok = SYSTEMS.filter(s => v(s) === 'nominal'), up = (t) => t ? t[0].toUpperCase() + t.slice(1) : '';
+  return `<div class="stl"><h2>${esc(o.name || '')}</h2><p>${esc(o.sub || '')}</p><div class="stl-f">${(o.facts || []).map(([k, t, c]) => `<div${c ? ` class="${c}"` : ''}><small>${esc(k)}</small><b>${esc(t)}</b></div>`).join('')}</div>`
+    + (bad.length ? `<h4>Broken</h4>${bad.map(s => `<div class="stl-b ${v(s)}"><b>${esc(s.name)}</b><em>${v(s) === 'offline' ? 'Offline' : 'Failing'}</em><span>${esc(v(s) === 'offline' ? s.eff.off : s.eff.deg)}</span>${o.here?.[s.id] ? `<span>${esc(up(o.here[s.id]))}</span>` : ''}</div>`).join('')}` : '')
+    + `<h4>${bad.length ? 'Working' : 'All systems working'}</h4><div class="stl-ok">${ok.map(s => `<span>${esc(s.name)}</span>`).join('')}</div></div>`;
+}
 export const SCHEMATIC_CSS = `
 #shipstatus .nv-sch{width:min(1100px,100%);display:block;margin:4px auto 0;background:#050912;border:1px solid rgba(150,180,210,.26)}
 #shipstatus .nv-sch-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font:14px var(--f-d,Arial);letter-spacing:.1em;flex-wrap:wrap}#shipstatus .nv-sch-head b{color:var(--lc1,#f2a03d);font-size:18px}

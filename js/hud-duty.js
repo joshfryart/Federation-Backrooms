@@ -171,7 +171,7 @@ export class DutyHUD {
   renderMenu() {
     const m = this.menuStack[this.menuStack.length - 1]; if (!m || !this.menuEl) return;
     const face = m.person && this.PT ? this.PT.img(m.person, 28, 'mp') : '';
-    this.menuEl.innerHTML = `<h3>${face}${esc(m.title)}</h3>` + m.opts.map((o, i) => `<div class="o${o.info ? ' info' : o.off ? ' off' : ''}" data-i="${i}">${o.info ? '' : `<b>${i + 1}</b>`}${o.person && this.PT ? this.PT.img(o.person, 22, 'op') : o.icon ? ico(o.icon) : ''}<span>${esc(o.label)}${o.note ? ` <small style="opacity:.6">— ${esc(o.note)}</small>` : ''}</span></div>`).join('') + `<div class="hint">${esc(m.hint || 'digit or click · Backspace back · Esc closes')}</div>`;
+    this.menuEl.innerHTML = `<h3>${face}${esc(m.title)}</h3>` + m.opts.map((o, i) => `<div class="o${o.info ? ' info' : o.off ? ' off' : ''}" data-i="${i}">${o.info ? '' : `<b>${i + 1}</b>`}${o.person && this.PT ? this.PT.img(o.person, 22, 'op') : o.icon ? ico(o.icon) : ''}<span>${esc(o.label)}${o.note ? ` <small style="opacity:.6">— ${esc(o.note)}</small>` : ''}</span></div>`).join('') + `<div class="hint">${esc(m.hint || (document.body.classList.contains('touch') ? '' : 'digit or click · Backspace back · Esc closes'))}</div>`;
     this.menuEl.classList.add('show'); document.body.classList.add('bd-menu-open');
   }
   choose(i) { const m = this.menuStack[this.menuStack.length - 1], o = m?.opts[i]; if (!o || o.off || o.info) return false;   /* info: a line to read, not to choose */ if (o.keepOpen) o.run?.(); else { this.closeMenu(); o.run?.(); } return true; }

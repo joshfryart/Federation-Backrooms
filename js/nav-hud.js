@@ -12,7 +12,7 @@ import { ICONS, CATS, SHAPES, drawIcon, badgeSvg, iconSvg } from './icons.js';
 import { ROOM_CAT, Pins, dutyItems, planRoute, pinKey, liftTile, WALK, along } from './nav.js';
 import { bakeDeck, deckBounds, drawLocal, drawPlan, drawBadge, ROUTE, DUE, LATE, IDLE, DOING } from './minimap.js';
 import { Compass, bearing, relAngle } from './compass.js';
-import { schematicHTML, SCHEMATIC_CSS } from './schematic.js';
+import { schematicHTML, statusListHTML, SCHEMATIC_CSS } from './schematic.js';
 import { mountBrief } from './briefmap.js';
 import { ROOMS } from './data.js';
 import { deckZone, deckName } from './ships.js';
@@ -352,6 +352,10 @@ export class NavHUD {
     const G = this.G, S = G.shipState; if (!S || !el || !this.on()) return false;
     const here = {}; for (const r of this.c.repairPts || []) here[r.sys] = `${r.where} · ${Math.round(Math.hypot(r.x - this.P.x, r.z - this.P.z))} m`;
     const ppl = G.roster?.people || [], cnt = (s) => ppl.filter(p => p.status === s).length, N = G.ship.decks;
+    if (conduitOn() && document.body.classList.contains('touch')) {
+      const c = G.shipCore?.summary(), al = c?.alert || 'green', up = (t) => t[0].toUpperCase() + t.slice(1), sc = el.scrollTop, gone = cnt('dead') + cnt('corpse');
+      el.innerHTML = statusListHTML(S, { here, name: G.ship.name, sub: `You are on deck ${(G.shipDeck ?? 0) + 1}, ${deckName(G.ship, G.shipDeck ?? 0)}`, facts: [...(c ? [['Condition', up(al), al === 'green' ? 'good' : 'bad'], ['Speed', up(c.speed)], ['Shields', up(c.shields)], ['Reactor', `${c.reactor} MW`]] : []), ['Crew aboard', String(ppl.length - gone - cnt('evacuated'))], ...(gone ? [['Lost', String(gone), 'bad']] : [])] }); el.scrollTop = sc; return true;
+    }
     el.innerHTML = schematicHTML(S, { here, head: `<span><b>${esc(G.ship.name)}</b> ${esc(G.ship.reg)} · D${(G.shipDeck ?? 0) + 1}/${N} · ${esc(deckZone(G.ship, G.shipDeck ?? 0).label)}</span>`, foot: `${this.coreLine()}crew ${ppl.length} · ${cnt('dead') + cnt('corpse')} dead · ${cnt('crazed')} crazed · ${cnt('evacuated')} evacuated · hold Tab` });
     return true;
   }

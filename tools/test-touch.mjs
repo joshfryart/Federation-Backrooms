@@ -122,17 +122,18 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
   ck(!bd2.open && !bd2.frozen && bd2.mode === 'play' && bd2.phase === 'play', 'Back closes the board, back to play (no pause) ' + JSON.stringify(bd2));
   await tapBtn('map'); const mo = await ev(() => ({ map: !!__game.G.nav?.mapOpen, mode: __touch.mode })); ck(mo.map && mo.mode === 'menu', 'Map button opens the deck map ' + JSON.stringify(mo));
   await tapBtn('back'); ck(!(await ev(() => !!__game.G.nav?.mapOpen)), 'Back closes the map');
-  await tapBtn('wheel'); const wh = await ev(() => ({ pinned: !!__game.ui.wheel?.pinned, view: !!__game.menus.view.W })); ck(wh.pinned && wh.view, 'Wheel button opens the pinned quick wheel ' + JSON.stringify(wh));
-  await tapBtn('back'); await step(1); ck(!(await ev(() => __game.ui.frozen)), 'Back closes the wheel');
+  await tapBtn('wheel'); const wh = await ev(() => { const o = [...document.querySelectorAll('#bd-menu.show .o')], r = { n: o.length, tall: o.every(x => x.offsetHeight >= 40), title: document.querySelector('#bd-menu h3')?.textContent }; const i = o.findIndex(x => /^Tools|^Radio/.test(x.textContent.replace(/^\d+/, ''))); r.i = i; __game.G.hud2.choose(i); r.sub = document.querySelectorAll('#bd-menu.show .o').length; r.subTitle = document.querySelector('#bd-menu h3')?.textContent; return r; });
+  ck(wh.title === 'Quick menu' && wh.n >= 5 && wh.tall && wh.i >= 0 && wh.sub > 0 && wh.subTitle !== wh.title, 'Quick menu opens as a list and a row opens its choices ' + JSON.stringify(wh));
+  await tapBtn('back'); await tapBtn('back'); await step(1); ck(!(await ev(() => __game.ui.frozen)), 'Back twice closes the quick menu');
   await tapBtn('radio'); ck(await ev(() => __game.commsHud?.panel === 'radio'), 'Radio button opens the radio cards'); await tapBtn('back');
   await tapBtn('more'); const mr = await ev(() => getComputedStyle(document.getElementById('tc-more')).display); ck(mr === 'flex', 'More opens the drawer');
   const dr = await ev(() => { const vis = () => [...document.querySelectorAll('#tc-more button')].filter(b => b.offsetWidth).map(b => b.dataset.tc), G = __game.G, K = G.kit, h = K.hand, o = {}; K.hand = -1; __touch.press('more'); __touch.press('more'); o.empty = vis(); K.hand = 0; const has = !!K.inst; __touch.press('more'); __touch.press('more'); o.tool = has ? vis() : ['throw', 'usetool']; K.hand = h; return o; });
   ck(!dr.empty.includes('throw') && !dr.empty.includes('cart') && dr.empty.includes('duty') && dr.tool.includes('throw') && dr.tool.includes('usetool'), 'the drawer offers what can be done now ' + JSON.stringify(dr));
   const torch0 = await ev(() => !!__game.P.torch); await tapBtn('torch'); const torch1 = await ev(() => ({ t: !!__game.P.torch, more: __touch.state().more }));
   ck(torch1.t !== torch0 && !torch1.more, 'drawer Torch toggles the torch and closes the drawer');
-  // Ship status: held
-  await tapBtn('more'); const stb = await btn('status'); await td.down(4, stb[0], stb[1]); const ss = await ev(() => document.getElementById('shipstatus')?.style.display !== 'none' && getComputedStyle(document.getElementById('shipstatus')).display !== 'none'); await td.up(4);
-  const ss2 = await ev(() => getComputedStyle(document.getElementById('shipstatus')).display === 'none'); ck(ss && ss2, `Ship status shows while held (${ss}) and hides on release (${ss2})`);
+  // Ship status: a tap opens it as a list, Back closes it
+  await tapBtn('status'); const vs = () => ev(() => { __touch.sync(); const e = document.getElementById('shipstatus'); return { up: getComputedStyle(e).display !== 'none', mode: __touch.mode, names: e.querySelectorAll('.stl-ok span, .stl-b').length, over: e.scrollWidth > e.clientWidth + 1 }; }), ss = await vs();
+  await tapBtn('back'); const ss2 = await vs(); ck(ss.up && ss.mode === 'menu' && ss.names > 15 && !ss.over && !ss2.up && ss2.mode === 'play', 'Ship status opens as a list on a tap, Back closes it ' + JSON.stringify([ss, ss2]));
   // Pause -> the pause screen; a tap on Resume resumes (no pointer lock needed)
   await tapBtn('pause'); const pz = await ev(() => ({ phase: __game.G.phase, shown: document.getElementById('pause').classList.contains('show'), mode: __touch.mode }));
   ck(pz.phase === 'paused' && pz.shown && pz.mode === 'off', 'Pause button pauses ' + JSON.stringify(pz));

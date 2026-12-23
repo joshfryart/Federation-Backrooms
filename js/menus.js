@@ -10,6 +10,8 @@
 // Every menu / wheel / panel pauses the whole world: G.menuPause = UI.frozen (|| the nav agent's big map) and step() returns early.
 import { createUIMode, mountUIMode, UIHUB } from './ui-mode.js';
 import { WheelView, newWheel, moveTo, pickItem, digitPick, stepSel, clampCursor, defaultKid } from './wheel.js';
+import { conduitOn } from './conduit.js';
+import { HANDHELDS } from './handhelds.js';
 import { alertColour } from './alerts.js';
 import { Portraits } from './portraits.js';
 import { NameTags } from './nametags.js';
@@ -122,8 +124,16 @@ export class Menus {
   scriptPause() { const G = this.G; this.cancelHold(); this.UI.scriptPause(); G.scriptPaused = true; this.c.pause(); this.sync(); }
 
   // ---------------------------------------------------------------- wheel
+  /** a phone gets the wheel's choices as a list: the slices are thumb-sized only on a monitor, and their labels too small to read */
+  openList(kind) {
+    const H = this.G.hud2, S = this.sectors(), up = (t) => t ? t[0].toUpperCase() + t.slice(1) : '', row = (k) => ({ label: k.label.replace(/…$/, ''), note: k.off ? k.why : (k.desc || '').replace(/ \([^)]*\)$/, '').replace(/^Slot \d+(?: · )?/, ''), icon: k.icon, person: k.person || null, off: !!k.off, run: k.run });
+    const sub = (s) => H.openMenu(s.id === 'this' ? up(s.sub) : s.label, s.kids.length ? s.kids.map(row) : [{ label: 'Nothing here', info: true }]);
+    if (kind === 'main') { H.openMenu('Quick menu', S.filter(s => !['map', 'sys'].includes(s.id)).map(s => ({ label: s.id === 'this' ? (s.off ? 'What you look at' : up(s.sub)) : s.label, note: s.off ? s.why : s.id === 'this' ? '' : s.sub, icon: s.icon, off: !!s.off, keepOpen: true, run: () => sub(s) }))); return null; }
+    sub(S.find(x => x.id === kind) || { label: 'Hands', kids: this.G.combat?.wheelKids?.() || [] }); return null;
+  }
   openWheel(kind = 'main', held = true) {
     if (!this.active() && !this.UI.stack.length) return null;
+    if (!held && conduitOn() && this.G.hud2 && document.body.classList.contains('touch')) return this.openList(kind);
     const S = this.sectors(); let sectors = S, title = 'Quick wheel', direct = false;
     if (kind !== 'main') { const s = S.find(x => x.id === kind) || (kind === 'hands' ? { label: 'Hands', kids: this.G.combat?.wheelKids?.() || [] } : null);   /* 'hands': grab / restrain / subdue / stance (js/grapple.js) */ sectors = (s?.kids || []).slice(0, 8); title = s?.label || kind; direct = true; if (!sectors.length) sectors = [{ id: 'none', icon: 'x', label: 'Nothing', off: true }]; }
     const W = newWheel(sectors, { held, direct, title, kind, t0: performance.now() });
@@ -184,7 +194,7 @@ export class Menus {
     }
     const subs = D?.subs().slice(0, 6) || [];
     const due = D?.loops.find(l => l.state === 'due' && l.room === D.place.room);
-    const belt = (K?.belt || []).map((x, i) => it('t.' + i, HH_ICON(x.id), x.name || x.id, `Slot ${i + 1}${K.hand === i ? ' · in hand' : ''}`, () => this.quickSlot(i + 1, true), { def: K.hand === i }));
+    const belt = (K?.belt || []).map((x, i) => it('t.' + i, HH_ICON(x.id), HANDHELDS[x.id]?.name.replace(/^./, c => c.toUpperCase()) || x.id, `Slot ${i + 1}${K.hand === i ? ' · in hand' : ''}`, () => this.quickSlot(i + 1, true), { def: K.hand === i }));
     return [
       { id: 'this', icon: f?.icon || 'eye', label: 'This', sub: f ? f.name : 'nothing in view', ctx: true, off: !f, why: 'Nothing in view', kids: ctx },
       { id: 'duty', icon: 'duty', label: 'Duty', sub: D?.roam ? 'pick up work' : 'do · delegate · report', off: !D, kids: D?.roam ? [
