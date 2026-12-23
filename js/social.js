@@ -270,7 +270,7 @@ export function generateSocial(roster, { seed = 1, plan = null, data = null, clo
     if (g && g.kind === 'route-crew') return `work the ${g.name.toLowerCase().replace(/^\w+ /, '')} together on ${I[a].w} watch`;
     if (h && R('hintwhy', a, b) < 0.6) return PROFILE_REL[h].friendWhy || PROFILE_REL[h].why;
     if (I[a].p.dept === I[b].p.dept && I[a].w === I[b].w) return I[a].p.dept === 'medical' ? 'confide in each other after hard shifts' : `stand the same ${I[a].p.dept} watch`;
-    if (I[a].w === I[b].w && overlap(I[a].off, I[b].off) && R('offwhy', a, b) < 0.7) return `keep running into each other in the ${[...I[a].off].find(r => I[b].off.has(r))} after ${I[a].w} watch`;
+    if (I[a].w === I[b].w && overlap(I[a].off, I[b].off) && R('offwhy', a, b) < 0.7) return `keep running into each other ${inRoom([...I[a].off].find(r => I[b].off.has(r)))} after ${I[a].w} watch`;
     if (qDeck(a) === qDeck(b) && R('nbr', a, b) < 0.5) return `are neighbours on deck ${qDeck(a)}`;
     return MEET_WHY[RI('meet', a, b) % MEET_WHY.length];
   };
@@ -353,7 +353,7 @@ export function generateSocial(roster, { seed = 1, plan = null, data = null, clo
     if (!OFFWORK_BILLETS.has(P[a].billet)) continue; const r = R('offt', a), want = I[a].loner ? 0 : r < 0.15 ? 0 : r < 0.65 ? 1 : 2;
     const cand = I.filter(x => x.p.dept !== P[a].dept && !get(a, x.id) && !x.loner && cnt[x.id] < CAP && x.id !== a)
       .map(x => [aff(a, x.id) + (x.w === I[a].w ? 0.2 : 0) + overlap(I[a].off, x.off) * 0.08, x.id]).sort((p, q) => q[0] - p[0] || p[1] - q[1]);
-    for (const [s, b] of cand) { if (outside(a) >= want || cnt[a] >= CAP) break; if (s >= 0.1 && (!OFFWORK_BILLETS.has(P[b].billet) || outside(b) < LIMITS.offworkMax)) setRel(a, b, 'friend', { reason: I[a].w === I[b].w && overlap(I[a].off, I[b].off) ? `meet in the ${[...I[a].off].find(x => I[b].off.has(x))} off watch` : why(a, b) }); }
+    for (const [s, b] of cand) { if (outside(a) >= want || cnt[a] >= CAP) break; if (s >= 0.1 && (!OFFWORK_BILLETS.has(P[b].billet) || outside(b) < LIMITS.offworkMax)) setRel(a, b, 'friend', { reason: I[a].w === I[b].w && overlap(I[a].off, I[b].off) ? `meet ${inRoom([...I[a].off].find(x => I[b].off.has(x)))} off watch` : why(a, b) }); }
   }
   // old shipmates: served together before this posting
   {
@@ -448,7 +448,7 @@ export function generateSocial(roster, { seed = 1, plan = null, data = null, clo
     const k = LIMITS.distrust[0] + RI('disk') % (LIMITS.distrust[1] - LIMITS.distrust[0] + 1);
     I.filter(x => x.id !== distrusted && partner[x.id] !== distrusted && !pos(get(x.id, distrusted))).sort((x, y) => R('disp', x.id) - R('disp', y.id)).slice(0, k).forEach(x => setAtt(x.id, distrusted, 'wary', `nobody quite trusts ${P[distrusted].family}`));
   }
-  for (const g of groups) if (g.kind === 'couple') { const [a, b] = g.members, r = get(a, b); if (r && !r.visible) hook('secret', [a, b], `${fam(a)} and ${fam(b)} keep turning up in the ${g.room || 'mess'} at the same hour. Draw your own conclusions.`, true); }
+  for (const g of groups) if (g.kind === 'couple') { const [a, b] = g.members, r = get(a, b); if (r && !r.visible) hook('secret', [a, b], `${fam(a)} and ${fam(b)} keep turning up ${inRoom(g.room || 'mess')} at the same hour. Draw your own conclusions.`, true); }
   if (fixer >= 0) hook('favour', [fixer], `Need something that is not on the manifest? ${fam(fixer)} keeps a book. It will cost you a favour.`);
   if (beloved >= 0) hook('beloved', [beloved], `Nobody aboard has a bad word for ${fam(beloved)}.`);
   if (distrusted >= 0) hook('distrusted', [distrusted], `Count your tools after ${fam(distrusted)} has been by. That is all I will say.`);
