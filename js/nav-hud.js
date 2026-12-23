@@ -77,9 +77,10 @@ export class NavHUD {
     this.card = mk('div', 'nv-card'); this.legend = mk('div', 'nv-legend', legendHTML());
     this.cmpC = mk('canvas', 'nv-compass'); this.cmpC.width = conduitOn() && document.body.classList.contains('touch') ? 640 : 1040; this.cmpC.height = conduitOn() ? 172 : 124; this.compass = new Compass(this.cmpC);
     this.map = mk('div', 'nv-map', `<div class="col"><div class="h">DECKS</div><div class="decks"></div></div><div class="main"><canvas></canvas><div class="find"></div><div class="note"></div><div class="tip"></div><div class="vc"></div>
-      <div class="tools"><span class="nv-k">M</span>${ico('x', 13)}<span class="nv-k">G</span>${ico('guide', 13)}<span class="nv-k">L</span>${ico('lift', 13)}<span class="nv-k">1-9</span>${ico('ship', 13)}<span class="nv-k">F</span>${ico('eye', 13)}</div><div class="leg">${legendHTML()}</div></div>`);
+      <div class="tools">${conduitOn() ? [['M', 'close'], ['1-9', 'deck'], ['G', 'next guide'], ['L', 'nearest lift'], ['F', 'find']].map(([k, t]) => `<span class="nv-k">${k}</span>${t}`).join('') : `<span class="nv-k">M</span>${ico('x', 13)}<span class="nv-k">G</span>${ico('guide', 13)}<span class="nv-k">L</span>${ico('lift', 13)}<span class="nv-k">1-9</span>${ico('ship', 13)}<span class="nv-k">F</span>${ico('eye', 13)}`}</div><div class="leg">${legendHTML()}</div></div><div class="rooms"></div>`);
     this.mapC = this.map.querySelector('canvas'); this.mapG = this.mapC.getContext('2d');
     this.map.querySelector('.decks').onclick = (e) => { const b = e.target.closest('.dk'); if (b) this.selectDeck(+b.dataset.d); };
+    this.map.querySelector('.rooms').onclick = (e) => { const b = e.target.closest('[data-r]'), rm = b && this.decks()?.[this.selDeck]?.rooms[+b.dataset.r]; if (rm) { this.pinRoom(this.selDeck, rm); this.toggleMap(false); } };
     this.map.querySelector('.find').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) this.find(b.dataset.t); };
     this.mapC.addEventListener('mousemove', (e) => { if (!this.locked()) this.hoverAt(e.offsetX, e.offsetY); });
     this.mapC.addEventListener('click', (e) => { if (!this.locked()) this.clickAt(e.offsetX, e.offsetY); });
@@ -252,21 +253,39 @@ export class NavHUD {
     this.map.querySelector('.decks').innerHTML = decks.map((d, i) => {
       const z = deckZone(G.ship, i).label, has = this.findType && d.rooms.some(r => r.type === this.findType);
       const mk = due.filter(x => x.deck === i).map(x => { const s = this.status(x.i); return `<svg width="14" height="14" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="rgba(5,8,14,.8)" stroke="${s.color}" stroke-width="2.4"/><g transform="translate(5 5) scale(.58)" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="${ICONS[x.i.icon] || ICONS.dots}"/></g></svg>`; }).join('');
-      return `<div class="dk ${i === cur ? 'cur' : ''} ${i === this.selDeck ? 'sel' : ''} ${has ? 'has' : ''}" style="--z:${ZCOL[z] || '#6f8fb8'}" data-d="${i}"><span>D${i + 1}</span><span class="z" style="color:${ZCOL[z] || '#6f8fb8'}">${esc(deckName(G.ship, i))}</span><span class="mk">${i === cur ? ico('guide', 13, ROUTE) : ''}${this.dest?.deck === i ? ico('pin', 13, ROUTE) : ''}${mk}</span></div>`;
+      return `<div class="dk ${i === cur ? 'cur' : ''} ${i === this.selDeck ? 'sel' : ''} ${has ? 'has' : ''}${due.some(x => x.deck === i) ? ' duty' : ''}" style="--z:${ZCOL[z] || '#6f8fb8'}" data-d="${i}"><span>D${i + 1}</span><span class="z" style="color:${ZCOL[z] || '#6f8fb8'}">${esc(deckName(G.ship, i))}</span><span class="mk">${i === cur ? ico('guide', 13, ROUTE) : ''}${this.dest?.deck === i ? ico('pin', 13, ROUTE) : ''}${mk}</span></div>`;
     }).join('');
+    this.buildRooms();
+  }
+  /** phones: the rooms on the chosen deck by name, to tap for the way there (a room on the plan is too small to hit, and there is no hover to read its badge) */
+  buildRooms() {
+    if (!conduitOn() || !document.body.classList.contains('touch')) return; const d = this.decks()?.[this.selDeck], seen = new Set(), due = new Set(this.items.filter(i => i.due).map(i => i.room)), pin = this.pin; if (!d) return;
+    const rows = d.rooms.map((r, i) => ({ r, i })).filter(({ r }) => r.type !== 'jefferies' && !seen.has(r.type) && seen.add(r.type)).sort((a, b) => due.has(b.r.type) - due.has(a.r.type));
+    this.map.querySelector('.rooms').innerHTML = rows.map(({ r, i }) => `<button class="rm${due.has(r.type) ? ' due' : ''}${pin?.room === r.type ? ' on' : ''}" data-r="${i}">${bdg(r.type, 26)}<span>${esc(label(r.type))}${due.has(r.type) ? '<small>Duty due here</small>' : ''}</span></button>`).join('');
   }
   drawMap() {
     const c = this.mapC, r = c.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), W = Math.max(50, Math.round(r.width * dpr)), H = Math.max(50, Math.round(r.height * dpr));
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     const decks = this.decks(); if (!decks) return; const sel = this.selDeck, d = decks[sel], cur = sel === (this.G.shipDeck ?? 0), g = this.mapG, f = this.from();
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
-    const ex = cur ? this.world.explored : this.G.shipDecks[sel]?.st?.explored || null, top = 40 * dpr, h2 = H - top - 36 * dpr;
+    const ex = cur ? this.world.explored : this.G.shipDecks[sel]?.st?.explored || null, slim = conduitOn() && document.body.classList.contains('touch'), top = (slim ? 6 : 40) * dpr, h2 = H - top - (slim ? 6 : 36) * dpr;
     const pad = 1, bb = deckBounds(d), sc = Math.min(W / (bb.w + pad * 2), h2 / (bb.h + pad * 2), 48 * dpr);
     g.save(); g.translate(0, top);
     const leg = this.plan?.legs.find(l => l.kind === 'walk' && l.deck === sel), markers = cur ? this.markers : (this.dest?.deck === sel && this.dest.room ? [{ x: this.dest.room.x + this.dest.room.w / 2, y: this.dest.room.y + this.dest.room.h / 2, type: this.dest.type, frac: 1, color: ROUTE, pinned: true, dest: true }] : []);
     const gp = drawPlan(g, { d, w: W, h: h2, layer: this.layerFor(d, ex, sc, !cur), explored: ex, dim: !cur, route: leg?.route, dashed: !cur, player: cur ? { x: f.x, y: f.y, yaw: this.P.yaw } : null, markers, hot: this.findType ? { [this.findType]: 1 } : null, t: this.t, pad, maxSc: 48 * dpr });
+    if (conduitOn()) this.nameRooms(g, d, gp, dpr);
     g.restore(); this.geo = { sc: gp.sc, ox: gp.ox, oy: gp.oy + top, dpr };
     this.map.querySelector('.note').innerHTML = cur ? '' : `${ico('log', 12)} D${sel + 1}`;
+  }
+  /** room names under their badges on the big map, wrapped to the room; a name that would run into the next room is left to the badge */
+  nameRooms(g, d, gp, dpr) {
+    const fs = Math.round(Math.max(12, Math.min(16, gp.sc / dpr * 0.42)) * dpr), lh = fs * 1.02; g.save(); g.font = `700 ${fs}px 'Saira Condensed', 'Arial Narrow', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top'; g.lineJoin = 'round'; g.lineWidth = fs * 0.32; g.strokeStyle = 'rgba(16,14,30,.92)'; g.fillStyle = '#fff';
+    for (const r of d.rooms) {
+      if (r.type === 'jefferies') continue; const w = r.w * gp.sc - 4 * dpr, lines = []; for (const word of label(r.type).split(' ')) { const last = lines[lines.length - 1]; if (last && g.measureText(last + ' ' + word).width <= w) lines[lines.length - 1] = last + ' ' + word; else lines.push(word); }
+      const y0 = gp.oy + (r.y + r.h / 2) * gp.sc + gp.sc * 0.34 + 5 * dpr; if (lines.some(l => g.measureText(l).width > w + 6 * dpr) || y0 + lines.length * lh > gp.oy + (r.y + r.h) * gp.sc + 6 * dpr) continue;
+      lines.forEach((l, i) => { const x = gp.ox + (r.x + r.w / 2) * gp.sc, y = y0 + i * lh; g.strokeText(l, x, y); g.fillText(l, x, y); });
+    }
+    g.restore();
   }
   roomAt(cx, cy) { const G = this.geo, d = this.decks()?.[this.selDeck]; if (!G || !d) return null; const x = (cx * G.dpr - G.ox) / G.sc, y = (cy * G.dpr - G.oy) / G.sc; return d.rooms.find(r => r.type !== 'jefferies' && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) || null; }
   hoverAt(cx, cy) {

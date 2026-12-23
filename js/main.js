@@ -627,7 +627,7 @@ function goJob(it) {
   const j = jobFor({ ...it, label }), where = j?.type === 'sites' || j?.host === 'room' ? (ROOMS[it.room]?.label || it.room) : stationName(it);
   G.jobGo = { id: it.id, task: !!it.task, label, room: it.room, spot: it.spot, where, at: G.time };
   G.nav?.setPin?.({ kind: 'job', id: 'job:' + it.id, label, icon: 'do', ...jobTarget(it) }, false);
-  G.say(`${label}: follow the guide to the ${where}. It starts when you get there.`, 'comp'); sound.tone?.(520, 0.07, 'sine', 0.05);
+  G.say(`Follow the guide to the ${where.split(' · ')[0]}. The job starts when you get there.`, 'comp'); sound.tone?.(520, 0.07, 'sine', 0.05);
   return { ok: true, routed: true };
 }
 function clearJobGo() { if (!G.jobGo) return; G.jobGo = null; const N = G.nav; if (N?.pin?.kind === 'job') { N.setPin(null, false); N.pins.cleared = false; } }
@@ -736,7 +736,7 @@ function setupDuty() {
   // pace (js/pace.js): one scalar T, applied once each: clock rate, ShipState cascades, Duty constructor, Phases constructor (docs/pacing.md)
   G.pace = G.pace || readPace(location.search, localStorage, navigator.webdriver); G.comms.clock.setPace(runPace().T); G.shipState.paceT = runPace().T;
   const roam = G.mode === 'roam'; G.duty = new (roam ? RoamDuty : Duty)({ player: G.player, roster: G.roster, clock: G.comms.clock, sim: G.sim, duties: DUTIES, shipState: G.shipState, say, seed: G.runSeed, mission: G.mission, pace: runPace() });   // free roam: nothing is due, everyone else works (js/roam.js)
-  G.duty.atJob = orderAt; G.duty.placeOf = (room) => { const l = (G.plan?.[room] || []).map(r => r.deck ?? r.deckNo - 1), here = G.shipDeck ?? 0; if (!l.length || !ROOMS[room]) return ''; const d = l.sort((a, b) => Math.abs(a - here) - Math.abs(b - here))[0]; return d === here ? ROOMS[room].label : `${ROOMS[room].label}, deck ${d + 1}`; };   G.hud2 = new DutyHUD({ getPhase: () => G.phase, onMenu: dutyMenu }); G.hud2.attach(G.duty);
+  G.duty.atJob = orderAt; G.duty.placeOf = (room) => { const l = (G.plan?.[room] || []).map(r => r.deck ?? r.deckNo - 1), here = G.shipDeck ?? 0; if (!l.length || !ROOMS[room]) return ''; const d = l.sort((a, b) => Math.abs(a - here) - Math.abs(b - here))[0]; return d === here ? ROOMS[room].label : `${ROOMS[room].label}, deck\u00a0${d + 1}`; };   G.hud2 = new DutyHUD({ getPhase: () => G.phase, onMenu: dutyMenu }); G.hud2.attach(G.duty);
   if (!roam && !navigator.webdriver && new URLSearchParams(location.search).get('coach') !== '0') G.coach = new Coach({ G, P, getPhase: () => G.phase }); if (G.coach && G.duty) G.duty.hold = () => G.coach.step >= 0 && G.coach.step < 5;   // a newcomer still in training never loses a round to the walk
   G.phases = new Phases({ shipState: G.shipState, alerts: G.comms.alerts, roster: G.roster, duty: G.duty, seed: G.runSeed, say: (t, k) => G.say(t, k), enabled: !navigator.webdriver || new URLSearchParams(location.search).get('phases') === '1', pace: runPace(), roam }); $('leavebtn').hidden = !roam;
   setupRepair(); G.pin = null; G.jobGo = null; G.sites?.cancel('new run'); G.intro = null; G.introDone = false; G.attn = {}; G.barkAt = G.nodAt = undefined;
@@ -1666,7 +1666,7 @@ function step(dt, t) {
   // prompt
   let prompt = '';
   if (G.away) prompt = awayPrompt(); else {
-  const npc = nearest(2.2, e => ['crew', 'emh'].includes(e.kind) && !e.used);
+  const npc = nearest(2.2, e => ['crew', 'emh'].includes(e.kind) && !e.used && !['fight', 'hostile', 'arrest'].includes(e.cb?.ai));   // no talk line for somebody swinging at you
   const rp = nearestRepair(true);
   if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
   else if (npc) prompt = npc.kind === 'emh' ? '[E] Speak to hologram' : `[E] Talk to ${npc.mesh.userData.rank || 'crewman'}`;
@@ -1687,7 +1687,7 @@ function step(dt, t) {
   // room label + exploration
   const [tx, ty] = world.tile(P.x, P.z);
   const rt = world.d.room[ty]?.[tx];
-  $('roomname').textContent = G.away ? G.away.label : rt ? ROOMS[rt].label : 'Corridor'; setRoom(G.away ? 'away' : rt || null, roomPaint(G.away ? null : rt)?.stripe);
+  $('roomname').textContent = G.away ? G.away.label : rt ? ROOMS[rt].label : 'Corridor'; document.body.classList.toggle('away-now', !!G.away); setRoom(G.away ? 'away' : rt || null, roomPaint(G.away ? null : rt)?.stripe);
   sound.setSite(G.away ? G.away.trip?.kind || null : null); { const F = !G.away ? G.shipCore?.flight : null; sound.setDrive(F ? F.impulse || 0 : 0, F ? F.warp || 0 : 0); }   // away-site bed and wind; the drive under the deck
   sound.setRoom(rt || null); sound.roomTick(dt); music.set(musicMood()); music.tick();   // per-room ambience bed + events (js/audio.js ROOM_AMB)
   if (rt === 'jefferies' && !G.hints.tube) { G.hints.tube = 1; G.say('You squeeze into a Jiffy tube. The big ones cannot follow — the small ones can.', 'npc'); }
@@ -2195,7 +2195,7 @@ function broken() {
 function updateFaultHud() {
   if (!G.shipState || !world) return;
   const rows = G.shipState.faulted().map(s => { const st = G.shipState.status(s.id), r = repairPts.find(r => r.sys === s.id), d = r ? Math.round(Math.hypot(r.x - P.x, r.z - P.z)) : null; return `<div class="${st}">⚠ ${s.name.toUpperCase()} ${st === 'offline' ? 'OFFLINE' : 'DEGRADED'}${d != null ? ` · ${d} m` : ''}${G.repair?.hudNote(s.id) ? ` · ${G.repair.hudNote(s.id)}` : ''}</div>`; });
-  $('faults').innerHTML = rows.join('');
+  $('faults').innerHTML = conduitOn() ? broken().map(f => `<div class="${f.offline ? 'offline' : 'degraded'}">${f.name} ${f.offline ? 'offline' : 'failing'}, ${f.d} m${f.note ? `<small>${f.note}</small>` : ''}</div>`).join('') : rows.join('');
 }
 function showStatus(on) { statusOpen = on; $('shipstatus').style.display = on ? 'block' : 'none'; if (on) renderStatus(); }
 function renderStatus() {
@@ -2223,7 +2223,7 @@ const NOTABLE = ['bridge', 'readyroom', 'engineering', 'sickbay', 'mess', 'loung
 const NOTE_LABEL = { mess: 'Galley', holodeck: 'Holodeck', transporter: 'Transporter', lab: 'Lab', gym: 'Gym', lounge: 'Lounge', datacore: 'Datacore', cargo: 'Cargo', stores: 'Stores', quarters: 'Quarters', readyroom: 'Ready Room', laundry: 'Laundry', workshop: 'Workshop', plant: 'Plant Room', airlock: 'Airlock' };
 // icon badges for the lift panel: one small room-type icon per notable room on the deck (labels are the tooltips)
 const deckBadges = (i) => NOTABLE.filter(t => G.plan?.[t]?.some(r => r.deck === i)).map(t => { let s = ''; try { s = iconSvg(t, { size: 14 }) || ''; } catch (e) { /* unknown icon */ } return s ? `<em title="${NOTE_LABEL[t] || ROOMS[t].label}">${s}</em>` : ''; }).join('');
-const deckNotes = (i) => NOTABLE.filter(t => G.plan?.[t]?.some(r => r.deck === i)).map(t => NOTE_LABEL[t] || ROOMS[t].label);
+const deckNotes = (i) => NOTABLE.filter(t => G.plan?.[t]?.some(r => r.deck === i)).map(t => conduitOn() ? ROOMS[t].label : NOTE_LABEL[t] || ROOMS[t].label);   // the same names as on the doors and the duty rows
 const deckZone = (i) => zoneOfDeck(G.ship, i).label;
 const inCarTile = () => { const c = world?.car; if (!c) return false; const [tx, ty] = world.tile(P.x, P.z); return tx === c.tx && ty === c.ty && P.y < 0.5; };
 function renderLiftPanel() {
@@ -2232,7 +2232,7 @@ function renderLiftPanel() {
   $('liftbig').textContent = ride ? `${L.to > L.from ? '▼' : '▲'} DECK ${String(L.disp + 1).padStart(2, '0')}` : '';
   $('liftfoot').textContent = ride ? `Riding to Deck ${L.to + 1} — ${deckName(G.ship, L.to)}` : document.body.classList.contains('touch') ? 'Tap a deck. Back steps out.' : 'Press 1 to ' + D + ' or click a deck. Esc steps out.';
   const pinDeck = !ride ? G.nav?.rideTarget?.() : null;   // the pinned destination's deck is marked (and Enter picks it)
-  $('liftrows').innerHTML = Array.from({ length: D }, (_, i) => { const nt = deckNotes(i); return `<div class="lr${!ride && i === G.shipDeck ? ' cur' : ''}${pinDeck === i ? ' pinned' : ''}${ride && i === L.to ? ' dest' : ''}${ride && i === L.disp ? ' here' : ''}" data-i="${i}"><i>${i + 1}</i><b>Deck ${i + 1} — ${deckName(G.ship, i)} </b><span>${nt.length ? '· ' + nt.join(' · ') : ''}</span><u class="bds">${deckBadges(i)}</u></div>`; }).join('');
+  $('liftrows').innerHTML = Array.from({ length: D }, (_, i) => { const nt = deckNotes(i); return `<div class="lr${!ride && i === G.shipDeck ? ' cur' : ''}${pinDeck === i ? ' pinned' : ''}${ride && i === L.to ? ' dest' : ''}${ride && i === L.disp ? ' here' : ''}" data-i="${i}"><i>${i + 1}</i><b>Deck ${i + 1}${conduitOn() ? ':' : ' —'} ${deckName(G.ship, i)} </b><span>${!nt.length ? '' : conduitOn() ? nt.join(', ') : '· ' + nt.join(' · ')}</span><u class="bds">${deckBadges(i)}</u></div>`; }).join('');
   $('liftui').className = 'show' + (ride ? ' ride' : '');
 }
 $('liftrows').onclick = (e) => { const r = e.target.closest('.lr'); if (r && G.phase === 'select') chooseDeck(+r.dataset.i); };

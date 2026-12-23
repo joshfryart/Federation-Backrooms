@@ -1472,7 +1472,7 @@ console.log('nominal:', JSON.stringify(nom));
     ["n.doors.farShut", () => n.doors.farShut],
     ["n.walkIn.phase === 'select'", () => n.walkIn.phase === 'select'],
     ["n.walkIn.rows.length === D", () => n.walkIn.rows.length === D],
-    ["/^1Deck 1 \u2014 Command \u00b7 Bridge/.test(n.walkIn.rows[0])", () => /^1Deck 1 — Command · Bridge/.test(n.walkIn.rows[0])],
+    ["/^1Deck 1: Command Bridge/.test(n.walkIn.rows[0])", () => /^1Deck 1: Command Bridge/.test(n.walkIn.rows[0])],
     ["n.cancel === 'play'", () => n.cancel === 'play'],
     ["n.down.to === D - 1", () => n.down.to === D - 1],
     ["n.down.secs >= 7.5", () => n.down.secs >= 7.5],

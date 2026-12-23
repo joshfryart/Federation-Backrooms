@@ -198,6 +198,9 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
     e.walk = null; e.x = P.x - Math.sin(P.yaw); e.z = P.z - Math.cos(P.yaw); e.mesh.position.x = e.x; e.mesh.position.z = e.z; g.duty && (g.duty.busy = null); __touch.press('grab', true); __touch.press('grab', false); o.kept = !!C.g; if (C.g) C.g.gs.state = 'held'; __touch.sync(); o.held = T('grab') + ',' + T('strike') + ',' + T('crouch');
     __touch.press('grab', true); __touch.press('grab', false); o.let = !C.g; __touch.sync(); o.after = T('grab') + T('strike'); [P.x, P.z, P.yaw] = at; C.reset(); return o; });
   ck(hold && hold.kept && hold.held === 'Let go,Throw,Subdue' && hold.let && hold.after === hold.before, 'one tap holds a person, the next lets go, and the buttons say so ' + JSON.stringify(hold));
+  // ---- 5d) the map: the rooms of the chosen deck by name, a tap on one shows the way there
+  const map = await ev(() => { const N = __game.G.nav, i = (__game.G.shipDeck + 1) % __game.G.ship.decks; N.toggleMap(true); N.selectDeck(i); const b = [...document.querySelectorAll('#nv-map .rm')], o = { n: b.length, tall: b.every(x => x.offsetHeight >= 40), name: b[0]?.querySelector('span').textContent }; b[0]?.click(); o.deck = N.pin?.deck === i; o.label = N.pin?.label; o.shut = !N.mapOpen; N.setPin(null, false); return o; });
+  ck(map.n > 1 && map.tall && map.name.startsWith(map.label) && map.deck && map.shut, 'map: a room picked by name shows the way there ' + JSON.stringify(map));
   // ---- 6) Calm visuals: the overlay drops its press animation
   const calm = await ev(() => { __game.CFG.calm = true; __touch.sync(); const on = document.body.classList.contains('tc-calm'); __game.CFG.calm = false; __touch.sync(); return on && !document.body.classList.contains('tc-calm'); });
   ck(calm, 'Calm visuals toggles the calm touch styling');

@@ -161,7 +161,7 @@ export async function uiBrowser(page, fail) {
       if (out.walk.pad != null) { g.loadDeck(out.walk.pad === 0 ? 2 : 1); G.phase = 'play'; G.carry = null; g.panelCtx.beamTo(out.walk.pad); tick(45); await wait(1500); tick(5); out.walk.landed = G.shipDeck === out.walk.pad && !g.world.solidAt(g.P.x, g.P.z); }
       g.loadDeck(d0 + 1); }
     // usability: the lift's deck directory names every room you'd ride for; the title card shows this mode's keys
-    { const want = { laundry: 'Laundry', workshop: 'Workshop', plant: 'Plant Room', airlock: 'Airlock' }; out.dir = { miss: [], keys: document.querySelector('#title .keys')?.dataset.mode || null, wheel: /quick wheel/.test(document.querySelector('#title .keys')?.textContent || '') };
+    { const want = { laundry: 'Laundry', workshop: 'Machine Shop', plant: 'Plant Room', airlock: 'EVA Prep' }; out.dir = { miss: [], keys: document.querySelector('#title .keys')?.dataset.mode || null, wheel: /quick wheel/.test(document.querySelector('#title .keys')?.textContent || '') };
       for (const [t, lab] of Object.entries(want)) for (const r of G.plan?.[t] || []) if (!g.destOf(r.deck).rooms.includes(lab)) out.dir.miss.push(`${t}@${r.deck + 1}`); }
     // the crew answer the ship (js/crewresp.js): a scram sends engineers to engineering under orders
     { G.phase = 'play'; const r = g.crewRespond({ type: 'scram', why: 'test' }); out.crewResp = { orders: r?.orders.length || 0, held: (r?.orders || []).every(o => g.sim.overriddenOf ? true : g.sim.overridden(o.person)) }; for (const o of r?.orders || []) g.sim.release(o.person, 2); }

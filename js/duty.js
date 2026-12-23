@@ -98,7 +98,7 @@ export class Duty {
     if (t) return t.state !== 'active' ? { ok: false, why: 'not active' } : t.room !== this.place.room ? { ok: false, why: `Go to the ${t.room}` } : { ok: true };
     const l = this.loop(id); if (!l || l.state === 'doing') return { ok: false, why: 'busy' };
     if (l.state !== 'due' && l.state !== 'idle') return { ok: false, why: 'not due' };
-    if (l.room !== this.place.room) return { ok: false, why: `Do this in the ${l.room}` };
+    if (l.room !== this.place.room) return { ok: false, why: `Do this in the ${this.placeOf?.(l.room) || l.room}` };
     return { ok: true };
   }
   cancel() { if (this.busy) { const l = this.busy.loop; this.busy = null; this._finish(l, 'skipped', { cancelled: true }); } }
