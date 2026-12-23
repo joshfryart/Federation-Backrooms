@@ -42,6 +42,10 @@ export function briefing(player, roster, mission, duties, MISSIONS) {
   };
 }
 
+const CAUGHT = {
+  faked: ['I was here the whole time. You never did that round.', 'That log entry is not what happened. I know, because I looked.', 'Those numbers do not match what I can see. Do it again, properly.', 'You wrote that down without checking. I will not sign it.'],
+  skipped: ['That round was yours. I saw you leave it.', 'You are just going to walk away from that?', 'It still needs doing. I will remember who left it.', 'We count on each other here. That one was yours.'],
+};
 /** the duty data's `report`, when it is something to say ("Bridge, Sickbay. Ward status nominal..."); many are notes on when to report, and those nobody says aloud */
 export const spokenReport = (r) => /^[A-Z][a-z]+, [A-Z][A-Za-z ]*\. /.test(r || '') ? r.replace(/ Only sent .*$/, '') : '';
 export class Duty {
@@ -144,9 +148,9 @@ export class Duty {
     }
   }
   _caught(p, l, q) {
-    const key = q === 'faked' ? 'player_fakes_report' : 'player_neglects_duty', prose = this.duties.billets?.[p.billet]?.react?.[key];
+    const say = CAUGHT[q === 'faked' ? 'faked' : 'skipped'], text = say[Math.floor(hash01('caught', this.seed, p.id, l.id) * say.length)];   // what they say to you; the duty table's `react` is a note on their character, not a line
     this.stats.caught++; const e = [...this.entries].reverse().find(x => x.loop === l.id); if (e) e.found = true;
-    this.emit({ type: 'witness', who: p.short, text: prose || (q === 'faked' ? 'Saw the log was faked and said nothing — yet.' : 'Saw you skip it.'), loop: l.id, q });
+    this.emit({ type: 'witness', who: p.short, text, loop: l.id, q });
     for (const o of this.roster.people) if (LIVE(o) && o !== p && o.dept === p.dept && hash01('gossip', this.seed, p.id, o.id) < 0.5) this._bump(o, -0.07);   // word gets round the department
     if (this.player.reportsTo != null && hash01('boss', this.seed, p.id, l.id) < 0.5) { const b = this.roster.people[this.player.reportsTo]; if (b && LIVE(b)) { this._bump(b, -0.15); this.chain.push(`${b.short} heard you ${q === 'faked' ? 'faked' : 'skipped'} "${l.label}"`); } }
   }
@@ -157,8 +161,8 @@ export class Duty {
     if (!bad && hash01('audit2', this.seed, e.t) > 0.35) return; e.found = true; this.stats.caught++;
     const boss = this.player.reportsTo != null ? this.roster.people[this.player.reportsTo] : null; if (boss) this._bump(boss, -0.25);
     for (const p of this.roster.people) if (LIVE(p) && p.dept === this.player.dept) this._bump(p, -0.08);
-    this.chain.push(`Audit found "${e.label}" was faked${bad ? ' — and ' + e.sys + ' is failing' : ''}`);
-    this.emit({ type: 'audit', label: e.label, who: boss?.short || 'The log audit', text: `${e.label}: the entry does not match the system${bad ? ' — and it is failing' : ''}.` });
+    this.chain.push(`Audit found "${e.label}" was faked${bad ? ' — the system it covers was failing' : ''}`);
+    this.emit({ type: 'audit', label: e.label, who: boss?.short || 'The log audit', text: `The log entry for "${e.label}" does not match the system${bad ? ', and the system is failing' : ''}.` });
   }
 
   // reports: honest or not. False reports raise trust now and cost far more when found out.
