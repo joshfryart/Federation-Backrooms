@@ -48,7 +48,7 @@ export class Hands {
   // Called again (the boarding screen) it goes on with what is left, for a player who pressed Begin before the title screen got through them
   warm(R, go = () => true) {
     const L = this.toWarm ||= ['sweep', 'mop', 'wipetable', 'wipeglass', 'wipescreen', 'wipecase', 'release', 'curtain', 'meds', 'torchlook', 'torchcrate'], idle = (f) => typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(f, 40);
-    return new Promise((ok) => { const next = () => { if (!L.length || this.run || !go()) { ok(L.length); return; } const k = L.shift(); try { this.K ||= new Stage(); const q = RECIPES[k]; show(this.K, make(q.act, q.p, () => 0.5, {}), q.p, {}); this.K.compile(R); this.K.clear(); } catch (e) { console.warn('hands warm', k, e.message); } idle(next); }; idle(next); });
+    return new Promise((ok) => { const next = () => { if (!L.length || this.run || !go()) { ok(L.length); return; } const k = L.shift(); try { this.K ||= new Stage(); const q = RECIPES[k]; show(this.K, make(q.act, q.p, () => 0.5, {}), q.p, {}); this.K.compile(R); if (!L.length) this.K.render(R); /* the last one is drawn too: compile() leaves out the shadow program */ this.K.clear(); } catch (e) { console.warn('hands warm', k, e.message); } idle(next); }; idle(next); });
   }
   start(run, site, o = {}) {
     if (this.run) this.close(true); this.mount(); this.K ||= new Stage(); this.run = run; this.site = site; this.o = o; this.keys.clear(); this.kt = 0; this.want = false; this.pid = null; this.target = null; this.byKeys = false; this.faultT = 0;
