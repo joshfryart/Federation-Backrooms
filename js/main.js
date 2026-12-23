@@ -954,6 +954,7 @@ function careerSnap() {
   const D = G.duty, ph = G.phases || {}, room = D.place?.room; return { deck: G.shipDeck ?? 0, at: G.away ? null : [P.x, P.z, P.yaw], room: G.away ? 'transporter' : room, hp: G.hp, stamina: G.stamina, hour: G.comms.clock.hour, mission: D.crew.mission, sys: Object.fromEntries(SYSTEMS.map(s => [s.id, G.shipState.hp(s.id)])), belt: (G.kit?.belt || []).map(x => x.id),
     phases: { t: ph.t, index: ph.index, mode: ph.mode, severity: ph.severity, spells: ph.spells, quietUntil: Math.min(1e8, ph.quietUntil || 0), breachDeck: ph.breachDeck }, duty: D.toJSON() };
 }
+const STALE = 'A save was imported or reset, so this game is not kept. Leave and choose a file to play on.';
 /** the whole moment into the file. False when the browser would not take it */
 function saveCareer() {
   const D = G.duty, f = G.file; if (G.mode !== 'career' || !D?.career || !f || G.fileStale || !G.shipCore || D.over) return false;
@@ -1059,7 +1060,7 @@ function careerMenu() {
     H.openMenu('Who is about', l.slice(0, 9).map(x => ({ label: `${x.p.short}, ${x.p.title}`, person: x.p, note: `${W.where(x.w.room)}, deck ${x.w.deckNo}, ${doingShort(x.w.activity)}${x.new ? ', new to you' : ''}`, run: () => { G.menus.locate(x.p); say(`The guide leads to ${x.p.short}.`, 'comp'); } })).concat(l.length ? [] : [{ label: 'Everyone is asleep.', info: true }]), 'You are shown the way. [E] talks to them.'); };
   const extra = { label: 'Extra work', note: `counts ${Math.max(0, 3 - D.extra)} more time${3 - D.extra === 1 ? '' : 's'} today`, keepOpen: true, run: () => H.openMenu('Extra work', W.offers, 'Nobody asked for it. That is why they notice.') };
   const record = { label: 'Your record', keepOpen: true, run: () => H.openMenu('Your record', [{ label: `Day ${G.file.day}: ${G.file.points + D.points} career points`, info: true }, ...D.did.slice(-5).reverse().map(d => ({ label: d.label, note: `${HOW[d.how] || d.how}, ${d.points > 0 ? '+' : ''}${d.points}`, info: true })), ...G.file.record.slice(-3).reverse().map(r => ({ label: `Day ${r.day}: ${r.text}`, note: `${r.points > 0 ? '+' : ''}${r.points}`, info: true }))]) };
-  const save = { label: 'Save', run: () => say(saveCareer() ? 'Saved.' : 'This browser does not let the game save.', 'comp') }, room = D.place.room;
+  const save = { label: 'Save', run: () => say(saveCareer() ? 'Saved.' : G.fileStale ? STALE : 'This browser does not let the game save.', 'comp') }, room = D.place.room;
   const fake = o?.state === 'active' && D.picked && !D.busy && !handsBusy() && D.picked.room === room ? [{ label: 'Log it without doing it', note: 'someone may notice', run: () => { const k = D.picked; clearJobGo(); const r = k.task ? D.doTask(k.id, 'faked') : D.perform(k.id, 'faked'); if (!r.ok) say(r.why, 'warn'); } }] : [];
   const title = o?.state === 'asked' ? `${name}: ${o.label}` : D.shift === 'off' ? 'Off duty' : `Day ${G.file.day}`;
   H.openMenu(title, [...W.stop,
@@ -1073,11 +1074,11 @@ function careerMenu() {
 const HOW = { proper: 'done well', rushed: 'rushed', faked: 'done well', lost: 'given to someone else', 'gave up': 'handed back', extra: 'extra', met: 'met', caught: 'caught cheating', late: 'late', story: 'part of the story' };
 const howSays = (d) => d.how === 'story' ? '' : `: ${HOW[d.how] || d.how}`;
 function careerEnd() {   // the day is over: what your boss says, what it was worth, and the next one
-  const D = G.duty; if (!D?.career || D.shift !== 'off' || G.phase === 'nomend') return; if (D.ep?.turnIn()) return;   /* the night is not over yet */ dropWork('day over'); const r = D.turnIn(), b = r.boss, e = (x) => String(x).replace(/[&<>]/g, ''), sg = (n) => `${n > 0 ? '+' : ''}${n}`; G.file.ship = shipJSON(); D.over = true; const kept = SAVE.setCareer(G.slot, G.file); G.phase = 'nomend'; document.exitPointerLock?.(); music.sting?.('win');
+  const D = G.duty; if (!D?.career || D.shift !== 'off' || G.phase === 'nomend') return; if (D.ep?.turnIn()) return;   /* the night is not over yet */ dropWork('day over'); const r = D.turnIn(), b = r.boss, e = (x) => String(x).replace(/[&<>]/g, ''), sg = (n) => `${n > 0 ? '+' : ''}${n}`; G.file.ship = shipJSON(); D.over = true; const stale = G.fileStale, kept = stale || SAVE.setCareer(G.slot, G.file);   /* a save was imported or wiped since: the file on disk is another one now */ G.phase = 'nomend'; document.exitPointerLock?.(); music.sting?.('win');
   const tile = (v, l) => `<div><b>${v}</b>${l}</div>`, good = r.jobs.filter(d => d.how === 'proper' || d.how === 'faked').length;
   G.hud2.showEnd(`<h2>Day ${r.day} is done</h2><div class="lead">${b ? `${e(b.short)}: "${e(r.words)}"` : ''}</div><div class="tiles">${tile(`${good} of ${r.jobs.length}`, 'Jobs done well')}${tile(sg(r.change), 'Career points')}${tile(r.total, 'In all')}${tile(r.met.length, r.met.length === 1 ? 'Person met' : 'People met')}</div>
     <h4>Your day</h4>${r.rows.filter(d => d.how !== 'met').map(d => `<div class="c">${e(d.label)}${howSays(d)} (${sg(d.points)})</div>`).join('')}${r.dayBonus ? `<div class="c">A full day's work (${sg(r.dayBonus)})</div>` : ''}${r.met.length ? `<h4>New faces</h4><div class="c">${r.met.map(p => `${e(p.full || p.short)}, ${e(p.title.toLowerCase())}`).join('<br>')}</div>` : ''}${kept ? '' : '<div class="c">This browser did not save the day. Use Export save in the pause menu.</div>'}`,
-    [{ label: `Start day ${G.file.day}`, run: () => { G.phase = 'title'; startRun(); } }, { label: 'Leave', run: () => { toMenu(); openFiles(); } }]);
+    [...(stale ? [] : [{ label: `Start day ${G.file.day}`, run: () => { G.phase = 'title'; startRun(); } }]), { label: 'Leave', run: () => { toMenu(); openFiles(); } }]);
 }
 function careerDie(cause) {
   const D = G.duty, f = G.file, who = nameOf(f); saveCareer(); dropWork('died'); D.over = true; G.phase = 'nomdead'; document.exitPointerLock?.(); sound.death?.(); G.hp = 0; $('danger').style.opacity = 0; markDead(f, cause); if (!G.fileStale) SAVE.setCareer(G.slot, f); const i = G.slot, e = (x) => String(x).replace(/[&<>]/g, '');
@@ -1597,7 +1598,7 @@ G.who = mountWho({ renderer, storage: (() => { try { return localStorage; } catc
   roster: ({ hull = null, seed: s0 = null } = {}) => { const seed = s0 ?? G.forceSeed ?? Math.floor(Math.random() * 1e6); return { seed, roster: makeComplement(hull ? nominalShip(hull) : G.forceShip == null ? nominalShip(G.shipChoice) : SHIPS[G.forceShip], seed) }; } });
 G.files = mountFiles({ save: SAVE, onBack: () => showScreen('title'), onPlay: playFile, onNew: newFile, onDeath: afterDeath });
 function begin() { if ($('begin').disabled || runLoading || G.phase === 'loading') return; if (G.mode === 'roam') { showScreen('who'); G.who.open(); } else if (G.mode === 'career') openFiles(); else startRun(); }
-$('savebtn').onclick = (e) => { e.stopPropagation(); $('savemsg').textContent = saveCareer() ? 'Saved. You can close the game now.' : 'This browser does not let the game save. Use Export save below.'; };
+$('savebtn').onclick = (e) => { e.stopPropagation(); $('savemsg').textContent = saveCareer() ? 'Saved. You can close the game now.' : G.fileStale ? STALE : 'This browser does not let the game save. Use Export save below.'; };
 $('leavebtn').onclick = (e) => { e.stopPropagation(); document.exitPointerLock?.(); G.sites?.cancel('left'); if (G.mode === 'career') { saveCareer(); toMenu(); openFiles(); } else toMenu(); };
 G.setMode = setGameMode; { const q = new URLSearchParams(location.search).get('mode'); let sv = null; try { sv = localStorage.getItem('fb_mode'); } catch { /* private window */ } setGameMode(q || sv || (TEST_MODE ? 'nominal' : 'career'), false); }
 G.pace = readPace(location.search, localStorage, navigator.webdriver); mountPaceControl(document, G.pace, (p) => { G.pace = p; savePace(p.id, localStorage); });
