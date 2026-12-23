@@ -4,7 +4,7 @@
 import { conduitOn, colours, INK, CREAM, PANEL, YELLOW } from './conduit.js';
 import { drawIcon } from './icons.js';
 
-const WORD = { 0: 'Fore', 90: 'Starboard', 180: 'Aft', 270: 'Port' };   // the Conduit look spells them out
+const WORD = { 0: 'Fore', 90: 'Starboard', 180: 'Aft', 270: 'Port' }, FIELD = { 0: 'North', 90: 'East', 180: 'South', 270: 'West' };   // FIELD: on an away site, where there is no bow (the Conduit look spells them out)
 const LAB = { 0: 'FWD', 90: 'STBD', 180: 'AFT', 270: 'PORT' };
 export const bearing = (dx, dy) => Math.atan2(dx, -dy);          // tile/world delta -> clockwise angle from ship-forward
 export const relAngle = (a, heading) => Math.atan2(Math.sin(a - heading), Math.cos(a - heading));
@@ -48,7 +48,7 @@ export class Compass {
     g.save(); g.clip(); g.textAlign = 'center'; g.textBaseline = 'middle';
     for (let a = 0; a < 360; a += 15) {
       const p = X(a * Math.PI / 180); if (Math.abs(p.d) > span / 2) continue;
-      if (a % 90 === 0) { g.fillStyle = Math.abs(p.d) < 0.5 ? '#fff' : CREAM; g.font = F(bh * 0.5); g.fillText(WORD[a], p.x, bh * 0.52); } else { g.fillStyle = '#6d6386'; g.fillRect(p.x - 2, bh * (a % 45 ? 0.46 : 0.38), 4, bh * (a % 45 ? 0.12 : 0.28)); }
+      if (a % 90 === 0) { g.fillStyle = Math.abs(p.d) < 0.5 ? '#fff' : CREAM; g.font = F(bh * 0.5); const t = (s.field ? FIELD : WORD)[a], half = g.measureText(t).width / 2; if (p.x - half > 20 && p.x + half < w - 20) g.fillText(t, p.x, bh * 0.52); } else { g.fillStyle = '#6d6386'; g.fillRect(p.x - 2, bh * (a % 45 ? 0.46 : 0.38), 4, bh * (a % 45 ? 0.12 : 0.28)); }
     }
     g.restore(); g.fillStyle = YELLOW; g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.moveTo(w / 2 - 13, 3); g.lineTo(w / 2 + 13, 3); g.lineTo(w / 2, 19); g.closePath(); g.fill(); g.stroke();
     const ms = (s.markers || []).slice().sort((a, b) => (a.main ? 1 : 0) - (b.main ? 1 : 0));

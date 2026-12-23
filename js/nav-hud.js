@@ -185,8 +185,8 @@ export class NavHUD {
   awayFrame(dt, ents) {
     if ((this.drawT -= dt) > 0) return; this.drawT = 1 / 30; const P = this.P, d = (e) => Math.hypot(e.x - P.x, e.z - P.z), at = (e, o) => ({ x: e.x / this.TS, y: e.z / this.TS, ...o });
     const f = ents.filter(e => e.kind === 'awayfind').sort((a, b) => d(a) - d(b))[0], home = ents.find(e => e.kind === 'awayexit'), m = [];
-    if (home) m.push(at(home, { icon: this.G.away?.trip.by === 'shuttle' ? 'ship' : 'up', color: f ? '#cfe1f3' : ROUTE, main: !f, txt: f ? '' : `${Math.round(d(home))}m` })); if (f) m.push(at(f, { icon: 'star', color: ROUTE, main: true, txt: `${Math.round(d(f))}m` }));
-    this.compass.draw({ yaw: P.yaw, px: P.x / this.TS, py: P.z / this.TS, markers: m }); if (this._turn && this._turnTxt) { this._turnTxt = ''; this._turn.style.display = 'none'; }
+    if (home && (!f || d(home) > 3)) m.push(at(home, { icon: this.G.away?.trip.by === 'shuttle' ? 'ship' : 'up', color: f ? '#cfe1f3' : ROUTE, main: !f, txt: f ? '' : `${Math.round(d(home))}m` })); if (f) m.push(at(f, { icon: 'star', color: ROUTE, main: true, txt: `${Math.round(d(f))}m` }));
+    this.compass.draw({ yaw: P.yaw, px: P.x / this.TS, py: P.z / this.TS, markers: m, field: true }); if (this._turn && this._turnTxt) { this._turnTxt = ''; this._turn.style.display = 'none'; }
   }
 
   // ---- per frame
@@ -233,6 +233,7 @@ export class NavHUD {
 
   // ---- M big map
   toggleMap(on = !this.mapOpen) {
+    if (on && this.G.away) { this.G.say?.('There is no map of this place. The strip at the top points to the finds and the way home.', 'comp'); return; }   // it showed the ship's deck with you on it
     if (on === this.mapOpen) return; const G = this.G; this.mapOpen = on; this.map.classList.toggle('on', on);
     if (on) { this._pause = G.menuPause; G.menuPause = true; this._look = [this.P.yaw, this.P.pitch]; this.selDeck = G.shipDeck ?? 0; this.hover = null; this.vc = null; this.buildFind(); this.buildDecks(); this.drawMap();
       let last = 0; const loop = (now) => { if (!this.mapOpen) return; requestAnimationFrame(loop); if (now - last < 66) return; this.t += (now - (last || now)) / 1000; last = now; this.drawMap(); }; requestAnimationFrame(loop); }   // own 15 Hz loop: the world (and main's frame) may be paused

@@ -69,6 +69,7 @@ export class Menus {
     
     if (G.phase === 'paused' && G.scriptPaused && (code === 'Escape' || code === 'KeyP') && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); G.scriptPaused = false; this.c.resumeGame(); return; }
     if (G.phase !== 'play') return;
+    if (G.pilot?.active) { G.pilot.key(e, true); return; }   // flying from outside: every key is the helm's. The helm panel is still up underneath and used to swallow them
     if (G.nav?.mapOpen) return;   // the big map owns the keys while open (js/nav-hud.js)
     const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (code === 'F3' || code === 'F4') return;
@@ -106,6 +107,7 @@ export class Menus {
     const d = /^(?:Digit|Numpad)([1-9])$/.exec(code); if (d) { stop(); this.quickSlot(+d[1]); return; }
   }
   keyup(e) {
+    if (this.G.pilot?.active) { this.G.pilot.key(e, false); return; }
     if (!this.hold || e.code !== this.hold.code) return; e.preventDefault(); e.stopImmediatePropagation();
     const h = this.hold; this.hold = null; clearTimeout(h.timer);
     if (h.opened) { const W = this.view.W; if (W?.held) { if (!W.moved && performance.now() - h.t0 < HOLD_MS + 60) this.pin(); else this.commit(pickItem(W) || (W.sel >= 0 ? 'off' : null)); } }

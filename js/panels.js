@@ -276,7 +276,7 @@ export const PANELS = {
   transporter: { title: 'Transporter', sub: 'Site-to-site transport', seat: false, groups: [
     { title: 'Energize', controls: [
       { id: 'ro_tr', type: 'readout', label: 'Transporter', get: (c) => ['ready', 'degraded: pattern lock unsure', 'offline'][c.lvl('transport')], warn: (c) => c.lvl('transport') > 0 },
-      ...[1, 2, 3, 4, 5].map(n => ({ id: 'beam' + n, type: 'button', label: `Energize: you to Deck ${n}`, confirm: true, run: (c, ctx) => c.lvl('transport') === 2 ? ctx?.say?.('Transporter: offline. No pattern lock.', 'warn') : ctx?.beamTo?.(n - 1) })),
+      ...[1, 2, 3, 4, 5].map(n => ({ id: 'beam' + n, type: 'button', label: `Beam to deck ${n}`, confirm: true, run: (c, ctx) => c.lvl('transport') === 2 ? ctx?.say?.('Transporter: offline. No pattern lock.', 'warn') : ctx?.beamTo?.(n - 1) })),
     ] },
     { title: 'Away finds', controls: [SPACE.contact, SPACE.ro_contact, SPACE.ro_finds, SPACE.beam, SPACE.ro_pad, SPACE.take] },
     { title: 'Away team', controls: [AWAY.ro_away, AWAY.beam] },
