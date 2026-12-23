@@ -31,10 +31,18 @@ export const FAILURE_MODES = {
 };
 const MODE_KEYS = Object.keys(FAILURE_MODES);
 
+// what a frightened crew does (failure mode 'psychological'): one every minute or so, all of them before any comes round again
+export const NERVES = [
+  '"Did you hear that?" A crewman stops and checks the corridor.', 'Someone in the galley is crying quietly.', 'Two crew argue over a replicator order and neither will back down.',
+  'A petty officer has checked the same door three times.', 'Someone has left every light on in their quarters. They say it helps.', 'A crewman swears the hum of the deck changed. It did not.',
+  'Two people have asked to sleep in sickbay tonight.', 'Someone laughs too loudly, then stops.', 'A crewman is counting the bulkheads under their breath.',
+  'Nobody wants to ride the lift alone.', 'Someone reports footsteps behind a panel. There is no room for feet there.', 'A cup is thrown in the lounge. Nobody says why.',
+  'Someone has written the same log entry four times.', 'A crewman asks what day it is, twice.'];
+
 export class Phases {
   constructor({ shipState, alerts = null, roster, duty = null, seed = 1, say = () => {}, enabled = true, pace = PACES.standard, roam = false }) {
     Object.assign(this, { shipState, alerts, roster, duty, seed, say, enabled, pace, roam });
-    this.phaseAt = pace.phaseAt || PHASE_AT; this.runLength = roam ? Infinity : RUN_LENGTH * (pace.T || 1); this.calm = 0; this.spells = 0; this.quietUntil = 0; this.collapseAt = null; this.weak = {};
+    this.phaseAt = pace.phaseAt || PHASE_AT; this.runLength = roam ? Infinity : RUN_LENGTH * (pace.T || 1); this.calm = 0; this.spells = 0; this.quietUntil = 0; this.collapseAt = null; this.weak = {}; this.holds = {};
     this.t = 0; this.index = 0; this.mode = null; this.severity = 0; this.pulseT = 0; this.listeners = []; this.ended = false; this.log = [];
     this.saboteur = null; this.breachDeck = null; this.stress = 0; this.fixed = 0;
   }
@@ -81,16 +89,18 @@ export class Phases {
   }
   pickSaboteur() { const pool = this.roster.people.filter(p => !p.isPlayer && !['dead'].includes(p.status) && p.rank <= 3); this.saboteur = pool[hash('sab', this.seed) % Math.max(1, pool.length)] || null; }
   pulse(def) {
-    const sys = def.systems[Math.floor(hash01('pulse', this.seed, Math.floor(this.t)) * def.systems.length)];
+    // what was mended a moment ago holds for a while: 40 s for a crew patch, 90 s for your own work
+    const up = def.systems.filter(s => (this.holds[s] || 0) <= this.t), n = hash01('pulse', this.seed, Math.floor(this.t)), sys = (up.length ? up : def.systems)[Math.floor(n * (up.length || def.systems.length))];
     this.severity = Math.min(1, this.severity + def.rate * (0.6 + this.index * 0.35));
     const amt = (0.12 + this.index * 0.08 + this.severity * 0.1) * ((this.weak[sys] || 0) > this.t ? 1.5 : 1);   // a crew patch (onRepair npc) is weak for a while
-    if (this.index >= 1 && this.shipState.sys[sys] && this.shipState.status(sys) !== 'offline') { const ev = this.shipState.damage(sys, amt); this.emit({ type: 'pulse', sys, status: ev.status, name: ev.name, part: ev.part }); }
-    if (this.mode === 'sabotage' && this.saboteur && this.index >= 2 && this.severity > 0.2) { this.emit({ type: 'sabotage', who: this.saboteur.short, sys }); }
-    if (this.mode === 'psychological') { this.stress += 1; this.duty?.roster?.people?.forEach?.(p => { if (!p.isPlayer && this.duty) this.duty._bump(p, -0.02); }); if (this.index >= 2) this.say(['“Did you hear that?” — a crewman nervously checks the corridor.', 'Someone in the mess is crying quietly.', 'Two crew argue over a replicator order and neither will back down.'][this.stress % 3], 'warn'); }
+    if (this.index >= 1 && up.length && this.shipState.sys[sys] && this.shipState.status(sys) !== 'offline') { const ev = this.shipState.damage(sys, amt); this.emit({ type: 'pulse', sys, status: ev.status, name: ev.name, part: ev.part }); }
+    if (this.mode === 'sabotage' && this.saboteur && this.index >= 2 && this.severity > 0.2 && this.t >= (this.badgeAt ?? 0)) { this.badgeAt = this.t + 150; this.emit({ type: 'sabotage', who: this.saboteur.short, sys }); }
+    if (this.mode === 'psychological') { this.stress += 1; this.duty?.roster?.people?.forEach?.(p => { if (!p.isPlayer && this.duty) this.duty._bump(p, -0.02); }); if (this.index >= 2 && this.t >= (this.nervesAt ?? 0)) { this.nervesAt = this.t + 60 + 40 * hash01('nerves', this.seed, this.stress); this.say(NERVES[(hash('nerves', this.seed) + (this.nerves = (this.nerves ?? -1) + 1)) % NERVES.length], 'warn'); } }
   }
   // called when any ship system is repaired. { npc: true } = a crew patch (js/repair.js): only 40% of the relief (the hidden failure
   // mode keeps growing, the player and specialists still matter) and the system stays 'weak' (next pulse x1.5) for pace.weakFor s
   onRepair(sysId, { npc = false } = {}) {
+    this.holds[sysId] = this.t + (npc ? 40 : 90);
     if (npc) this.weak[sysId] = this.t + (this.pace.weakFor ?? 120);
     if (!this.mode) return; const def = this.modeDef;
     if (def.systems.includes(sysId)) { this.severity = Math.max(0, this.severity - (sysId === def.watch ? 0.22 : 0.1) * (npc ? 0.4 : 1)); this.fixed++; if (this.severity === 0 && this.index > 1 && this.shipState.faulted().length === 0 && !this.roam) { this.index = Math.max(1, this.index - 1); this.emit({ type: 'recover', to: this.phase }); this.say('The worst seems to be past.', 'good'); } }

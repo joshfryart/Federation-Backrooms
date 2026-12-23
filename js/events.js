@@ -166,7 +166,7 @@ export class ShipEvents {
     const out = [];
     if (!this.active) {
       this.drain(ctx, out); if (!this.enabled) return out;
-      this.gap -= dt; if (this.gap > 0) return out;
+      this.gap -= dt; if (this.gap > 0 || ctx.quiet) return out;
       this.gap = 420 + this.r() * 360; const r = this.start(this.pickType(), ctx, t); if (r.ok) out.push({ what: 'start', text: r.text, type: r.event.type });
       return out;
     }
@@ -180,6 +180,8 @@ export class ShipEvents {
     }
     // the crew's own work: the grid comes back while Engineering reroutes and the reactor stays low
     if (this.active === a && a.type === 'power_cascade' && a.i >= 2 && ship && (ctx.core?.reactor.setting ?? 1) <= 0.7 + 1e-6) { const hp = ship.hp('eps') + 0.01 * dt; if (hp < 0.75) ship.sys.eps.hp = hp; else if (ship.hp('eps') < 0.75) ship.repair('eps', { hp: 0.8, by: 'npc' }); }   // quiet until it is back, then one 'patched' event
+    // someone mended the grid properly with their own hands (a crew patch never gets this far): nothing left to cascade
+    if (this.active === a && a.type === 'power_cascade' && ship && ship.hp('eps') > 0.9) { for (const s of a.steps) s.done = true; this.finish(t, ctx, null); }
     // left far too long: it ends badly
     if (this.active === a && a.spent > T.par * 3) this.fail(t, ctx);
     return this.drain(ctx, out);
