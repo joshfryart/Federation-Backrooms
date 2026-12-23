@@ -207,6 +207,14 @@ const G = {
 const P = { x: 0, z: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, crouch: false, sprint: false, bob: 0, stepD: 0, torch: true, shake: 0, kbx: 0, kbz: 0 };
 resetMover(P);
 const keys = {}, pressed = { jump: false, crouch: false, grappleCancel: false };
+// Leaving the window (Alt-Tab) with a key down: its keyup goes to the other window, and she would walk on by herself on the way back. Let go of every real key here, for
+// everyone who listens (walking, piloting, a job, the wheel). Listens before the others, so a key that a menu swallows is counted too.
+const downKeys = new Set(); addEventListener('keydown', (e) => { if (e.isTrusted) downKeys.add(e.code); }, true); addEventListener('keyup', (e) => downKeys.delete(e.code), true);
+addEventListener('blur', () => {
+  const M = G.menus; if (M?.hold) { const open = M.hold.opened; M.cancelHold(); if (open && M.view.W?.held) M.pin(); }   // a held wheel stays, pinned: letting go here must not choose for her
+  for (const code of [...downKeys]) dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })); downKeys.clear();
+  dispatchEvent(new MouseEvent('mouseup', { button: 2 }));   // a grab or a guard on the right button too
+});
 let beamCone = null, world = null, ents = [], ship = null, mapOn = true, locked = false, invuln = 0;
 
 

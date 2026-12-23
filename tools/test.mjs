@@ -1227,6 +1227,11 @@ const r = await page.evaluate(async () => {
       const did = !!(G.carry || G.doing || G.menus.UI.stack.length || G.kit.belt.length > belt || G.phase !== 'play' || msg), took = !!G.carry; if (/\[E\]/.test(said) !== did || /Take the test mug/.test(said) !== took) out.push([d + 1, key, said, did, took]);
       G.doing = null; W.clutter = clutter; W.takeClutter = take; for (let i = 0; i < 4 && G.menus.UI.stack.length; i++) { dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', cancelable: true })); st(2); } g.standUp?.(); G.phase = 'play'; } }
   return { n, out: out.slice(0, 8) }; });
+// Alt-Tab with a key held: the window loses it, and she stands still on the way back
+await page.evaluate(() => { const g = __game; g.newRun(); for (let i = 0; i < 20; i++) g.step(1 / 60, i / 60); });
+const went = () => page.evaluate(() => { const g = __game, P = g.P; let best = 0; for (let k = 0; k < 4; k++) { P.yaw = k * Math.PI / 2; P.vx = P.vz = 0; const x = P.x, z = P.z; for (let i = 0; i < 20; i++) g.step(1 / 60, i / 60); best = Math.max(best, Math.hypot(P.x - x, P.z - z)); } return best; });
+await page.keyboard.down('w'); const held = await went(); await page.evaluate(() => { dispatchEvent(new Event('blur')); }); const left = await went(); await page.keyboard.up('w');
+console.log('focus lost:', held.toFixed(2), 'm held,', left.toFixed(2), 'm after'); if (!(held > 0.3 && left < 0.05)) fail(`a held key is not let go when the window loses focus: ${held.toFixed(2)} m, then ${left.toFixed(2)} m`);
 console.log('prompt truth:', JSON.stringify(r)); if (r.n < 30 || r.out.length) fail('prompt truth ' + JSON.stringify(r));
 });
 S('ladder-well', 'nominal', async (page) => {   // the service ladder in a dead-end corridor climbs to the next deck (and back up with Shift)
