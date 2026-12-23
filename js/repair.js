@@ -12,7 +12,7 @@
 //     .bindJunction(sys, deckNo, stand, face, room)   the real junction tile once its deck is built (js/main.js placeRepairPoints)
 //   say(person, text, { priority, to }) -> comm bus;  bodyState(person) -> null (abstract) | 'walking' | 'arrived'  (js/main.js glue)
 //   events via .on(fn): notice | assign | arrive | progress | part | fail | escalate | done | abort
-import { SYSTEMS, SYS, DEPT, hardwareSites, homeDeck, HOST_LABEL } from './crew.js';
+import { SYSTEMS, SYS, DEPT, hardwareSites, homeDeck, HOST_LABEL, be } from './crew.js';
 import { hash, hash01 } from './clock.js';
 import { mulberry32 } from './data.js';
 import { loadoutFor, HANDHELDS } from './handhelds.js';
@@ -185,7 +185,7 @@ export class RepairCrew {
       case 'working': {
         const helpers = j.helpers.filter(h => !this.suspended(h) && this.arrivedHelper(j, h)).length, rate = 1 + 0.6 * helpers + j.assist;
         j.assist = 0; j.progress += rate * dt; const k = j.progress / j.need;
-        if (k >= 0.35 && !j.marks.a) { j.marks.a = 1; const part = S.sys[j.sys].faults.at(-1)?.part || 'the coupling'; this.say(a.person, `Bridge, ${a.person.short}: ${part.toLowerCase()} is cooked, replacing.`, { priority: 'routine' }); this.emit({ type: 'progress', sys: j.sys, pct: 35 }); }
+        if (k >= 0.35 && !j.marks.a) { j.marks.a = 1; const part = S.sys[j.sys].faults.at(-1)?.part || 'the coupling'; this.say(a.person, `Bridge, ${a.person.short}: the ${part.replace(/\s*×\d+$/, '').replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())} ${be(part)} cooked, replacing.`, { priority: 'routine' }); this.emit({ type: 'progress', sys: j.sys, pct: 35 }); }
         if (k >= 0.7 && !j.marks.b) { j.marks.b = 1; this.say(a.person, 'Almost there.', { priority: 'routine', local: true }); this.emit({ type: 'progress', sys: j.sys, pct: 70 }); }
         if (k >= 1) this.verify(j);
         break;

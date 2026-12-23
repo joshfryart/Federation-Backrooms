@@ -4,7 +4,7 @@
 //   CommsSim    drives the traffic from data/comms.json (built by tools/build-comms.mjs): run-start brief, status checks,
 //               orders, watch changes, ship faults, alert raise/clear waves, and the player's comm badge (radio menu)
 import { mulberry32 } from './data.js';
-import { SYS, DEPT, RANK_SHORT } from './crew.js';
+import { SYS, DEPT, RANK_SHORT, be } from './crew.js';
 import { ALERTS } from './alerts.js';
 import { hash } from './clock.js';
 import { party, SYSTEM_PARTY, STATION_OF } from './bridge.js';
@@ -99,10 +99,11 @@ export class CommsSim {
   // what a department head says on a status check: a fault line if one of their systems is not nominal, else a routine one
   checkInLine(h) {
     const prof = this.profile(h), bad = this.shipState?.faulted().filter(s => s.dept === h.dept)[0];
-    if (bad) { const c = prof?.to.find(x => x.sys === bad.id); return { text: c ? c.m : `Bridge, ${h.title}. ${bad.name} is ${this.shipState.status(bad.id)}.`, priority: this.shipState.status(bad.id) === 'offline' ? 'urgent' : 'routine', sysName: bad.name }; }
+    if (bad) { const c = prof?.to.find(x => x.sys === bad.id); return { text: c ? c.m : `Bridge, ${h.title}. ${bad.name} ${be(bad.name)} ${this.shipState.status(bad.id)}.`, priority: this.shipState.status(bad.id) === 'offline' ? 'urgent' : 'routine', sysName: bad.name }; }
     const routine = (prof?.to || []).filter(x => x.k === 'checkin' && x.to === 'bridge');
-    if (routine.length) { const c = routine[Math.floor(this.rr() * routine.length)]; return { text: c.m, priority: 'routine' }; }
-    return { text: `Bridge, ${h.title}. ${DEPT[h.dept].name} reports all quiet.`, priority: 'routine' };
+    const D = DEPT[h.dept].name, pool = [...routine.map(c => c.m), `Bridge, ${h.title}. ${D} reports all quiet.`, `Bridge, ${h.title}. ${D} is on schedule. Nothing to report.`, `Bridge, ${h.title}. All ${D} stations are manned.`];
+    const said = (this.checkSaid ||= {}), last = said[h.id], from = routine.length && last == null ? pool.slice(0, routine.length) : pool.filter(x => x !== last), text = from[Math.floor(this.rr() * from.length)];   // their own line first, and never the same line twice running
+    said[h.id] = text; return { text, priority: 'routine' };
   }
   routineOrder() {
     const pool = [...this.heads().filter(p => p.billet !== 'co'), ...this.roster.people.filter(p => this.profile(p) && !p.isPlayer && p.rank <= 2 && !HEADS.includes(p.billet) && p.status !== 'dead')];
@@ -117,9 +118,9 @@ export class CommsSim {
     const def = SYS[id], cands = this.roster.people.filter(p => p.dept === def.dept && !p.isPlayer && !['dead', 'corpse', 'evacuated'].includes(p.status));
     const withCall = cands.filter(p => this.profile(p)?.to.some(x => x.sys === id)).sort((a, b) => b.rank - a.rank || a.id - b.id), p = withCall[0] || cands.sort((a, b) => b.rank - a.rank || a.id - b.id)[0]; if (!p) return;
     this.after(1.2 + this.rr() * 2, () => {
-      if (ev.type === 'repair') return void this.say(this.toBridge(p, `Bridge, ${p.title}. ${def.name} is back online.`, 'routine', { kind: 'repair', sysName: def.name }));
+      if (ev.type === 'repair') return void this.say(this.toBridge(p, `Bridge, ${p.title}. ${def.name} ${be(def.name)} back online.`, 'routine', { kind: 'repair', sysName: def.name }));
       const c = this.profile(p)?.to.find(x => x.sys === id), offline = this.shipState?.status(id) === 'offline';
-      this.callBridge(p, c && !(offline && c.p === 'r') ? c.m : `Bridge, ${p.title}. ${def.name} is ${this.shipState?.status(id) || ev.status}${ev.part ? ': ' + ev.part : ''}.`, offline ? 'urgent' : 'routine', { kind: 'fault', sysName: def.name });
+      this.callBridge(p, c && !(offline && c.p === 'r') ? c.m : `Bridge, ${p.title}. ${def.name} ${be(def.name)} ${this.shipState?.status(id) || ev.status}${ev.part ? ': ' + ev.part : ''}.`, offline ? 'urgent' : 'routine', { kind: 'fault', sysName: def.name });
     });
   }
   // ---- alerts: PA, the bridge's own order, then crew responses staggered by priority (dept heads first)
@@ -175,7 +176,7 @@ export class CommsSim {
       const plan = this.bridge.respond(m, this.ctx()), last = Math.max(...plan.map(p => p.delay)); this.sayPlan(plan);
       if (this.bridge.manned) {
         const r = plan[0].msg.from;
-        if (f) { const head = this.roster.people.filter(p => p.dept === f.dept && !p.isPlayer && p.status !== 'dead').sort((a, b) => b.rank - a.rank)[0]; this.after(last + 2, () => this.say({ from: r, to: me, text: `Confirmed: ${f.name} is ${this.shipState.status(f.id)}. ${head ? head.short + ' is sending a team.' : 'Damage control is on the way.'}`, priority: 'routine', channel: 'comm', kind: 'faultack', sysName: f.name })); }
+        if (f) { const head = this.roster.people.filter(p => p.dept === f.dept && !p.isPlayer && p.status !== 'dead').sort((a, b) => b.rank - a.rank)[0]; this.after(last + 2, () => this.say({ from: r, to: me, text: `Confirmed: ${f.name} ${be(f.name)} ${this.shipState.status(f.id)}. ${head ? head.short + ' is sending a team.' : 'Damage control is on the way.'}`, priority: 'routine', channel: 'comm', kind: 'faultack', sysName: f.name })); }
         else this.after(last + 2, () => this.say({ from: r, to: me, text: 'Sensors show nothing on that report, but we will have a team check it. Thank you for calling it in.', priority: 'routine', channel: 'comm', kind: 'faultack' }));
       }
       return m;

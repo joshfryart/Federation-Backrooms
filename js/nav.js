@@ -209,7 +209,7 @@ export class Pins {
   set(p) { const k = pinKey(this.pin); this.pin = p; if (pinKey(p) !== k) this.rev++; return p; }
   due(items) { return items.filter(it => it.due && it.status !== 'doing' && it.room && it.room !== 'any').sort((a, b) => urgency(a) - urgency(b)); }
   /** per tick: adopt an external pin (G.pin from the tasks agent), drop finished items, auto-pin the most urgent when something comes due */
-  update(items, ext = null) {
+  update(items, ext = null, near = false) {
     const ek = ext ? pinKey({ kind: ext.kind || 'ext', ...ext }) : '';
     if (ek !== this.lastExt) { this.lastExt = ek; if (ext) { this.cleared = false; return this.set({ ...ext, kind: ext.kind || 'room', ext: true, auto: false }); } else if (this.pin?.ext) this.set(null); }
     const p = this.pin;
@@ -219,7 +219,7 @@ export class Pins {
     for (const k of [...this.seen]) if (!due.some(it => it.kind + ':' + it.id === k)) this.seen.delete(k);   // done: its next round counts as fresh again
     if (fresh) this.cleared = false;
     if (!due.length && !this.cleared && !this.pin) { const n = this.next(items); if (n && n.eta < 75) this.set({ ...n, auto: true }); }   // nearly due: show the way, so there is time to walk there
-    if (due.length && !this.cleared && (!this.pin || (this.pin.auto && fresh))) this.set(fromItem(due[0], true));
+    if (due.length && !this.cleared && (!this.pin || (this.pin.auto && fresh && !(near && !this.pin.ahead)))) this.set(fromItem(due[0], true));   // near: a few steps from the job, finish that one first
     return this.pin;
   }
   /** what comes up next when nothing is due: the soonest round or task with a room of its own */

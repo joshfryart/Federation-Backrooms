@@ -51,6 +51,9 @@ export async function navTests(fail) {
     { id: 'b', label: 'Bravo log', room: 'sickbay', sys: 'sickbay', state: 'idle', next: 300, period: 200 }],
     tasks: [{ id: 't0', task: 'Deliver the coil', room: 'lab', state: 'pending', at_s: 400 }] };
   const P = new N.Pins(); let items = N.dutyItems(duty); ck(!P.update(items), 'nothing due -> no pin');
+  { const D = (id, left) => ({ kind: 'duty', id, label: id, room: 'lab', status: 'due', due: true, left, total: 100, eta: 0 }), one = [D('x', 90)], two = [D('x', 80), D('y', 20)];   // a second duty comes due while you walk to the first
+    const F = new N.Pins(); F.update(one); ck(F.update(two)?.id === 'y', 'far from the first duty: the guide turns to the more urgent one');
+    const S = new N.Pins(); S.update(one); ck(S.update(two, null, true)?.id === 'x' && S.update(two, null, true)?.id === 'x', 'a few steps from the first duty: the guide stays on it'); ck(S.update([D('y', 20)], null, true)?.id === 'y', 'and turns to the other once it is done'); }
   { const Q = new N.Pins(), q = Q.cycle(items); ck(q?.id === 'a' && q.ahead, 'nothing due: G leads to the duty that comes up next'); ck(Q.update(items) === q, 'and stays on it until it is due'); { const S = new N.Pins(), near = items.map(i => i.id === 'a' ? { ...i, eta: 40 } : i), s = S.update(near); ck(s?.id === 'a' && s.auto, 'nearly due: the way is shown without asking'); S.set(null); S.cleared = true; ck(!S.update(near), 'unless the guide was turned off'); } ck(Q.cycle(items)?.id === 'lift' && Q.cycle(items) === null, 'then the lift, then none');
     Q.cycle(items); duty.loops[0].state = 'due'; duty.loops[0].dueAt = 100; ck(Q.update(N.dutyItems(duty))?.id === 'a', 'due now: the pin holds'); duty.loops[0].state = 'idle'; ck(!Q.update(N.dutyItems(duty)), 'done: the pin goes'); }
   duty.loops[0].state = 'due'; duty.loops[0].dueAt = 100; items = N.dutyItems(duty); let p = P.update(items);

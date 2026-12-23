@@ -104,6 +104,8 @@ export const SYSTEMS = [
   SY('replicators', 'services', 'Replicators', 'replicator', ['Food replicators ×8', 'Industrial replicator', 'Matter stores'], { deg: 'Fewer supplies on new decks', off: 'Far fewer supplies on new decks' }, { home: 'Habitat' }),
   SY('holo', 'services', 'Holo-Playroom Safeties', 'holocube', ['Safety interlocks', 'Holo-grid emitters', 'Program archive'], { deg: 'Mr. Grinsworth moves faster', off: 'Mr. Grinsworth moves much faster' }, { home: 'Habitat' }),
 ];
+/** 'is' or 'are' after a system or part name ("Transporters are offline", "Hydroponics is offline") */
+export const be = (name) => /(?<!s|u|i|ic)s$/i.test(String(name).replace(/\s*×\d+$/, '').trim()) ? 'are' : 'is';
 export const SYS = Object.fromEntries(SYSTEMS.map(s => [s.id, s]));
 // cascades: leave a system broken long enough and it drags another one down with it
 export const CASCADES = [

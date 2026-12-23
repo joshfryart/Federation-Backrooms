@@ -33,7 +33,7 @@ import { PanelUI, stationFor, PANELS } from './panels.js';
 import { Stowage, StowUI, isStowProp, stowName } from './stowage.js';
 import { fixtureFor } from './fixtures.js';
 import { CrewResponse } from './crewresp.js';
-import { makeComplement, ShipState, SYSTEMS, SYS, DEPT, DEPARTMENTS, DIVISION, HOST_LABEL, DEPT_LINES, hardwareSites, renderOrgChart, renderLoadout, statusPill, STATUS_CSS } from './crew.js';
+import { makeComplement, be, ShipState, SYSTEMS, SYS, DEPT, DEPARTMENTS, DIVISION, HOST_LABEL, DEPT_LINES, hardwareSites, renderOrgChart, renderLoadout, statusPill, STATUS_CSS } from './crew.js';
 import { makeJunction, setLamp, makeBeacon, setJunctionDoor } from './sysview.js';
 import { loadItems, examineProp } from './items.js';
 import { mulberry32 } from './data.js';
@@ -88,7 +88,17 @@ import { BRIDGE_PARTY, ALL_PARTY } from './comms.js';   // NPC schedules (abstra
 const $ = (id) => document.getElementById(id);
 { const st = document.createElement('style'); st.textContent = STATUS_CSS; document.head.appendChild(st); }
 const winDeck = () => G.ship ? G.ship.decks : 8;   // a run is one ship, top deck to keel
-const ANNOUNCEMENTS = ['All decks report nominal.', 'Reminder: tubelift maintenance window is at 0300.', 'Galley: second seating begins in twenty minutes.', 'Engineering: warp core output is steady.', 'Shift change on all decks in forty minutes.', 'Holodeck reservations are now open for tomorrow.', 'Cargo: please clear the loading corridor on Deck 6.'];
+// what the computer says over the speakers now and then: a shuffled bag, so nothing comes round twice before the rest has been heard, and only what is true on this ship
+const HAS = (r) => !!G.plan?.[r]?.length, SHIFT_MIN = () => G.duty && !G.duty.roam ? Math.round((G.duty.shiftLeft || 0) / 60) : 0;
+const ANNOUNCEMENTS = [
+  [() => !G.shipState?.faulted?.().length, () => 'All decks report nominal.'], [() => (G.shipState?.sys?.reactor?.hp ?? 1) > 0.8, () => 'Engineering: reactor output is steady.'],
+  [() => SHIFT_MIN() >= 5 && SHIFT_MIN() <= 40, () => `Shift change in ${SHIFT_MIN()} minutes.`], [() => HAS('mess'), () => 'Galley: the second seating is being served.'], [() => HAS('mess'), () => 'Galley: please bring your cups back.'],
+  [() => HAS('holodeck'), () => 'Holo-Playroom reservations are open for tomorrow.'], [() => HAS('cargo'), () => 'Cargo: please keep the loading corridor clear.'], [() => HAS('gym'), () => 'Fitness Centre: wipe down the machines after use.'],
+  [() => HAS('sickbay'), () => 'Sickbay: routine check-ups are open to all departments.'], [() => HAS('arboretum'), () => 'Arboretum: watering is finished. Mind the wet floor.'], [() => HAS('laundry'), () => 'Laundry: clean uniforms are ready to collect.'],
+  [() => true, () => 'Reminder: report faults to Engineering, however small.'], [() => true, () => 'Reminder: keep the corridor hatches clear.'], [() => true, () => 'Lost property: one left boot, deck 1.'],
+];
+let annBag = [];
+function announcement() { for (let n = 0; n < 2 * ANNOUNCEMENTS.length; n++) { if (!annBag.length) annBag = ANNOUNCEMENTS.slice().sort(() => Math.random() - 0.5); const [ok, say] = annBag.pop(); if (ok()) return say(); } return ''; }
 
 // ---------------- renderer ----------------
 installGI();   // before anything compiles: every built-in lit material gets the GI hook (same program count, js/gi.js)
@@ -749,7 +759,7 @@ function setupDuty() {
     else if (ev.type === 'done') g(ev.auto ? `Round skipped: ${ev.label}. It comes round again.` : ev.quality === 'proper' ? `${ev.label}: done properly.` : `${ev.label}: ${ev.quality}.`, ev.quality === 'proper' ? 'good' : ev.auto ? 'comp' : 'warn');
     else if (ev.type === 'refused') { g(ev.text.startsWith(ev.who) ? ev.text : `${ev.who}: ${ev.text}`, 'warn'); if (ev.person) refuseReact(ev.person, ev.text); }
     else if (ev.type === 'witness' || ev.type === 'audit') g(`${ev.who}: ${ev.text}`, 'warn');
-    else if (ev.type === 'consequence') g(roam ? `${ev.name} is ${ev.status}: worn out. The crew are on it.` : `${ev.name} is ${ev.status} — neglected maintenance.`, 'warn');
+    else if (ev.type === 'consequence') { if (!roam) g(`${ev.name} ${be(ev.name)} ${ev.status}: nobody looked after ${be(ev.name) === 'are' ? 'them' : 'it'}.`, 'warn'); }   // free roam: the fault itself was just announced
     else if (ev.type === 'mission') { G.mission = ev.mission; g(`New mission: ${MISSIONS[ev.mission] || ev.mission.replace(/_/g, ' ')}.`, 'comp', { icon: 'mission', short: `New mission: ${ev.mission.replace(/_/g, ' ')}` }); }
     else if (ev.type === 'half') g(`The crew are halfway through the mission: ${ev.done} of ${ev.total} jobs done.`, 'comp', { icon: 'mission', short: 'Mission half done' });
     else if (ev.type === 'missiondone') { g(`Mission complete. All ${ev.total} jobs are done.`, 'good', { icon: 'mission', short: 'Mission complete' }); music.sting('win'); }
@@ -1744,7 +1754,7 @@ function step(dt, t) {
     if (st.t <= 0 && Math.hypot(st.x - P.x, st.z - P.z) < 20) { st.t = 0.08; steam.add(st.x, 0.3, st.z, (Math.random() - 0.5) * 0.4, 1.2 + Math.random(), (Math.random() - 0.5) * 0.4, STEAM, 2.2); }
   }
   G.annT = (G.annT ?? 40) - dt;
-  if (G.annT <= 0) { G.annT = 50 + Math.random() * 40; if (G.fx.comms < 2) { sound.chirp(); G.say('Computer: ' + garble(pick(ANNOUNCEMENTS)), 'comp'); } }
+  if (G.annT <= 0) { G.annT = 80 + Math.random() * 60; const line = G.fx.comms < 2 && announcement(); if (line) { sound.chirp(); G.say('Computer: ' + garble(line), 'comp'); } }
   if (G.stamina < 25) { G.breathT = (G.breathT || 0) - dt; if (G.breathT <= 0) { G.breathT = 0.7; sound.breath(0.1); } }
 
   { const pa = world ? world.powerAmt : 1, al = world ? world.alertAmt : 0; vmHemi.intensity = 0.05 + 0.5 * pa; vmKey.intensity = 0.1 + 1.3 * pa; vmKey.color.set(ship ? ship.light : 0xffffff).lerp(new THREE.Color(0xff2010), al * 0.6); vmRim.intensity = P.torch ? 1.2 : 0; }
@@ -2140,7 +2150,7 @@ function onShipEvent(ev) {
   const r = repairPts.find(r => r.sys === ev.id);
   if (ev.type === 'fault') {
     const dist = r ? Math.round(Math.hypot(r.x - P.x, r.z - P.z)) : null;
-    if (G.fx.comms < 2 || ev.id === 'comms') G.say(`${ev.name} ${ev.status === 'offline' ? 'is offline' : 'is failing'}.` + (r ? ` Mend it at ${r.where}, ${dist} m away.` : ''), 'warn');   // what broke and where to mend it stay readable even when the comms are the thing that broke
+    if (G.fx.comms < 2 || ev.id === 'comms') G.say(`${ev.name} ${be(ev.name)} ${ev.status === 'offline' ? 'offline' : 'failing'}.` + (r ? ` Mend ${be(ev.name) === "are" ? "them" : "it"} at the ${r.where.replace(/^the /i, "")}, ${dist} m away.` : ''), 'warn');   // what broke and where to mend it stay readable even when the comms are the thing that broke
     sound.zap(); sound.chirp(); P.shake = Math.max(P.shake, 0.15);
     if (r) for (let i = 0; i < 30; i++) sparks.add(r.x, r.y, r.z, (Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3, SPARK, 0.6);
     if (ev.id === 'eps' || ev.id === 'reactor') { G.blackT = Math.min(G.blackT, 0.5); sound.powerDown(); }

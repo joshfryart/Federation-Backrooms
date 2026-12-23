@@ -15,7 +15,7 @@
 // relLabel(), buildIntents() (availability + lock reasons), lineFor() (what they say), effectFor() (trust deltas).
 // The Talk class is the glue (DOM + camera rig + speaker driver); main.js gives it a ctx (see constructor).
 import { LOOK } from './look.js';
-import { SYSTEMS, SYS, DEPT, DIVISION, RANK_SHORT } from './crew.js';
+import { SYSTEMS, SYS, DEPT, DIVISION, RANK_SHORT, be } from './crew.js';
 import { Fidgeter } from './movement.js';
 import { babblePlan, NEUTRAL_VOICE, getMode } from './speech.js';
 import { newWheel, wheelSVG, moveTo, pickItem, digitPick, stepSel, R0, R1, lineItems, linePick, lineBack, lineStep } from './wheel.js';
@@ -147,7 +147,7 @@ export function buildIntents(c) {
   const duty = [I('duty.ask', 'duty', 'Your duty?', 'What are you on?', { def: !c.repair }), I('duty.status', 'ship', 'Ship status', 'How does it look from your department?')];
   if (c.repair) duty.unshift(I('duty.fixing', 'repair', 'The repair?', `What is wrong with the ${c.repair.name}?`, { def: true }));
   if (c.repair) duty.push(I('duty.assist', 'hand', 'Lend a hand', 'Hold the panel for them', { off: c.repair.state !== 'working', why: WHY.notWorking }), I('duty.take', 'tools', 'Take over', 'I will finish this repair myself'));
-  const help = [I('help.duty', 'delegate', 'My duty', 'Ask them to cover your next duty', { def: true, off: !c.hasDuty, why: WHY.noDuty }), ...faults.map(f => I('help.fix.' + f.sys, 'repair', 'Fix ' + f.name, `${f.name} is ${f.status}`))];
+  const help = [I('help.duty', 'delegate', 'My duty', 'Ask them to cover your next duty', { def: true, off: !c.hasDuty, why: WHY.noDuty }), ...faults.map(f => I('help.fix.' + f.sys, 'repair', 'Fix ' + f.name, `${f.name} ${be(f.name)} ${f.status}`))];
   const order = [I('order.duty', 'order', 'Do your duty', 'Order them to their own duty', { def: true }), ...(c.due || []).slice(0, 3).map(l => I('order.deleg.' + l.id, 'delegate', l.label, 'Delegate this to them')), ...faults.map(f => I('order.fix.' + f.sys, 'repair', 'Fix ' + f.name, `Send them to the ${f.name}`))];
   if (!(c.due || []).length) order.push(I('order.deleg', 'delegate', 'Delegate', 'Hand a due duty over', { off: true, why: WHY.noDue }));
   const gossip = (c.gossip || []).slice(0, 3).map(g => I('social.gossip.' + g.id, 'ask', g.family, `Gossip about ${g.family}`, { off: c.trust < TRUST_GOSSIP, why: WHY.noTrust }));
@@ -214,7 +214,7 @@ export function lineFor(id, c, rnd = Math.random) {
   const sir = c.sir ? `, ${c.sir}` : '', mood = c.mood || 'neutral';
   if (id === 'open') return { text: mood === 'edge' ? `Yes${sir}?` : pickR(c.bark?.length ? [c.bark[0]] : [`${c.sir ? cap(c.sir) + '?' : 'Hm?'}`], rnd), gesture: 'nod' };
   if (id === 'greet') return { text: c.bark?.length ? pickR(c.bark, rnd) : mood === 'warm' ? `Good to see you${sir}.` : mood === 'edge' ? `${c.sir ? cap(c.sir) + '.' : 'Hello.'} What is it?` : `Hello${sir}. What can I do for you?`, gesture: mood === 'warm' ? 'small_smile' : 'nod' };
-  if (id === 'duty.fixing' && c.repair) { const R = c.repair; return { text: R.state === 'working' ? `Patching the ${R.name} — about ${R.pct}% there.` : R.state === 'part' ? `The ${R.name}. I need a part before I can finish.` : `The ${R.name} is ${R.status || 'down'}. On my way to it.`, gesture: 'talk_emphasis' }; }
+  if (id === 'duty.fixing' && c.repair) { const R = c.repair; return { text: R.state === 'working' ? `Patching the ${R.name} — about ${R.pct}% there.` : R.state === 'part' ? `The ${R.name}. I need a part before I can finish.` : `The ${R.name} ${be(R.name)} ${R.status || 'down'}. On my way to it.`, gesture: 'talk_emphasis' }; }
   if (id === 'duty.ask' || id === 'duty.fixing') {
     const act = cap((c.activity || 'my work').replace(/_/g, ' ')), loop = c.loop ? ` Mostly ${c.loop.toLowerCase()}, every so often.` : '';
     return { text: `${act}${c.room ? ` — ${c.room}` : ''}.${loop}`.slice(0, 160), gesture: 'talk_emphasis' };

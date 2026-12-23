@@ -21,7 +21,7 @@ export const SAY_RULES = [
   [/^(.+?): done properly\.?$/, 'proper', m => fit(m[1], 60) + ' done'],
   [/^You never got to: (.+?)\.?$/, 'skip', m => 'Missed: ' + fit(m[1], 60)],
   [/^(.+?): (rushed|faked|skipped)\.?$/, null, m => fit(m[1], 60) + ' ' + m[2], m => ({ rushed: 'rush', faked: 'fake', skipped: 'skip' })[m[2]]],
-  [/^(.+?) is (degraded|offline) — neglected/, 'warn', m => fit(m[1], 60) + ' ' + m[2]],
+  [/^(.+?) (?:is|are) (degraded|offline): nobody/, 'warn', m => fit(m[1], 60) + ' ' + m[2]],
   [/^Missed: (.+?)\./, 'x', m => 'Missed: ' + fit(m[1], 60)],
   [/^(\S+(?: \S+)?) finished (.+?) \((\w+)\)/, 'check', m => m[1] + ': ' + fit(m[2], 60)],
   [/^(\S+(?: \S+)?) takes the job: (.+?)\.?$/, 'delegate', m => m[1] + ': ' + fit(m[2], 60)],
