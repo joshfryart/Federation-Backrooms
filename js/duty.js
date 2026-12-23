@@ -225,7 +225,7 @@ export class Duty {
   // Continue as another crew member: their loops start fresh, but the ship's debt, history and the crew's opinion of "you" stay.
   inherit(old) {
     this.t = old.t; for (const l of this.loops) l.next += old.t; this.tasks = this.tasks.map(t => { const o = old.tasks.find(x => x.task === t.task); return { ...t, state: o?.state === 'done' ? 'done' : this.t >= t.at_s ? 'active' : 'pending' }; });   // tasks stay open to the shift end
-    this.repairRows = old.repairRows; this.ended = old.ended;
+    this.repairRows = old.repairRows; this.ended = old.ended; this.atJob = old.atJob; this.placeOf = old.placeOf; this.hold = old.hold; this.broken = old.broken; this.phaseIndex = old.phaseIndex;   // what the game hung on the first person's duty holds for the next one: without placeOf the round lost its room
     Object.assign(this, { ledger: old.ledger, debt: old.debt, entries: old.entries, chain: old.chain, score: old.score, maxScore: old.maxScore, trustMap: old.trustMap, stats: old.stats, audit: old.audit });
     this.listeners = old.listeners; return this;
   }

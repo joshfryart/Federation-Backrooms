@@ -111,7 +111,7 @@
     "idle": ["Whose pallet is that?", "Another crate, another day.", "I should really sit down."],
     "working": ["Lift with the legs.", "Heavy on the bottom.", "Tag, scan, stack, repeat."],
     "greeting_player": ["Mind the sled.", "Need something moved?", "Watch your step in the bay."],
-    "greeting_player_higher_rank": ["Sir, the bay is secure.", "Manifest's on the desk.", "Need a hand, ma'am?"],
+    "greeting_player_higher_rank": ["Sir, the bay is secure.", "Manifest's on the desk.", "Need a hand, sir?"],
     "greeting_player_lower_rank": ["Grab a strap, rookie.", "Don't lean on that stack.", "New? I'll show you the straps."],
     "tired": ["My back's done for the day.", "I need a bunk.", "One more crate and I'm gone."],
     "hungry": ["Is the mess still serving?", "I could eat a whole pallet.", "Lunch can't come soon enough."],

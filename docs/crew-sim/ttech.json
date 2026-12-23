@@ -115,7 +115,7 @@
     "idle": ["Pads are green.", "Anyone up for cards later?", "Dust on the emitters again."],
     "working": ["Hold still, buffer.", "Almost done with the sweep.", "Just a few more minutes."],
     "greeting_player": ["Need a beam?", "Morning. Pads are ready.", "Watch your step, sir."],
-    "greeting_player_higher_rank": ["Sir, pads ready on your word.", "Welcome, ma'am. Everything is green.", "Yes, sir. How can I help?"],
+    "greeting_player_higher_rank": ["Sir, pads ready on your word.", "Welcome, sir. Everything is green.", "Yes, sir. How can I help?"],
     "greeting_player_lower_rank": ["Hey. Keep clear of the pad.", "Need something?", "Careful where you step."],
     "tired": ["Haven't slept enough.", "Coffee, please.", "My eyes are crossing."],
     "hungry": ["I could eat a pad.", "When's mess open?", "Skipped lunch again."],

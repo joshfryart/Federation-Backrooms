@@ -109,7 +109,7 @@
     "idle": ["Coffee is not a system, but it keeps them running.", "Somebody has to watch the board.", "Quiet watches are the best watches."],
     "working": ["Rerouting. Give me a second.", "Logging it now.", "Relay three, talk to me."],
     "greeting_player": ["Ops here. Need something routed?", "Morning. Anything broken?", "Board is green, for now."],
-    "greeting_player_higher_rank": ["Ma'am, sir. Ops is ready.", "Ops reporting. What do you need?", "At your disposal."],
+    "greeting_player_higher_rank": ["Sir. Ops is ready.", "Ops reporting. What do you need?", "At your disposal."],
     "greeting_player_lower_rank": ["What can I do for you?", "Make it quick, I am mid-reroute.", "Have you filed a request?"],
     "tired": ["I need a nap and a new job.", "Long watch. Longer coffee.", "My eyes see only blinking lights."],
     "hungry": ["I would trade a relay for a sandwich.", "Is the mess still open?", "Skipped lunch again."],

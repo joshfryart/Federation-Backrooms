@@ -110,7 +110,7 @@
     "idle": ["Counting cells. Again.", "Sure beats paperwork. Almost.", "Quiet armory, happy armory."],
     "working": ["Serial 4471... checked.", "Easy on the racks.", "Log it, lock it, done."],
     "greeting_player": ["Armory. State your business.", "Need something signed out?", "Mind the locker."],
-    "greeting_player_higher_rank": ["Sir, armory is ready for you.", "Ma'am, all weapons accounted for.", "At your order, sir."],
+    "greeting_player_higher_rank": ["Sir, armory is ready for you.", "Sir, all weapons accounted for.", "At your order, sir."],
     "greeting_player_lower_rank": ["Chargers are off limits, friend.", "Do you have authorisation?", "Hands off the racks, please."],
     "tired": ["Need coffee. Then more coffee.", "Eyes are crossing on these serials.", "Longest count I've ever done."],
     "hungry": ["I could eat a rack of cells.", "Mess, now.", "Is it lunch yet?"],

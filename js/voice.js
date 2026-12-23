@@ -256,7 +256,7 @@ export function shapeLine(p, text, ctx = {}) {
   }
   if (pre) s = pre + ' ' + lc(s);
   if (post) s += post;
-  if (sir && ctx.rank !== undefined && ctx.rank > p.rank) s += (p.body === 'crew_f' || p.body === 'crew_f2') || p.id % 2 ? ", ma'am" : ', sir';
+  if (sir && ctx.rank !== undefined && ctx.rank > p.rank) s += ', sir';   // the fleet says sir to everybody
   return cap(s) + (/[.!?…]$/.test(s) ? '' : end);
 }
 // destination line for the turbolift. dest = { deckNo, zone, rooms: [labels] }

@@ -107,7 +107,7 @@
     "idle": ["Check the pad, check the pad.", "I could fly this thing blind.", "Anyone seen my coffee?"],
     "working": ["Thrusters nominal, door seals green.", "Hold the line, I'm mid-check.", "One more pass on the hatch."],
     "greeting_player": ["Morning. Need a ride?", "Bay's open, mind the paint.", "Watch the yellow line."],
-    "greeting_player_higher_rank": ["Sir, shuttles are ready.", "Ma'am, anything you need flown?", "Bay is yours, say the word."],
+    "greeting_player_higher_rank": ["Sir, shuttles are ready.", "Sir, anything you need flown?", "Bay is yours, say the word."],
     "greeting_player_lower_rank": ["Don't touch the red switches.", "Welcome. Stay behind the line.", "Want a tour of the shuttle?"],
     "tired": ["Too many hours at the stick.", "My eyes are crossing.", "I need a bunk, not a cockpit."],
     "hungry": ["I'd fly for a sandwich.", "Is it mealtime yet?", "Mess hall is calling."],

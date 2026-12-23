@@ -751,7 +751,7 @@ function setupDuty() {
   G.pace = G.pace || readPace(location.search, localStorage, navigator.webdriver); G.comms.clock.setPace(runPace().T); G.shipState.paceT = runPace().T;
   const roam = G.mode === 'roam'; G.duty = new (roam ? RoamDuty : Duty)({ player: G.player, roster: G.roster, clock: G.comms.clock, sim: G.sim, duties: DUTIES, shipState: G.shipState, say, seed: G.runSeed, mission: G.mission, pace: runPace() });   // free roam: nothing is due, everyone else works (js/roam.js)
   G.duty.atJob = orderAt; G.duty.placeOf = (room) => { const l = (G.plan?.[room] || []).map(r => r.deck ?? r.deckNo - 1), here = G.shipDeck ?? 0; if (!l.length || !ROOMS[room]) return ''; const d = l.sort((a, b) => Math.abs(a - here) - Math.abs(b - here))[0]; return d === here ? ROOMS[room].label : `${ROOMS[room].label}, deck\u00a0${d + 1}`; };   G.hud2 = new DutyHUD({ getPhase: () => G.phase, onMenu: dutyMenu }); G.hud2.attach(G.duty);
-  if (!roam && !navigator.webdriver && new URLSearchParams(location.search).get('coach') !== '0') G.coach = new Coach({ G, P, getPhase: () => G.phase }); if (G.coach && G.duty) G.duty.hold = () => G.coach.step >= 0 && G.coach.step < 5;   // a newcomer still in training never loses a round to the walk
+  if (!roam && !navigator.webdriver && new URLSearchParams(location.search).get('coach') !== '0') G.coach = new Coach({ G, P, getPhase: () => G.phase }); if (G.coach && G.duty) G.duty.hold = () => G.coach?.step >= 0 && G.coach.step < 5;   // a newcomer still in training never loses a round to the walk
   G.phases = new Phases({ shipState: G.shipState, alerts: G.comms.alerts, roster: G.roster, duty: G.duty, seed: G.runSeed, say: (t, k) => G.say(t, k), enabled: !navigator.webdriver || new URLSearchParams(location.search).get('phases') === '1', pace: runPace(), roam }); $('leavebtn').hidden = !roam;
   setupRepair(); G.pin = null; G.jobGo = null; G.sites?.cancel('new run'); G.intro = null; G.introDone = false; G.attn = {}; G.barkAt = G.nodAt = undefined;
   G.phases.on((ev) => { if (ev.type === 'end') nomEnd(); else if (ev.type === 'sabotage') G.say(`Security: ${ev.who}'s badge was used at a junction panel.`, 'warn'); });
@@ -975,7 +975,7 @@ function switchPlayer(p) {
   const at = G.sim.where(p), old = G.player; if (G.voyage && old.status === 'dead') { G.voyage.died(old, G.lastCause, p); saveShip(); } old.isPlayer = false; p.isPlayer = true; G.player = p; G.sim.setPlayer(p); G.comms?.sim.setPlayer(p);
   const nd = new (G.duty.roam ? RoamDuty : Duty)({ player: p, roster: G.roster, clock: G.comms.clock, sim: G.sim, duties: DUTIES, shipState: G.shipState, say: G.duty.say, seed: G.runSeed, mission: G.mission, pace: runPace(), crew: G.duty.crew }).inherit(G.duty); if (G.repair) { G.repair.duty = nd; G.repair.player = p; }
   G.duty = nd; G.phases.duty = nd; G.hud2.attach(nd); G.hp = G.maxHp; G.stamina = 100; G.hud2.hideEnd(); hideScreens(); fade(0);
-  loadDeck(Math.min(G.ship.decks, Math.max(1, at?.deckNo ?? 1))); deckPrograms(); G.phase = 'play'; requestLock(); G.say(`You are now ${p.full || p.short}, ${p.title}.`, 'good');
+  loadDeck(Math.min(G.ship.decks, Math.max(1, at?.deckNo ?? 1))); deckPrograms(); G.phase = 'play'; requestLock(); later(() => { if (G.player === p) G.say(`You are now ${p.full || p.short}, ${p.title}.`, 'good'); }, 1800);   // after the guide has named the next round, or it would wipe this out
 }
 
 

@@ -104,7 +104,7 @@
     "idle": ["Listening to the dark.", "Anyone want tea?", "Sensors are quiet. Too quiet."],
     "working": ["Tuning the noise floor.", "Hold still, little signal.", "Sweep in progress."],
     "greeting_player": ["Hello. Anything on your scans?", "Sensors here. Need something?", "Morning. Arrays are fine."],
-    "greeting_player_higher_rank": ["Sir, arrays are green.", "Ma'am, sweep is clean.", "Welcome to Sensors, sir."],
+    "greeting_player_higher_rank": ["Sir, arrays are green.", "Sir, sweep is clean.", "Welcome to Sensors, sir."],
     "greeting_player_lower_rank": ["Hey. Watch the console, please.", "Tell me if you see a flicker.", "Got a minute to learn the array?"],
     "tired": ["I've been staring at noise for hours.", "Need sleep. The static is following me.", "Too long on this console."],
     "hungry": ["Is the mess still open?", "My stomach has a better sensor than I do.", "I need food before the next sweep."],

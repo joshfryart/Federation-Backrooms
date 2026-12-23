@@ -90,7 +90,7 @@
 "idle":["Listen to the hum. That's the sound of nothing wrong.","Coffee first, then entropy.","Nothing on the board. I don't like it."],
 "working":["Hold the torque wrench steady.","Reading's drifting, give me a minute.","Nearly there, don't touch that breaker."],
 "greeting_player":["Morning. Mind the plating, it's warm.","Need something fixed?","Engineering. Watch your step."],
-"greeting_player_higher_rank":["Sir, ma'am, core's steady and I'm at your disposal.","Anything you need, just ask.","Welcome. Everything's within limits."],
+"greeting_player_higher_rank":["Sir, core's steady and I'm at your disposal.","Anything you need, just ask.","Welcome. Everything's within limits."],
 "greeting_player_lower_rank":["Keep your hands clear of the junctions.","Good to see you, stay out of the conduits.","Be useful, grab a toolkit."],
 "tired":["I've been awake since the last shift.","My eyes are glazing over.","One hour in a bunk, that's all I ask."],
 "hungry":["Is there anything hot in the mess?","I could eat a conduit.","Forgot lunch again."],

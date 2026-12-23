@@ -91,7 +91,7 @@
 "idle":["Quiet shift. Suspicious, honestly.","Anyone seen my coffee?","Doors all locked? Good."],
 "working":["Logging this.","Checking the emitters.","Counting cells. Again."],
 "greeting_player":["Morning. Anything wrong?","Evening. Keep to your station.","Hello there. All well?"],
-"greeting_player_higher_rank":["Sir, security is ready.","Ma'am, all quiet on my deck.","Chief, patrol is nominal."],
+"greeting_player_higher_rank":["Sir, security is ready.","Sir, all quiet on my deck.","Chief, patrol is nominal."],
 "greeting_player_lower_rank":["At ease. What do you need?","Walk with me a minute.","Good work today."],
 "tired":["Too many doors, too few hours.","I will sleep when it is quiet.","Another coffee, please."],
 "hungry":["Is the mess still open?","Skipped lunch. Again.","Something hot, anything."],

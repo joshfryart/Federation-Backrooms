@@ -108,7 +108,7 @@
     "idle": ["Log's quiet. Suspicious.", "Anyone seen the coffee?", "Another watch, another list."],
     "working": ["Rosters, rosters.", "Checking the board.", "Log it, sign it, move on."],
     "greeting_player": ["Morning. How's your station?", "Anything I should know?", "Good to see you out of the chair."],
-    "greeting_player_higher_rank": ["Sir, ma'am. Watch is steady.", "Second Officer, reporting.", "Anything you need, just say."],
+    "greeting_player_higher_rank": ["Sir. Watch is steady.", "Second Officer, reporting.", "Anything you need, just say."],
     "greeting_player_lower_rank": ["At ease. Walk with me.", "How are you holding up?", "Good work. Keep it up."],
     "tired": ["Two watches in a row. Never again.", "I need a bunk.", "Running on coffee and spite."],
     "hungry": ["Is the mess still open?", "Someone bring me a sandwich.", "Haven't eaten since the handover."],

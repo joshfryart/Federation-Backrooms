@@ -101,7 +101,7 @@
     "idle": ["Smells like synth-coffee again.", "Anyone want a test tray?", "Stores are tidy, for once."],
     "working": ["Flushing the buffer.", "Hold on, this hatch sticks.", "Pattern check, one minute."],
     "greeting_player": ["Hungry? I can fix that.", "Need something printed?", "Morning. Eat yet?"],
-    "greeting_player_higher_rank": ["Sir, units are nominal.", "Anything I can print, ma'am?", "Replicators, ready."],
+    "greeting_player_higher_rank": ["Sir, units are nominal.", "Anything I can print, sir?", "Replicators, ready."],
     "greeting_player_lower_rank": ["Hey, grab a tray.", "What do you need?", "Careful, that hatch is hot."],
     "tired": ["Need a bunk and a coffee.", "Eyes won't focus on this log.", "Is it handover yet?"],
     "hungry": ["Ironic, I know.", "I will eat from the unit I fixed.", "Skipped lunch again."],

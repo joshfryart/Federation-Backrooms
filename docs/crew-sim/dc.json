@@ -104,7 +104,7 @@
     "idle": ["Listening to the hull hum.", "Wonder who stole my torque wrench.", "Need coffee."],
     "working": ["Hold that plate steady.", "Almost sealed.", "Ticket's closed, next."],
     "greeting_player": ["Morning. Mind the wet floor.", "Hey. Need something patched?", "Watch your step, sealing here."],
-    "greeting_player_higher_rank": ["Sir, deck's clear.", "Ma'am, rounds are done.", "Afternoon, sir. All sealed."],
+    "greeting_player_higher_rank": ["Sir, deck's clear.", "Sir, rounds are done.", "Afternoon, sir. All sealed."],
     "greeting_player_lower_rank": ["Hand me that clamp?", "Don't touch the foam.", "Stay behind the line."],
     "tired": ["I've seen the inside of too many ducts.", "Need a bunk and a blanket.", "My eyes won't focus."],
     "hungry": ["Is mess still serving?", "Could eat a bulkhead.", "Skipped lunch for a leak."],

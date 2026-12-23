@@ -110,7 +110,7 @@
     "idle": ["Where did I put that pipette?", "Is the tea ready?", "Nothing to run; wonderful."],
     "working": ["Spinning this down now.", "Label it, log it, run it.", "Hold still, little sample."],
     "greeting_player": ["Hi. Need something tested?", "Morning. Mind the benches.", "Oh, hello. Watch the gloves."],
-    "greeting_player_higher_rank": ["Sir, ma'am. Lab's ready.", "Welcome, sir. Results are in.", "Yes, sir? Anything you need?"],
+    "greeting_player_higher_rank": ["Sir. Lab's ready.", "Welcome, sir. Results are in.", "Yes, sir? Anything you need?"],
     "greeting_player_lower_rank": ["Hey. Don't touch the fridge.", "Need a hand? I'm busy but go on.", "Hi there. Careful with the vials."],
     "tired": ["Too many assays, not enough sleep.", "My eyes are crossing.", "I need a nap and a tea."],
     "hungry": ["Is the mess still open?", "I'd kill for a sandwich.", "Samples I can handle; hunger, no."],

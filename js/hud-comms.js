@@ -7,7 +7,7 @@ import { alertColour, ALERTS, ALERT_ORDER, fmtElapsed } from './alerts.js';
 import { iconSvg } from './icons.js';
 import { UIHUB } from './ui-mode.js';
 import { deptCol, DEPT_LETTER } from './icons.js';
-import { RANKS } from './data.js';
+import { RANKS, ROOMS } from './data.js';
 import { party } from './bridge.js';
 
 const CSS = `
@@ -73,6 +73,8 @@ body.reduce-motion .ac-card{animation:none!important}
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hhmm = (h) => { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); return String(hh).padStart(2, '0') + String(mm).padStart(2, '0'); };
+const IN = { bridge: 'on the bridge', engineering: 'in engineering', sickbay: 'in sickbay', stores: 'in stores', quarters: 'in crew quarters', airlock: 'in EVA prep', jefferies: 'in a Jiffy tube' };
+const inRoom = (k) => IN[k] || (ROOMS[k]?.label ? `in the ${ROOMS[k].label.toLowerCase()}` : 'in the corridor');
 const who = (p) => !p ? '' : p.system ? esc(p.short) : p.group ? esc(p.short) : `${esc(p.short)} <span style="opacity:.6">· ${esc(p.title)}</span>`;
 const PULSE = (sev) => [2, 1.8, 1.4, 1.0, 0.7, 0.5][Math.min(5, sev)] + 's';   // seconds per pulse: faster = more severe
 const VISIBLE_PHASES = new Set(['play', 'ride', 'select', 'paused', 'perk']);
@@ -139,8 +141,9 @@ export class CommsHUD {
   // ---- PA + comm lines
   onMsg(m) {
     if (m.channel === 'pa') { this.elPa.innerHTML = `<b>SHIP PA</b>${esc(m.text)}`; this.elPa.classList.add('on'); this.paT = 3.5 + m.text.length * 0.045; }
-    const d = document.createElement('div'); d.className = `cm-line p-${m.priority}${m.channel === 'pa' ? ' pa' : ''}`;
-    d.innerHTML = `<span class="w">${who(m.from)}${m.to && !m.to.group && m.channel !== 'pa' ? ` → ${esc(m.to.short)}` : ''}</span>${esc(m.text)}`;
+    const d = document.createElement('div'); d.className = `cm-line p-${m.priority}${m.channel === 'pa' ? ' pa' : ''}`; const pid = this.sim?.player?.id ?? null, you = (x) => pid != null && x?.id === pid;
+    d.innerHTML = `<span class="w">${you(m.from) ? 'You' : who(m.from)}${m.to && !m.to.group && m.channel !== 'pa' ? ` to ${you(m.to) ? 'you' : esc(m.to.short)}` : ''}</span>${esc(m.text)}`;
+    if (m.channel !== 'pa' && (you(m.to) || you(m.from))) { d.classList.add('me'); this.mineAt = performance.now(); }   // your own call, or somebody answering you: js/conduit.js gives it the message line
     this.elStack.appendChild(d); this.lines.push({ el: d, age: 0, life: m.priority === 'emergency' ? 14 : m.priority === 'urgent' ? 11 : 8 });
     while (this.lines.length > 4) { this.lines.shift().el.remove(); }
     if (this.panel === 'log') this.renderLog();
@@ -202,14 +205,19 @@ export class CommsHUD {
   hail(p) {
     const pl = this.sim.player; if (!p || !pl) return null; const h = this.sim.heads?.().find(x => x === p); if (h && p.billet !== 'co') return this.sim.playerChoose('dept', p.billet);
     const me = party(pl), m = this.sim.say({ from: me, to: party(p), text: `${p.short}, ${pl.short}. Have you got a minute?`, priority: 'routine', channel: 'comm', kind: 'hail' });
-    const down = ['dead', 'corpse'].includes(p.status); this.sim.after(2 + Math.random(), () => this.sim.say(down ? { from: SYS_PARTY, to: me, text: `No response from ${p.short}.`, priority: 'urgent', channel: 'comm', kind: 'reply' } : { from: party(p), to: me, text: p.rank < pl.rank ? 'Go ahead, sir.' : 'Go ahead.', priority: 'routine', channel: 'comm', kind: 'reply', re: m?.id })); return m;
+    const down = ['dead', 'corpse'].includes(p.status); this.sim.after(2 + Math.random(), () => this.sim.say(down ? { from: SYS_PARTY, to: me, text: `No response from ${p.short}.`, priority: 'urgent', channel: 'comm', kind: 'reply' } : { from: party(p), to: me, text: `Go ahead${p.rank < pl.rank ? ', sir' : ''}. ${this.whereabouts(p)}`, priority: 'routine', channel: 'comm', kind: 'reply', re: m?.id })); return m;
+  }
+  /** what they add when you call: where to find them */
+  whereabouts(p) {
+    const w = this.sim.where?.(p) || this.G?.sim?.where?.(p); if (!w) return 'What do you need?'; if (w.transit) return 'I am between decks.';
+    return `I am ${inRoom(w.room)}${w.deckNo === (this.G.shipDeck ?? -1) + 1 ? ', same deck as you' : ` on deck ${w.deckNo}`}.`;
   }
   cardAction(id) {
     const p = this.G?.roster?.people?.find(x => x.id === this.sel); if (!p) return; const D = this.G.duty, say = (t, c) => UIHUB.menus?.say?.(t, c);
     if (id === 'hail') { this.hail(p); this.openPanel(null); }
     else if (id === 'order') { const r = D?.order(p, null); if (r && !r.ok && !r.refused) say(r.why, 'warn'); this.openPanel(null); }
     else if (id === 'help') { const r = D?.askHelp(p); if (r && !r.ok && !r.refused) say(r.why, 'warn'); this.openPanel(null); }
-    else if (id === 'loc') { const w = this.sim.where?.(p) || this.G.sim?.where?.(p); say(w ? (w.transit ? `${p.short}: in transit` : `${p.short}: deck ${w.deckNo}, ${w.room}`) : `${p.short}: not on the board`, 'comp'); UIHUB.menus?.locate?.(p); }
+    else if (id === 'loc') { const w = this.sim.where?.(p) || this.G.sim?.where?.(p); say(w ? (w.transit ? `${p.short} is between decks.` : `${p.short} is ${inRoom(w.room)}, deck ${w.deckNo}.`) : `${p.short} is not on the board.`, 'comp'); UIHUB.menus?.locate?.(p); }
     else if (id === 'hi') { const m = this.sim.say({ from: party(this.sim.player), to: party(p), text: `Morning, ${p.family || p.short}.`, priority: 'routine', channel: 'comm', kind: 'hail' }); this.sim.after(1.5, () => this.sim.say({ from: party(p), to: party(this.sim.player), text: 'Morning.', priority: 'routine', channel: 'comm', kind: 'reply', re: m?.id })); this.openPanel(null); }
   }
   panelClick(e) {

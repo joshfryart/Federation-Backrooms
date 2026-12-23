@@ -102,7 +102,11 @@ function mount() {
   const live = (e) => { if (!e || !e.textContent.trim()) return false; if (e.id === 'cdt-ask') return e.classList.contains('on'); if (e.id === 'ac-pa') return e.classList.contains('on'); if (e.id === 'cm-stack') return !!e.querySelector('.cm-line:not(.fade)'); return e.style.display !== 'none' && e.style.opacity !== '0'; };
   // a fresh message goes before the prompt for a few seconds: the prompt stays as long as you stand there, the answer to what you just did would never be seen
   let said = '', saidAt = 0;
+  // somebody on the badge talks to you: their words come before a standing prompt, like a fresh message does, and other people's traffic does not push them out
+  const MINE = ['cb-hint', 'cm-stack', ...SAID.filter(id => id !== 'cb-hint' && id !== 'cm-stack')];
+  const mine = () => { const s = $('cm-stack'), on = !!s?.querySelector('.cm-line.me:not(.fade)') && performance.now() - (window.__game?.G?.comms?.hud?.mineAt || -1e9) < 6000; s?.classList.toggle('mine', on); return on; };
   const order = () => {
+    if (mine()) return MINE;
     const e = $('toast'), t = live(e) ? e.textContent : ''; if (t !== said) { said = t; saidAt = performance.now(); } if (!t || e.classList.contains('npc') || performance.now() - saidAt > (e.classList.contains('warn') ? 4500 : 2600)) return SLOT;
     return SAID;
   };

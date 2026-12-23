@@ -108,7 +108,7 @@
     "idle": ["Counting stars again.", "Plot's quiet. Suspiciously quiet.", "Where did I leave my tea?"],
     "working": ["Fix looks good.", "Just a bit of drift to trim.", "Re-checking the plot."],
     "greeting_player": ["Morning. Where are we headed?", "Need a heading? Just ask.", "Hello. Mind the console."],
-    "greeting_player_higher_rank": ["Sir, plot is current.", "Ma'am, position is good.", "At your service, sir."],
+    "greeting_player_higher_rank": ["Sir, plot is current.", "Sir, position is good.", "At your service, sir."],
     "greeting_player_lower_rank": ["Need something, crewman?", "Stay clear of the console, please.", "Hi. Watch your step."],
     "tired": ["My eyes are seeing double stars.", "I need a nap and a clean chart.", "Too long staring at vectors."],
     "hungry": ["I could trade a course for a sandwich.", "Is it time to eat?", "My stomach has its own drift."],
