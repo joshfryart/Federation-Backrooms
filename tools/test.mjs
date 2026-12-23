@@ -1599,6 +1599,17 @@ S('walk', 'nominal3', (p) => walkBrowser(p, fail));
 S('comms-hud', 'nominal3', (p) => commsHud(p, fail));
 S('gamepad', 'nominal3', (p) => padBrowser(p, fail));   // gamepad on a mocked navigator.getGamepads (tools/test-gamepad.mjs)
 S('ui', 'nominal3', (p) => uiBrowser(p, fail));   // Esc closes a layer without pausing, wheel select, portraits, belt digits (tools/test-ui.mjs)
+S('early-enter', 'nominal3', async (page) => {   // Enter while Begin still says "Loading": nothing starts, and the title is still there to press when the files are in
+  const p = await page.context().browser().newPage(), held = []; let hold = true;
+  try {
+    await p.route('**/assets/**', r => hold ? held.push(r) : r.continue()); await p.goto(new URL('index.html', page.url()).href, { waitUntil: 'commit' });
+    await p.waitForFunction(() => window.__game && document.getElementById('title')?.classList.contains('show') && document.getElementById('begin').disabled, null, { timeout: 60000 });
+    await p.keyboard.press('Enter'); await p.waitForTimeout(500); const early = await p.evaluate(() => __game.G.phase);
+    hold = false; for (const r of held) r.continue(); await p.waitForFunction(() => !document.getElementById('begin').disabled, null, { timeout: 90000 });
+    const after = await p.evaluate(() => ({ phase: __game.G.phase, title: document.getElementById('title').classList.contains('show') })); console.log('early Enter:', early, JSON.stringify(after));
+    if (early !== 'title' || after.phase !== 'title' || !after.title) fail(`early-enter: ${early} ${JSON.stringify(after)}`);
+  } finally { await p.close(); }
+});
 S('talk', 'nominal3', (p) => talkBrowser(p, fail));   // E -> close-up conversation, frozen world, trust, Esc restores (tools/test-talk.mjs)
 S('combat', 'nominal3', (p) => combatBrowser(p, null, fail));   // strike / grab / drag / release, witnesses, security, player HP
 S('wiring', 'nominal3', (p) => wiringBrowser(p, fail));

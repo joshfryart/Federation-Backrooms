@@ -75,6 +75,12 @@ export async function eventsTests(fail) {
   { // what you set yourself in the middle stays: only the settings nobody touched since go back
     const ctx = fresh(), C = ctx.core; ctx.crew = 20; C.setWarp(3); C.events.start('ion_storm', ctx); run(ctx, 70); ck(C.helm.warp === 0, 'the watch slows the ship'); C.allStop(); run(ctx, 400); ck(!C.events.active && C.helm.warp === 0 && C.helm.impulse === 0, `all stop holds after the storm (warp ${C.helm.warp})`);
     const o = fresh(), K = o.core; o.crew = 20; K.events.start('hull_breach', o); run(o, 25); K.setSif(0.85); run(o, 15); K.setSif(0.95); run(o, 300); ck(K.fields.sif === 0.95, `your own field setting stays (${K.fields.sif})`); }
+  { // the first step by hand, the rest by the watch: the ship goes back to how it was before the event, not to the emergency setting
+    const d = fresh(), D = d.core; d.crew = 20; D.events.start('drill', d); d.alerts.raise('red', { source: 'player' }); run(d, 400);
+    ck(!D.events.active && D.alert.manual === null && !d.alerts.get('red'), `a drill you called red for ends with no red alert (${D.alert.manual}, ${!!d.alerts.get('red')})`);
+    const e = fresh(), F = e.core; e.crew = 20; F.events.start('drill', e); F.setAlert('red'); run(e, 400); ck(!F.events.active && F.alert.manual === null, `the same from the alert lever (${F.alert.manual})`);
+    const h = fresh(), H = h.core; h.crew = 20; h.alerts.raise('red', { source: 'player' }); H.events.start('drill', h); run(h, 400); ck(!!h.alerts.get('red'), 'a red alert from before the drill is not the drill\'s to clear');
+    const p = fresh(), P = p.core, at = P.reactor.setting; p.crew = 20; P.events.start('power_cascade', p); P.setReactor(0.7); run(p, 600); ck(!P.events.active && P.reactor.setting === at, `the reactor goes back to ${at}, not 0.7 (${P.reactor.setting})`); }
   { const ctx = fresh(), E = ctx.core.events; E.start('hull_breach', ctx); ck(ctx.alerts.get('hull_breach').deck === E.active.x.deck, 'the alert names the deck of the breach'); ck(E.seal(ctx, 5) && !E.active && !ctx.alerts.has('hull_breach'), 'patched by hand: over, alert down'); ck(!E.seal(ctx), 'nothing left to patch'); }
   { const ctx = fresh(), E = ctx.core.events; ctx.crew = 20; E.start('power_cascade', ctx); run(ctx, 25); ck(E.active && ctx.core.reactor.setting <= 0.71, 'the watch turns the reactor down'); ctx.ship.repair('eps'); run(ctx, 2); ck(!E.active && ctx.core.reactor.setting > 0.9, 'the grid mended by hand ends the cascade'); }
   { // save: the log and record survive, an event in progress does not

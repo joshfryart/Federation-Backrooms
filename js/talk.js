@@ -209,6 +209,28 @@ const GOSSIP_TYPE = {
   spouse: (g) => `${g.family}? We share quarters. Don't tell them I said they snore.`, romance: (g) => `${g.family}? Ask them about the arboretum. That is all I am saying.`,
   mentor: (g) => `${g.family} taught me half of what I know.`, protege: (g) => `${g.family} is coming along nicely. Sharp.`,
 };
+// ---- "What are you on right now?": the timetable's own words (docs/crew-sim, 'eat_wind_down') said the way a person would
+const WHERE = { engineering: 'in Engineering', bridge: 'on the bridge', sickbay: 'in sickbay', lab: 'in the lab', armory: 'in the armory', brig: 'in the brig', mess: 'in the galley', lounge: 'in the lounge', gym: 'in the gym', holodeck: 'on the holodeck', arboretum: 'in the arboretum', quarters: 'in quarters',
+  cargo: 'in the cargo bay', shuttlebay: 'in the shuttlebay', transporter: 'in the transporter room', readyroom: 'in the ready room', stores: 'in stores', workshop: 'in the workshop', datacore: 'at the computer core', plant: 'in the plant room', laundry: 'in the laundry', washroom: 'in the washroom', reactor: 'at the reactor', shaft: 'in the lift' };
+const DOING = [   // first match wins; the text before {w} is a whole thought on its own
+  [/^evacuating/, 'Getting to the escape pods. You should too.'], [/^stations/, 'Emergency station{w}.'], [/^getting clear/, 'Keeping out of there until it is safe.'], [/^damage control/, 'Damage control{w}.'],
+  [/^responding/, 'Answering a call{w}.'], [/^mission/, 'I have a job to do for the mission{w}.'], [/^detained/, 'Nothing. I am locked up.'], [/^repairing/, 'A repair{w}.'],
+  [/^sleep/, 'I am meant to be asleep.'], [/^wake_up|^wake_and_(dress|prep)|^get_ready|^wash|^wake_(and_)?wash|dress$/, 'Just getting myself ready.'],
+  [/clean_|serve_meal|meal_prep|prep_meal|breakfast_prep|^prep_next/, 'Working the galley.'], [/meal|breakfast|dinner|supper|^pre_duty$/, 'Having something to eat.'], [/coffee|tea_break/, 'A cup of coffee before I go on.'],
+  [/wind_down|unwind|decompress/, 'Nothing now. I am winding down.'], [/^gym|exercise/, 'Getting some exercise.'], [/^holo_playroom|hobby|recreation|rec_bar|personal|free|reading$|stroll|walkabout$/, 'Nothing. I am off duty.'],
+  [/^handover_in/, 'Taking over the watch{w}.'], [/handover(_out)?$/, 'Handing over to the next watch{w}.'], [/^bridge_watch|command_watch|fly_watch|officer_of_watch|bridge_comms_watch/, 'I have the watch{w}.'], [/^(pre|prep)_|^prep$/, 'Getting ready for my watch.'],
+];
+const JOB = { supervise_specialists: 'supervision', walk_to_bridge: 'my way to the bridge', plot_and_monitor: 'course plotting', haul_and_stow: 'hauling and stowing', harvest_and_prune: 'harvesting and pruning', round_engineering_cargo: 'engineering and cargo rounds', training_medtech: 'medtech training', captains_rounds: "the captain's rounds", industrial_requests: 'fabrication requests' };
+const OFF_DUTY = /^(Getting to|Keeping out|Nothing|I am meant|Just getting|Having|A cup|Getting some|Getting ready|Emergency|Answering|I have a job)/;
+/** one sentence for an activity id and the room it is in */
+export function doingLine(activity, room) {
+  const a = String(activity || ''), w = WHERE[room] ? ` ${WHERE[room]}` : '', hit = DOING.find(([re]) => re.test(a));
+  if (hit) return hit[1].replace('{w}', w);
+  const job = JOB[a] || a.replace(/_\d+$/, '').replace(/_/g, ' ').trim(); return job ? `I am on ${job}${job.includes(room) ? '' : w}.` : `My usual work${w}.`;   // 'lab work', not 'lab work in the lab'
+}
+/** true while it is their own work, so the job they do most is worth adding */
+export const workDoing = (activity) => !OFF_DUTY.test(doingLine(activity));
+
 /** what the speaker says for an intent. c: line context (Talk.lineCtx) with bark, mood, sir, activity, room, loop, repair, board, shipBad, hangs, gossip, tags, alertSev */
 export function lineFor(id, c, rnd = Math.random) {
   const sir = c.sir ? `, ${c.sir}` : '', mood = c.mood || 'neutral';
@@ -216,8 +238,8 @@ export function lineFor(id, c, rnd = Math.random) {
   if (id === 'greet') return { text: c.bark?.length ? pickR(c.bark, rnd) : mood === 'warm' ? `Good to see you${sir}.` : mood === 'edge' ? `${c.sir ? cap(c.sir) + '.' : 'Hello.'} What is it?` : `Hello${sir}. What can I do for you?`, gesture: mood === 'warm' ? 'small_smile' : 'nod' };
   if (id === 'duty.fixing' && c.repair) { const R = c.repair; return { text: R.state === 'working' ? `Patching the ${R.name} — about ${R.pct}% there.` : R.state === 'part' ? `The ${R.name}. I need a part before I can finish.` : `The ${R.name} ${be(R.name)} ${R.status || 'down'}. On my way to it.`, gesture: 'talk_emphasis' }; }
   if (id === 'duty.ask' || id === 'duty.fixing') {
-    const act = cap((c.activity || 'my work').replace(/_/g, ' ')), loop = c.loop ? ` Mostly ${c.loop.toLowerCase()}, every so often.` : '';
-    return { text: `${act}${c.room ? ` — ${c.room}` : ''}.${loop}`.slice(0, 160), gesture: 'talk_emphasis' };
+    const loop = c.loop && workDoing(c.activity) ? ` Mostly ${c.loop.charAt(0).toLowerCase() + c.loop.slice(1)}, every so often.` : '';
+    return { text: `${doingLine(c.activity, c.room)}${loop}`.slice(0, 160), gesture: 'talk_emphasis' };
   }
   if (id === 'duty.status') {
     const bad = (c.board || []).filter(s => s.status !== 'nominal'), dn = c.deptName || 'Our';

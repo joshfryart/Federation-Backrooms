@@ -80,6 +80,12 @@ function stepsFor(type, x) {
   return [];
 }
 
+/** the settings an event can ask for, as they are now */
+function settings(ctx) {
+  const c = ctx.core, o = { red: !!ctx.alerts?.get('red') }; if (!c) return o;
+  return { ...o, shields: c.shields?.manual, helm: c.helm && { ...c.helm }, sif: c.fields?.sif, scrub: c.atmo?.scrubbers, reactor: c.reactor?.setting, alert: c.alert?.manual };
+}
+const SETS = { shields: 'shields', slow: 'helm', sif: 'sif', scrub: 'scrub', reactor: 'reactor', alert: 'alert' };   // step -> the setting it asks for
 export class ShipEvents {
   constructor({ seed = 1, enabled = true } = {}) {
     this.r = rng((seed * 2654435761) >>> 0); this.enabled = enabled; this.active = null; this.log = []; this.record = []; this.seq = 0;
@@ -113,7 +119,7 @@ export class ShipEvents {
       first_contact: `An unknown ${x.vessel} has dropped out of warp nearby and is hailing us.`,
       drill: 'The captain has called a general quarters drill. The crew is being timed.',
       fire: `Fire in the ${ROOM_NAME[x.room] || x.room}, deck ${(x.deck ?? 0) + 1}. The room is filling with smoke.` }[type];
-    this.active = { id: `${type}-${++this.seq}`, type, title, brief, x, steps: stepsFor(type, x).map(s => ({ ...s, done: false, held: 0 })), i: 0, spent: 0, idle: 0, was: {}, gave: {}, hits: 0, harm: 0, hitT: 0 };
+    this.active = { id: `${type}-${++this.seq}`, type, title, brief, x, steps: stepsFor(type, x).map(s => ({ ...s, done: false, held: 0 })), i: 0, spent: 0, idle: 0, was: {}, gave: {}, pre: settings(ctx), hits: 0, harm: 0, hitT: 0 };
     this.lastType = type;
     if (T.alert && ctx.alerts) { const a = ctx.alerts.raise(T.alert, { source: 'event', reason: brief, deck: x.deck, scope: x.deck != null ? 'deck' : undefined }); if (a) { a.fromEvent = this.active.id; a.roomType = x.room; } }
     if (ship) {   // the first blow
@@ -185,6 +191,7 @@ export class ShipEvents {
       const s = this.step(); if (!s || s.k === 'order' || s.k === 'answer') break;
       if (s.k === 'hold') { if (this.met(s, ctx)) s.held += dt; if (s.held < s.secs) break; }
       else if (!this.met(s, ctx)) break;
+      const k = SETS[s.k]; if (k && k in a.pre && !(k in a.was)) a.was[k] = a.pre[k];   // set by hand for this event: if the watch changes it later, it goes back to what it was before all this
       this.advance(t, `Done: ${s.text}.`, ctx);
     }
     // the crew's own work: the grid comes back while Engineering reroutes and the reactor stays low
@@ -207,7 +214,7 @@ export class ShipEvents {
     else if (need === 'sif') { was('sif', core.fields.sif); core.setSif(1); a.gave.sif = core.fields.sif; }
     else if (need === 'scrub') { was('scrub', core.atmo.scrubbers); core.setScrubbers(s.mode); a.gave.scrub = core.atmo.scrubbers; }
     else if (need === 'reactor') { was('reactor', core.reactor.setting); core.setReactor(s.max ?? Math.max(s.min, a.was.reactor)); a.gave.reactor = core.reactor.setting; }
-    else if (need === 'alert') { was('alert', core.alert.manual); core.setAlert(s.level ?? 'red'); a.gave.alert = core.alert.manual; }
+    else if (need === 'alert') { was('alert', core.alert.manual); core.setAlert(s.level ?? 'red'); a.gave.alert = core.alert.manual; if (s.exact && s.level === 'green' && !a.pre.red && !ctx.quiet) ctx.alerts?.clear('red'); }   // standing down takes the drill's own red alert off the list too
     else if (need === 'answer') this.answer('greet', ctx, t);
     else if (need === 'order') { const o = this.order(t); if (o.ok) this.queue.unshift({ what: 'order', dept: o.dept, room: o.room, text: o.text }); }
   }
