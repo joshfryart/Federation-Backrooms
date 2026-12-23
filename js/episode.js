@@ -96,7 +96,7 @@ export class LostProperty {
 
   // ---- your orders
   get intro() { return 'The tractor beam caught a cargo container last night. It has been drifting out there for thirty-one years.'; }
-  get welcome() { return `${this.s.fresh ? `Good, you found me. Crewman ${this.wrong}, is it?` : 'Good, you are here.'} We have a busy day. ${this.intro}`; }
+  get welcome() { return `${this.s.fresh ? `Good, there you are. Crewman ${this.wrong}, is it?` : 'Good, you are here.'} We have a busy day. ${this.intro}`; }
   /** your boss is the captain (the yeoman's is): there is no chain to go up, and nobody to skip */
   get direct() { return this.boss === this.captain; }
   get _cut() {

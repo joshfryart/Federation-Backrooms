@@ -99,7 +99,7 @@ export function startAgain(file, rnd = Math.random) { const f = newCareer({ char
 
 // ---------------------------------------------------------------- what a boss says. T: terse people, W: warm ones, the rest get the plain line
 const LINES = {
-  welcome: { p: ['Good, you found me. We work one job at a time here. I tell you what I need, you tell me if there is a problem.', 'There you are. Do the job properly, and tell me early if you cannot. That is all I ask.'], T: ['You are here. Good. One job at a time.'], W: ['Welcome! Glad to have you. One job at a time, and ask me anything.'] },
+  welcome: { p: ['Good, there you are. We work one job at a time here. I tell you what I need, you tell me if there is a problem.', 'Welcome aboard. Do the job properly, and tell me early if you cannot. That is all I ask.'], T: ['You are here. Good. One job at a time.'], W: ['Welcome! Glad to have you. One job at a time, and ask me anything.'] },
   morning: { p: ['Right on time. Let us get started.', 'Good. You are here, so the day can begin.'], T: ['Good. Start.'], W: ['Good to see you again. Ready for another one?'] },
   tardy: { p: ['I was waiting for you. We will do this over the badge, then.', 'You did not report in. Next time, find me first.'] },
   nudge: { p: ['Your shift has started. Come and find me, please.', 'I am waiting for you. Are you on your way?'], T: ['You are due. Come here.'] },
