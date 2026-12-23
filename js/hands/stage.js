@@ -88,6 +88,9 @@ export class Stage {
     this.root.rotation.x = this.tilt || 0; this.root.position.set(cx * 2 * th * aspect * D, cy * 2 * th * D, -D); if (this.oy || this.ox) this.root.position.add(V3(this.ox, this.oy * ct, this.oy * Math.sin(this.tilt || 0))); this.key.position.set(this.root.position.x - 0.9, this.root.position.y + 1.3, -D + 2.2); this.key.target.position.copy(this.root.position); this.key.target.updateMatrixWorld(); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.root.updateMatrixWorld(); }
   toPlane(nx, ny, z = 0) { this.ray.setFromCamera({ x: nx, y: ny }, this.cam); this.plane.setFromNormalAndCoplanarPoint(V3(0, 0, 1).transformDirection(this.root.matrixWorld), V3(0, 0, z).applyMatrix4(this.root.matrixWorld)); const p = this.ray.ray.intersectPlane(this.plane, V3()); if (!p) return null; this.root.worldToLocal(p); return p; }
   toScreen(x, y, z = 0) { const p = V3(x, y, z).applyMatrix4(this.root.matrixWorld).project(this.cam); return [p.x, p.y]; }
-  render(R) { const tm = R.toneMapping, ac = R.autoClear, ex = R.toneMappingExposure; R.toneMapping = THREE.NoToneMapping; R.setRenderTarget(null); R.autoClear = true; try { R.render(this.scene, this.cam); } finally { R.toneMapping = tm; R.autoClear = ac; R.toneMappingExposure = ex; } }
+  // three deletes a shader program with its last material and builds it again for the next close-up: a hitch on every open. Ours are counted once more, so they stay.
+  hold(R) { for (const q of R.info.programs || []) if (q.name === 'hw' && !q.hwHeld) { q.hwHeld = true; q.usedTimes++; } }
+  compile(R) { const tm = R.toneMapping, rt = R.getRenderTarget(); R.toneMapping = THREE.NoToneMapping; R.setRenderTarget(null); try { R.compile(this.scene, this.cam); } finally { R.toneMapping = tm; R.setRenderTarget(rt); } this.hold(R); }
+  render(R) { const tm = R.toneMapping, ac = R.autoClear, ex = R.toneMappingExposure; R.toneMapping = THREE.NoToneMapping; R.setRenderTarget(null); R.autoClear = true; try { R.render(this.scene, this.cam); } finally { R.toneMapping = tm; R.autoClear = ac; R.toneMappingExposure = ex; } this.hold(R); }
 }
 export { THREE };

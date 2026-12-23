@@ -3,7 +3,8 @@
 //   const H = new Hands({ G, P, CFG, sound, caption, paint(roomType), store })     G.hands = H
 //   H.start(run, site, { room, done() })   open at a site of a js/hands/run.js run     H.close()     H.open     H.tick(dt)     H.render(renderer)
 // The world keeps running behind it (js/ui-mode.js live layer): a call, an alert or a crewmate at the door still happens. Esc / Back steps away; what you did stays done.
-import { autoStep } from './acts.js';
+import { autoStep, make } from './acts.js';
+import { R as RECIPES } from './plan.js';
 import { Stage } from './stage.js';
 import { show } from './views.js';
 import { handsRun } from './run.js';
@@ -42,6 +43,11 @@ export class Hands {
     this.$.x.addEventListener('click', (e) => { e.stopPropagation(); this.close(); });
     for (const t of ['mousedown', 'contextmenu', 'touchmove']) el.addEventListener(t, (e) => { if (t !== 'mousedown') e.preventDefault(); e.stopPropagation(); }, { passive: false });
     addEventListener('keyup', (e) => this.keys.delete(e.code), true); addEventListener('blur', () => { this.keys.clear(); this.want = false; this.pid = null; });
+  }
+  // build the close-ups' shader programs ahead of time, one kind of view per idle moment, while `go()` holds (the title screen): the first job then opens without a hitch
+  warm(R, go = () => true) {
+    const L = ['sweep', 'mop', 'wipetable', 'wipeglass', 'wipescreen', 'wipecase', 'release', 'curtain', 'meds', 'torchlook', 'torchcrate'], idle = (f) => typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(f, 40);
+    return new Promise((ok) => { const next = () => { const k = L.shift(); if (!k || this.run || !go()) { ok(L.length); return; } try { this.K ||= new Stage(); const q = RECIPES[k]; show(this.K, make(q.act, q.p, () => 0.5, {}), q.p, {}); this.K.compile(R); this.K.clear(); } catch (e) { console.warn('hands warm', k, e.message); } idle(next); }; idle(next); });
   }
   start(run, site, o = {}) {
     if (this.run) this.close(true); this.mount(); this.K ||= new Stage(); this.run = run; this.site = site; this.o = o; this.keys.clear(); this.kt = 0; this.want = false; this.pid = null; this.target = null; this.byKeys = false; this.faultT = 0;

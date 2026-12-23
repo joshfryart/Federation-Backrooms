@@ -2376,7 +2376,7 @@ const ready = (async () => {
   // the uniform prewarm (~0.4 s of CPU in small steps) runs behind the title screen instead of before it: the title is opaque and draws nothing, so the steps
   // land while the player reads it, and Begin waits for whatever is left (startRun). Tests await __game.warmed themselves.
   try { bakeKinds(); } catch (e) { console.warn('bakeKinds', e.message); } mark('boot:bake');   // per-body-kind face / hair / cloth / eye bakes on the boot screen, not in boarding (js/humans.js bakeKinds)
-  warmed = prewarmOutfits(undefined, TEST_MODE ? {} : { eager: true }); warmed.then(() => mark('boot:warm'));
+  warmed = prewarmOutfits(undefined, TEST_MODE ? {} : { eager: true }); warmed.then(() => { mark('boot:warm'); if (!TEST_MODE) G.hands.warm(renderer, titleUp).then(() => mark('boot:hands')); });   // + the hands-on close-ups' programs (js/hands/ui.js warm)
   bump(BOOT_W.warm, 'Ready'); const b = $('begin'); b.disabled = false; b.textContent = BEGIN_TEXT[G.mode];
   Loading.hide(TEST_MODE); mark('boot:title');
 })();
