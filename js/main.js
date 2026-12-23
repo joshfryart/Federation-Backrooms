@@ -4,7 +4,7 @@ import { setMapPalette } from './minimap.js';
 import { setRoom, conduitOn } from './conduit.js';   // the console look: pipes in the room's paint colour
 import { roomPaint } from './roompaint.js';
 import { Loading, loadTip, paint } from './loading.js';
-import { SHIPS, ROOMS, pick, theRoom } from './data.js';
+import { SHIPS, ROOMS, pick, theRoom, inRoom, roomLabel } from './data.js';
 import { World, TS, genShip, shipPlan, setSpaceFlight, viewscreenCanvas } from './world.js';
 import { tubeStep } from './tube.js';
 import { Sound, primeVerbs } from './audio.js';
@@ -77,7 +77,7 @@ import { MISSIONS, party as commParty } from './bridge.js';
 import { PadInput } from './gamepad.js';   // gamepad: synthetic keys + right-stick look + glyph hints (js/gamepad.js)
 import { Menus } from './menus.js';   // Systems Nominal menus: UI layer stack (Esc pops one), quick wheel, belt slots, name tags, portraits, icon toasts (docs/ui.md)
 import { briefNotes, rumourFor } from './socialui.js';   // run-start crew notes + rumours (docs/social.md)
-import { Talk } from './talk.js';   // Systems Nominal conversation close-up: E on crew -> phase 'talk' (docs/talk.md)
+import { Talk, doingLine, doingShort } from './talk.js';   // Systems Nominal conversation close-up: E on crew -> phase 'talk' (docs/talk.md)
 import { Governor, LEVELS, applyLevel } from './perfgov.js'; import { Pacer } from './pacer.js';
 import { jobsReady } from './jobs-lazy.js';
 import { mountPhone } from './phone.js';   // full screen, stay awake, vibration, quiet when hidden
@@ -757,8 +757,8 @@ function setupDuty() {
   G.phases.on((ev) => { if (ev.type === 'end') nomEnd(); else if (ev.type === 'sabotage') G.say(`Security: ${ev.who}'s badge was used at a junction panel.`, 'warn'); });
   G.duty.on((ev) => {
     const g = G.say;
-    if (ev.type === 'due') g(`Duty: ${ev.label} (${ev.room}). [J]`, 'comp');
-    else if (ev.type === 'task') { g(`Task open: ${ev.task} (${ev.room}). It is due by the end of the watch.`, 'comp'); if (ev.first) startIntro(ev); }
+    if (ev.type === 'due') g(`Duty: ${ev.label} (${roomLabel(ev.room)}). [J]`, 'comp');
+    else if (ev.type === 'task') { g(`Task open: ${ev.task} (${roomLabel(ev.room)}). It is due by the end of the watch.`, 'comp'); if (ev.first) startIntro(ev); }
     else if (ev.type === 'taskdone' && G.intro && G.intro.task === ev.task) endIntro();
     else if (ev.type === 'done') { const c = G.neglect, why = c ? ` That is why ${c.name} ${be(c.name)} ${c.status === 'offline' ? 'offline' : 'failing'}.` : ''; G.neglect = null; g((ev.auto ? `Round skipped: ${ev.label}.${why || ' It comes round again.'}` : ev.quality === 'proper' ? `${ev.label}: done properly.` : `${ev.label}: ${ev.quality}.`) + (ev.auto ? '' : why), ev.quality === 'proper' ? 'good' : ev.auto && !why ? 'comp' : 'warn'); }
     else if (ev.type === 'refused') { g(ev.text.startsWith(ev.who) ? ev.text : `${ev.who}: ${ev.text}`, 'warn'); if (ev.person) refuseReact(ev.person, ev.text); }
@@ -873,7 +873,7 @@ function dutyMenu() {
   if (G.duty?.roam) { roamMenu(); return; }
   const D = G.duty, H = G.hud2; if (!D || !H) return; const room = D.place.room, say = G.say;
   const doIt = (it) => H.openMenu(it.label || it.task, QUALITIES.map(q => ({ label: Q_LABEL[q], note: q === 'proper' ? `${Math.round((it.dur || 2) * 3.3 * 1.2)}s` : '', run: () => { if (q === 'proper') { H.closeMenu?.(); const r = goJob(it); if (!r.ok) say(r.why, 'warn'); return; } const r = it.task ? D.doTask(it.id, q === 'skipped' ? 'skipped' : q) : D.perform(it.id, q); if (!r.ok) say(r.why, 'warn'); else if (q === 'rushed') { const j = jobFor({ ...it, label: it.label || it.task }); say(`Rushed: ${j?.type === 'job' ? j.mod.rush : j?.type === 'sites' ? siteRushNote(j.def, G.jobSeq++) : rushNote(j?.tool, G.jobSeq++)}`, 'warn'); } else if (it.task) say(`Task ${q}: ${it.task}`, 'good'); } })), 'How will you do it?');   /* rushing never plays a game: one key, one line about the corner cut */
-  const here = [...D.loops.filter(l => l.state === 'due' || l.state === 'idle').map(l => ({ ...l, off: l.room !== room || l.state === 'delegated', note: l.room !== room ? `go to ${l.room}` : l.state === 'due' ? 'due' : 'not yet' })), ...D.tasks.filter(t => t.state === 'active').map(t => ({ ...t, label: t.task, off: t.room !== room, note: t.room !== room ? `go to ${t.room}` : 'now' }))];
+  const here = [...D.loops.filter(l => l.state === 'due' || l.state === 'idle').map(l => ({ ...l, off: l.room !== room || l.state === 'delegated', note: l.room !== room ? `go to ${theRoom(roomLabel(l.room))}` : l.state === 'due' ? 'due' : 'not yet' })), ...D.tasks.filter(t => t.state === 'active').map(t => ({ ...t, label: t.task, off: t.room !== room, note: t.room !== room ? `go to ${theRoom(roomLabel(t.room))}` : 'now' }))];
   const top = [
     ...(G.sites?.active ? [{ label: `Stop working: ${G.sites.run.def.name}`, note: 'job stays due', run: () => G.sites.cancel('stopped') }] : []),
     ...(G.jobGo ? [{ label: `Cancel the route to ${G.jobGo.label}`, run: () => { clearJobGo(); say('Route cleared.'); } }] : []),
@@ -1005,11 +1005,11 @@ function talkMenu(e) {
   const pr = e.person, D = G.duty, H = G.hud2, me = G.player, bk = commsData().billets?.[pr.billet]?.bark || {}, rank = me.rank - pr.rank;
   const say = (text) => { G.say(`${pr.short}: ${text}`, 'npc'); try { speak(pr, text); } catch (er) { } };
   const pool = (rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet || [], pickOf = (a, f) => a?.length ? a[Math.floor(Math.random() * a.length)] : f;
-  const w = G.sim?.where(pr), act = (w?.activity || 'my work').replace(/_/g, ' '), t = D.trust(pr), mood = t > 0.7 ? 'warm' : t < 0.3 ? 'cold' : 'neutral';
+  const w = G.sim?.where(pr), t = D.trust(pr), mood = t > 0.7 ? 'warm' : t < 0.3 ? 'cold' : 'neutral';
   const opts = [
     { label: 'Greet them', run: () => say(pickOf(pool, voiceBark(pr, 'idle'))) },
-    { label: 'Ask what they are doing', run: () => say(`${act.charAt(0).toUpperCase() + act.slice(1)}${w?.room ? ` — ${w.room}` : ''}. ${mood === 'cold' ? 'Anything else, sir?' : mood === 'warm' ? 'Good to see you.' : ''}`.trim()) },
-    { label: 'Ask about their duty', run: () => { const l = DUTIES.billets?.[pr.billet]?.loops?.[0]; say(l ? `Mostly ${l.label.toLowerCase()}, every so often. ${DUTIES.billets[pr.billet].rules?.[0] ? '' : ''}` : 'Keeping the ship running.'); } },
+    { label: 'Ask what they are doing', run: () => say(`${doingLine(w?.activity, w?.room)} ${mood === 'cold' ? 'Anything else, sir?' : mood === 'warm' ? 'Good to see you.' : ''}`.trim()) },
+    { label: 'Ask about their duty', run: () => { const l = DUTIES.billets?.[pr.billet]?.loops?.[0]; say(l ? `My regular round: ${l.label.charAt(0).toLowerCase() + l.label.slice(1)}.` : 'Keeping the ship running.'); } },
     { label: 'Ask how they feel about you', run: () => say(mood === 'warm' ? 'You pull your weight. That counts for a lot here.' : mood === 'cold' ? 'I hear things. Make sure they are not true.' : 'Fine, I suppose. Ask me again later.') },
     { label: 'Ask who they hang out with', run: () => say(G.social ? G.social.talkLine(pr, me) : 'Whoever is on my watch, I suppose.') },   // js/social.js
     { label: 'Any news?', run: () => { const r = rumourFor(G.social, pr, me, t); say(r.text || r.none); } },   // js/socialui.js: a rumour from social.hooks, gated by trust, never repeated
@@ -1025,8 +1025,8 @@ function terminalMenu() {
   const rows = (title, list, hint) => H.openMenu(title, list.length ? list.map(l => ({ label: l, off: true })) : [{ label: 'Nothing to show.', off: true }], hint);
   H.openMenu('Ship terminal', [
     { label: 'Ship status', keepOpen: true, run: () => rows('Ship status', SYSTEMS.filter(s => S.status(s.id) !== 'nominal').map(s => `${s.name}: ${S.status(s.id)}`).concat(S.faulted().length ? [] : ['All systems nominal.']), `phase: ${G.phases?.phase || 'nominal'} · Backspace back`) },
-    { label: 'Mission progress', keepOpen: true, run: () => { const mp = D.missionProgress(G.phases?.index || 0); rows(`Mission: ${G.mission.replace(/_/g, ' ')}`, [`Crew tasks on track: ${mp.pct}% (${mp.done}/${mp.due} due)`, ...(D.roam ? D.crew.tasks : D.tasks).map(t => `${t.state === 'done' ? '✓' : t.state === 'missed' ? '✗' : '·'} ${t.task} (${t.room})`)]); } },
-    { label: 'Locate crew', keepOpen: true, run: () => { const who = [...D.subs().slice(0, 4), ...G.roster.people.filter(p => ['co', 'xo', 'ce', 'cmo', 'cso', 'cos'].includes(p.billet) && !p.isPlayer)].slice(0, 9); H.openMenu('Locate whom?', who.map(p => ({ label: `${p.short} — ${p.title}`, keepOpen: true, run: () => { const w = G.sim?.where(p); rows(p.short, [w ? (w.transit ? `In transit${w.deckNo ? ' on deck ' + w.deckNo : ' (tubelift)'}` : `Deck ${w.deckNo}, ${w.room}`) + ` — ${(w.activity || '').replace(/_/g, ' ')}` : 'Not on the roster board.']); } }))); } },
+    { label: 'Mission progress', keepOpen: true, run: () => { const mp = D.missionProgress(G.phases?.index || 0); rows(`Mission: ${G.mission.replace(/_/g, ' ')}`, [`Crew tasks on track: ${mp.pct}% (${mp.done}/${mp.due} due)`, ...(D.roam ? D.crew.tasks : D.tasks).map(t => `${t.state === 'done' ? '✓' : t.state === 'missed' ? '✗' : '·'} ${t.task} (${roomLabel(t.room)})`)]); } },
+    { label: 'Locate crew', keepOpen: true, run: () => { const who = [...D.subs().slice(0, 4), ...G.roster.people.filter(p => ['co', 'xo', 'ce', 'cmo', 'cso', 'cos'].includes(p.billet) && !p.isPlayer)].slice(0, 9); H.openMenu('Locate whom?', who.map(p => ({ label: `${p.short} — ${p.title}`, keepOpen: true, run: () => { const w = G.sim?.where(p); rows(p.short, [w ? (w.transit ? `In transit${w.deckNo ? ' on deck ' + w.deckNo : ' (tubelift)'}` : `Deck ${w.deckNo}, ${roomLabel(w.room)}`) + `: ${doingShort(w.activity)}` : 'Not on the roster board.']); } }))); } },
     { label: 'Alert log', keepOpen: true, run: () => rows('Active alerts', (G.comms?.alerts?.active() || []).map(a => `${a.def.label}: ${a.def.meaning.slice(0, 70)}`).concat(G.comms?.alerts?.active().length ? [] : ['Condition green.'])) },
   ], 'digit to choose · Esc to leave');
 }

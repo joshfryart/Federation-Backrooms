@@ -7,7 +7,7 @@ import { alertColour, ALERTS, ALERT_ORDER, fmtElapsed } from './alerts.js';
 import { iconSvg } from './icons.js';
 import { UIHUB } from './ui-mode.js';
 import { deptCol, DEPT_LETTER } from './icons.js';
-import { RANKS, ROOMS } from './data.js';
+import { RANKS, inRoom } from './data.js';
 import { party } from './bridge.js';
 
 const CSS = `
@@ -73,8 +73,6 @@ body.reduce-motion .ac-card{animation:none!important}
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hhmm = (h) => { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); return String(hh).padStart(2, '0') + String(mm).padStart(2, '0'); };
-const IN = { bridge: 'on the bridge', engineering: 'in engineering', sickbay: 'in sickbay', stores: 'in stores', quarters: 'in crew quarters', airlock: 'in EVA prep', jefferies: 'in a Jiffy tube' };
-const inRoom = (k) => IN[k] || (ROOMS[k]?.label ? `in the ${ROOMS[k].label.toLowerCase()}` : 'in the corridor');
 const who = (p) => !p ? '' : p.system ? esc(p.short) : p.group ? esc(p.short) : `${esc(p.short)} <span style="opacity:.6">· ${esc(p.title)}</span>`;
 const PULSE = (sev) => [2, 1.8, 1.4, 1.0, 0.7, 0.5][Math.min(5, sev)] + 's';   // seconds per pulse: faster = more severe
 const VISIBLE_PHASES = new Set(['play', 'ride', 'select', 'paused', 'perk']);

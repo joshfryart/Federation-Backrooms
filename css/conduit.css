@@ -238,7 +238,7 @@ html body.cdt.touch:not(#lc-0) #tk .tl button.go { width: 11rem; height: 2.8rem;
 html body.cdt.touch:not(#lc-0) #tk .rel { height: 3.5rem; padding: .75rem 1.3rem .4rem; } html body.cdt.touch #tk .meter { height: .75rem; } html body.cdt.touch #tk .meter .tick { width: 1.05rem; height: 1.05rem; margin: -.53rem 0 0 -.53rem; border-width: .22rem; } html body.cdt.touch #tk .lab { margin-top: .3rem; font-size: .875rem; }
 @media (orientation: landscape) {
   html body.cdt.touch #tk .right { margin-right: env(safe-area-inset-right); } html body.cdt.touch:not(#lc-0) #tk .plate { left: calc(.5rem + env(safe-area-inset-left)); bottom: .4rem; }
-  html body.cdt.touch #tk .right > div:first-child { right: .5rem; top: .4rem; width: 28.5rem; } html body.cdt.touch #tk .wbox { right: .5rem; top: 4.4rem; bottom: 4.4rem; width: 28.5rem; } html body.cdt.touch:not(#lc-0) #tk .rel { left: auto; right: .5rem; bottom: .4rem; width: 28.5rem; }
+  html body.cdt.touch #tk .right > div:first-child { right: .5rem; top: .4rem; width: 28.5rem; } html body.cdt.touch #tk .wbox { right: .5rem; top: 4.4rem; bottom: 4.4rem; width: 28.5rem; } html body.cdt.touch:not(#lc-0) #tk .rel { left: auto; right: .5rem; bottom: .4rem; width: 28.5rem; } html body.cdt.touch #tk .you { left: calc(29.5rem - 100vw + env(safe-area-inset-left) + env(safe-area-inset-right)); right: auto; width: max-content; max-width: calc(100vw - 32rem); margin: 0; top: calc(100vh - 5.7rem); translate: 0 -100%; }   /* what you said sits over the name plate: a two-line answer pushed it onto the first buttons */
 }
 @media (orientation: portrait) {
   html body.cdt.touch:not(#lc-0) #tk .plate { left: .5rem; right: auto; top: calc(.4rem + env(safe-area-inset-top)); bottom: auto; } html body.cdt.touch #tk .vig { background: none; }
@@ -363,7 +363,7 @@ html body.cdt.touch .cds.nx :is(em, small) { display: inline; } html body.cdt.to
   html body.cdt.touch #nv-compass { width: 13rem; }
   /* the alert card: name, scope, clock and meaning only, in the gap; the full text is one press away in the alert panel */
   html body.cdt.touch:not(#lc-0) #ac-banner { left: calc(50% - 3.4rem); top: 4.4rem; width: var(--slotw); } html body.cdt.touch #ac-banner .ac-card .w { display: none; } html body.cdt.touch #ac-banner .ac-card .m { font-size: 1rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } html body.cdt.touch:not(#lc-0) #ac-banner .ac-card { padding: .4rem .8rem .5rem; }
-  html body.cdt.touch #tk .right > div:first-child, html body.cdt.touch #tk .wbox, html body.cdt.touch:not(#lc-0) #tk .rel { width: 24rem; }
+  html body.cdt.touch #tk .right > div:first-child, html body.cdt.touch #tk .wbox, html body.cdt.touch:not(#lc-0) #tk .rel { width: 24rem; } html body.cdt.touch #tk .you { left: calc(25rem - 100vw + env(safe-area-inset-left) + env(safe-area-inset-right)); max-width: calc(100vw - 26rem); }
   html body.cdt.touch:not(#lc-0) #tk .plate { max-width: calc(100vw - 25.6rem); overflow: hidden; } html body.cdt.touch #tk .plate :is(h1, .sub) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } html body.cdt.touch #tk .plate h1 { font-size: 1.35rem; }
 }
 /* the lift on a phone: what is on each deck in words, not in icons nobody can name */
