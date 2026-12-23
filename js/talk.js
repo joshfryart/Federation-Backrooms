@@ -158,7 +158,7 @@ export function buildIntents(c) {
     I('mood', 'heart', 'How are you?', 'Ask how they are doing'),
     I('small', 'dots', 'Small talk', 'Chat for a moment'),
     I('help', 'help', 'Ask help', helpWhy || 'Ask a favour', { off: !!helpWhy, why: helpWhy, kids: help }),
-    c.boss?.length ? I('boss', 'command', 'Your boss', c.boss.map(k => k.label.toLowerCase()).join(' · '), { kids: c.boss.map((k, i) => I('boss.' + k.id, k.icon, k.label, k.desc, { def: i === 0 })) }) :   // career (js/career.js): they give the orders here
+    c.boss?.length ? I('boss', c.bossIs === false ? 'ask' : 'command', c.bossIs === false ? 'A word' : 'Your boss', c.boss.map(k => k.label.toLowerCase()).join(' · '), { kids: c.boss.map((k, i) => I('boss.' + k.id, k.icon, k.label, k.desc, { def: i === 0 })) }) :   // career (js/career.js): they give the orders here
     I('order', 'order', 'Order', c.isSub ? 'duty · delegate · repair' : WHY.notSub, { off: !c.isSub, why: WHY.notSub, kids: order }),
     I('give', 'give', 'Give item', c.carry ? `Hand over ${c.carry}` : WHY.noItem, { off: !c.carry, why: WHY.noItem }),
     I('social', 'heads', 'People', 'who they know · gossip', { off: !c.social, why: 'They keep to themselves', kids: [I('social.hangs', 'heads', 'Friends?', 'Who do you spend time with?', { def: true }), ...gossip] }),
@@ -410,7 +410,7 @@ export class Talk {
       npc: { id: pr.id, short: pr.short, family: pr.family, rank: pr.rank, dept: pr.dept, tags: pr.tags || [] }, me: { rank: me?.rank ?? 0, dept: me?.dept }, trust,
       isSub: subs.includes(pr), sameDept: !!me && pr.dept === me.dept, carry: G.carry ? G.carry.name : null,
       due: D ? D.loops.filter(l => l.state === 'due').map(l => ({ id: l.id, label: l.label })) : [], hasDuty: !!D?.loops.some(l => l.state === 'due' || l.state === 'idle'),
-      faults, repair: job ? { sys: job.sys, name: SYS[job.sys]?.name || job.sys, pct: Math.round((job.progress || 0) * 100), state: job.state, status: S?.status(job.sys) } : null, gossip, social: !!soc, boss: D?.career && D.boss === pr ? D.choices() : null,
+      faults, repair: job ? { sys: job.sys, name: SYS[job.sys]?.name || job.sys, pct: Math.round((job.progress || 0) * 100), state: job.state, status: S?.status(job.sys) } : null, gossip, social: !!soc, boss: D?.career ? D.choicesFor(pr) : null, bossIs: D?.career ? D.boss === pr && !D.ep?.choicesFor(pr).length : undefined,
     };
   }
   lineCtx(extra = {}) {
@@ -428,7 +428,7 @@ export class Talk {
     if (!this.e) return; this.cx = this.ctxFor(this.e); const t = this.cx.trust, stress = clamp((this.G.comms?.alerts?.top?.()?.def?.severity ?? 0) / 4, 0, 1);
     this.mood = moodOf({ trust: t, stress, busy: !!this.cx.repair }); this.cats = buildIntents(this.cx);
     const W = this.W, sel = W?.sel ?? -1; this.W = newWheel(this.cats, { held: false, title: 'Leave', kind: 'talk' }); this.W.pinned = true; this.W.sel = sel;
-    if (this.cx.boss?.some(k => k.id === 'report' || k.id === 'ack')) { const i = this.cats.findIndex(c => c.id === 'boss'); this.W.sel = i; if (conduitOn()) { this.W.open = i; this.W.sub = 0; } }   // they are waiting for your answer: it is on the table at once
+    if (this.cx.boss?.some(k => ['report', 'ack', 'ask', 'offer'].includes(k.id))) { const i = this.cats.findIndex(c => c.id === 'boss'); this.W.sel = i; if (conduitOn()) { this.W.open = i; this.W.sub = 0; } }   // they are waiting for your answer: it is on the table at once
     this.renderWheel(); this.renderPlate(); this.renderRel();
   }
 
@@ -517,7 +517,7 @@ export class Talk {
     const [head, , arg] = id.split('.'); const sysOf = (s) => SYS[s]?.name || s;
     try {
       if (D?.career) D.meet(pr);
-      if (head === 'boss') line = this.c.boss ? this.c.boss(id.slice(5)) : D.answer(id.slice(5));
+      if (head === 'boss') line = this.c.boss ? this.c.boss(id.slice(5), pr) : D.answerTo(pr, id.slice(5));
       else if (id === 'give') { line = this.give(); }
       else if (head === 'help') { if (id === 'help.duty') line = resultLine('help', D.askHelp(pr), lc()); else { const r = G.repair?.order(pr, arg) || { ok: false, why: 'Nothing to fix.' }; line = resultLine('fix', r, { ...lc(), sysName: sysOf(arg) }); } }
       else if (head === 'order') {
