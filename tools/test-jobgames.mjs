@@ -190,6 +190,7 @@ export async function jobgameTests(fail) {
     for (const m of X.MODULES.filter(m => m.host === 'room')) for (const seed of [1, 2, 3]) {
       const g = m.create(seed, {}), sites = H.resolveJobSites(g, { rect, props: [{ kind: g.sites[0].prop, tx: 3, ty: 3 }, { kind: 'shelving', tx: 7, ty: 6 }], free }, seed, { fetch: !!m.item && seed === 2 }), r = H.jobRun(m, g, sites);
       ck(sites.length === g.sites.length + (m.item && seed === 2 ? 1 : 0) && sites.every(s => free(s.tx, s.ty) || s.prop), `${m.id}: sites resolve in the room`);
+      { const all = H.resolveJobSites(m.create(seed, {}), { rect, props: [{ kind: 'console', tx: 3, ty: 3 }], free, doors: [[2, 4]] }, seed, { fetch: !!m.item }); ck(all.every(s => s.prop || (['panel', 'case', 'plate'].includes(s.gear) && s.label)), `${m.id}: every marker is on a real object or a labelled one made for the job`); }
       for (let f = 0; f < 30 * 120 && r.state === 'work'; f++) { const e = r.step(1 / 30, r.hint(r.next, f)); if (e?.type === 'fetch') r.fetched(); }
       ck(r.state === 'win' && r.outcome().quality === 'proper' && r.faults === 0, `${m.title} seed ${seed}: hinted play through the host wins proper (${r.state} ${r.faults})`);
       const b = H.jobRun(m, m.create(seed, {}), H.resolveJobSites(m.create(seed, {}), { rect, props: [], free }, seed)); for (let f = 0; f < 30 * 120 && b.state === 'work'; f++) b.step(1 / 30, b.bad(b.next, f)); ck(b.state === 'fail' && b.outcome().quality === 'rushed', `${m.title}: bad play -> rushed`);

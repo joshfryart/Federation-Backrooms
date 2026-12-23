@@ -12,6 +12,8 @@ import { HANDHELDS, newInstance, isBroken } from './handhelds.js';
 import { stepsFor, TOOLFOR } from './hands/plan.js';
 import { handsRun } from './hands/run.js';   // jobs done by hand in the close-up (docs/hands.md)
 import { resolveJobSites, jobRun } from './jobs/host.js';   // a job's own in-room mechanic (js/jobs/, opts.mod): same markers / checklist / item handling
+import { doorTiles, caseSpot } from './jobnames.js';
+import { makeGear, disposeGear } from './jobgear.js';
 
 const DEPT_COL = { medical: '#3fd6a0', engineering: '#e8892b', science: '#c58be0', security: '#ff7a6b', galley: '#c6d25e', cargo: '#d6c85a', flight: '#8fb7ff', bridge: '#6ea8ff', ops: '#b99be6', command: '#6ea8ff', operations: '#b99be6', sciences: '#c58be0', services: '#c6d25e' };
 const CSS = `#wsite{position:fixed;left:.875rem;top:30%;z-index:14;width:15.5rem;display:none;pointer-events:none;color:var(--k-ink,#f3eee6);font:600 .8rem/1.35 var(--f-d,Arial,sans-serif);
@@ -33,7 +35,7 @@ body.cb #wsite{--ok:#4f9dff}
 #wsite.hx{left:calc(.875rem + env(safe-area-inset-left));top:6.5rem;width:auto;max-width:17rem;padding:.55rem .95rem .65rem;color:#1a1420;background:#f6e9cb;border:3px solid #120a18;border-radius:.9rem;box-shadow:0 0 0 3px #e8a01c,0 0 0 5px #120a18}
 #wsite.hx .hx-t{font:700 1rem/1.15 var(--f-d,Arial)}#wsite.hx .hx-n{font:800 1.25rem/1.15 var(--f-d,Arial);margin-top:.2rem;color:#a8481a}#wsite.hx .hx-d{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.4rem;align-items:center;font:700 .95rem/1 var(--f-d,Arial)}
 #wsite.hx .hx-d i{width:.85rem;height:.85rem;border-radius:50%;border:2.5px solid #120a18;box-sizing:border-box;background:#fff}#wsite.hx .hx-d i.d{background:#2fa85a}#wsite.hx .hx-d i.c{background:#ffd43a;width:1.7rem;border-radius:.5rem}#wsite.hx .hx-d b{margin-left:.3rem;color:#c02818}
-body.at-job #bd-board{visibility:hidden}@media (max-width:480px){#wsite.hx{top:calc(9.8rem + env(safe-area-inset-top))!important}}@media (max-width:480px),(max-height:480px){#wsite.hx{top:calc(5.5rem + env(safe-area-inset-top));max-width:13rem;padding:.4rem .75rem .5rem}#wsite.hx .hx-t{font-size:.9rem}#wsite.hx .hx-n{font-size:1.1rem}}`;
+body.at-job #bd-board{visibility:hidden}@media (max-width:480px){#wsite.hx{top:calc(9.8rem + env(safe-area-inset-top))!important}body.touch:has(#ac-banner .ac-card) #wsite.hx{top:calc(12.5rem + env(safe-area-inset-top))!important}}@media (max-width:480px),(max-height:480px){#wsite.hx{top:calc(5.5rem + env(safe-area-inset-top));max-width:13rem;padding:.4rem .75rem .5rem}#wsite.hx .hx-t{font-size:.9rem}#wsite.hx .hx-n{font-size:1.1rem}}`;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const REACH = 2.35;
@@ -76,7 +78,7 @@ export class WorkSites {
   startJob(it, mod, opts, w, rect) {
     const steps = stepsFor(mod.id, it.room || mod.job?.room); if (steps && TOOLFOR[mod.id]) mod = { ...mod, item: TOOLFOR[mod.id] };
     const seed = opts.seed || 1, d = w.d, game = mod.create(seed, { calm: !!this.CFG?.calm, cb: !!this.CFG?.cb, label: it.label || it.task }), fetch = !!mod.item && this.onBelt({ item: [mod.item] }) < 0;
-    const sites = resolveJobSites(game, { rect, props: d.props, free: (tx, ty) => d.grid[ty]?.[tx] === 0 }, seed, { fetch }); if (!sites.length) return { ok: false, why: 'no room to work' };
+    const sites = resolveJobSites(game, { rect, props: d.props, free: (tx, ty) => d.grid[ty]?.[tx] === 0, doors: doorTiles(w, rect) }, seed, { fetch }); if (!sites.length) return { ok: false, why: 'no room to work' };
     this.run = steps ? handsRun(mod, sites, steps, seed, { calm: !!this.CFG?.calm }) : jobRun(mod, game, sites); this.how = steps ? '' : mod.how || ''; if (steps && (it.label || mod.job?.label)) this.run.def.name = it.label || mod.job.label; this.lenient(); this.job = { it, def: this.run.def, opts, rect, world: w, label: it.label || it.task };
     this.at = -1; this.pressed = false; this.lastYaw = null; this.anchor = null; this.buildMarks(); this.render(true); this.el?.classList.add('on'); this.pinNext();
     this.G.say?.(this.opening(game.sites.length, mod.item ? this.run.def : null, fetch), 'good');
@@ -91,15 +93,15 @@ export class WorkSites {
   lenient() { const c = this.G.coach; if (c && c.step >= 0 && c.step < 5 && this.run) { this.run.limit *= 3; this.run.noGrace = true; if (this.run.game) this.run.game.limit *= 3; } }   // training duty: triple time
   // E went down: true if it was meant for a site (main.js interact() asks first)
   press() { if (!this.active || this.at < 0) return false; this.pressed = true; return true; }
-  faultSay(msg) { this.G.say?.(msg, 'warn'); this.card(`FAULT ${this.run?.faults ?? ''} — ${msg}`, 'bad'); }   // the reason, full width, not a truncated toast
+  faultSay(msg) { this.G.say?.(msg, 'warn'); if (this.G.hands?.open) this.card(`FAULT ${this.run?.faults ?? ''} — ${msg}`, 'bad'); }   // up close the message line is hidden, so the reason gets a card there; walking about, the message line says it and nothing covers the view
   /** the first thing to do, in one line: the job's card already carries its name and steps */
   opening(n, def, fetch) { return `${fetch ? `First pick up ${an(this.itemName(def))}: follow the marker.` : n > 1 ? 'Follow the marker to the first one.' : 'Follow the marker.'}${n > 1 ? ` ${n} places to see to.` : ''}`; }
-  target() { const r = this.run, s = r && r.sites[r.next]; return s && !s.done ? { x: s.tx + 0.5, y: s.ty + 0.5, name: s.name } : null; }   // the next marked item, in tile coords (the guide card / compass / TURN chip aim here)
+  target() { const r = this.run, s = r && r.sites[r.next]; return s && !s.done ? { x: s.tx + 0.5, y: s.ty + 0.5, name: s.name } : null; }   // the next marked item, in tile coords (the guide card and compass aim here)
   near() { if (!this.active || !this.run) return false; const w = this.job?.world, P = this.P; if (!w || !P) return false; return this.run.sites.some(s => { if (s.done) return false; const [cx, cz] = w.center(s.tx, s.ty); return Math.hypot(cx - P.x, cz - P.z) <= REACH + 0.8; }); }   // a site is close but not faced: E must not fall through to talking
   wants() { return this.active && this.at >= 0; }
   cancel(why = '') { if (!this.run) return; this.G.hands?.close(true); const j = this.job; this.run.cancel(); this.cleanup(); this.note('cancel ' + why); try { j?.opts.cancelled?.(why); } catch (e) { console.warn(e); } }
   cleanup() {
-    for (const m of this.marks) { this.scene.remove(m.g); m.g.traverse(o => { o.geometry?.dispose?.(); if (o.material) { o.material.map?.dispose?.(); o.material.dispose?.(); } }); }
+    for (const m of this.marks) { if (m.gear) disposeGear(m.gear); this.scene.remove(m.g); m.g.traverse(o => { o.geometry?.dispose?.(); if (o.material) { o.material.map?.dispose?.(); o.material.dispose?.(); } }); }
     if (this.fan) { this.scene.remove(this.fan); this.fan.geometry.dispose(); this.fan.material.dispose(); this.fan = null; }
     this.marks = []; this.el?.classList.remove('on'); if (this.el) this.el.innerHTML = ''; this._hx = ''; document.body.classList.remove('at-job');
     const N = this.G.nav; if (N?.pin?.kind === 'site') { N.setPin(null, false); N.pins.cleared = false; }
@@ -165,7 +167,7 @@ export class WorkSites {
     const failMsg = r.state === 'fail' ? (() => { const n = r.sites.filter(x => x.done).length, N = r.sites.length; return r.hands ? `${r.faults} MISTAKES. The job is done, but logged as RUSHED, duty score down.` : (r.why === 'time' || /ran/i.test(res?.label || '') ? 'OUT OF TIME' : 'FUMBLED') + ` — ${n}/${N} done. Logged as RUSHED, duty score down.`; })() : '';
     if (failMsg) this.G.caption?.(r.why === 'time' ? 'time up' : 'fumbled');
     if (res) try { j.opts.apply?.(res, r.result()); } catch (e) { console.warn(e); }
-    if (failMsg) this.card(failMsg, 'bad');
+    if (failMsg) { if (this.G.hands?.open) this.card(failMsg, 'bad'); else this.G.say?.(failMsg, 'warn'); }
   }
   hint() {
     const r = this.run; if (!r || r.state !== 'work') return ''; const s = r.sites[this.at], nx = r.sites[r.next];
@@ -205,11 +207,12 @@ export class WorkSites {
     const add = (o) => { o.material.transparent = true; o.material.depthWrite = false; o.renderOrder = 6; return o; };
     this.marks = this.run.sites.map((s, i) => {
       const [cx, cz] = w.center(s.tx, s.ty), g = new THREE.Group(); g.position.set(cx, 0, cz); g.userData.worksite = i;
+      let gear = null, high = null; if (s.gear) { gear = makeGear(s.gear, s.label || s.name); const p = s.gear !== 'plate' ? caseSpot(w, s.tx, s.ty) : { x: cx, z: cz, ry: 0 }; gear.position.set(p.x, 0, p.z); gear.rotation.y = p.ry; this.scene.add(gear); high = { panel: 1.25, case: 0.7 }[s.gear] ?? null; if (s.gear !== 'plate') g.position.set(p.x + Math.sin(p.ry) * 0.3, 0, p.z + Math.cos(p.ry) * 0.3); }   // the marker stands at the thing itself
       const big = s.prop ? 1.05 : 0.6, ring = add(new THREE.Mesh(new THREE.RingGeometry(big, big + 0.1, 48), new THREE.MeshBasicMaterial({ color: col, blending: THREE.AdditiveBlending, opacity: 0.85, side: THREE.DoubleSide }))); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
       const beam = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, blending: THREE.AdditiveBlending, opacity: 0.3 }))); beam.position.y = 1.3; g.add(beam);
-      const tag = this.tagTex(s, i), spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.T, transparent: true, depthWrite: false, depthTest: false })); spr.scale.set(0.85, 0.85, 1); const top = w.topAt?.(s.tx, s.ty); spr.position.y = (isFinite(top) && top < 2.2 ? top : 1.1) + 0.75; spr.renderOrder = 7; g.add(spr);
+      const tag = this.tagTex(s, i), spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.T, transparent: true, depthWrite: false, depthTest: false })); spr.scale.set(0.85, 0.85, 1); const top = w.topAt?.(s.tx, s.ty); spr.position.y = high != null ? high + 0.45 : (isFinite(top) && top < 2.2 ? top : 1.1) + 0.75; spr.renderOrder = 7; g.add(spr);
       let grime = null; if (s.act === 'scrub') { grime = add(new THREE.Mesh(new THREE.PlaneGeometry(s.prop ? 1.4 : 1.6, s.prop ? 1.4 : 1.6), new THREE.MeshBasicMaterial({ map: this.grimeTex(i * 97 + 13), opacity: 0.95 }))); grime.rotation.x = -Math.PI / 2; grime.position.y = isFinite(top) && top < 1.6 && s.prop ? top + 0.015 : 0.02; g.add(grime); }
-      this.scene.add(g); return { g, ring, beam, spr, tag, grime, t: i * 0.7 };
+      this.scene.add(g); return { g, gear, ring, beam, spr, tag, grime, t: i * 0.7 };
     });
     const fan = add(new THREE.Mesh(new THREE.CircleGeometry(1.6, 24, -0.35, 0.7), new THREE.MeshBasicMaterial({ color: new THREE.Color('#8fd8ff'), blending: THREE.AdditiveBlending, opacity: 0, side: THREE.DoubleSide }))); fan.visible = false; this.fan = fan; this.scene.add(fan);
   }

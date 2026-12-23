@@ -1412,7 +1412,7 @@ function fire() {
 }
 
 // the duty round or mission task you can do right here (right room and, when it names a station, standing at it): E does it properly, J/the wheel offer rushed/fake/skip
-function dutyHint() { const k = dutyHere() || (G.askE ? null : earlyHere()); if (!k) return ''; return k.state === 'idle' ? `[E] ${k.label} (early)` : document.body.classList.contains('touch') ? `[E] ${k.label || k.task}` : `[E] ${k.label || k.task}   ·   [J] rush / skip…`; }
+function dutyHint() { const k = dutyHere() || (G.askE ? null : earlyHere()); if (!k) return ''; if (facedCrew()) return `${k.label || k.task}: turn to your station to start it`; return k.state === 'idle' ? `[E] ${k.label} (early)` : document.body.classList.contains('touch') ? `[E] ${k.label || k.task}` : `[E] ${k.label || k.task}   ·   [J] rush / skip…`; }
 function dutyHere() {
   const D = G.duty; if (!D || !world) return null; const room = D.place.room;
   if (D.roam) return D.picked && !D.busy && D.picked.room === room && nearSpot(D.picked.spot, room) ? D.picked : null;
@@ -1464,16 +1464,17 @@ function interact() {
   if (G.eatE && G.carry?.own) { eatCarried(); return; }
   if (G.away) { awayInteract(); return; }   // on an away site E only boards the shuttle / beams up at the landing spot
   if (G.sites?.press()) return;   // E at a work site wins (js/worksite-ui.js); holding E there does the work
-  if (G.phase === 'play' && G.sites?.near()) { G.say('Face the marked item, then hold [E].', 'warn'); return; }   // never talk to a crew member standing at the job
+  const faced = facedCrew();
+  if (G.phase === 'play' && !faced && G.sites?.near()) { G.say('Face the marked item, then hold [E].', 'warn'); return; }   // somebody beside the job is not who E means: only somebody you look straight at
   if (G.phase === 'play') { if (wellLadder() && climbWell(ladderDir())) return; }
   if (G.phase === 'play' && P.y < 0.5 && !P.mant && P.mode !== 'mantle') { const lp = lookedPropObj(); if (lp && lp.kind === 'ship_ladder' && lp.cw && climbCatwalkLadder(lp)) return; }   // E at a catwalk's ship ladder (tall rooms): up its rungs to the deck's end
   if (G.phase === 'play' && P.y < 0.5 && !P.mant && P.mode !== 'mantle') { const lp = lookedPropObj(), top = lp && lp.kind === 'catwalk' ? world.topAt(lp.tx, lp.ty) : 0;   // E at a catwalk module: climb the ladder rungs up onto its deck (a scripted 1.8 s mantle; step off an edge to come down)
     if (top > 1 && Math.hypot((lp.tx + 0.5) * 2.5 - P.x, (lp.ty + 0.5) * 2.5 - P.z) < 3.4) { P.mode = 'mantle'; P.grap = null; P.mant = { x0: P.x, z0: P.z, y0: P.y, x: (lp.tx + 0.5) * 2.5, z: (lp.ty + 0.5) * 2.5, top, dx: 0, dz: 0, t: 0, dur: 1.8, exit: 0, fast: false }; G.say('You climb onto the catwalk.', 'good'); return; } }
   { const rp = nearestRepair(); if (rp) { mendByHand(rp); return; } }
-  if (G.phase === 'play' && !P.cart && !G.carry) { const du1 = dutyHere(); if (du1) { const r1 = goJob(du1); if (!r1.ok) G.say(r1.why, 'warn'); return; } }   // a due duty here beats grabbing a cart
+  if (G.phase === 'play' && !faced && !P.cart && !G.carry) { const du1 = dutyHere(); if (du1) { const r1 = goJob(du1); if (!r1.ok) G.say(r1.why, 'warn'); return; } }   // a due duty here beats grabbing a cart
   if (G.haul?.interact()) return;   // grab / let go of a cart, pick a put-down item back up
   if (G.combat?.interact()) return;   // the armory arms locker (draw a phaser) / someone knocked down or in a fight (js/grapple.js)
-  if (G.phase === 'play') { const du0 = dutyHere(); if (du0) { const r0 = goJob(du0); if (!r0.ok) G.say(r0.why, 'warn'); return; } }   // a duty due at this station wins over talking / taking / searching
+  if (G.phase === 'play' && !faced) { const du0 = dutyHere(); if (du0) { const r0 = goJob(du0); if (!r0.ok) G.say(r0.why, 'warn'); return; } }   // a duty due at this station wins over talking / taking / searching
   const near = personHere();
   if (near && near.kind === 'crew' && near.person && G.hud2) { if (G.talk && world) hemi.intensity = 1.9 * (0.03 + 0.97 * world.powerAmt);   /* the world freezes during the talk: never start it inside a flicker dip (intensity only, no program change) */ if (!G.talk?.begin(near)) talkMenu(near); return; }   // close-up conversation (js/talk.js); the list menu is the fallback
   if (!near && G.hud2) {
@@ -1606,6 +1607,11 @@ function personHere() {
   const busy = G.hud2 && usableHere();
   return nearest(2.2, e => ok(e) && facing(e) > (busy ? 0.85 : 0.5)) || (busy ? null : nearest(2.2, ok));
 }
+/** the crew member you look straight at: talking to them comes before a round that is due here or the job in hand. Turn to the station and E is the work again */
+function facedCrew() {
+  if (G.phase !== 'play' || G.away || G.carry || P.cart || G.sites?.wants()) return null; const e = personHere(); if (!e || e.kind !== 'crew' || !e.person) return null;
+  const dx = e.x - P.x, dz = e.z - P.z; return (-Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz) / (Math.hypot(dx, dz) || 1) > 0.92 ? e : null;
+}
 const asleep = (e) => !!e.wear?.lie && /^(bunk|platform_bed)$/.test(e.simProp || '');   // lying on a bunk (js/wearglue.js)
 /** somebody asleep right in front of you: no chat with a blanket, and their bunk is taken */
 function sleeperHere() { const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); return nearest(2.4, e => e.kind === 'crew' && e.person && asleep(e) && ((e.x - P.x) * fx + (e.z - P.z) * fz) / (Math.hypot(e.x - P.x, e.z - P.z) || 1) > 0.7); }
@@ -1681,7 +1687,7 @@ function dousingStep(dt, lit) {
   if (near && keys.KeyE) { D.k = Math.min(1, D.k + dt / (hasExtinguisher() ? 5 : 14)); if (Math.random() < dt * 9) sound.noise?.(0.13, 0.12, hasExtinguisher() ? 5200 : 900, 0.6, hasExtinguisher() ? 'highpass' : 'bandpass');
     if (D.k >= 1) { G.dousing = null; const ctx = { core: G.shipCore, alerts: G.comms?.alerts }; if (!G.shipCore?.events?.seal(ctx, G.time || 0, 'fire')) G.comms?.alerts?.clear('fire'); G.say('The fire is out. That was you.', 'good'); caption('the fire hisses out'); } }
   else D.k = Math.max(0, D.k - dt / 12);
-  if (near && !D.said) { D.said = 1; if (!hasExtinguisher()) { const at = extinguisherNear(); G.say(at ? `Beat it out, or fetch the extinguisher${at}: three times as quick.` : 'Beat it out: there is no extinguisher on this deck.', ''); } }
+  if (near && !D.said) { D.said = 1; if (!hasExtinguisher()) { const at = extinguisherNear(); G.say(at ? `Beat it out, or fetch the extinguisher${at}. It is quicker.` : 'Beat it out: there is no extinguisher on this deck.', ''); } }
 }
 function smokeStep(dt) {
   const S = G.smoke ||= { srcs: [], here: 0, fx: null, fog: 1, coughT: 0, sayT: -99 };
@@ -1821,7 +1827,7 @@ function step(dt, t) {
   if (!prompt && G.combat) prompt = G.combat.prompt();
   if (!prompt && G.hud2) { const lp = lookedPropObj(); if (lp && lp.kind === 'ship_ladder' && lp.cw) prompt = P.y < 0.5 ? '[E] Climb the ladder to the catwalk' : ''; else if (G.carry) prompt = `Carrying: ${plainName(G.carry.name)}. [G] put it down`; }
   if (!prompt) { const c = nearestClutter(); if (c) prompt = plainName(c.name).replace(/^./, x => x.toUpperCase()); else { const lp = lookedProp(); if (lp) prompt = lookedPropObj()?.kind === 'viewscreen' ? 'Main viewscreen' : plainName(lp.name).replace(/^./, c => c.toUpperCase()); } }
-  if (G.phase === 'play' && !wallX && !G.carry && !G.sites?.wants() && dutyHere()) prompt = '';   // the duty bar below names what E starts; no competing talk / take line
+  if (G.phase === 'play' && !wallX && !G.carry && !G.sites?.wants() && !facedCrew() && dutyHere()) prompt = '';   // the duty bar below names what E starts; no competing talk / take line
   }
   G.eatE = !!G.carry?.own && !G.doing && !G.away && !G.sites?.wants() && !/\[(Hold )?E\]/.test(prompt) && !dutyHere(); if (G.eatE) prompt = `[E] ${G.carry.own} the ${G.carry.name}`;   // your own meal or drink, when nothing else is in reach
   if (G.combat?.g || G.combat?.grabbedBy) prompt = '';   // hands full of somebody: no talk line, the fight has its own controls
