@@ -1141,6 +1141,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
 // programs while the real ones were still compiled on the first frame, and anything off screen then compiled mid-play when it first came into view.
 function prewarmPrograms() {
   const prev = renderer.getRenderTarget(), tgt = CFG.quality === 'high' && post?.composer ? post.composer.readBuffer : lowTarget();
+  if (world && !world.guide) world.setGuide(null);   // built now, so the first pinned route compiles nothing mid-walk
   renderer.setRenderTarget(tgt);
   try { renderer.compile(scene, camera); renderer.compile(vmScene, vmCam); } finally { renderer.setRenderTarget(prev); }
 }
@@ -1160,6 +1161,8 @@ function warmAO(C) {
 function warmDraws(skip = null) {
   const R = renderer, C = CFG.quality === 'high' ? post?.composer : null, tgts = C?.renderTarget1 ? [C.renderTarget1, C.renderTarget2] : [lowTarget()];
   const culled = [], hid = [], off = (o) => { if (skip && o.visible && !o.children.length && skip.has(o)) { o.visible = false; hid.push(o); } if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } };
+  const shown = [], one = [];   // the live guide (World.setGuide) is empty and hidden until a route is pinned: show it for these draws only
+  scene.traverse(o => { if (!o.userData.warm) return; if (!o.visible) { o.visible = true; shown.push(o); } if (o.isInstancedMesh && !o.count) { o.count = 1; one.push(o); } });
   scene.traverse(off); vmScene.traverse(off);
   const prev = R.getRenderTarget(), sm = R.shadowMap, au = sm.autoUpdate, nu = sm.needsUpdate, ac = R.autoClear, sc = R.getScissor(new THREE.Vector4()), st = R.getScissorTest();
   sm.autoUpdate = false; sm.needsUpdate = false;
@@ -1172,7 +1175,7 @@ function warmDraws(skip = null) {
     }
     if (C && post.ao?.enabled) warmAO(C);
   } finally {
-    for (const o of culled) o.frustumCulled = true; for (const o of hid) o.visible = true;
+    for (const o of culled) o.frustumCulled = true; for (const o of hid) o.visible = true; for (const o of shown) o.visible = false; for (const o of one) o.count = 0;
     R.autoClear = ac; sm.autoUpdate = au; sm.needsUpdate = nu; R.setRenderTarget(prev); R.setScissor(sc); R.setScissorTest(st);
   }
 }
@@ -1205,7 +1208,7 @@ function preDeckStep(L) {
 }
 function preDeckWarm(k) {   // k 0: compile the programs, 1: draw it into both post buffers (warmDraws) and remember what was drawn
   const p = preDeck, w = p.world, old = world.group, i = scene.children.indexOf(old); if (i < 0) return;
-  w.setFancy(CFG.quality === 'high');
+  w.setFancy(CFG.quality === 'high'); if (!w.guide) w.setGuide(null);
   scene.children[i] = w.group; w.group.parent = scene; old.parent = null;   // in place (same child order, no add/remove events), the same light count as at arrival
   const ex = p.extras?.group; if (ex) w.group.add(ex);   // the arrival stand-ins ride along in the world's group for both frames (no lights in them)
   try { if (k === 0) prewarmPrograms(); else { warmDraws(); const warm = new WeakSet(); w.group.traverseVisible((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) warm.add(o); }); p.warm = warm; } }
@@ -1307,6 +1310,7 @@ async function startRun() {
     }
     dropPortraitPrograms(); mark('run:portraits');
     if (!TEST_MODE) try { primeVerbs(sound.lite); } catch (e) { console.warn('reverbs', e.message); }
+    if (!TEST_MODE) await G.hands.warm(renderer); mark('run:hands');   // the close-ups the title screen did not get to (none, unless Begin was pressed at once)
     // every object's first draw into both post buffers (warmDraws: no canvas, so nothing waits on it here): the first play frames after Enter did ~70 of them
     // (tools/loadtime.mjs enterFrames). Queued last, so the faces above are not stuck behind it; the GPU works through it while the player reads the button,
     // and a click before it is done keeps the overlay up ("Almost ready…") until a fence says the GPU is idle, instead of a frozen first frame.

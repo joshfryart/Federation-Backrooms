@@ -44,10 +44,11 @@ export class Hands {
     for (const t of ['mousedown', 'contextmenu', 'touchmove']) el.addEventListener(t, (e) => { if (t !== 'mousedown') e.preventDefault(); e.stopPropagation(); }, { passive: false });
     addEventListener('keyup', (e) => this.keys.delete(e.code), true); addEventListener('blur', () => { this.keys.clear(); this.want = false; this.pid = null; });
   }
-  // build the close-ups' shader programs ahead of time, one kind of view per idle moment, while `go()` holds (the title screen): the first job then opens without a hitch
+  // build the close-ups' shader programs ahead of time, one kind of view per idle moment, while `go()` holds (the title screen): the first job then opens without a hitch.
+  // Called again (the boarding screen) it goes on with what is left, for a player who pressed Begin before the title screen got through them
   warm(R, go = () => true) {
-    const L = ['sweep', 'mop', 'wipetable', 'wipeglass', 'wipescreen', 'wipecase', 'release', 'curtain', 'meds', 'torchlook', 'torchcrate'], idle = (f) => typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(f, 40);
-    return new Promise((ok) => { const next = () => { const k = L.shift(); if (!k || this.run || !go()) { ok(L.length); return; } try { this.K ||= new Stage(); const q = RECIPES[k]; show(this.K, make(q.act, q.p, () => 0.5, {}), q.p, {}); this.K.compile(R); this.K.clear(); } catch (e) { console.warn('hands warm', k, e.message); } idle(next); }; idle(next); });
+    const L = this.toWarm ||= ['sweep', 'mop', 'wipetable', 'wipeglass', 'wipescreen', 'wipecase', 'release', 'curtain', 'meds', 'torchlook', 'torchcrate'], idle = (f) => typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(f, 40);
+    return new Promise((ok) => { const next = () => { if (!L.length || this.run || !go()) { ok(L.length); return; } const k = L.shift(); try { this.K ||= new Stage(); const q = RECIPES[k]; show(this.K, make(q.act, q.p, () => 0.5, {}), q.p, {}); this.K.compile(R); this.K.clear(); } catch (e) { console.warn('hands warm', k, e.message); } idle(next); }; idle(next); });
   }
   start(run, site, o = {}) {
     if (this.run) this.close(true); this.mount(); this.K ||= new Stage(); this.run = run; this.site = site; this.o = o; this.keys.clear(); this.kt = 0; this.want = false; this.pid = null; this.target = null; this.byKeys = false; this.faultT = 0;

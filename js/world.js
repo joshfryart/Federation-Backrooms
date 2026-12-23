@@ -1871,8 +1871,9 @@ export class World {
       const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 24);
       im.frustumCulled = false; im.renderOrder = 3; im.setColorAt(0, new THREE.Color()); this.group.add(im);
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 3, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x8ef3ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-      beam.position.y = 1.5; const spr = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, opacity: 0.9 })); spr.position.y = 2.45; spr.scale.setScalar(0.85); spr.renderOrder = 4;
-      const bg = new THREE.Group(); bg.add(beam, spr); bg.visible = false; this.group.add(bg);
+      beam.position.y = 1.5; const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;   // a texture from the start: the badge's first picture then needs no other program
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: blank, transparent: true, depthTest: false, opacity: 0.9 })); spr.position.y = 2.45; spr.scale.setScalar(0.85); spr.renderOrder = 4;
+      const bg = new THREE.Group(); bg.add(beam, spr); bg.visible = false; this.group.add(bg); im.userData.warm = bg.userData.warm = true;   // drawn by main.js warmDraws while still empty / hidden
       this.guide = { im, bg, spr, o: new THREE.Object3D(), c: new THREE.Color(), key: null };
     }
     const G = this.guide, o = G.o; let n = 0;
