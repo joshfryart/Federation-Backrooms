@@ -1574,6 +1574,19 @@ S('shared-materials', 'nominal', async (page) => {   // drawing a crew portrait 
   console.log('shared materials:', JSON.stringify(r)); if (!(r.used > 10 && r.drawn === 12) || Object.keys(r.hit).length) fail('shared-materials: a portrait disposed the deck crew\'s materials ' + JSON.stringify(r));
 });
 
+S('deck-memory', 'nominal', async (page) => {   // clearing a deck frees what was built for it alone: junction cabinets, their label pictures and tribbles used to stay in graphics memory for good
+  const r = await page.evaluate(() => {
+    const g = __game, G = g.G; if (!G.ship) { g.newRun(); G.phase = 'play'; } const left = new Set(); let geos = 0, labels = 0;
+    const watch = (o, kind) => { const n = `${kind} ${left.size}`; left.add(n); const f = () => { left.delete(n); o.removeEventListener('dispose', f); }; o.addEventListener('dispose', f); };
+    for (let d = 1; d <= Math.min(3, G.ship.decks); d++) {
+      g.loadDeck(d); const roots = g.ents.filter(e => e.kind === 'tribble').map(e => e.mesh); g.world.group.parent.traverse(o => { if (o.userData.junction) roots.push(o); });
+      for (const root of roots) root.traverse(o => { if (o.geometry) { geos++; watch(o.geometry, 'geometry'); } if (root.userData.junction && o.material?.map?.isCanvasTexture) { labels++; watch(o.material.map, 'label'); } });
+    }
+    g.loadDeck(1); return { geos, labels, left: [...left].slice(0, 5), n: left.size };
+  });
+  console.log('deck memory:', JSON.stringify(r)); if (!(r.geos > 20 && r.labels > 2) || r.n) fail('deck-memory: graphics memory kept after a deck was cleared ' + JSON.stringify(r));
+});
+
 S('voices-speech', 'nominal', async (page2) => {   // speaking in headless: every mode works without throwing and leaves a subtitle (the voice / tag checks are the node section voices)
 const o = await page2.evaluate(async () => {
   const V = await import('./js/voice.js'), SP = await import('./js/speech.js'), { SHIPS } = await import('./js/ships.js'), { makeComplement } = await import('./js/crew.js');
