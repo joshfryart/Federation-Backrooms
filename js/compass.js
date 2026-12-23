@@ -57,14 +57,14 @@ export class Compass {
     const ms = (s.markers || []).slice().sort((a, b) => (a.main ? 1 : 0) - (b.main ? 1 : 0));
     const put = (m) => { const p = X(bearing(m.x - s.px, m.y - s.py)), r = m.main ? h * 0.2 : h * 0.15, lim = w / 2 - r - 14, edge = Math.abs(p.x - w / 2) > lim ? Math.sign(p.x - w / 2) : 0; return { p, r, edge, x: edge ? w / 2 + edge * lim : p.x }; };
     const words = (m, q) => q.edge && Math.abs(q.p.d) > Math.PI * 0.55 ? `Behind you, turn ${q.edge > 0 ? 'right' : 'left'}` : m.txt;
-    let taken = null; { const m = ms.find(m => m.main); if (m) { const q = put(m), t = words(m, q); g.font = F(h * 0.24); const tw = t ? g.measureText(t).width + 20 : 0; taken = q.edge > 0 ? [q.x - q.r - tw, q.x + q.r] : [q.x - q.r, q.x + q.r + tw]; } }   // where the guide and its words stand: a lesser marker under them would only make both unreadable
+    let taken = null; { const m = ms.find(m => m.main); if (m) { const q = put(m), t = words(m, q); g.font = F(h * 0.24); const tw = t ? g.measureText(t).width + 20 : 0; m._left = q.edge > 0 || q.x + q.r + tw > w; taken = m._left ? [q.x - q.r - tw, q.x + q.r] : [q.x - q.r, q.x + q.r + tw]; } }   // where the guide and its words stand: a lesser marker under them would only make both unreadable
     for (const m of ms) {
       const { p, r, edge, x } = put(m); if (!m.main && taken && x + r > taken[0] && x - r < taken[1]) continue;
       g.save(); g.translate(x, h - r - 4); oct(-r, -r, 2 * r, 2 * r, r * 0.58); g.fillStyle = m.main ? YELLOW : CREAM; g.fill(); g.strokeStyle = INK; g.lineWidth = 6; g.stroke();
       if (m.frac != null) { oct(-r + 5, -r + 5, 2 * r - 10, 2 * r - 10, r * 0.5); g.strokeStyle = m.color; g.lineWidth = 4; g.setLineDash([Math.max(0.05, Math.min(1, m.frac)) * r * 6, 999]); g.stroke(); g.setLineDash([]); }
       drawIcon(g, m.icon, 0, 0, r * 1.2, INK, 2.6);
       const say = (t, tx, al) => { g.font = F(h * 0.24); g.textAlign = al; g.textBaseline = 'middle'; g.lineWidth = 9; g.strokeStyle = INK; g.strokeText(t, tx, 0); g.fillStyle = '#fff'; g.fillText(t, tx, 0); };
-      if (m.main) { const t = words(m, { p, edge }); if (t) say(t, edge > 0 ? -r - 12 : r + 12, edge > 0 ? 'right' : 'left'); }
+      if (m.main) { const t = words(m, { p, edge }); if (t) say(t, m._left ? -r - 12 : r + 12, m._left ? 'right' : 'left'); }   // words that would run off the end of the strip go on the other side
       g.restore();
     }
   }

@@ -479,3 +479,7 @@ html body.cdt #cm-radio .quick { display: grid; grid-template-columns: repeat(6,
 html body.cdt .lgw summary { font: 700 1.125rem/1.4 var(--f-d); letter-spacing: 0; text-transform: none; } html body.cdt.ui-menu .ntag { opacity: .3; }
 /* the lift: what is on each deck lines up on the right, and "your way" is spaced like "you are here" */
 html body.cdt #liftrows .lr b::after { letter-spacing: 0; } html body.cdt:not(.touch) #liftui .lr > span { margin-left: auto; text-align: right; }
+/* a narrow phone (360 px): the settings keep their frame on the screen; the deck's name clears the duty list */
+html body.cdt:not(#lc-0):not(#lc-1) .settings { max-width: calc(100vw - .8rem); } html body.cdt .settings > a { padding-left: .8rem; }
+@media (max-width: 420px) { html body.cdt:not(#lc-0):not(#lc-1) .settings { padding-inline: .7rem; } html body.cdt.touch #card { padding-left: 6.5rem; } }
+html body.cdt .settings #sv-tools { padding-left: .8rem; }
