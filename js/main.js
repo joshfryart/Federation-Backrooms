@@ -626,7 +626,7 @@ function goJob(it) {
   const j = jobFor({ ...it, label }), where = j?.type === 'sites' || j?.host === 'room' ? (ROOMS[it.room]?.label || it.room) : stationName(it);
   G.jobGo = { id: it.id, task: !!it.task, label, room: it.room, spot: it.spot, where, at: G.time };
   G.nav?.setPin?.({ kind: 'job', id: 'job:' + it.id, label, icon: 'do', ...jobTarget(it) }, false);
-  G.say(`${label}: head to the ${where} — route pinned. It starts when you get there.`, 'comp'); sound.tone?.(520, 0.07, 'sine', 0.05);
+  G.say(`${label}: follow the guide to the ${where}. It starts when you get there.`, 'comp'); sound.tone?.(520, 0.07, 'sine', 0.05);
   return { ok: true, routed: true };
 }
 function clearJobGo() { if (!G.jobGo) return; G.jobGo = null; const N = G.nav; if (N?.pin?.kind === 'job') { N.setPin(null, false); N.pins.cleared = false; } }
@@ -836,7 +836,7 @@ function roamMenu() {
     ...(G.sites?.active ? [{ label: `Stop working: ${G.sites.run.def.name}`, run: () => G.sites.cancel('stopped') }] : []),
     ...(D.picked && !D.busy ? [{ label: `Leave "${D.picked.label || D.picked.task}"`, note: 'someone else will do it', run: drop }] : []),
     { label: 'Work in this room', note: String(D.offers(room).length || 'none'), keepOpen: true, run: () => list(`Work here: ${where(room)}`, D.offers(room), 'Nothing to do in this room.') },
-    { label: `Work for ${/^[aeiou]/i.test(G.player.title) ? 'an' : 'a'} ${G.player.title}`, keepOpen: true, run: () => list('Your own post', D.own(), 'This post has no rounds.') },
+    { label: `Your own work (${G.player.title})`, keepOpen: true, run: () => list('Your own post', D.own(), 'This post has no rounds.') },
     { label: 'Help with the mission', keepOpen: true, run: () => list('Help with the mission', D.missionWork(), 'The crew have every job in hand.') },
     { label: 'Where the ship needs hands', keepOpen: true, run: () => list('Where the ship needs hands', D.needed(), 'The crew are on top of it.') },
     { label: 'What the crew are doing', keepOpen: true, run: crewNow }, { label: 'Mission progress', keepOpen: true, run: mission },

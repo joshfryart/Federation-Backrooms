@@ -8,7 +8,7 @@
 //   savePace(id, storage)   mountPaceControl(document, onChange)   title-screen segmented control + one-line summary
 export const PACES = {
   first: {
-    id: 'first', label: 'First watch', T: 2.5, minutes: 50, blurb: 'calm, long windows, guided first task',
+    id: 'first', label: 'First watch', T: 2.5, minutes: 50, blurb: 'calm, with plenty of time for each duty and a guide for the first one',
     phaseAt: [0, 540, 1140, 1800, 2400],               // real seconds (proposal 3.2): nominal 9 min, degraded 19, collapse 40
     firstDue: 180, dueGap: 75, dueJitter: 45,           // first duty round at 3:00, the rest spread 75 s apart (+0-45 s)
     firstTask: 240, performMul: 1,                      // no mission task before 4:00; perform time is action time
@@ -17,14 +17,14 @@ export const PACES = {
     bark: { range: 2.2, dwell: 2.0, person: 420, global: 120, grace: 180, nodPerson: 45, nodGlobal: 8 },
   },
   standard: {
-    id: 'standard', label: 'Standard', T: 1, minutes: 20, blurb: "today's numbers",
+    id: 'standard', label: 'Standard', T: 1, minutes: 20, blurb: 'a normal shift with something always due',
     phaseAt: [0, 150, 330, 540, 780], firstDue: 30, dueGap: 20, dueJitter: 30, firstTask: 96, performMul: 1,
     pulseMin: 9, debtPerPhase: 5, hazardMul: 1, hazardWarn: 0, lethalDelay: 0, weakFor: 120,
     notice: [6, 14], setup: [3, 5], workPer: 6, npcHp: 0.85, escalate: [90, 150], walkMul: 1,
     bark: { range: 2.4, dwell: 1.6, person: 300, global: 90, grace: 60, nodPerson: 45, nodGlobal: 8 },
   },
   crunch: {
-    id: 'crunch', label: 'Crunch', T: 0.7, minutes: 14, blurb: 'pressure, short windows, faster pulses',
+    id: 'crunch', label: 'Crunch', T: 0.7, minutes: 14, blurb: 'everything is due at once and trouble comes fast',
     phaseAt: [0, 100, 220, 360, 520], firstDue: 20, dueGap: 15, dueJitter: 20, firstTask: 67, performMul: 0.9,
     pulseMin: 6, debtPerPhase: 4, hazardMul: 1, hazardWarn: 0, lethalDelay: 0, weakFor: 150,
     notice: [4, 10], setup: [3, 4], workPer: 5, npcHp: 0.8, escalate: [70, 110], walkMul: 1.1,
@@ -35,8 +35,8 @@ export const PACE_IDS = Object.keys(PACES);
 export const paceFor = (id) => PACES[id] || PACES.standard;
 export const runSeconds = (p) => 1200 * paceFor(p?.id ?? p).T;   // the whole watch in real seconds
 export const fmtClock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
-// one line for the title screen: "First watch · about 50 min · first duty at 3:00 · first task at 4:00"
-export const paceSummary = (p) => { p = paceFor(p?.id ?? p); return `${p.label} · about ${p.minutes} min · first duty at ${fmtClock(p.firstDue)} · tasks due by end of shift · ${p.blurb}`; };
+// one line for the title screen: "About 50 minutes: calm, with plenty of time ..."
+export const paceSummary = (p) => { p = paceFor(p?.id ?? p); return `${p.label}, about ${p.minutes} minutes: ${p.blurb}.`; };
 
 // URL ?pace=first|standard|crunch > stored choice > first watch for a new profile (standard under webdriver so tests keep today's timings)
 export function readPace(search = '', storage = null, webdriver = false) {

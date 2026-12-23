@@ -119,8 +119,8 @@ export function dutyStops(D, max = 4) {
 
 /** free roam (js/roam.js): how the mission stands, the work you picked, and the last thing someone finished */
 export function roamStops(D) {
-  const pr = D.missionProgress(), k = D.picked, last = D.crew.last, b = D.busy, out = [{ id: 'mission', label: D.crew.breakLeft > 0 ? 'Mission complete' : MISSION_NAME(D.mission), icon: 'mission', st: 'doing', txt: D.crew.breakLeft > 0 ? 'The next one is coming' : `${pr.done} of ${pr.total} jobs done`, roam: true }];
-  if (k) out.unshift({ id: k.id, label: k.label || k.task, icon: loopIcon(k), st: b ? 'doing' : 'due', txt: b ? `${mmss(b.left)} to go` : 'You picked this', next: true, roam: true });
+  const pr = D.missionProgress(), k = D.picked, last = D.crew.last, b = D.busy, out = [{ id: 'mission', label: D.crew.breakLeft > 0 ? 'Mission complete' : MISSION_NAME(D.mission), icon: 'mission', st: 'doing', txt: D.crew.breakLeft > 0 ? 'The next one is coming' : `Crew: ${pr.done} of ${pr.total} jobs done`, roam: true }];
+  if (k) out.unshift({ id: k.id, label: k.label || k.task, icon: loopIcon(k), st: b ? 'doing' : 'due', txt: b ? `${mmss(b.left)} to go` : 'You picked this', next: true, where: D.placeOf?.(k.room) || '', roam: true });
   else if (last && D.t - last.t < 40 && last.person !== D.player) out.push({ id: 'last', label: last.label, icon: 'person', st: 'done', txt: last.person.short, roam: true });
   return out;
 }
