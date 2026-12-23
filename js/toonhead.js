@@ -89,7 +89,7 @@ function buildToonHead(kind, root) {
   put(0, C.clone().addScaledVector(new THREE.Vector3(0, 1, 0), R[at(0, 0)])); put(1, C.clone().addScaledVector(new THREE.Vector3(0, -1, 0), R[at(0, NP)]));
   const ring = (p, t) => 2 + (p - 1) * NT + ((t + NT) % NT);
   for (let p = 1; p < NP; p++) for (let t = 0; t < NT; t++) { const f = C.clone().addScaledVector(dir(t, p), R[at(t, p)]);
-    put(ring(p, t), f); }
+    f.z -= 0.024 * ss(-0.15, -0.22, f.y); put(ring(p, t), f); }   // the foot of the neck leans back, under the shirt
   const idx = [];
   for (let t = 0; t < NT; t++) { idx.push(0, ring(1, t), ring(1, t + 1)); idx.push(1, ring(NP - 1, t + 1), ring(NP - 1, t)); }
   for (let p = 1; p < NP - 1; p++) for (let t = 0; t < NT; t++) { const a = ring(p, t), b = ring(p, t + 1), c = ring(p + 1, t), d = ring(p + 1, t + 1); idx.push(a, c, b, b, c, d); }
@@ -109,7 +109,9 @@ function buildToonHead(kind, root) {
   const smooth = (g) => { g.computeVertexNormals(); const N = g.attributes.normal, Q = g.attributes.position.array, cm = toW(C).applyMatrix4(Mi), nn = new THREE.Vector3(), rd = new THREE.Vector3(), low = (q) => ss(-0.115, -0.09, q);   // the normals of the skull lean on a plain ball: one clean shadow edge down the face, no islands in the dips of the temple and cheek
     for (let i = 2; i < n0v; i++) { nn.fromBufferAttribute(N, i); rd.fromArray(Q, i * 3).sub(cm).normalize(); nn.lerp(rd, 0.62 * low(FA[i * 3 + 1])).normalize(); N.setXYZ(i, nn.x, nn.y, nn.z); } };
   smooth(g);
-  const SI = new Uint16Array(nv * 4), SW = new Float32Array(nv * 4); for (let i = 0; i < nv; i++) { SI[i * 4] = iHead; SW[i * 4] = 1; }
+  const SI = new Uint16Array(nv * 4), SW = new Float32Array(nv * 4); // the neck plug stays with the neck and its foot with the chest: hung on the head alone, a nod swung it out through the front of the shirt
+  const boneOf = (b) => b?.isBone ? body.skeleton.bones.indexOf(b) : -1, iN = Math.max(boneOf(head.parent), 0) || iHead, up = head.parent?.parent, iC = Math.max(boneOf(up), 0) || iN;
+  for (let i = 0; i < nv; i++) { const y = FA[i * 3 + 1], toN = i < n0v ? ss(-0.12, -0.165, y) : 0, toC = i < n0v ? ss(-0.165, -0.215, y) : 0; SI.set([iHead, iN, iC, 0], i * 4); SW.set([1 - toN, toN * (1 - toC), toN * toC, 0], i * 4); }
   g.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4));
   bg.setAttribute('aHead', new THREE.BufferAttribute(AH, 1));   // the source body: every clone and LOD carries it
   Object.assign(g.userData, { skull: n0v, nose0: n1v, front, noseK, smooth, toMesh: (f) => toW(f).applyMatrix4(Mi) });
