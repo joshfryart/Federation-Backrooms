@@ -531,6 +531,8 @@ S('galaxy', null, async () => {   // the bigger galaxy (js/galaxy.js + js/space.
     ck(!S.jump && G.cur === n.id && S.sector.seed === n.seed && got.includes('system'), `arrived at ${n.name} (${got})`);
     ck(c.helm.warp === 0 && G.visited.has(n.id) && G.neighbours().every(x => G.known(x.id)), 'out of warp, visited, neighbours charted');
     ck(S.sector.pois[0].name.startsWith(n.name), 'the sector is the new system');
+    // a course plotted in this system cannot be engaged from the corridor to the next
+    { const c = fresh(), S = c.space; S.jumpTo(S.galaxy.neighbours()[0].id, c); c.tick(0.5); S.courseTo(S.nearest(1)[0].id, c); ck(!S.engage(c).ok && S.jump && c.helm.warp >= 1, 'engaging a local course does not drop the jump'); }
     // a dropped jump stays home
     const c2 = fresh(), S2 = c2.space, n2 = S2.galaxy.neighbours()[0]; S2.jumpTo(n2.id, c2); for (let i = 0; i < 4; i++) S2.tick(0.5, c2); c2.setWarp(0); S2.tick(0.5, c2); ck(!S2.jump && S2.galaxy.cur === 's0', 'dropping out of warp loses the jump');
     const c9 = fresh(), S9 = c9.space; S9.jumpTo(S9.galaxy.neighbours()[0].id, c9); c9.tick(0.5); c9.scram(); for (let i = 0; i < 80; i++) c9.tick(0.5); ck(!S9.jump && S9.galaxy.cur === 's0', 'so does losing the engines on the way');

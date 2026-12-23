@@ -139,6 +139,7 @@ export class Space {
   // engage on the plotted course: warp 6 for far contacts, full impulse for near ones
   engage(core) {
     const p = this.poi(this.target); if (!p || !core) return { ok: false, why: 'no course plotted' };
+    if (this.jump) return { ok: false, why: 'already in warp to another system' };
     const d = this.dist(p) - arriveAt(p); if (d <= 0) return { ok: false, why: 'already there' };
     if (!this.auto) this.courseTo(p.id, core);   // been there and flown off by hand since: lay the course in again, or she runs off on the heading she has
     if (d > 5e6 && core.warpCap() >= 1) core.setWarp(Math.min(6, core.warpCap())); else core.setImpulse(1);
