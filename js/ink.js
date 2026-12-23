@@ -35,6 +35,7 @@ export function inkMaterial(color = INK_COLOR, cut = false) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHC;').replace('#include <clipping_planes_fragment>', 'if (vHC > 0.02) discard;\n#include <clipping_planes_fragment>'); }
   };
   m.customProgramCacheKey = () => cut ? 'ink-hull-cut' : 'ink-hull';
+  m.userData.shared = true;   // one material for every body: js/portraits.js must not dispose it with a face (that deleted the world's outline programs too, and the next frame compiled them again)
   mats.set(key, m); return m;
 }
 // three draws Math.random for every object's and material's uuid; the hulls are made on a private stream so a seeded run's
