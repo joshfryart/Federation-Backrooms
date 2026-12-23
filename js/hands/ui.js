@@ -44,10 +44,11 @@ export class Hands {
     for (const t of ['mousedown', 'contextmenu', 'touchmove']) el.addEventListener(t, (e) => { if (t !== 'mousedown') e.preventDefault(); e.stopPropagation(); }, { passive: false });
     addEventListener('keyup', (e) => this.keys.delete(e.code), true); addEventListener('blur', () => { this.keys.clear(); this.want = false; this.pid = null; });
   }
-  // build the close-ups' shader programs ahead of time, one kind of view per idle moment, while `go()` holds (the title screen): the first job then opens without a hitch
+  // build the close-ups' shader programs ahead of time, one kind of view per idle moment, while `go()` holds (the title screen): the first job then opens without a hitch.
+  // Called again (the boarding screen) it goes on with what is left, for a player who pressed Begin before the title screen got through them
   warm(R, go = () => true) {
-    const L = ['sweep', 'mop', 'wipetable', 'wipeglass', 'wipescreen', 'wipecase', 'release', 'curtain', 'meds', 'torchlook', 'torchcrate'], idle = (f) => typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(f, 40);
-    return new Promise((ok) => { const next = () => { const k = L.shift(); if (!k || this.run || !go()) { ok(L.length); return; } try { this.K ||= new Stage(); const q = RECIPES[k]; show(this.K, make(q.act, q.p, () => 0.5, {}), q.p, {}); this.K.compile(R); this.K.clear(); } catch (e) { console.warn('hands warm', k, e.message); } idle(next); }; idle(next); });
+    const L = this.toWarm ||= ['sweep', 'mop', 'wipetable', 'wipeglass', 'wipescreen', 'wipecase', 'release', 'curtain', 'meds', 'torchlook', 'torchcrate'], idle = (f) => typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(f, 40);
+    return new Promise((ok) => { const next = () => { if (!L.length || this.run || !go()) { ok(L.length); return; } const k = L.shift(); try { this.K ||= new Stage(); const q = RECIPES[k]; show(this.K, make(q.act, q.p, () => 0.5, {}), q.p, {}); this.K.compile(R); this.K.clear(); } catch (e) { console.warn('hands warm', k, e.message); } idle(next); }; idle(next); });
   }
   start(run, site, o = {}) {
     if (this.run) this.close(true); this.mount(); this.K ||= new Stage(); this.run = run; this.site = site; this.o = o; this.keys.clear(); this.kt = 0; this.want = false; this.pid = null; this.target = null; this.byKeys = false; this.faultT = 0;
@@ -74,7 +75,7 @@ export class Hands {
   say() { const a = this.act, t = this.step.p.note || a.note, u = a.note && a.note !== t && a.prog > 0 ? a.note : a.said && !a.prog ? a.said : a.note || t; if (u !== this.text) { this.text = u; this.$.s.textContent = u; } }
   layout() { const k = innerWidth + 'x' + innerHeight; if (k === this.size) return; this.size = k; const W = innerWidth, H = innerHeight, short = H <= 480, r = this.$.top.getBoundingClientRect(); this.K.fit(W / H, short ? { t: 0.02, b: 0.02, l: Math.min(0.42, (r.right || 260) / W), r: 0.02 } : { t: Math.min(0.3, ((r.bottom || 110) + 10) / H), b: Math.min(0.14, 76 / H), l: 0.01, r: 0.01 }); }
   tick(dt) {
-    const a = this.act; if (!a) return; if (this.G.phase === 'paused') return; if (this.G.phase !== 'play') { this.close(); return; } this.el.classList.remove('off'); this.layout();
+    const a = this.act; if (!a) return; if (this.G.phase === 'paused') return; if (this.G.phase !== 'play') { this.close(); return; } if (this.el.classList.contains('off')) this.el.classList.remove('off'); this.layout();
     // the health bar is out of sight here, so say so when something is hurting you
     const hp = this.G.hp; if (hp < (this.hp0 ?? hp) - 0.01) this.hurtT = 2.5; else if (this.hurtT > 0) this.hurtT -= dt; this.hp0 = hp; const hh = this.hurtT > 0 ? `You are being hurt. Health ${Math.max(0, Math.ceil(hp))}` : ''; if (hh !== this.hurtS) { this.hurtS = hh; this.$.h.textContent = hh; this.$.h.classList.toggle('on', !!hh); }
     if (this.faultT > 0 && (this.faultT -= dt) <= 0) this.$.f.classList.remove('on');
