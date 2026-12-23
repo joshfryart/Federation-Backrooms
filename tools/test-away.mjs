@@ -75,6 +75,9 @@ export async function awayTests(fail) {
       S.courseTo(q.id, c); S.engage(c); for (let k = 0; k < 2400 && S.auto; k++) c.tick(0.25); S.scans[q.id] = 1; const why = W.canTow(q.id, S, c).why || ''; ck(!/range/.test(why), `tow at ${q.name} after the autopilot stops: ${why}`); }
     const pl = of(S, 'planet'); S.scans[pl.id] = 1; ck(/Nothing there to tow/.test(W.canTow(pl.id, S, c).why), 'nothing to tow at a planet');
   }
+  { // a long voyage: the list keeps 30 trips, the count goes on, through a save too
+    const W = new A.AwayTeam(); for (let i = 0; i < 35; i++) { W.trip = { poi: 'x', name: 'X', kind: 'caves', by: 'shuttle', t0: 0, finds: [], team: [] }; W.back(null, null, 1); }
+    ck(W.log.length === 30 && W.stats().trips === 35 && new A.AwayTeam().load(JSON.parse(JSON.stringify(W.toJSON()))).stats().trips === 35, 'trips past the list still count'); }
   { // save round trip and clean
     const W = new A.AwayTeam(); W.trips = 4; W.got = 6; W.towed = ['7|derelict9']; W.log = [{ poi: 'x', name: 'SS Kalinda', kind: 'derelict', by: 'shuttle', items: ['a'], secs: 40 }];
     const o = JSON.parse(JSON.stringify(W.toJSON())), W2 = new A.AwayTeam().load(o); ck(JSON.stringify(W2.toJSON()) === JSON.stringify(W.toJSON()), 'away team save round trip');

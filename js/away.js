@@ -106,7 +106,7 @@ export function findTiles(d, n) {
 }
 
 export class AwayTeam {
-  constructor({ seed = 1 } = {}) { this.seed = seed; this.trip = null; this.tow = null; this.towed = []; this.trips = 0; this.got = 0; this.log = []; this.queue = []; }
+  constructor({ seed = 1 } = {}) { this.seed = seed; this.trip = null; this.tow = null; this.towed = []; this.trips = 0; this.older = 0; this.got = 0; this.log = []; this.queue = []; }
 
   // ---- the team
   pickTeam(roster, player) {
@@ -183,7 +183,7 @@ export class AwayTeam {
     const c = this.canReturn(core); if (!c.ok) return c;
     const T = this.trip, items = T.finds.filter(f => f.got).map(f => f.name);
     for (const n of items) space?.hold.push({ name: n, from: T.name });
-    this.got += items.length; this.log.push({ poi: T.poi, name: T.name, kind: T.kind, by: T.by, items, secs: Math.round(t - T.t0) }); if (this.log.length > 30) this.log.shift();
+    this.got += items.length; this.log.push({ poi: T.poi, name: T.name, kind: T.kind, by: T.by, items, secs: Math.round(t - T.t0) }); if (this.log.length > 30) { this.log.shift(); this.older++; }   // older: trips that fell off the list still count
     this.trip = null; return { ok: true, items, by: T.by, secs: c.secs, name: T.name };
   }
 
@@ -213,11 +213,12 @@ export class AwayTeam {
   }
   flush(out) { while (this.queue.length) out.push(this.queue.shift()); }
 
-  stats() { return { trips: this.log.length, finds: this.got, towed: this.towed.length }; }
-  toJSON() { return { trips: this.trips, got: this.got, towed: this.towed.slice(), log: this.log.map(l => ({ ...l, items: l.items.slice() })) }; }
+  stats() { return { trips: this.older + this.log.length, finds: this.got, towed: this.towed.length }; }
+  toJSON() { return { trips: this.trips, older: this.older, got: this.got, towed: this.towed.slice(), log: this.log.map(l => ({ ...l, items: l.items.slice() })) }; }
   load(o) {
     if (!o || typeof o !== 'object') return this;
     if (Number.isFinite(+o.trips)) this.trips = Math.max(0, Math.min(9999, +o.trips | 0));
+    if (Number.isFinite(+o.older)) this.older = Math.max(0, Math.min(9999, +o.older | 0));
     if (Number.isFinite(+o.got)) this.got = Math.max(0, Math.min(99999, +o.got | 0));
     if (Array.isArray(o.towed)) this.towed = o.towed.filter(s => typeof s === 'string' && s.length < 40).slice(0, 60);
     if (Array.isArray(o.log)) this.log = o.log.filter(l => l && typeof l.name === 'string' && SITES[l.kind]).slice(-30).map(l => ({ poi: String(l.poi || '').slice(0, 40), name: l.name.slice(0, 60), kind: l.kind, by: l.by === 'shuttle' ? 'shuttle' : 'transporter', items: (Array.isArray(l.items) ? l.items : []).filter(s => typeof s === 'string').slice(0, 10).map(s => s.slice(0, 60)), secs: Math.max(0, +l.secs || 0) }));
