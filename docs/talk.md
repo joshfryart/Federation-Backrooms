@@ -1,5 +1,7 @@
 # Systems Nominal: conversation close-up (E on a crew member)
 
+> In a [career](career.md), your own boss has a "Your boss" group (`boss.*`) in place of "Order": report, accept, ask, get help, refuse.
+
 The choices are now drawn as a list of boxes on a pipe instead of a wheel (`docs/conduit.md`); the choices, locks and effects below are the same.
 
 Owner request: "If I press E to talk to someone, zoom in to their face so I can see who I am talking to and pause the rest of the game, except their model idles during the conversation, gestures etc." Design: `docs/mockups/pacing-npc.md` section 4, visual spec `docs/mockups/conversation.html`. Code: `js/talk.js` (one module: pure parts + the `Talk` glue). Tests: `tools/test-talk.mjs` (node) and the `talk browser:` block in `tools/test.mjs`.

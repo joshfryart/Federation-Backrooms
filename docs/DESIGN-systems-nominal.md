@@ -1,5 +1,7 @@
 # Systems Nominal — "Be Somebody Aboard" design (v2)
 
+> The Systems Nominal watch is no longer a mode players can pick: [Career](career.md) replaced it on the title screen. The systems described here still run underneath.
+
 Iteration of the first brainstorm. Goal: you are dealt a random billet (Captain down to Cargo Handler) on a fully
 working ship, and you can do that person's job, cut corners, or ignore it, and the ship answers back.
 Working mode name stays **Full Complement**; madness becomes one failure mode among several.

@@ -16,13 +16,13 @@ Everyone keeps their schedule. Two things move the ship on (`js/roam.js`):
 - **The mission**: 26 jobs, opening over time. Up to four people at a time are sent to do them, and people already in the right room do theirs. All done: the mission is complete, and after a pause the next one starts. That takes the crew about 15 to 20 minutes on their own.
 - **Upkeep**: every system wears a little all the time, in lighter and heavier spells. Each round someone really does in the right room takes some wear off. Three points of wear on one system cause a fault, which the repair crew go and fix.
 
-A lot of wear or many faults at once bring trouble (the same failure modes as Systems Nominal). When the crew catch up, it goes down again one step at a time (`js/phases.js`, `roam`). With nobody helping, the ship is quiet or has small troubles most of the time.
+A lot of wear or many faults at once bring trouble (the failure modes in `js/phases.js`). When the crew catch up, it goes down again one step at a time (`js/phases.js`, `roam`). With nobody helping, the ship is quiet or has small troubles most of the time.
 
 ## Joining in
 
 `J` (or the duty button) lists work anyone could do: in this room, for your own post, for the mission, and where the ship needs hands most. Pick one and you are shown the way. Done properly it counts for the mission or takes wear off the system, a bit more than a crew round does. "What the crew are doing" and "Mission progress" show how things stand.
 
-If you die you can carry on as someone else on the same ship. "End free roam" is in the pause menu. Nothing is saved to your Systems Nominal voyage.
+If you die you can carry on as someone else on the same ship. "End free roam" is in the pause menu. Nothing is saved to your career files.
 
 ## Files
 

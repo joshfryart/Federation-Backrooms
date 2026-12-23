@@ -42,6 +42,7 @@ import { gaitTests } from './test-gait.mjs';
 import { movementTests } from './test-movement.mjs';
 import { equipmentTests } from './test-equipment.mjs';   // equipment motions / carry items (tools/test-equipment.mjs)
 import { roleTests } from './test-role.mjs';   // role choice: URL > storage > random (tools/test-role.mjs)
+import { careerTests, careerBrowser } from './test-career.mjs';   // career: the files, orders, saving anywhere, death (tools/test-career.mjs)
 import { roamTests, roamBrowser } from './test-roam.mjs';   // free roam: the crew's own work, picking work up, the character builder (tools/test-roam.mjs)
 import { repairTests } from './test-repair.mjs';   // NPC repair response, sim priorities, pace, speech etiquette (tools/test-repair.mjs)
 import { handheldTests } from './test-handhelds.mjs';   // handheld job equipment / improvised weapons (tools/test-handhelds.mjs)
@@ -66,7 +67,7 @@ import { soundTests } from './test-sound.mjs';   // music bars, mixer settings (
 import { researchTests } from './test-research.mjs';   // research missions + the mission board (js/research.js, tools/test-research.mjs)   // crowd LOD simplifier + distance hysteresis (js/meshlod.js, tools/test-lod.mjs)
 import { installHelpers } from './test-helpers.mjs';   // in-page __T helpers: standNear / openSideOf / nearestProp / farFrom / clearSite / quiet / arena (tools/test-helpers.mjs)
 for (const [n, f] of [['comms', commsUnit], ['sim', simTests], ['walk-unit', walkTests], ['duty', dutyTests], ['social', socialTests], ['gait', gaitTests], ['movement', movementTests],
-  ['hands-unit', async (f) => { handsTests(f); await planTests(f); }], ['equipment-unit', equipmentTests], ['repair-unit', repairTests], ['roam-unit', roamTests], ['role', roleTests], ['handhelds-unit', handheldTests], ['nav-unit', navTests], ['ui-unit', uiTests], ['conduit-unit', conduitTests], ['talk-unit', talkTests], ['combat-unit', combatTests], ['wiring-unit', wiringTests], ['jobgames-unit', jobgameTests], ['save-unit', saveTests], ['touch-unit', touchTests], ['crowd-lod', lodTests], ['research', researchTests], ['events', eventsTests], ['away', awayTests], ['voyage', voyageTests], ['sound', soundTests], ['traffic', trafficTests]]) S(n, null, () => f(fail));
+  ['hands-unit', async (f) => { handsTests(f); await planTests(f); }], ['equipment-unit', equipmentTests], ['repair-unit', repairTests], ['roam-unit', roamTests], ['career-unit', careerTests], ['role', roleTests], ['handhelds-unit', handheldTests], ['nav-unit', navTests], ['ui-unit', uiTests], ['conduit-unit', conduitTests], ['talk-unit', talkTests], ['combat-unit', combatTests], ['wiring-unit', wiringTests], ['jobgames-unit', jobgameTests], ['save-unit', saveTests], ['touch-unit', touchTests], ['crowd-lod', lodTests], ['research', researchTests], ['events', eventsTests], ['away', awayTests], ['voyage', voyageTests], ['sound', soundTests], ['traffic', trafficTests]]) S(n, null, () => f(fail));
 
 // room layouts with the art-batch props (js/gen.js, docs/propart-integration.md): each room type gets its new furniture often enough, props stay reachable
 S('room-props', null, async () => {
@@ -1093,6 +1094,7 @@ console.log('galaxy:', JSON.stringify(v));
 const vbad = v.n !== 40 ? 'systems ' + v.n : v.svg !== 40 ? 'chart stars ' + v.svg : !v.keys || !v.pick ? 'no jump keys' : !v.jumping || !v.ring ? 'jump did not start' : v.cur !== v.pick || !v.sector.startsWith(v.now) ? `did not arrive (${v.cur}, ${v.sector})` : !v.saved ? 'save lost the chart' : '';
 if (vbad) fail('galaxy browser: ' + vbad);
 });
+S('career', 'nominal', async (page) => { await installHelpers(page); await careerBrowser(page, fail); });
 S('roam', 'nominal', async (page) => { await installHelpers(page); await roamBrowser(page, fail); });
 S('voyage', 'nominal', async (page) => {   // voyage and career (js/voyage.js): same crew next watch, trust carried, promotion, captain's log
 await installHelpers(page);
