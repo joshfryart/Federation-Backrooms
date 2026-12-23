@@ -278,9 +278,9 @@ export class PilotView {
     this.o = o; this.active = false; this.assist = true; this.keys = {};
     this.stick = { yaw: 0, pitch: 0, thr: 0 }; this.bank = 0; this.orbit = { yaw: 0.35, pitch: 0.22, dist: 24 }; this.cam = null;
     this.onKey = (e) => this.key(e, true); this.onKeyUp = (e) => this.key(e, false);
-    this.onDown = (e) => { if (!this.active || e.target.closest?.('#pilothud .btns')) return; this.drag = { x: e.clientX, y: e.clientY }; e.stopPropagation(); };
-    this.onMove = (e) => { if (!this.active || !this.drag) return; const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y; this.drag = { x: e.clientX, y: e.clientY }; this.orbit.yaw -= dx * 0.006; this.orbit.pitch = Math.max(-1.2, Math.min(1.3, this.orbit.pitch + dy * 0.005)); };
-    this.onUp = () => { this.drag = null; };
+    this.onDown = (e) => { if (!this.active || e.target.closest?.('button') || this.drag) return; this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; e.stopPropagation(); };
+    this.onMove = (e) => { if (!this.active || this.drag?.id !== e.pointerId) return; const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y; this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; this.orbit.yaw -= dx * 0.006; this.orbit.pitch = Math.max(-1.2, Math.min(1.3, this.orbit.pitch + dy * 0.005)); };
+    this.onUp = (e) => { if (this.drag?.id === e.pointerId) this.drag = null; };
     this.onWheel = (e) => { if (!this.active) return; this.orbit.dist = Math.max(12, Math.min(70, this.orbit.dist * (e.deltaY > 0 ? 1.1 : 0.91))); };
   }
   build() {
@@ -293,8 +293,13 @@ export class PilotView {
     this.bodies = new Map(); this.contactGroup = new THREE.Group(); s.add(this.contactGroup);
     if (typeof document !== 'undefined') {
       const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-      this.hud = document.createElement('div'); this.hud.id = 'pilothud'; this.hud.innerHTML = `<div class="tl"></div><div class="labels"></div><div class="help">W/S impulse · A/D turn · R/F pitch · 1-7 warp · 0 or X all stop · Q engage course · T flight assist · drag to look · V or Esc back</div><div class="btns"><button data-k="assist">Flight assist</button><button data-k="back">Back to the helm</button></div>`;
+      this.hud = document.createElement('div'); this.hud.id = 'pilothud'; this.hud.innerHTML = `<div class="tl"></div><div class="labels"></div><div class="help">${HELP.map(([k, t]) => `<span>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}${t}</span>`).join('')}</div><div class="fly">${FLY.map(([c, t, n]) => `<button type="button" data-fly="${c}"${n ? ` class="ar" aria-label="${n}"` : ''}>${t}</button>`).join('')}</div><div class="btns"><button data-k="assist">Flight assist</button><button data-k="back">Back to the helm</button></div>`;
       this.hud.querySelector('.btns').addEventListener('click', (e) => { const k = e.target.closest('button')?.dataset.k; if (k === 'assist') this.toggleAssist(); else if (k === 'back') this.close(); });
+      // the buttons are the keys: hold to steer, tap for an order (the only way to fly on a phone)
+      const fly = this.hud.querySelector('.fly'), let_go = (e) => { const c = this.fingers?.get(e.pointerId); if (c) { this.fingers.delete(e.pointerId); this.press(c, false); this.hud.querySelector(`[data-fly=${c}]`).classList.remove('down'); } };
+      this.fingers = new Map(); fly.addEventListener('contextmenu', (e) => e.preventDefault());
+      fly.addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* a scripted press */ } this.fingers.set(e.pointerId, b.dataset.fly); b.classList.add('down'); this.press(b.dataset.fly, true); });
+      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) fly.addEventListener(t, let_go);
       document.body.appendChild(this.hud);
     }
   }
@@ -306,7 +311,7 @@ export class PilotView {
   }
   open() {
     const core = this.o.getCore(); if (!core?.space) { this.o.say?.('Helm: no sector data for an outside view.', 'warn'); return false; }
-    this.build(); this.setHull(this.o.getHull?.()); this.active = true; this.keys = {}; this.cam = null; this.stick = { yaw: 0, pitch: 0, thr: 0 };
+    this.build(); this.setHull(this.o.getHull?.()); this.active = true; this.keys = {}; this.fingers?.clear(); this.cam = null; this.stick = { yaw: 0, pitch: 0, thr: 0 };
     addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.onKeyUp, true); addEventListener('pointerdown', this.onDown, true); addEventListener('pointermove', this.onMove); addEventListener('pointerup', this.onUp); addEventListener('wheel', this.onWheel, { passive: true });
     this.hud?.classList.add('show'); if (typeof document !== 'undefined') document.body.classList.add('pilot-on'); return true;
   }
@@ -319,14 +324,17 @@ export class PilotView {
   // keys: held ones steer, single presses give orders. Every key is kept from the game underneath while the view is up.
   key(e, down) {
     if (!this.active) return; if (/^F\d+$/.test(e.code)) return;
-    e.preventDefault(); e.stopImmediatePropagation(); this.keys[e.code] = down; if (!down || e.repeat) return;
+    e.preventDefault(); e.stopImmediatePropagation(); this.press(e.code, down, e.repeat);
+  }
+  press(code, down, repeat = false) {
+    this.keys[code] = down; if (!down || repeat || !this.active) return;
     const core = this.o.getCore(); if (!core) return;
-    const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
-    if (e.code === 'KeyV' || e.code === 'Escape' || e.code === 'KeyE') this.close();
-    else if (e.code === 'KeyT') this.toggleAssist();
-    else if (m && +m[1] === 0 || e.code === 'KeyX') { core.allStop(); this.stick.thr = 0; }
-    else if (m) { const w = Math.min(+m[1], MAX_WARP), cap = core.warpCap(); if (cap < 1) this.o.say?.('Helm: no warp available.', 'warn'); else core.setWarp(Math.min(w, cap)); }
-    else if (e.code === 'KeyQ') { const r = core.space.engage(core); this.o.say?.(r.ok ? (r.warp ? `Helm: warp ${r.warp}, engage.` : 'Helm: full impulse.') : `Helm: ${r.why}.`, r.ok ? 'comp' : 'warn'); }
+    const m = /^(?:Digit|Numpad)(\d)$/.exec(code);
+    if (code === 'KeyV' || code === 'Escape' || code === 'KeyE') this.close();
+    else if (code === 'KeyT') this.toggleAssist();
+    else if (m && +m[1] === 0 || code === 'KeyX') { core.allStop(); this.stick.thr = 0; }
+    else if (m || code === 'warp') { const w = Math.min(m ? +m[1] : Math.floor(core.helm.warp) + 1, MAX_WARP), cap = core.warpCap(); if (cap < 1) this.o.say?.('Helm: no warp available.', 'warn'); else core.setWarp(Math.min(w, cap)); }
+    else if (code === 'KeyQ') { const r = core.space.engage(core); this.o.say?.(r.ok ? (r.warp ? `Helm: warp ${r.warp}, engage.` : 'Helm: full impulse.') : `Helm: ${r.why}.`, r.ok ? 'comp' : 'warn'); }
   }
   // per frame while active: inputs to the helm, then draw. dt real seconds.
   render(dt) {
@@ -359,9 +367,9 @@ export class PilotView {
     this.ship.rotation.set(-f.pitch * D2R, -f.heading * D2R, this.bank);   // YXZ: bank, then pitch, then heading (heading turns from +Z toward -X, js/space.js dirOf)
     const eng = this.ship.userData.engine; if (eng) { const k = Math.min(1, f.impulse + (f.warp > 0 ? 1 : 0)); eng.scale.set(0.85 + 0.15 * k, 0.85 + 0.15 * k, 0.3 + 1.1 * k); }
     // camera: behind and above, orbit by drag; assist trails it softly
-    const o = this.orbit, yaw = -f.heading * D2R + Math.PI + o.yaw, p = o.pitch + f.pitch * D2R * 0.5;
-    const want = new THREE.Vector3(Math.sin(yaw) * Math.cos(p) * o.dist, Math.sin(p) * o.dist + 2, Math.cos(yaw) * Math.cos(p) * o.dist);
-    if (!this.cam || !A) this.cam = want.clone(); else this.cam.lerp(want, 1 - Math.exp(-4 * dt));
+    const o = this.orbit, far = o.dist * (this.camera.aspect < 0.8 ? 1.4 : 1), yaw = -f.heading * D2R + Math.PI + o.yaw, p = o.pitch + f.pitch * D2R * 0.5;
+    const want = new THREE.Vector3(Math.sin(yaw) * Math.cos(p) * far, Math.sin(p) * far + 2, Math.cos(yaw) * Math.cos(p) * far);
+    if (!this.cam || !A) this.cam = want.clone(); else this.cam.lerp(want, 1 - Math.exp(-4 * dt)).setLength(want.length());   // round the ship, not through it
     this.camera.position.copy(this.cam); this.camera.lookAt(0, 0.5, 0);
     this.stars.position.copy(this.camera.position); this.sky.position.copy(this.camera.position);
     // sunlight comes from the star, lifted a little so the decks catch it
@@ -405,13 +413,17 @@ export class PilotView {
     if (!this.hud) return;
     const f = core.flight, S = core.space, t = S.poi(S.target), eta = S.eta(core);
     const sp = f.warp > 0 ? `warp ${f.warp.toFixed(1)}` : f.impulse > 0.005 ? `impulse ${Math.round(f.impulse * 100)} %` : 'all stop';
-    this.hud.querySelector('.tl').innerHTML = `<b>Outside view</b> · flight assist <i class="${this.assist ? 'on' : 'off'}">${this.assist ? 'on' : 'off'}</i><br>${sp} · heading ${String(Math.round(f.heading)).padStart(3, '0')}° · pitch ${Math.round(f.pitch)}°<br>`
-      + `${S.sector.name}${t ? `<br>Course: ${esc(S.label(t))}, ${fmtKm(S.dist(t))}${eta != null ? `, ${eta < 90 ? Math.round(eta) + ' s' : Math.round(eta / 60) + ' min'}` : ''}${S.auto ? ' (autopilot)' : ''}` : '<br>No course plotted'}`;
-    const w = innerWidth, h = innerHeight, v = new THREE.Vector3();
-    this.hud.querySelector('.labels').innerHTML = (this.near || []).map(({ p, dist, pos }) => { v.copy(pos).project(this.camera); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return ''; return `<span class="${p.id === S.target ? 'tgt' : ''}" style="left:${((v.x + 1) / 2 * w).toFixed(0)}px;top:${((1 - v.y) / 2 * h).toFixed(0)}px">${esc(S.label(p))}<em>${fmtKm(dist)}</em></span>`; }).join('');
+    this.hud.querySelector('.tl').innerHTML = `<b>${esc(S.sector.name)}</b><div>${sp[0].toUpperCase() + sp.slice(1)} · heading ${String(Math.round(f.heading)).padStart(3, '0')}°${Math.round(f.pitch) ? ` · nose ${f.pitch > 0 ? 'up' : 'down'} ${Math.abs(Math.round(f.pitch))}°` : ''}</div>`
+      + `<div>${t ? `${S.auto ? 'On course to' : 'Course plotted:'} ${esc(S.label(t))}, ${fmtKm(S.dist(t))}${eta != null ? `, ${eta < 90 ? Math.round(eta) + ' s' : Math.round(eta / 60) + ' min'}` : ''}` : 'No course plotted'}</div>`;
+    const as = this.hud.querySelector('[data-k=assist]'), at = `Flight assist ${this.assist ? 'on' : 'off'}`; if (as.textContent !== at) { as.textContent = at; as.classList.toggle('on', this.assist); }
+    this.hud.querySelector('[data-fly=KeyQ]').hidden = !t || !!S.auto;
+    const w = innerWidth, h = innerHeight, v = new THREE.Vector3(), put = [], wide = 150, tall = 38;   // a name that would land on a nearer one is left out
+    this.hud.querySelector('.labels').innerHTML = [...(this.near || [])].sort((a, b) => (b.p.id === S.target) - (a.p.id === S.target)).map(({ p, dist, pos }) => { v.copy(pos).project(this.camera); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return ''; const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; if (put.some(([a, b]) => Math.abs(a - x) < wide && Math.abs(b - y) < tall)) return ''; put.push([x, y]); return `<span class="${p.id === S.target ? 'tgt' : ''}" style="left:${x.toFixed(0)}px;top:${y.toFixed(0)}px">${esc(S.label(p))}<em>${fmtKm(dist)}</em></span>`; }).join('');
   }
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const HELP = [['W S', 'Impulse'], ['A D', 'Turn'], ['R F', 'Nose up, down'], ['1 7', 'Warp 1 to 7'], ['X', 'All stop'], ['Q', 'Engage course'], ['T', 'Flight assist'], ['V', 'Back']];
+const FLY = [['KeyR', '▲', 'Nose up'], ['KeyA', '◀', 'Turn to port'], ['KeyD', '▶', 'Turn to starboard'], ['KeyF', '▼', 'Nose down'], ['KeyW', 'Faster'], ['KeyS', 'Slower'], ['warp', 'Warp +'], ['KeyX', 'All stop'], ['KeyQ', 'Engage course']];
 const CSS = `
 #pilothud{position:fixed;inset:0;z-index:58;pointer-events:none;display:none;font:14px/1.35 'Antonio','Arial Narrow',sans-serif;color:#f3d9a9;letter-spacing:.03em}
 #pilothud.show{display:block}
@@ -425,5 +437,7 @@ const CSS = `
 #pilothud .btns{position:absolute;right:18px;top:16px;pointer-events:auto;display:flex;gap:6px}
 #pilothud .btns button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:5px 12px;background:#9aa7ff;color:#111;text-transform:uppercase}
 #pilothud .btns button:last-child{background:#f7a541}
-body.pilot-on #sn-panel{display:none!important}
+#pilothud .help kbd{margin-right:3px}#pilothud .help span{margin:0 7px;white-space:nowrap}#pilothud .help{text-align:center}
+#pilothud .fly{display:none}
+body.pilot-on #sn-panel,body.pilot-on #cdt-pipe{display:none!important}
 `;
