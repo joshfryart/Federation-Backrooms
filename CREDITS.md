@@ -38,8 +38,8 @@ neutralised so uniforms can be tinted) by `tools/build-characters.mjs`.
 - HDRI **"Lobby"** — **Poly Haven** (CC0), resized/converted to EXR by the `@pmndrs/assets` package.
 
 ## Fonts
-- **Big Shoulders Stencil** (weight 800): The Big Shoulders Project Authors, SIL Open Font License 1.1, `assets/licenses/OFL-Big-Shoulders-Stencil.txt`. Latin subset via @fontsource/big-shoulders-stencil.
-- **Saira Condensed** (weights 600 and 700): The Saira Project Authors, SIL Open Font License 1.1, `assets/licenses/OFL-Saira-Condensed.txt`. Latin subset via @fontsource/saira-condensed.
+- **Big Shoulders Stencil** (weight 800): The Big Shoulders Project Authors, SIL Open Font License 1.1, `assets/licenses/OFL-Big-Shoulders-Stencil.txt`. Latin and Latin Extended subsets via @fontsource/big-shoulders-stencil.
+- **Saira Condensed** (weights 600 and 700): The Saira Project Authors, SIL Open Font License 1.1, `assets/licenses/OFL-Saira-Condensed.txt`. Latin and Latin Extended subsets via @fontsource/saira-condensed.
 
 ## Code & libraries
 - **three.js** r187 (MIT) — https://threejs.org — including addons GLTFLoader, EXRLoader, EffectComposer, UnrealBloomPass,
