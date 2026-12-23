@@ -53,6 +53,9 @@ export async function unitTests(fail) {
   out.mannedHour = mannedHour; out.emptyHour = emptyHour;
   const first = mk(mannedHour).bridge.whoIsOnBridge(); ck(first.occupants.every(o => data.billets[o.person.billet].day.some(b => b[2] === 'bridge')), 'occupants have a bridge block');
 
+  // ---- what the bridge radios round on an ordinary watch is everyday work, never an emergency or an order nobody would give
+  const odd = Object.values(data.billets).flatMap(b => b.from).filter(c => B.ROUTINE.test(c.o) && /jettison|falsify|skip|wipe|lock ?down|arm the|weapon.*(crew|hands)|emergency|under fire|casualt|launch now|through shields|delay treatment|that contact/i.test(c.o)); ck(!odd.length, 'routine orders: ' + odd.map(c => c.o));
+
   // ---- every alert: PA, crew lines straight from the profile data, bridge acknowledgement when manned
   const runSim = (c, secs, dt = 1 / 30) => { for (let i = 0; i < secs / dt; i++) c.tick(dt); return c; };
   const per = {};

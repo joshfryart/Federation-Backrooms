@@ -7,7 +7,7 @@ import { mulberry32 } from './data.js';
 import { SYS, DEPT, RANK_SHORT, be } from './crew.js';
 import { ALERTS } from './alerts.js';
 import { hash } from './clock.js';
-import { party, SYSTEM_PARTY, STATION_OF } from './bridge.js';
+import { party, SYSTEM_PARTY, STATION_OF, ROUTINE } from './bridge.js';
 
 export const BRIDGE_PARTY = { id: 'bridge', short: 'Bridge', title: 'Bridge', billet: 'bridge', dept: 'command', rank: 9, group: true };
 export const ALL_PARTY = { id: 'all', short: 'All hands', title: 'All hands', billet: 'all', group: true };
@@ -106,10 +106,12 @@ export class CommsSim {
     said[h.id] = text; return { text, priority: 'routine' };
   }
   routineOrder() {
-    const pool = [...this.heads().filter(p => p.billet !== 'co'), ...this.roster.people.filter(p => this.profile(p) && !p.isPlayer && p.rank <= 2 && !HEADS.includes(p.billet) && p.status !== 'dead')];
-    const p = this.rr() < 0.55 ? this.heads()[Math.floor(this.rr() * this.heads().length)] : pool[Math.floor(this.rr() * pool.length)]; if (!p || p.billet === 'co') return;
+    const can = (p) => this.profile(p)?.from?.some(c => ROUTINE.test(c.o)), heads = this.heads().filter(p => p.billet !== 'co' && can(p));
+    const pool = [...heads, ...this.roster.people.filter(p => can(p) && !p.isPlayer && p.rank <= 2 && !HEADS.includes(p.billet) && p.status !== 'dead')], from = heads.length && this.rr() < 0.55 ? heads : pool;
+    const p = from[Math.floor(this.rr() * from.length)]; if (!p) return;
     const o = this.bridge.order(p); if (!o) return; this.say(o.msg);
-    this.after(2 + this.rr() * 2.5, () => this.say({ from: party(p), to: o.msg.from, text: o.reply, priority: 'routine', channel: 'comm', kind: 'orderreply', re: null }));
+    const ill = o.status && this.shipState?.faulted().some(s => s.dept === p.dept);   // "all nominal" is no answer while one of their systems is down
+    this.after(2 + this.rr() * 2.5, () => this.say({ from: party(p), to: o.msg.from, text: ill ? this.checkInLine(p).text : o.reply, priority: 'routine', channel: 'comm', kind: 'orderreply', re: null }));
   }
   // ---- ship system changes
   onShip(ev) {
