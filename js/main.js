@@ -334,6 +334,13 @@ function dodgeCheck(e, dt, d) {
   for (const k of [s, -s]) { const px = e.x + -vz * k * 0.95, pz = e.z + vx * k * 0.95; if (world.los(e.x, e.z, px, pz) && world.los(e.x + -vz * k * 0.3, e.z + vx * k * 0.3, px + -vz * k * 0.3, pz + vx * k * 0.3)) { e.dodgeCool = 5; startWalk(e, 0, 0, false, { point: [px, pz], run: true, returnTo: home }); if (e.person && Math.random() < 0.5) { const t = DODGE_LINES[Math.floor(Math.random() * DODGE_LINES.length)]; G.say(`${e.person.short}: ${t}`, 'npc'); try { speak(e.person, t); } catch (er) { } } return; } }
 }
 // collapse: the crew make for the shuttlebay (running, crawling through tubes when it is quicker) and the sim keeps them there
+/** where the open life support fault is, as " at junction 04-08", or '' */
+const lifeFaultAt = () => { const r = repairPts.find(r => r.sys === 'life'); return r ? ` at ${/^junction/i.test(r.where) ? '' : 'the '}${r.where.replace(/^the /i, '')}` : ''; };
+/** the collapse is hurting you: say what to do about it. Bad air is on every deck, so there is no getting out of it, only mending it */
+function hazardTell(cause) {
+  const air = cause === 'toxic atmosphere'; if (G.time - (G.hazT ?? -1e9) < (air ? 45 : 15)) return; G.hazT = G.time;
+  if (air) { G.co2Said = G.time; G.say(`Toxic air on every deck. Mend life support${lifeFaultAt()}.`, 'warn'); } else G.say(`Warning: ${cause}. Get out!`, 'warn');
+}
 function evacuationStep(dt) {
   if (!G.phases || G.phases.index < 4 || !G.sim) return; G.evacT = (G.evacT || 0) - dt; if (G.evacT > 0) return; G.evacT = 1.2;
   const room = G.plan?.shuttlebay ? 'shuttlebay' : 'transporter';
@@ -839,7 +846,7 @@ function nomTick(dt) {
   const D = G.duty; if (!D) return;
   const d = !G.away && world?.d; if (d) { const tx = Math.floor(P.x / TS), ty = Math.floor(P.z / TS); D.setPlace(G.shipDeck + 1, d.room?.[ty]?.[tx] || 'corridor'); }
   if (D.roam) D.phaseIndex = G.phases?.index || 0; if (!G.away || D.roam) D.tick(dt);   /* the watch clock waits for the away team, so its rounds wait too */ G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); if (G.hands?.bench) G.hands.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
-  if (G.phases && !G.away) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * dt; $('danger').style.opacity = 0.5; if (!G.hazT || G.hazT < G.time - 8) { G.hazT = G.time; G.say(`Warning: ${hz.cause}. Get out!`, 'warn'); } if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
+  if (G.phases && !G.away) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * dt; $('danger').style.opacity = 0.5; hazardTell(hz.cause); if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
   if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? (G.sites.wants() ? '' : G.sites.hint()) : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo && conduitOn() ? ''   /* the route card says it */ : G.jobGo ? `✦ ${G.jobGo.label}: go to ${theRoom(G.jobGo.where)}. It starts when you get there · [G] guide` : D.roam ? roamHint() : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : dutyHint()); }
 }
 // the whole world pauses while any menu / wheel / panel / map / terminal / conversation is open (G.menuPause is set by the menus agent)
@@ -2328,7 +2335,7 @@ function updateShipSystems(dt) {
   // gravity
   P.gMul = G.fx.gravity;
   // life support: thin air, then suffocation
-  if (G.fx.suffocate && G.phase === 'play') { G.hp -= G.fx.suffocate * dt; G.co2T = (G.co2T || 0) - dt; if (G.co2T <= 0) { G.co2T = 9; sound.breath(0.16); if (G.time - (G.co2Said ?? -1e9) > 60) { G.co2Said = G.time; const r = repairPts.find(r => r.sys === 'life'); G.say(`${SHIP().status('life') === 'nominal' ? 'Bad air. Life support is running again, so it will clear' : 'Bad air: it hurts to breathe. Mend life support'}${r && SHIP().status('life') !== 'nominal' ? ` at ${/^junction/i.test(r.where) ? '' : 'the '}${r.where.replace(/^the /i, '')}` : ''}.`, 'warn'); } } updateHUD(); if (G.hp <= 0) return nomDie('suffocation: the air ran out'); }
+  if (G.fx.suffocate && G.phase === 'play') { G.hp -= G.fx.suffocate * dt; G.co2T = (G.co2T || 0) - dt; if (G.co2T <= 0) { G.co2T = 9; sound.breath(0.16); if (G.time - (G.co2Said ?? -1e9) > 60) { G.co2Said = G.time; G.say(`${SHIP().status('life') === 'nominal' ? 'Bad air. Life support is running again, so it will clear' : 'Bad air: it hurts to breathe. Mend life support'}${SHIP().status('life') !== 'nominal' ? lifeFaultAt() : ''}.`, 'warn'); } } updateHUD(); if (G.hp <= 0) return nomDie('suffocation: the air ran out'); }
   // helm: the deck lurches; dampers decide how hard
   if (G.fx.lurchEvery && !G.away) { G.lurchT -= dt; if (G.lurchT <= 0) { G.lurchT = G.fx.lurchEvery * (0.6 + Math.random() * 0.8); const a = Math.random() * 6.28, k = 3.2 * G.fx.lurchMul; P.kbx += Math.cos(a) * k; P.kbz += Math.sin(a) * k; P.shake = Math.max(P.shake, 0.35 * G.fx.lurchMul); sound.clang(0.3); sound.thud(0.35); if (G.fx.lurchHurts) { G.hp -= 4; flash('#c00', 0.25); } if (G.time - (G.lurchSaid ?? -1e9) > 180) { G.lurchSaid = G.time; G.say('The deck lurches. It will keep doing that until the helm is mended.', 'warn'); } } }
   statusT -= dt; if (statusOpen && statusT <= 0) { statusT = 0.5; renderStatus(); }
