@@ -807,6 +807,12 @@ function missionCrew(dept, room, secs, activity) {
   if (S) for (const p of pick) S.redirect(p, room, 'door', secs, activity, { prio: 2 });
   return pick;
 }
+// a room on fire or open to space: whoever is in it leaves, and comes back when it is over
+function clearRoom(x) {
+  const S = G.sim, to = ['mess', 'lounge', 'quarters'].find(r => r !== x?.room && G.plan?.[r]?.length); if (!S || !x?.room || !to) return; G.cleared = [];
+  for (const p of G.roster?.people || []) { const w = !p.isPlayer && S.where(p); if (!w || w.room !== x.room || w.deckNo !== x.deck + 1 || (S.overrideOf(p)?.prio ?? 0) >= 3) continue; S.redirect(p, to, undefined, 200, 'getting clear', { prio: 2 }); G.cleared.push(p); }
+}
+function roomSafe() { for (const p of G.cleared || []) if (G.sim?.overrideAt(p, 2)?.activity === 'getting clear') G.sim.release(p, 2); G.cleared = null; }
 // ship events (js/events.js): something happens to the ship every few minutes; the bridge works through the steps
 function eventsTick(dt) {
   const E = G.shipCore?.events; if (!E || G.phase !== 'play') return;
@@ -816,13 +822,14 @@ function eventsTick(dt) {
   if (G.eventUrl && EVENT_TYPES[G.eventUrl] && !E.active) { const r = E.start(G.eventUrl, ctx, G.time || 0); G.eventUrl = null; if (r.ok) G.say(`${r.text}`, 'warn'); }   // ?event=ion_storm etc.: start one at once (testing)
   const evs = E.tick(dt, ctx, G.time || 0);
   for (const e of evs) {
-    if (e.what === 'start') { G.say(lead ? e.text : E.active?.brief || e.text, 'warn'); if (e.type === 'first_contact') { sound.chirp?.(); if (lead) G.say('Comms: incoming hail. Answer at the comms station (Hails).', 'comp'); } }
+    if (e.what === 'start') { if (E.active?.type === 'fire' || E.active?.type === 'hull_breach') clearRoom(E.active.x); G.say(lead ? e.text : E.active?.brief || e.text, 'warn'); if (e.type === 'first_contact') { sound.chirp?.(); if (lead) G.say('Comms: incoming hail. Answer at the comms station (Hails).', 'comp'); } }
     else if (e.what === 'worse') { G.say(e.text, 'warn'); P.shake = Math.max(P.shake, 0.2); sound.thud?.(0.3); }
     else if (e.what === 'done') { G.say(e.text, 'good'); music.sting('win'); }
     else if (e.what === 'fail') G.say(e.text, 'warn');
     else if (e.what === 'order') { missionCrew(e.dept, e.room, 60, 'answering a call'); G.say(`Bridge: ${e.text[0].toUpperCase() + e.text.slice(1)}.`, 'comp'); }
     else if (lead) G.say(e.text, 'comp');
   }
+  if (G.cleared && !E.active) roomSafe();
   if (evs.some(e => e.what === 'done' || e.what === 'fail')) saveShip();
 }
 function nomTick(dt) {
@@ -1080,7 +1087,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
     if (G.voyage) { G.voyage.begin(G.player); G.voyage.dress(G.player); }
     G.player.isPlayer = true; G.mission = readMission(location.search) ?? pickMission(G.runSeed); G.role = { choice: G.roleChoice, billet: G.player.billet, mission: G.mission, miss: G.roleChoice !== 'random' && !inRoster }; }   // Systems Nominal: you are dealt (or pick) a billet; the old mode keeps a stable crew member whose voice speaks for you
   G.liftRnd = mulberry32((G.runSeed ^ 0x11f7a3) >>> 0);
-  G.raidRed = false; G.dousing = null; G.faultSaid = G.powerSaid = G.co2Said = G.lurchSaid = null; G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = new ShipCore({ shipState: G.shipState, mission: G.mission }); if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.traffic = new Traffic({ seed: G.runSeed, raids: !navigator.webdriver || new URLSearchParams(location.search).get('raids') === '1', shipName: G.ship.name.replace(/^USF /, '') }); G.shipCore.traffic.sync(G.shipCore.space); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
+  G.raidRed = false; G.dousing = G.cleared = null; G.faultSaid = G.powerSaid = G.co2Said = G.lurchSaid = null; G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = new ShipCore({ shipState: G.shipState, mission: G.mission }); if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.traffic = new Traffic({ seed: G.runSeed, raids: !navigator.webdriver || new URLSearchParams(location.search).get('raids') === '1', shipName: G.ship.name.replace(/^USF /, '') }); G.shipCore.traffic.sync(G.shipCore.space); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
   G.director = null;   // no pacing pressure in Systems Nominal
   G.comms?.destroy(); G.comms = createShipComms({ roster: G.roster, shipState: G.shipState, seed: VS, mission: G.mission, player: G.player, sound: { alertTone: (p) => { caption('alarm klaxon'); if (G.fx?.alert !== false) sound.alertTone(p); } }, G, onLighting: (on) => { if (world && (!on || G.fx?.alert !== false)) world.setAlert(on); }, urlAlert: new URLSearchParams(location.search).get('alert') });   // bridge comms + alerts: Systems Nominal only
   if (G.voyage && G.comms) G.comms.clock.start = { alpha: 0, beta: 8, gamma: 16 }[G.comms.clock.watchOf(G.player)] + 0.5;   // a voyage: you stand your own watch each ship day
@@ -1441,7 +1448,7 @@ function climbCatwalkLadder(lp) {
 }
 G.climbCatwalkLadder = climbCatwalkLadder;
 /** the open breach within arm's reach: holding E there patches it, before anything else E could do */
-function breachHere() { const B = G.breach; return B && !B.sealed && !G.away && Math.hypot(B.x - P.x, B.z - P.z) < 3.2 ? B : null; }
+function breachHere() { const B = G.breach; return B && !B.sealed && !G.away && B.deck === G.deck && Math.hypot(B.x - P.x, B.z - P.z) < 3.2 ? B : null; }
 function interact() {
   if (breachHere() || fireHere()) return;
   if (G.doing) { G.doing.stop(); return; }   // [E] Get up
@@ -1841,12 +1848,11 @@ function step(dt, t) {
   smokeStep(dt);
   // hull breach: while the alert is up a breach opens at one spot on the deck (seeded per deck): air rushes toward it, pulling you in and hurting inside 3 m.
   // Holding an emergency breather halves the damage; getting out of line of sight / > 14 m ends the pull. Cleared when the alert clears.
-  { const top = G.comms?.alerts?.top?.(), on = !!top && top.def.id === 'hull_breach' && (top.deck == null || top.deck === G.shipDeck) && G.phase === 'play' && world;
-    if (!on) G.breach = null;
-    else {
-      if (!G.breach || G.breach.deck !== G.deck) { const t = world.d.pickTile(([x, y]) => !world.d.room[y][x] && world.d.dist[x + y * world.W] > world.d.maxD * 0.3) || world.d.start; const [bx, bz] = world.center(t[0], t[1]); G.breach = { deck: G.deck, x: bx, z: bz }; G.say('Hull breach on this deck: air is venting. Get away from the roar, or patch it.', 'warn'); caption('air venting', bx, bz); }
+  { const al = G.comms?.alerts?.get?.('hull_breach'); if (!al || (G.breach && G.breach.seq !== al.seq)) G.breach = null;   // one hole for as long as that alert lasts, also when another alert is on top of it
+    if (al && (al.deck == null || al.deck === G.shipDeck) && G.phase === 'play' && world) {
+      if (!G.breach || G.breach.deck !== G.deck) { const t = world.d.pickTile(([x, y]) => !world.d.room[y][x] && world.d.dist[x + y * world.W] > world.d.maxD * 0.3) || world.d.start; const [bx, bz] = world.center(t[0], t[1]); G.breach = { deck: G.deck, seq: al.seq, x: bx, z: bz }; G.say('Hull breach on this deck: air is venting. Get away from the roar, or patch it.', 'warn'); caption('air venting', bx, bz); }
       const B = G.breach, dx = B.x - P.x, dz = B.z - P.z, d = Math.hypot(dx, dz);
-      if (breachHere() && keys.KeyE) { B.t = (B.t || 0) + dt * (G.carry?.item === 'patch_plate' ? 2 : 1); if (Math.random() < dt * 4) sound.clang?.(0.12); if (B.t >= 8) { B.sealed = true; G.say('Breach sealed. The roar dies away.', 'good'); G.shipCore?.events?.seal({ core: G.shipCore, alerts: G.comms?.alerts }, G.time || 0); caption('air stops venting'); } else if (!B.hinted2) { B.hinted2 = 1; } }
+      if (breachHere() && keys.KeyE) { B.t = (B.t || 0) + dt * (G.carry?.item === 'patch_plate' ? 2 : 1); if (Math.random() < dt * 4) sound.clang?.(0.12); if (B.t >= 8) { B.sealed = true; G.say('Breach sealed. The roar dies away.', 'good'); if (!G.shipCore?.events?.seal({ core: G.shipCore, alerts: G.comms?.alerts }, G.time || 0)) G.phases?.patchBreach(); caption('air stops venting'); } else if (!B.hinted2) { B.hinted2 = 1; } }
       else if (!keys.KeyE && B.t && !B.sealed) B.t = Math.max(0, B.t - dt);   // let go and the patch slips
       if (!B.sealed && !B.hinted && d < 12) { B.hinted = 1; G.say('Someone has to patch that breach. A hull patch plate in hand halves the time.', ''); }
       if (!B.sealed && d < 14 && world.los(P.x, P.z, B.x, B.z)) { const pull = (1 - d / 14) * 4.5; P.kbx += dx / (d || 1) * pull * dt * 6; P.kbz += dz / (d || 1) * pull * dt * 6; if (Math.random() < dt * 8) steam.add(B.x, 0.3 + Math.random() * 1.8, B.z, (Math.random() - 0.5) * 3, 0.4, (Math.random() - 0.5) * 3, STEAM, 1.2); if (d < 3) { G.hp -= (G.carry?.item === 'breather' ? 3 : B.t > 0 ? 4 : 7) * dt; P.shake = Math.max(P.shake, 0.2); if (G.hp <= 0) { nomDie('decompression at the hull breach'); } } }

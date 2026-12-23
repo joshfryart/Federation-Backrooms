@@ -73,10 +73,10 @@ export class Phases {
   }
   advance(to) {
     const from = this.index; this.index = to; if (to >= 4 && this.collapseAt == null) this.collapseAt = this.t;
-    if (!this.mode && to >= 1) { this.mode = this.chooseMode(); const def = this.modeDef; this.pulseT = 6; this.emit({ type: 'mode', mode: this.mode, label: def.label }); this.say(def.first, 'warn'); if (this.mode === 'sabotage') this.pickSaboteur(); if (this.mode === 'hull_fatigue') this.breachDeck = 2 + (hash('breach', this.seed) % 4); }
+    if (!this.mode && to >= 1) { this.mode = this.chooseMode(); const def = this.modeDef; this.pulseT = 6; this.emit({ type: 'mode', mode: this.mode, label: def.label }); this.say(def.first, 'warn'); if (this.mode === 'sabotage') this.pickSaboteur(); if (this.mode === 'hull_fatigue') { const S = this.shipState?.ship, n = S?.plan?.length || +S?.decks || 5; this.breachDeck = n > 1 ? 2 + (hash('breach', this.seed) % Math.min(4, n - 1)) : 1; } }
     if (to >= 2 && this.alerts && !this.alerts.has('yellow')) this.alerts.raise('yellow', { source: 'auto', reason: 'The ship is degrading.' });
     this.emit({ type: 'phase', from: PHASES[from], to: PHASES[to], text: PHASE_TEXT[PHASES[to]] }); if (PHASE_TEXT[PHASES[to]]) this.say(PHASE_TEXT[PHASES[to]], to >= 3 ? 'warn' : 'comp');
-    if (to >= 3 && this.alerts && this.modeDef) this.alerts.raise(this.modeDef.alert, { source: 'auto', reason: this.modeDef.label });
+    if (to >= 3 && this.alerts && this.modeDef) { this.patched = false; this.alerts.raise(this.modeDef.alert, { source: 'auto', reason: this.modeDef.label, ...(this.breachDeck ? { scope: 'deck', deck: this.breachDeck - 1 } : {}) }); }
     if (to >= 4 && this.alerts) { this.alerts.raise('red', { source: 'auto', reason: 'Collapse' }); }
   }
   // free roam: the crew are on top of it again, one step at a time, back to a quiet ship
@@ -105,11 +105,13 @@ export class Phases {
     if (!this.mode) return; const def = this.modeDef;
     if (def.systems.includes(sysId)) { this.severity = Math.max(0, this.severity - (sysId === def.watch ? 0.22 : 0.1) * (npc ? 0.4 : 1)); this.fixed++; if (this.severity === 0 && this.index > 1 && this.shipState.faulted().length === 0 && !this.roam) { this.index = Math.max(1, this.index - 1); this.emit({ type: 'recover', to: this.phase }); this.say('The worst seems to be past.', 'good'); } }
   }
+  /** the open breach was patched by hand: that deck is safe until the hull gives way again */
+  patchBreach() { if (this.mode !== 'hull_fatigue' || this.index < 3) return false; this.patched = true; this.severity = Math.max(0, this.severity - 0.25); this.fixed++; this.alerts?.clear('hull_breach'); return true; }
   // damage per second the player takes right now (collapse only)
   hazard(deckNo, zones = {}) {
     if (this.index < 4 || !this.mode) return null; const l = this.modeDef.lethal; if (!l) return null;
     if (this.mode === 'contamination' && this.shipState.status('life') === 'nominal') return null;
-    if (l.breach && deckNo !== this.breachDeck) return null;
+    if (l.breach && (deckNo !== this.breachDeck || this.patched)) return null;
     if (l.zone && zones.zone !== l.zone) return null;
     if (this.mode === 'reactor_drift' && this.shipState.status('reactor') === 'nominal') return null;
     // pace: lethal zones start lethalDelay s into the collapse; then a hazardWarn s warning (rate 0) before any damage

@@ -72,6 +72,9 @@ export async function eventsTests(fail) {
   // nobody at the board: the watch works through it, and the settings they changed go back. Without ctx.crew nothing is done for you
   for (const k of EVENT_ORDER) { const ctx = fresh(), C = ctx.core, set = () => JSON.stringify([C.persist(), C.helm, C.alert.manual, C.shields.manual]); ctx.crew = 20; C.setWarp(3); const was = set(); C.events.start(k, ctx); const ev = run(ctx, EVENT_TYPES[k].par * 2);
     ck(!C.events.active && !ev.some(e => e.what === 'fail'), `${k}: the watch handles it`); ck(set() === was, `${k}: settings go back`); }
+  { // what you set yourself in the middle stays: only the settings nobody touched since go back
+    const ctx = fresh(), C = ctx.core; ctx.crew = 20; C.setWarp(3); C.events.start('ion_storm', ctx); run(ctx, 70); ck(C.helm.warp === 0, 'the watch slows the ship'); C.allStop(); run(ctx, 400); ck(!C.events.active && C.helm.warp === 0 && C.helm.impulse === 0, `all stop holds after the storm (warp ${C.helm.warp})`);
+    const o = fresh(), K = o.core; o.crew = 20; K.events.start('hull_breach', o); run(o, 25); K.setSif(0.85); run(o, 15); K.setSif(0.95); run(o, 300); ck(K.fields.sif === 0.95, `your own field setting stays (${K.fields.sif})`); }
   { const ctx = fresh(), E = ctx.core.events; E.start('hull_breach', ctx); ck(ctx.alerts.get('hull_breach').deck === E.active.x.deck, 'the alert names the deck of the breach'); ck(E.seal(ctx, 5) && !E.active && !ctx.alerts.has('hull_breach'), 'patched by hand: over, alert down'); ck(!E.seal(ctx), 'nothing left to patch'); }
   { const ctx = fresh(), E = ctx.core.events; ctx.crew = 20; E.start('power_cascade', ctx); run(ctx, 25); ck(E.active && ctx.core.reactor.setting <= 0.71, 'the watch turns the reactor down'); ctx.ship.repair('eps'); run(ctx, 2); ck(!E.active && ctx.core.reactor.setting > 0.9, 'the grid mended by hand ends the cascade'); }
   { // save: the log and record survive, an event in progress does not
