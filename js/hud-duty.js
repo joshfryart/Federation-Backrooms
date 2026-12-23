@@ -8,7 +8,7 @@
 import { Q_LABEL, QUALITIES, SHIP_SEC_PER_MIN } from './duty.js';
 import { iconSvg, hasIcon } from './icons.js';
 import { UIHUB } from './ui-mode.js';
-import { conduitOn, touchName } from './conduit.js';
+import { conduitOn, touchName, touchText } from './conduit.js';
 
 const CSS = `
 #bd-brief{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(3,6,12,.9);font:14px/1.45 'Helvetica Neue',Arial,sans-serif;color:#e6eef7}
@@ -184,7 +184,7 @@ export class DutyHUD {
   renderMenu() {
     const m = this.menuStack[this.menuStack.length - 1]; if (!m || !this.menuEl) return;
     const face = m.person && this.PT ? this.PT.img(m.person, 28, 'mp') : '';
-    this.menuEl.innerHTML = `<h3>${face}${esc(String(m.title).replace(/ — /g, ', '))}</h3>` + m.opts.map((o, i) => `<div class="o${o.info ? ' info' : o.off ? ' off' : ''}" data-i="${i}">${o.info ? '' : `<b>${i + 1}</b>`}${o.person && this.PT ? this.PT.img(o.person, 22, 'op') : o.icon ? ico(o.icon) : ''}<span>${esc(String(o.label).replace(/ — /g, ', '))}${o.note ? ` <small style="opacity:.7">${esc(o.note)}</small>` : ''}</span></div>`).join('') + `<div class="hint">${esc(document.body.classList.contains('touch') ? String(m.hint || '').split(' · ').filter(t => !/\b(digit|Esc|Backspace)\b/.test(t)).join(' · ') : m.hint || 'digit or click · Backspace back · Esc closes')}</div>`;
+    this.menuEl.innerHTML = `<h3>${face}${esc(String(m.title).replace(/ — /g, ', '))}</h3>` + m.opts.map((o, i) => `<div class="o${o.info ? ' info' : o.off ? ' off' : ''}" data-i="${i}">${o.info ? '' : `<b>${i + 1}</b>`}${o.person && this.PT ? this.PT.img(o.person, 22, 'op') : o.icon ? ico(o.icon) : ''}<span>${esc(String(o.label).replace(/ — /g, ', '))}${o.note ? ` <small style="opacity:.7">${esc(o.note)}</small>` : ''}</span></div>`).join('') + `<div class="hint">${esc(document.body.classList.contains('touch') ? touchText(String(m.hint || '').split(' · ').filter(t => !/\b(digit|Esc|Backspace)\b/.test(t)).join(' · ')) : m.hint || 'digit or click · Backspace back · Esc closes')}</div>`;
     this.menuEl.classList.add('show'); document.body.classList.add('bd-menu-open');
   }
   choose(i) { const m = this.menuStack[this.menuStack.length - 1], o = m?.opts[i]; if (!o || o.off || o.info) return false;   /* info: a line to read, not to choose */ if (o.keepOpen) o.run?.(); else { this.closeMenu(); o.run?.(); } return true; }
