@@ -182,7 +182,7 @@ export class Haul {
   release(msg) { const P = C.P, c = P.cart; if (!c) return; c.pusher = null; P.cart = null; P.pushing = false; C.G.say(msg || 'You let go of the cart.', msg ? 'warn' : ''); }
   putDown() {   // G: onto the cart in front (or the one you push), else on the floor / a prop top in front of you. true = handled
     const G = C.G, P = C.P, cr = G.carry; if (!cr) return false; const c = P.cart || this.cartInFront();
-    if (c && (ITEMS[cr.item]?.load || cr.item)) { if (cartLoad(c.mesh, cr.item || 'smallbox')) { c.mesh.userData.names = [...(c.mesh.userData.names || []), cr]; G.carry = null; G.say(`You put ${cr.name} on the cart.`, 'good'); return true; } G.say('The cart is full.', 'warn'); return true; }
+    if (c) { if (cartLoad(c.mesh, cr.item || 'smallbox')) { c.mesh.userData.names = [...(c.mesh.userData.names || []), cr]; G.carry = null; G.say(`You put ${cr.name} on the cart.`, 'good'); return true; } G.say('The cart is full.', 'warn'); return true; }
     const W = this.W, x = P.x - Math.sin(P.yaw) * 0.85, z = P.z - Math.cos(P.yaw) * 0.85, [tx, ty] = W.tile(x, z); if (W.grid[ty]?.[tx] === 1) return false;
     const top = W.grid[ty]?.[tx] === 2 ? (isFinite(W.topAt(tx, ty)) ? W.topAt(tx, ty) : null) : 0; if (top === null) return false;
     const mesh = makeItemMesh(cr.item || 'default'); mesh.position.set(x, top + (mesh.userData.rest || 0.04), z); mesh.rotation.y = P.yaw; if (mesh.userData.lie) mesh.rotation.z = Math.PI / 2; C.scene.add(mesh);
@@ -190,7 +190,7 @@ export class Haul {
   }
   takeFromCart() {   // R: take the top item off a cart
     const G = C.G, c = C.P.cart || this.cartInFront(); if (!c || G.carry) return false; const id = cartUnload(c.mesh); if (!id) { G.say('The cart is empty.', 'warn'); return true; }
-    const names = c.mesh.userData.names || []; const known = names.length && names[names.length - 1].item === id ? names.pop() : null;
+    const names = c.mesh.userData.names || []; const known = names.length && (names[names.length - 1].item || 'smallbox') === id ? names.pop() : null;
     G.carry = known || { name: ITEMS[id]?.name || id, real: '', item: id }; C.sound?.pickup?.(); G.say(`You take ${G.carry.name} off the cart.`, 'good'); return true;
   }
   atHand() { return !!(C.P.cart || this.cartInFront() || (this.droppedInFront()?.inst || (this.droppedInFront() && !C.G.carry))); }   // E would work a cart or a put-down item (main.js asks before it offers a talk)
