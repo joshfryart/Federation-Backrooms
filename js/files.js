@@ -21,19 +21,20 @@ export function mountFiles({ save, onPlay = () => {}, onNew = () => {}, onDeath 
       <p class="fsoft">${f.dead ? `Died on day ${f.dead.day}: ${esc(f.dead.cause)}` : `Played ${playedFor(f.played)}, saved ${whenSaved(f.savedAt)}`}</p>
       <div class="fbtns"><button type="button" class="btn" data-do="${f.dead ? 'dead' : 'play'}">${f.dead ? 'What happens now?' : 'Continue'}</button><button type="button" class="btn alt" data-do="copy">Copy</button><button type="button" class="btn alt" data-do="erase">${armed === i ? 'Really erase?' : 'Erase'}</button></div></section>`;
   };
-  function paint() {
+  function paint(at = null) {   // at: the button just pressed; the list is drawn anew, and the keyboard focus goes back to it (or to the first button left on that card)
     const F = save.careers(), f = dead != null ? F[dead] : null; if (dead != null && !f?.dead) dead = null; el.classList.toggle('ask', dead != null);
     head.textContent = dead != null ? `${nameOf(f)} died` : 'Choose a file';
     list.innerHTML = dead != null ? `<section class="fcard fdead" data-i="${dead}"><p>Day ${f.dead.day}. Cause: ${esc(f.dead.cause)}.</p><div class="fways">${deathChoices(f).filter(c => c.id !== 'menu').map(c => `<button type="button" class="btn alt" data-do="way" data-way="${c.id}">${esc(c.label)}<small>${esc(c.sub)}</small></button>`).join('')}</div></section>` : F.map(card).join('');
+    if (at) (list.querySelector(`[data-i="${at[0]}"] [data-do="${at[1]}"]`) || list.querySelector(`[data-i="${at[0]}"] .btn`) || list.querySelector('.btn'))?.focus({ preventScroll: true });
   }
   const say = (t) => { msg.textContent = t; };
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !open) return; const i = +b.closest('[data-i]')?.dataset.i, d = b.dataset.do; say('');
-    if (b.id === 'fileback') { if (dead != null) { dead = null; paint(); } else { api.close(); onBack(); } return; }
+    if (b.id === 'fileback') { if (dead != null) { const i = dead; dead = null; paint([i, 'dead']); } else { api.close(); onBack(); } return; }
     if (d !== 'erase') armed = null;
-    if (d === 'new') { api.close(); onNew(i); } else if (d === 'play') { api.close(); onPlay(i); } else if (d === 'dead') { dead = i; paint(); } else if (d === 'way') { const at = dead; dead = null; api.close(); onDeath(at, b.dataset.way); }
-    else if (d === 'copy') { const to = save.careers().findIndex(f => !f); if (to < 0) say('All three files are in use. Erase one first.'); else { save.setCareer(to, save.career(i)); say(`Copied to file ${to + 1}.`); } paint(); }
-    else if (d === 'erase') { if (armed !== i) { armed = i; paint(); say('Press again to erase this file for good.'); } else { armed = null; save.setCareer(i, null); say(`File ${i + 1} is empty.`); paint(); } }
+    if (d === 'new') { api.close(); onNew(i); } else if (d === 'play') { api.close(); onPlay(i); } else if (d === 'dead') { dead = i; paint([i, 'way']); } else if (d === 'way') { const at = dead; dead = null; api.close(); onDeath(at, b.dataset.way); }
+    else if (d === 'copy') { const to = save.careers().findIndex(f => !f); if (to < 0) say('All three files are in use. Erase one first.'); else { const f = save.career(i), full = !save.setCareer(to, f) && save.setCareer(to, null); if (!full) save.setCareer(to, f);   /* full: it saves without the copy, but not with it */ say(full ? 'This browser has no room for a copy.' : `Copied to file ${to + 1}.`); } paint([i, d]); }
+    else if (d === 'erase') { if (armed !== i) { armed = i; paint([i, d]); say('Press again to erase this file for good.'); } else { armed = null; save.setCareer(i, null); say(`File ${i + 1} is empty.`); paint([i, d]); } }
   });
   el.addEventListener('keydown', (e) => { if (e.code === 'Escape' && open) { e.stopPropagation(); el.querySelector('#fileback').click(); } });
   const api = {
