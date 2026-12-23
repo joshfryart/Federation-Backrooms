@@ -183,7 +183,7 @@ export class CareerDuty extends RoamDuty {
   }
   /** you settled the story order yourself, with a choice instead of a job */
   storyDone() { this.order_ = null; if (this.helper) { this.sim?.release?.(this.helper, 1); this.helper = null; } this.emit({ type: 'career', what: 'settled' }); }
-  _take() { const o = this.order_; if (this.picked) this.drop(); o.state = 'active'; o.left = o.limit; this._hold(); this.emit({ type: 'career', what: 'taken', order: o }); }
+  _take() { const o = this.order_; if (this.busy) this.cancel(); if (this.picked) this.drop(); o.state = 'active'; o.left = o.limit; this._hold(); this.emit({ type: 'career', what: 'taken', order: o }); }
   /** the job is really in your hands (after a load, or when a walk-off let go of it) */
   _hold() { const o = this.order_; if (!o || o.state !== 'active' || this.picked) return this.picked; if (o.kind === 'place') return true; const k = o.offer && super.pick(o.offer); if (!k) { this.order_ = null; this.wait = NEXT_IN; } return k; }
   _close(how, points, who = null) { const o = this.order_; this.order_ = null; this._mark(points, o.label, how, o.room); this.wait = NEXT_IN; if (this.helper) { this.sim?.release?.(this.helper, 1); this.helper = null; } this.emit({ type: 'career', what: 'closed', how, order: o, who }); this.ep?.closed(how, o.called); }
@@ -205,7 +205,7 @@ export class CareerDuty extends RoamDuty {
     super.tick(dt); this.ep?.tick(dt); const o = this.order_;
     if (this.shift === 'report') { if ((this.wait -= dt) > 0) return; if (this.nudges++ < 1) { this.wait = this._reportTime() * 0.7; this._tell('nudge', this.line('nudge')); } else this._tell('tardy', this._begin(true)); return; }
     if (o) {
-      if (o.state === 'asked') { if ((o.asked += dt) >= ANSWER_IN) { this._take(); this._tell('silence', this.line('silence')); } return; }
+      if (o.state === 'asked') { if (this.working || this.busy) return; if ((o.asked += dt) >= ANSWER_IN) { this._take(); this._tell('silence', this.line('silence')); } return; }
       if (!this._hold()) return; if (this.working || this.busy || (o.kind === 'place' && this.unsafe?.(o.room))) return;   // the clock stands still while your hands are on it
       if ((o.left -= dt) > 0) return;
       if (!o.called) { o.called = true; o.left = Math.max(60, o.limit * 0.5); this._tell('call', this.line('call')); return; }
