@@ -121,7 +121,7 @@ export async function hudTests(page, fail) {
     key('Digit2'); out.dept = document.querySelectorAll('#cm-radio .opt').length; key('Backspace'); const before = g.comms.log.length; key('Digit1'); tick(30 * 8);
     out.hail = { closed: getComputedStyle($('#cm-radio')).display === 'none', msgs: g.comms.log.slice(before).map(m => m.from.short + ':' + m.text.slice(0, 40)), me: g.G.player.short };
     key('KeyH'); key('Digit5'); tick(30 * 8); key('KeyH'); key('Digit5'); tick(30 * 8);
-    { const b = $('#ac-banner'); g.alerts.clearAll(); g.alerts.raise('red', { source: 'auto', reason: 'Test' }); tick(20); const open = !b.classList.contains('fold') && /duty station/.test(b.textContent); tick(30 * 11); out.fold = { open, folded: b.classList.contains('fold'), text: getComputedStyle(b.querySelector('.m')).display, name: getComputedStyle(b.querySelector('.n')).display }; }
+    { const b = $('#ac-banner'); g.alerts.clearAll(); g.alerts.raise('red', { source: 'auto', reason: 'Test' }); tick(20); const small = () => b.classList.contains('fold') && b.getBoundingClientRect().height < 72, first = small(); tick(30 * 11); g.alerts.raise('fire', { deck: 2, source: 'bridge', reason: 'Test' }); tick(5); out.fold = { first, again: small(), pa: $('#ac-pa').textContent, text: getComputedStyle(b.querySelector('.m')).display, name: getComputedStyle(b.querySelector('.n')).display }; }
     g.alerts.clearAll(); tick(10); out.cleared = { badge: getComputedStyle($('#ac-badge')).display !== 'none', cards: document.querySelectorAll('.ac-card').length, lights: g.world.alertTarget };
     key('F4'); tick(2); const d1 = g.alerts.active().map(a => a.id).join(); key('F4'); tick(2); const d2 = g.alerts.active().map(a => a.id).join(); key('F4', { shiftKey: true }); out.f4 = { d1, d2, after: g.alerts.active().length };
     out.nomCalm = { alertsAtStart: g.alerts.history.filter(h => h.t < 1).length };
@@ -134,7 +134,7 @@ export async function hudTests(page, fail) {
     && r.fireScope === 'Deck 3' && r.order.startsWith('Red Alert|Fire') && r.details.open && r.details.legend === 11 && r.details.hasDo && r.details.meanings === 3
     && r.log.open && r.log.said >= 1 && /A line that goes by\. It has a second half/.test(r.log.last) && r.log.rows >= 8 && r.log.pa >= 1 && r.log.plain >= 1 && r.stackCap <= 6
     && r.radio.open && r.radio.opts === 6 && r.dept >= 5 && r.hail.closed && r.hail.msgs.length >= 1 && r.hail.msgs[0].startsWith(r.hail.me)
-    && r.fold.open && r.fold.folded && r.fold.text === 'none' && r.fold.name !== 'none'   // the card says what to do, then folds to its name
+    && r.fold.first && r.fold.again && r.fold.pa.length > 20 && r.fold.text === 'none' && r.fold.name !== 'none'   // a small tag from the first second, and still one when a second alert comes: never a card over the view
     && r.cleared.badge && r.cleared.cards === 0 && r.cleared.lights === 0 && r.f4.d1 === 'yellow' && r.f4.d2 === 'red' && r.f4.after === 0;
   if (!ok) fail('comms hud');
   await page.emulateMedia({ reducedMotion: 'reduce' });

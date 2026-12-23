@@ -1,26 +1,38 @@
 // In-room host for job modules (docs/procedures.md): turns a room job's sites into tiles of the room and wraps the module's game in the run
 // interface js/worksite-ui.js already drives (markers, nav pin, LCARS checklist, item in hand, fetch at a supply point). Pure logic.
-//   resolveJobSites(game, ctx, seed, { fetch })  ctx: { rect, props: [{ kind, tx, ty }], free(tx, ty) } -> [{ tx, ty, kind, prop, name, act }]
+//   resolveJobSites(game, ctx, seed, { fetch })  ctx: { rect, props: [{ kind, tx, ty }], free(tx, ty) } -> [{ tx, ty, kind, prop, name, act, gear? }]
 //   jobRun(mod, game, sites)                     -> run { def, sites, next, left, faults, t, limit, state 'work'|'win'|'fail'|'cancel', events, item,
 //                                                   step(dt, inp), fetched(), cancel(), result(), outcome(), hint(i, frame), bad(i, frame), mech, game }
 import { mulberry32 } from '../data.js';
 import { propName, SUPPLY } from '../worksites.js';
+import { gearKind } from '../jobnames.js';
 
+// objects that can stand in for one another when the exact one is not in this room: a bunk for a biobed, a desk for a console
+const LIKE = [['biobed', 'exam_couch', 'surgical_table', 'bunk', 'infusion_stand'], ['console', 'opsstation', 'commsstation', 'navstation', 'helm', 'sensorstation', 'secdesk', 'baycontrol', 'nursestation', 'reactorstation', 'issuecounter', 'desk'],
+  ['crate', 'pallet_loaded', 'pallet', 'injector_crate', 'hoversled', 'cart'], ['shelving', 'locker', 'weaponrack', 'suitrack', 'drawers', 'samplefridge', 'reachin_cooler', 'med_dispenser', 'chargerack'],
+  ['labbench', 'workbench', 'fumehood', 'maint_stand', 'counter', 'table', 'card_table', 'servery'], ['growbed', 'tree', 'plant', 'nutrient_tanks'], ['pumpskid', 'heatexch', 'buffertank', 'tank', 'scrubber'], ['relayrack', 'servers', 'fieldgen', 'fieldgen_damp']];
+const PERSON = /\b(crew|crewman|casualty|nurse|officer|handler|visitor|patient|team|ensign|berth|loader|engineer|watch|seat)\b/i, DOORISH = /\b(doors?|doorway|hatch|corridor|bulkhead|wall)\b/i, HAS_DOOR = /door|cell|locker|fridge|cooler|cabinet|rack|shuttle|workpod|panel|servery/;
+
+/** ctx.doors (js/jobnames.js doorTiles) lets a place with no object of its own have one made for it: { gear: 'panel' | 'case' | 'plate' }. Without it: a free floor tile */
 export function resolveJobSites(game, ctx, seed = 1, opts = {}) {
-  const rnd = mulberry32(seed >>> 0), { rect, props = [], free = () => true } = ctx, inR = (p) => p.tx >= rect.x && p.tx < rect.x + rect.w && p.ty >= rect.y && p.ty < rect.y + rect.h;
-  const mine = props.filter(inR), out = [], used = (x, y) => out.some(s => s.tx === x && s.ty === y), far = (x, y, d) => out.every(s => Math.hypot(s.tx - x, s.ty - y) >= d);
+  const rnd = mulberry32(seed >>> 0), { rect, props = [], free = () => true, doors = null } = ctx, inR = (p) => p.tx >= rect.x && p.tx < rect.x + rect.w && p.ty >= rect.y && p.ty < rect.y + rect.h;
+  const mine = props.filter(inR), got = game.sites.map(() => null), used = (x, y) => got.some(s => s && s.tx === x && s.ty === y), far = (x, y, d) => got.every(s => !s || Math.hypot(s.tx - x, s.ty - y) >= d);
   const tiles = []; for (let y = rect.y; y < rect.y + rect.h; y++) for (let x = rect.x; x < rect.x + rect.w; x++) if (free(x, y) && !mine.some(p => p.tx === x && p.ty === y)) tiles.push([x, y, rnd()]);
-  tiles.sort((a, b) => a[2] - b[2]);
-  for (const s of game.sites) {
-    const p = mine.find(q => q.kind === s.prop && !used(q.tx, q.ty)); let o = p ? { tx: p.tx, ty: p.ty, kind: p.kind, prop: true } : null;
-    if (!o) for (const d of [2, 1.2, 0]) { const t = tiles.find(([x, y]) => !used(x, y) && far(x, y, d)); if (t) { o = { tx: t[0], ty: t[1], kind: 'floor', prop: false }; break; } }
-    if (!o) o = { ...(out[out.length - 1] || { tx: rect.x, ty: rect.y }), kind: 'floor', prop: false };
-    out.push({ ...o, name: `${s.name}${o.prop && s.prop ? ' · ' + propName(o.kind) : ''}`, act: 'job' });
-  }
+  const step = (x, y) => Math.min(9, ...(doors || []).map(([a, b]) => Math.hypot(a - x, b - y))), inDoor = (t) => step(t[0], t[1]) === 0 ? 1 : 0; tiles.sort((a, b) => inDoor(a) - inDoor(b) || a[2] - b[2]);   // the doorway stays clear while there is any other tile
+  const take = (i, p) => { if (p) got[i] = { tx: p.tx, ty: p.ty, kind: p.kind, prop: true }; }, left = (kinds) => { for (const k of kinds) { const p = mine.find(q => q.kind === k && !used(q.tx, q.ty)); if (p) return p; } return null; };
+  const elsewhere = (s) => doors && DOORISH.test(s.name) && !HAS_DOOR.test(s.prop || '');   // "Cabin 2 door" is not the bunk in cabin 2: its panel stands by the doorway
+  game.sites.forEach((s, i) => { if (!elsewhere(s)) take(i, left([s.prop])); });
+  if (doors) game.sites.forEach((s, i) => { if (got[i] || elsewhere(s)) return; take(i, left(LIKE.find(l => l.includes(s.prop)) || [])); if (!got[i] && PERSON.test(s.name)) take(i, left(mine.map(p => p.kind))); });
+  const floor = (gear, byDoor) => {
+    const l = byDoor ? [...tiles].sort((a, b) => inDoor(a) - inDoor(b) || step(a[0], a[1]) - step(b[0], b[1])) : tiles;
+    for (const d of byDoor ? [1, 0] : [2, 1.2, 0]) { const t = l.find(([x, y]) => !used(x, y) && far(x, y, d)); if (t) return { tx: t[0], ty: t[1], kind: doors ? 'gear' : 'floor', prop: false, ...(doors ? { gear } : {}) }; } return null;
+  };
+  game.sites.forEach((s, i) => { got[i] ||= floor(gearKind(s.name), elsewhere(s)) || { tx: rect.x, ty: rect.y, ...(got[i - 1] || {}), kind: 'floor', prop: false, gear: undefined }; });
+  const out = game.sites.map((s, i) => ({ ...got[i], name: `${s.name}${got[i].prop && s.prop ? ' · ' + propName(got[i].kind) : ''}`, label: s.name, act: 'job' }));
   if (opts.fetch) {
-    const sp = SUPPLY.map(k => mine.find(p => p.kind === k && !used(p.tx, p.ty))).find(Boolean), t = tiles.find(([x, y]) => !used(x, y));
-    const f = sp ? { tx: sp.tx, ty: sp.ty, kind: sp.kind, prop: true } : t ? { tx: t[0], ty: t[1], kind: 'floor', prop: false } : null;
-    if (f) out.unshift({ ...f, act: 'fetch', name: `Supply · ${propName(f.kind === 'floor' ? 'locker' : f.kind)}` });
+    const sp = SUPPLY.map(k => mine.find(p => p.kind === k && !used(p.tx, p.ty))).find(Boolean), t = floor('case');
+    const f = sp ? { tx: sp.tx, ty: sp.ty, kind: sp.kind, prop: true } : t;
+    if (f) out.unshift({ ...f, act: 'fetch', label: 'Supplies', name: `Supply · ${f.prop ? propName(f.kind) : 'Locker'}` });
   }
   return out;
 }

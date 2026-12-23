@@ -116,18 +116,18 @@ export class CommsHUD {
 
   // ---- banner / badge
   renderBanner() {
-    const act = this.alerts.active(); this.sig = act.map(a => a.id).join(',');
+    const act = this.alerts.active(), room = document.body.classList.contains('touch') ? 2 : 3; this.sig = act.map(a => a.id).join(',');
     this.elBadge.style.display = act.length ? 'none' : ''; this.fold();
     this.elBadge.innerHTML = `Condition green<i>— ${esc(ALERTS.nominal.short)}</i>`;
-    this.elBanner.innerHTML = act.slice(0, 3).map((a, i) => {
+    this.elBanner.innerHTML = act.slice(0, room).map((a, i) => {
       const d = a.def, scope = a.scope === 'deck' && a.deck != null ? `Deck ${a.deck + 1}` : a.scope === 'deck' ? 'This deck' : 'Ship-wide', todo = (String(d.doThis || '').match(/^.+?[.;](?=\s|$)/) || [d.meaning])[0].replace(/;$/, '.'), by = a.byPerson ? `Ordered by ${a.byPerson.short}${a.byPerson.title ? ', ' + a.byPerson.title : ''}` : a.source === 'auto' ? a.reason || 'Ship sensors' : a.source === 'debug' ? 'Debug trigger' : 'Ordered by the bridge';
       return i === 0
         ? `<div class="ac-card" data-id="${a.id}" style="--c:${alertColour(d)};--p:${PULSE(d.severity)}" role="alert"><div class="h"><span class="n">${esc(d.label)}</span><span class="sc">${scope}</span><span class="el" data-el="${a.id}">${fmtElapsed(this.alerts.elapsed(a))}</span></div><div class="m">${esc(todo)}</div><div class="w">${esc(by)}${a.reason && a.source !== 'auto' ? ' · ' + esc(a.reason) : ''}</div><div class="k">What else to do: [K]</div></div>`
         : `<div class="ac-card sub" data-id="${a.id}" style="--c:${alertColour(d)}"><div class="h"><span class="n">${esc(d.label)}</span><span class="sc">${scope}</span><span class="el" data-el="${a.id}">${fmtElapsed(this.alerts.elapsed(a))}</span></div></div>`;
-    }).join('') + (act.length > 3 ? `<div class="ac-card sub" style="--c:#999"><div class="h"><span class="n">+${act.length - 3} more</span><span class="sc">[K] details</span></div></div>` : '');
+    }).join('') + (act.length > room ? `<div class="ac-card sub" style="--c:#999"><div class="h"><span class="n">+${act.length - room} more</span><span class="sc">[K] details</span></div></div>` : '');
   }
-  // the card says what to do, then folds to its name and clock: an alert can last for minutes and you have to see where you are going
-  fold() { const act = this.alerts.active(); this.elBanner.classList.toggle('fold', act.length > 0 && (act.every(a => this.alerts.elapsed(a) > 9) || document.body.classList.contains('cb-engaged'))); }
+  // always a name and a clock, never a card over the view: an alert can last for minutes and you have to see where you are going. The PA line says what to do, and [K] has the rest
+  fold() { this.elBanner.classList.toggle('fold', this.alerts.active().length > 0); }
   renderDetails() {
     const act = this.alerts.active(), cond = this.alerts.condition();
     const steps = (d) => { const parts = String(d.doThis || '').split(/(?<=[.;])\s+/).filter(Boolean).slice(0, 3); return `<div class="steps">${parts.map((t, i) => `<div>${iconSvg(stepIcon(t, i))}<span>${esc(t.replace(/[.;]$/, ''))}</span></div>`).join('')}</div>`; };

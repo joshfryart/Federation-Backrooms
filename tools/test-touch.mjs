@@ -17,8 +17,8 @@ export async function touchTests(fail) {
   const f = T.stickVec(0, -56); ck(Math.abs(f.z + 1) < 1e-9 && Math.abs(f.x) < 1e-9 && f.mag === 1, 'full up = forward (z -1)');
   const c = T.stickVec(200, 0); ck(Math.abs(c.x - 1) < 1e-9 && c.mag === 1, 'clamped to the unit circle');
   const h = T.stickVec(28, 0); ck(h.mag > 0.3 && h.mag < 0.5 && Math.abs(Math.hypot(h.x, h.z) - h.mag) < 1e-9, 'half deflection is a partial vector');
-  { const c0 = T.ctxShown(null), b = T.ctxShown({ away: { trip: { by: 'beam' } } }), sh = T.ctxShown({ away: { trip: { by: 'shuttle' } } }), tr = T.ctxShown({ coach: { step: 2 } }), done = T.ctxShown({ coach: { step: 5 } });
-    ck(!c0.home && !c0.skip && b.home && !sh.home && tr.skip && !done.skip && T.CTX.map(d => d[2]).join() === 'KeyG,KeyU,KeyY' && T.ctxShown({ carry: {} }).putdown && !c0.putdown, 'context buttons: Beam home on a beamed away trip only, Skip during training only, Put down while carrying'); }
+  { const c0 = T.ctxShown(null), b = T.ctxShown({ away: { trip: { by: 'beam' } } }), sh = T.ctxShown({ away: { trip: { by: 'shuttle' } } }), tr = T.ctxShown({ coach: { step: 2 } }), done = T.ctxShown({ coach: { step: 5 } }), fly = T.ctxShown({ coach: { step: -1, voyShown: true } });
+    ck(!c0.home && !c0.skip && b.home && !sh.home && tr.skip && fly.skip && !done.skip && T.CTX.map(d => d[2]).join() === 'KeyG,KeyU,KeyY' && T.ctxShown({ carry: {} }).putdown && !c0.putdown, 'context buttons: Beam home on a beamed away trip only, Skip during training only, Put down while carrying'); }
   ck(T.zoneOf(50, 300, 800, 400) === 'stick' && T.zoneOf(600, 300, 800, 400) === 'look' && T.zoneOf(50, 20, 800, 400) === 'look', 'zones: left = stick (below the top strip), right = look');
 }
 

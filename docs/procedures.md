@@ -95,7 +95,7 @@ export default define({
 ### Room modules (`host: 'room'`)
 
 Wrap the machine with `room(m, sites)`: `const m = room(machine(this, seed, opts), [{ name: 'Cabin 1 door', prop: 'airlock_doors' }, ...])`.
-The host puts each site on a prop of that kind in the job's room, or on a free floor tile when the room has none. The player walks there
+The host puts each site on a prop of that kind in the job's room, or on a related one (a desk for a console), or, when the room has neither, on a small labelled panel, case or deck plate that stands there while the job runs (`js/jobnames.js` says which, `js/jobgear.js` builds it). The player walks there
 and faces it to work it. Sites are worked **in order**. Known props are the kinds in `js/worksites.js` (`SITE_DEFS` props, `SUPPLY`) plus
 `console desk helm navstation opsstation commsstation sensorstation secdesk nursestation captain_chair bunk locker`.
 

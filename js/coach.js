@@ -47,7 +47,7 @@ export class Coach {
       if ((e.key === '?' || (e.code === 'Slash' && e.shiftKey))) { this.keysOn = !this.keysOn; this.userKeys = true; this.render(true); }
       else if (e.code === 'KeyM') this.mapped = true;
       else if (e.code === 'KeyY' && this.step >= 0 && this.step < 5) this.finish(true);
-      else if (e.code === 'KeyY' && this.voy.active) { this.voy.skip(); this.saveVoy(); this.render(true); }
+      else if (e.code === 'KeyY' && this.voyShown) { this.voy.skip(); this.saveVoy(); this.render(true); }
     };
     this.onUp = (e) => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.keys.delete('Shift'); };
     addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.onUp, true);
@@ -56,6 +56,7 @@ export class Coach {
   }
   destroy() { clearInterval(this.poll); removeEventListener('keydown', this.onKey, true); removeEventListener('keyup', this.onUp, true); for (const e of [this.card, this.keysEl, this.tag]) e.remove(); document.body.classList.remove('fc-on'); }
   finish(skip = false) { this.step = 5; this.fin = skip ? 0.1 : 9; this.stepT = 0; try { localStorage.setItem('fb_coach', '1'); } catch { /* private window */ } this.render(true); }
+  get voyShown() { return this.step === -1 && this.voy.shown && !(how() === 'touch' && (this.G.sites?.active || this.G.jobgame?.active)); }   // the flying lesson's card is up: Y and the touch button skip it
   saveVoy() { try { localStorage.setItem('fb_vcoach', '1'); } catch { /* private window */ } }
   voyQ() { const G = this.G, S = G.shipCore?.space, X = S?.galaxy; return { space: !!X, seat: G.seat?.pid || null, pick: X?.pick || null, cur: X?.cur || null, jumping: !!S?.jump }; }
   // the first real duty round: routed (pin + auto-start on arrival) through main.js goJob
@@ -97,6 +98,6 @@ export class Coach {
     } else if (this.step === 5) { html = `<div class="in"><div class="h"><span>Training complete</span></div><div class="t">You know the loop.</div><div class="s">Your duties are listed on the left. A yellow one is due.${how() === 'keys' ? ` ${k('J')} duty board · ${k('?')} controls` : ''}</div></div>`; cls = 'show ok fin'; }
     else if ((v = this.voy.view(this.voyQ()))) { html = `<div class="in"><div class="h"><span>${v.head}</span>${v.of ? `<em>${v.of}${how() === 'touch' ? '' : ` · ${k('Y')} skip`}</em>` : ''}</div><div class="t">${v.t}</div><div class="s">${v.s || '&nbsp;'}</div>${v.end ? '' : `<div class="fcb">${[1, 2, 3].map(i => `<i class="${v.frac * 3 >= i - 0.01 ? 'on' : ''}"></i>`).join('')}</div>`}</div>`; cls = 'show' + (v.ok ? ' ok' : ' pulse'); }
     const sig = cls + html; if (force || sig !== this._sig) { this._sig = sig; c.innerHTML = html; c.className = cls; }
-    document.body.classList.toggle('fc-on', this.step >= 0 && this.step < 5); const kk = this.keysOn; this.keysEl.classList.toggle('show', kk); this.tag.classList.toggle('show', !kk);
+    document.body.classList.toggle('fc-on', (this.step >= 0 && this.step < 5) || this.voyShown); const kk = this.keysOn; this.keysEl.classList.toggle('show', kk); this.tag.classList.toggle('show', !kk);
   }
 }

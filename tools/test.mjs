@@ -554,6 +554,7 @@ S('release-polish', null, async () => {   // step 11 release polish: tutorial vo
     run(10); ck(!v.view(q), 'finish card times out');
     const d = new VC.VoyageCoach(true); q.cur = 's0'; for (let i = 0; i < 5; i++) d.tick(0.1, q); ck(!d.active && !d.view(q), 'done coach stays quiet');
     const s = new VC.VoyageCoach(false); q.seat = 'helm'; q.pick = null; s.tick(0.1, q); ck(s.active && /Navigation/.test(s.view(q).s), 'helm points to navigation'); ck(s.skip() && !s.active, 'Y skips');
+    const aw = new VC.VoyageCoach(false); aw.tick(0.1, q); q.seat = null; for (let i = 0; i < 250; i++) aw.tick(0.1, q); ck(aw.active && !aw.view(q), 'lesson card goes when you leave the console'); q.seat = 'helm'; aw.tick(0.1, q); ck(!!aw.view(q), 'and comes back when you sit again');
     const ns = new VC.VoyageCoach(false); ns.tick(0.1, { space: false, seat: 'nav' }); ck(!ns.active, 'no galaxy, no voyage training'); }
   // accessibility helpers
   ck(A.textScale(1.16) === 1.15 && A.textScale('1.5') === 1.5 && A.textScale('x') === 1 && A.textScale(9) === 1.5, 'text size snaps to the steps');
