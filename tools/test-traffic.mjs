@@ -112,5 +112,9 @@ export async function trafficTests(fail) {
     ck(t.helped.length === 1 && t.stats.traded === 3 && t.stats.helped === 0 && t.stats.hits === 0, 'load cleans junk');
     const sv = cleanShip({ core: {}, traffic: { helped: ['1|Ekko'], stats: { traded: 2 } } }); ck(sv?.traffic?.stats?.traded === 2, 'save keeps the traffic slot');
   }
+  { // the long, calm First watch meets nobody hostile in its first eight minutes; the other two lengths are as they were
+    const first = (pace) => { let lo = Infinity; for (let i = 0; i < 80; i++) { const t = new Traffic({ seed: i, pace }); t.sync(new Space({ seed: i })); if (t.raidT) lo = Math.min(lo, t.raidT); } return lo; };
+    ck(first(2.5) >= 480 && first(1) < 150 && first(0.7) === first(1), `raiders wait on a First watch (${Math.round(first(2.5))} s, ${Math.round(first(1))} s)`);
+  }
   if (bad.length) fail(`traffic: ${bad.join('; ')}`);
 }

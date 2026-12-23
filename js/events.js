@@ -87,9 +87,9 @@ function settings(ctx) {
 }
 const SETS = { shields: 'shields', slow: 'helm', sif: 'sif', scrub: 'scrub', reactor: 'reactor', alert: 'alert' };   // step -> the setting it asks for
 export class ShipEvents {
-  constructor({ seed = 1, enabled = true } = {}) {
+  constructor({ seed = 1, enabled = true, pace = 1 } = {}) { this.pace = Math.max(1, pace);   // pace: a long, calm watch (js/pace.js T) has its events further apart
     this.r = rng((seed * 2654435761) >>> 0); this.enabled = enabled; this.active = null; this.log = []; this.record = []; this.seq = 0;
-    this.gap = 300 + this.r() * 180; this.lastType = null; this.queue = []; this.toClear = []; this.helped = null;
+    this.gap = (300 + this.r() * 180) * this.pace; this.lastType = null; this.queue = []; this.toClear = []; this.helped = null;
   }
   note(t, text) { this.log.push({ t: Math.round(t || 0), text }); if (this.log.length > 40) this.log.splice(0, this.log.length - 40); return text; }
   trim() { if (this.record.length > 50) this.record.splice(0, this.record.length - 50); }
@@ -184,7 +184,7 @@ export class ShipEvents {
     if (!this.active) {
       this.drain(ctx, out); if (!this.enabled) return out;
       this.gap -= dt; if (this.gap > 0 || ctx.quiet) return out;
-      this.gap = 420 + this.r() * 360; const r = this.start(this.pickType(), ctx, t); if (r.ok) out.push({ what: 'start', text: r.text, type: r.event.type });
+      this.gap = (420 + this.r() * 360) * this.pace; const r = this.start(this.pickType(), ctx, t); if (r.ok) out.push({ what: 'start', text: r.text, type: r.event.type });
       return out;
     }
     const a = this.active, ship = ctx.ship || ctx.core?.state, T = EVENT_TYPES[a.type]; a.spent += dt;
@@ -284,7 +284,7 @@ export class ShipEvents {
   load(o) {
     if (!o || typeof o !== 'object') return this;
     if (Number.isFinite(+o.seq)) this.seq = Math.max(0, Math.min(1e6, +o.seq | 0));
-    if (Number.isFinite(+o.gap)) this.gap = Math.max(120, Math.min(900, +o.gap));
+    if (Number.isFinite(+o.gap)) this.gap = Math.max(this.pace > 1 ? 540 : 120, Math.min(900 * this.pace, +o.gap));
     if (Array.isArray(o.log)) this.log = o.log.filter(e => e && typeof e.text === 'string').slice(-40).map(e => ({ t: +e.t || 0, text: e.text.slice(0, 160) }));
     if (Array.isArray(o.record)) this.record = o.record.filter(e => e && typeof e.title === 'string').slice(-50).map(e => ({ title: e.title.slice(0, 80), type: EVENT_TYPES[e.type] ? e.type : 'drill', grade: String(e.grade || '').slice(0, 20), mins: Math.max(0, +e.mins | 0), harm: Math.max(0, +e.harm | 0) }));
     return this;

@@ -45,7 +45,8 @@ const norm = (v) => { const L = len(v) || 1; return [v[0] / L, v[1] / L, v[2] / 
 const pct = (x) => `${Math.round(x * 100)} %`;
 
 export class Traffic {
-  constructor({ seed = 1, raids = true, shipName = 'Saint John' } = {}) {   // shipName: what other ships call you (the ship you boarded, without USF)
+  constructor({ seed = 1, raids = true, shipName = 'Saint John', pace = 1 } = {}) { this.pace = Math.max(1, pace);   // pace: a long, calm watch (js/pace.js T) meets its raider later
+      // shipName: what other ships call you (the ship you boarded, without USF)
     this.seed = seed >>> 0; this.raids = raids; this.shipName = shipName; this.sectorRef = null; this.charge = 1; this.evade = 0; this.evadeCd = 0; this.shot = null;
     this.dock = null; this.talk = null; this.incoming = null; this.raidT = 0; this.n = 0; this.reply = null;
     this.heard = [];   // whose distress call has been heard: the last two, so the same ship does not call again two systems later (there are only four names: remembering all of them would end the calls for good)
@@ -67,7 +68,7 @@ export class Traffic {
     this.add(space, 'science', pick(SHIP_TYPES.science.names), near(w, w.r + 1.5e5));
     if (r() < 0.6) { const by = pick(sec.pois.filter(p => p.kind === 'derelict' || p.kind === 'moon')) || w, nm = pick(SHIP_TYPES.distress.names);
       if (!this.helped.includes(`${sec.seed}|${nm}`) && !this.heard.includes(nm)) this.add(space, 'distress', nm, near(by, by.r + 2e5), { souls: 6 + Math.floor(r() * 30) }); }
-    this.raidT = this.raids && r() < 0.65 ? 90 + r() * 210 : 0; this.raidName = pick(SHIP_TYPES.raider.names);
+    this.raidT = this.raids && r() < 0.65 ? (90 + r() * 210) * this.pace + (this.pace > 1 ? 300 : 0) : 0; this.raidName = pick(SHIP_TYPES.raider.names);
   }
   add(space, type, name, pos, extra = {}) {
     const T = SHIP_TYPES[type], id = `ship${this.n++}`;
