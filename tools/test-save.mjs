@@ -45,6 +45,7 @@ export async function saveTests(fail) {
     ck(JSON.stringify(T.data) === before, 'a refused import changes nothing');
     const evil = T.importJSON(JSON.stringify({ v: 1, cfg: { sens: 1 }, best: 'NaN', board: { nominal: [{ mode: 'nominal', decks: 1e99, review: -5, cause: 'x'.repeat(999) }, 'junk', null] }, runs: 'no' }));
     ck(evil.ok && T.best() === 0 && T.board('nominal')[0].decks === 999 && T.board('nominal')[0].review === 0 && T.board('nominal')[0].cause.length === 80 && T.runs().length === 0, 'import coerces hostile values'); }
+  { const m = Object.assign(fake(), { memory: true }), S = createSave(m); S.setCfg({ ...S.cfg(), vol: 0.2 }); ck(!S.persistent && S.cfg().vol === 0.2 && createSave(fake()).persistent, 'the stand-in for blocked storage is not a saved game'); }
   { // reset
     const st = fake(); const S = createSave(st); S.setCfg({ ...S.cfg(), calm: true }); S.recordRun(run()); S.reset();
     ck(S.board('nominal').length === 0 && S.best() === 0 && S.cfg().calm === false && S.meta().runs === 0 && JSON.parse(st.getItem(SAVE_KEY)).board.nominal.length === 0, 'reset clears the blob and the mirrors'); }

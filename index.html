@@ -291,7 +291,7 @@
 <script>
 // a browser that blocks site data throws on localStorage, and the game never started: play from memory instead (nothing is kept for next time)
 try { window.localStorage.getItem('fb_cfg'); } catch (e) {
-  const m = new Map(), store = { getItem: (k) => m.has(String(k)) ? m.get(String(k)) : null, setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: (k) => { m.delete(String(k)); }, clear: () => m.clear(), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } };
+  const m = new Map(), store = { getItem: (k) => m.has(String(k)) ? m.get(String(k)) : null, setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: (k) => { m.delete(String(k)); }, clear: () => m.clear(), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; }, memory: true };   // memory: js/save.js then says that nothing is kept
   try { Object.defineProperty(window, 'localStorage', { value: store, configurable: true }); } catch (e2) { }
 }
 // Start-up guard: when the game cannot start (no WebGL, a file that did not arrive, old and new files mixed in the browser's cache, the graphics context lost while loading) the

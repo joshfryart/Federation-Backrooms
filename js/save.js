@@ -120,7 +120,7 @@ export function createSave(storage) {
   let data;
   { const raw = json(SAVE_KEY), m = raw ? migrate(raw) : null; data = m ? clean(m) : fromLegacy(); }
 
-  function flush() { ok = true; wr(SAVE_KEY, JSON.stringify(data)); wr('fb_cfg', JSON.stringify(data.cfg)); wr('fb_meta', JSON.stringify(data.meta)); wr('fb_best', String(data.best)); return ok; }
+  function flush() { ok = !storage?.memory;   /* index.html's stand-in for blocked storage: gone with the page */ wr(SAVE_KEY, JSON.stringify(data)); wr('fb_cfg', JSON.stringify(data.cfg)); wr('fb_meta', JSON.stringify(data.meta)); wr('fb_best', String(data.best)); return ok; }
   function snapExtras() { for (const k of EXTRA_KEYS) { const v = rd(k); if (v != null) data.extra[k] = String(v).slice(0, 400); else delete data.extra[k]; } }
   flush();   // writes the migrated shape so the next load is a plain read
 
