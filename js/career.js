@@ -146,6 +146,8 @@ export class CareerDuty extends RoamDuty {
   /** where your boss waits for you when the day begins: the room you do most of your work in */
   get meetRoom() { const n = {}; for (const o of this.own()) n[o.room] = (n[o.room] || 0) + 1; return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 'mess'; }
   get order() { return this.order_; }
+  /** you have worked a day here: someone who joined a voyage under way has not */
+  get known() { return !!this.file?.record?.some(r => /jobs done/.test(r.text)); }
   _reportTime() { return this.walk(this.meetRoom) * 2 + 90; }
   _where(room) { return `in ${theRoom(this.placeOf?.(room) || room)}`; }
   line(key, x = {}) {
@@ -160,7 +162,7 @@ export class CareerDuty extends RoamDuty {
   report(id, honest) { return id === undefined ? this._begin(false) : super.report(id, honest); }
   _begin(tardy) {
     if (this.shift !== 'report') return null; this.shift = 'duty'; this.wait = 6; if (tardy) this._mark(POINTS.tardy, 'Did not report in', 'late');
-    const text = tardy ? `${this.line('tardy')}${this.ep ? ` ${this.ep.s.fresh ? `Crewman ${this.ep.wrong}, is it? ` : ''}${this.ep.intro}` : ''}` : this.ep ? this.ep.welcome : this.line(this.file?.day > 1 ? 'morning' : 'welcome'); this.emit({ type: 'career', what: 'reported', tardy }); return text;
+    const text = tardy ? `${this.line('tardy')}${this.ep ? ` ${this.ep.s.fresh ? `Crewman ${this.ep.wrong}, is it? ` : ''}${this.ep.intro}` : ''}` : this.ep ? this.ep.welcome : this.line(this.known ? 'morning' : 'welcome'); this.emit({ type: 'career', what: 'reported', tardy }); return text;
   }
   /** what your boss could ask of you now: your own post's jobs that can be done safely, fewest repeats first, then where the ship needs it most */
   candidates() {
@@ -222,7 +224,7 @@ export class CareerDuty extends RoamDuty {
   // ---- what you can say to your boss, and what they say back
   choices() {
     const o = this.order_, c = (id, icon, label, desc, you) => ({ id, icon, label, desc, you });
-    if (this.shift === 'report') return [c('report', 'check', 'Report in', 'Say you are here and ready', this.file?.day > 1 ? 'Reporting for duty.' : 'Reporting for duty. It is my first day.')];
+    if (this.shift === 'report') return [c('report', 'check', 'Report in', 'Say you are here and ready', this.known ? 'Reporting for duty.' : 'Reporting for duty. It is my first day.')];
     if (o?.state === 'asked') return [c('ack', 'do', 'On my way', 'Take the job', 'Understood. I am on my way.'), ...(this.ep && this.ep.s.stage === 'work' && this.ep.s.n === 0 && this.ep.s.fresh && !this.ep.s.named ? [c('name', 'person', `It is ${this.player.family}`, 'They got your name wrong', `It is ${this.player.family}, actually.`)] : []), c('what', 'ask', 'What is it?', 'Ask what the job involves', 'What does that involve?'), c('help', 'hand', 'I need help', 'Ask for a second pair of hands', 'Could someone give me a hand with that?'), c('no', 'skip', 'I cannot', 'Say why you cannot do it', this.unsafe?.(o.room) ? 'It is not safe in there right now.' : this.hurt ? 'I am hurt. I do not think I should.' : 'I would rather not do that one.')];
     if (o) return [c('left', 'clock', 'How long?', 'Ask how much time is left', 'How long have I got?'), ...(o.helped ? [] : [c('help', 'hand', 'I need help', 'Ask for a second pair of hands', 'I could use a hand with this.')]), c('more', 'clock', 'More time', 'Say you will be late', 'I am going to need a bit longer.'), c('giveup', 'skip', 'Hand it back', 'Tell them you cannot finish', 'I cannot get this one done.')];
     if (this.shift === 'duty') return [c('next', 'duty', 'What is next?', 'Ask for the next job', 'That is done. What is next?'), c('how', 'ask', 'How am I doing?', 'Ask what they think', 'How am I doing, honestly?')];
