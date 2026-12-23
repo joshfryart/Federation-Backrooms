@@ -312,12 +312,12 @@ export class PilotView {
   open() {
     const core = this.o.getCore(); if (!core?.space) { this.o.say?.('Helm: no sector data for an outside view.', 'warn'); return false; }
     this.build(); this.setHull(this.o.getHull?.()); this.active = true; this.keys = {}; this.fingers?.clear(); this.cam = null; this.stick = { yaw: 0, pitch: 0, thr: 0 }; this.round = [];
-    addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.onKeyUp, true); addEventListener('pointerdown', this.onDown, true); addEventListener('pointermove', this.onMove); addEventListener('pointerup', this.onUp); addEventListener('wheel', this.onWheel, { passive: true });
+    addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.onKeyUp, true); addEventListener('pointerdown', this.onDown, true); addEventListener('pointermove', this.onMove); addEventListener('pointerup', this.onUp); addEventListener('pointercancel', this.onUp); addEventListener('wheel', this.onWheel, { passive: true });
     this.hud?.classList.add('show'); if (typeof document !== 'undefined') document.body.classList.add('pilot-on'); return true;
   }
   close() {
     if (!this.active) return; this.active = false; this.drag = null;
-    removeEventListener('keydown', this.onKey, true); removeEventListener('keyup', this.onKeyUp, true); removeEventListener('pointerdown', this.onDown, true); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp); removeEventListener('wheel', this.onWheel);
+    removeEventListener('keydown', this.onKey, true); removeEventListener('keyup', this.onKeyUp, true); removeEventListener('pointerdown', this.onDown, true); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp); removeEventListener('pointercancel', this.onUp); removeEventListener('wheel', this.onWheel);
     this.hud?.classList.remove('show'); if (typeof document !== 'undefined') document.body.classList.remove('pilot-on'); this.o.onExit?.();
   }
   /** tap a name: plot a course to it and turn that way (Engage course sends her) */

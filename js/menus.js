@@ -243,7 +243,7 @@ export class Menus {
 
   // ---------------------------------------------------------------- gamepad (Gamepad API; polled from frame)
   gamepad() {
-    const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; const gp = pads[0]; if (!gp) return;
+    const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; const gp = pads[0]; if (!gp) { this.dropFly(); return; }
     if (this.G.pilot?.active) { this.pilotPad(gp); return; }
     if (this.G.nav?.mapOpen) { this.pad.prev = gp.buttons.map(x => x.pressed); return; }   // the big map: js/gamepad.js owns the pad there
     const b = gp.buttons.map(x => x.pressed), pv = this.pad.prev, down = (i) => b[i] && !pv[i], up = (i) => !b[i] && pv[i]; this.pad.prev = b; const UI = this.UI;
@@ -274,6 +274,8 @@ export class Menus {
     const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0; if (Math.abs(rx) > 0.2) P.orbit.yaw -= rx * 0.04; if (Math.abs(ry) > 0.2) P.orbit.pitch = Math.max(-1.2, Math.min(1.3, P.orbit.pitch + ry * 0.03));
     if (!P.active) this.pad.fly = null;
   }
+  /** the pad went away (unplugged, flat): let go of what it held on the ship's helm */
+  dropFly() { const F = this.pad.fly; if (!F) return; this.pad.fly = null; for (const k in F) if (F[k]) this.G.pilot?.press(k, false); }
 
   // render every crew portrait quietly in the background during play (one every ~0.35 s, the player's department first) so opening the radio or the duty
   // board never has to render dozens of heads (and compile the skin shader) at once
