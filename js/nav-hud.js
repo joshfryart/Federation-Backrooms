@@ -360,7 +360,7 @@ export class NavHUD {
       const c = G.shipCore?.summary(), al = c?.alert || 'green', up = (t) => t[0].toUpperCase() + t.slice(1), gone = cnt('dead') + cnt('corpse'), touch = document.body.classList.contains('touch'), sub = `You are on deck ${(G.shipDeck ?? 0) + 1}, ${deckName(G.ship, G.shipDeck ?? 0)}`;
       const facts = [...(c ? [['Condition', up(al), al === 'green' ? 'good' : 'bad'], ['Speed', up(c.speed)], ...(touch ? [] : [['Heading', String(c.heading).padStart(3, '0')]]), ['Shields', up(c.shields)], ['Reactor', touch ? `${c.reactor} MW` : `${c.reactor} MW, ${c.spare} spare`, c.brownouts.length ? 'bad' : '']] : []), ['Crew aboard', String(ppl.length - gone - cnt('evacuated'))], ...(gone ? [['Lost', String(gone), 'bad']] : []), ...(c?.brownouts.length ? [['Short of power', c.brownouts.map(up).join(', '), 'bad']] : [])];
       if (touch) { const sc = el.scrollTop; el.innerHTML = statusListHTML(S, { here, name: G.ship.name, sub, facts }); el.scrollTop = sc; return true; }
-      el.innerHTML = schematicHTML(S, { here, facts, head: `<span><b>${esc(G.ship.name)}</b> ${esc(sub)}</span>`, foot: 'Let go of Tab to close' }); return true;
+      el.innerHTML = schematicHTML(S, { here, facts, head: `<span><b>${esc(G.ship.name)}</b> ${esc(sub)}</span>`, foot: G.ui?.has('status') ? 'Tab or Esc closes' : 'Let go of Tab to close' }); return true;
     }
     el.innerHTML = schematicHTML(S, { here, head: `<span><b>${esc(G.ship.name)}</b> ${esc(G.ship.reg)} · D${(G.shipDeck ?? 0) + 1}/${N} · ${esc(deckZone(G.ship, G.shipDeck ?? 0).label)}</span>`, foot: `${this.coreLine()}crew ${ppl.length} · ${cnt('dead') + cnt('corpse')} dead · ${cnt('crazed')} crazed · ${cnt('evacuated')} evacuated · hold Tab` });
     return true;
