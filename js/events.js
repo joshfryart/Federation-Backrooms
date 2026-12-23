@@ -143,6 +143,7 @@ export class ShipEvents {
     const s = this.step(); if (!s) return { ok: false, why: 'No ship event under way.' };
     if (s.k !== 'order') return { ok: false, why: `Nothing to order yet. Next: ${s.text}.` };
     const out = { ok: true, dept: s.dept, room: s.room, text: s.text.replace(/^Order /, '') };
+    if (!this.watch) this.active.yours = true;
     this.advance(t, `Ordered: ${out.text}.`); return out;
   }
   // first contact: the comms station's answer. Greeting with shields down is the good answer; a wary crew reads raised shields as a threat
@@ -156,6 +157,7 @@ export class ShipEvents {
       else { result = 'friendly'; say = `The ${v} returns the greeting. They share star charts and wish us a safe voyage.`; }
     } else if (choice === 'warn') { result = 'warned'; say = `The ${v} acknowledges and leaves the system. No harm done, no friends made.`; }
     else { result = 'ignored'; a.harm++; say = `No answer from us. The ${v} waits, then leaves.`; }
+    if (!this.watch) a.yours = true;
     a.result = result; s.text = `${s.text}: ${{ friendly: 'greeted', tense: 'greeted, shields up', warned: 'warned off', ignored: 'not answered' }[result]}`;
     const ev = this.advance(t, say); return { ok: true, result, text: say, ev };
   }
@@ -191,13 +193,14 @@ export class ShipEvents {
       const s = this.step(); if (!s || s.k === 'order' || s.k === 'answer') break;
       if (s.k === 'hold') { if (this.met(s, ctx)) s.held += dt; if (s.held < s.secs) break; }
       else if (!this.met(s, ctx)) break;
-      const k = SETS[s.k]; if (k && k in a.pre && !(k in a.was)) a.was[k] = a.pre[k];   // set by hand for this event: if the watch changes it later, it goes back to what it was before all this
+      const k = SETS[s.k]; if (k && !(k in a.gave) && JSON.stringify(settings(ctx)[k]) !== JSON.stringify(a.pre[k])) a.yours = true;   // you set it, not the watch
+      if (k && k in a.pre && !(k in a.was)) a.was[k] = a.pre[k];   // set by hand for this event: if the watch changes it later, it goes back to what it was before all this
       this.advance(t, `Done: ${s.text}.`, ctx);
     }
     // the crew's own work: the grid comes back while Engineering reroutes and the reactor stays low
     if (this.active === a && a.type === 'power_cascade' && a.i >= 2 && ship && (ctx.core?.reactor.setting ?? 1) <= 0.7 + 1e-6) { const hp = ship.hp('eps') + 0.01 * dt; if (hp < 0.75) ship.sys.eps.hp = hp; else if (ship.hp('eps') < 0.75) ship.repair('eps', { hp: 0.8, by: 'npc' }); }   // quiet until it is back, then one 'patched' event
     // someone mended the grid properly with their own hands (a crew patch never gets this far): nothing left to cascade
-    if (this.active === a && a.type === 'power_cascade' && ship && ship.hp('eps') > 0.9) { for (const s of a.steps) s.done = true; this.finish(t, ctx, null); }
+    if (this.active === a && a.type === 'power_cascade' && ship && ship.hp('eps') > 0.9) { for (const s of a.steps) s.done = true; a.yours = true; this.finish(t, ctx, null); }
     // left far too long: it ends badly
     if (this.active === a && a.spent > T.par * 3) this.fail(t, ctx);
     return this.drain(ctx, out);
@@ -215,8 +218,8 @@ export class ShipEvents {
     else if (need === 'scrub') { was('scrub', core.atmo.scrubbers); core.setScrubbers(s.mode); a.gave.scrub = core.atmo.scrubbers; }
     else if (need === 'reactor') { was('reactor', core.reactor.setting); core.setReactor(s.max ?? Math.max(s.min, a.was.reactor)); a.gave.reactor = core.reactor.setting; }
     else if (need === 'alert') { was('alert', core.alert.manual); core.setAlert(s.level ?? 'red'); a.gave.alert = core.alert.manual; if (s.exact && s.level === 'green' && !a.pre.red && !ctx.quiet) ctx.alerts?.clear('red'); }   // standing down takes the drill's own red alert off the list too
-    else if (need === 'answer') this.answer('greet', ctx, t);
-    else if (need === 'order') { const o = this.order(t); if (o.ok) this.queue.unshift({ what: 'order', dept: o.dept, room: o.room, text: o.text }); }
+    else if (need === 'answer') { this.watch = true; this.answer('greet', ctx, t); this.watch = false; }
+    else if (need === 'order') { this.watch = true; const o = this.order(t); this.watch = false; if (o.ok) this.queue.unshift({ what: 'order', dept: o.dept, room: o.room, text: o.text }); }
   }
   /** over: the settings the watch changed go back to what they were, but only those nobody has touched since */
   putBack(a, core) {
@@ -230,7 +233,7 @@ export class ShipEvents {
     if (mine('alert', core.alert.manual)) core.setAlert(w.alert);
   }
   /** someone patched the breach, or put the fire out, with their own hands: that ends it */
-  seal(ctx = {}, t = 0, type = 'hull_breach') { const a = this.active; if (a?.type !== type) return false; for (const s of a.steps) s.done = true; this.finish(t, ctx, null); return true; }
+  seal(ctx = {}, t = 0, type = 'hull_breach') { const a = this.active; if (a?.type !== type) return false; for (const s of a.steps) s.done = true; a.yours = true; this.finish(t, ctx, null); return true; }
 
   // what happens while it is not handled
   worsen(dt, ctx, out, t) {
@@ -254,10 +257,11 @@ export class ShipEvents {
     const a = this.active, T = EVENT_TYPES[a.type], secs = a.spent;
     let grade = forced || (secs <= T.par && a.harm === 0 ? 'Commendation' : secs <= T.par * 2 && a.harm <= 2 ? 'Handled' : 'Handled late');
     if (!forced && a.type === 'first_contact') grade = { friendly: 'Commendation', warned: 'Handled', tense: 'Handled late', ignored: 'Missed' }[a.result] || grade;
+    const watch = !forced && !a.yours && !!this.helped; if (watch) grade = 'By the watch';   // you had no part in it: nothing to commend you for
     if (T.alert) this.toClear.push([T.alert, a.id]);
     this.record.push({ title: a.title, type: a.type, grade, mins: Math.round(secs / 60), harm: a.harm }); this.trim();
     const done = { ion_storm: 'The storm has passed.', hull_breach: 'The breach is sealed.', outbreak: 'The outbreak is contained.', power_cascade: 'The EPS grid is stable.', first_contact: 'Contact logged.', drill: 'Drill over.', fire: 'The fire is out.' }[a.type];
-    const text = forced ? `${a.title}: ${forced.toLowerCase()}. ${a.harm} harmed along the way.` : `${done} ${a.title}: ${grade}.`;
+    const text = forced ? `${a.title}: ${forced.toLowerCase()}. ${a.harm} harmed along the way.` : watch ? `${done} The watch dealt with it.` : `${done} ${a.title}: ${grade}.`;
     this.note(t, text); this.active = null; this.putBack(a, this.helped); this.helped = null;
     const ev = { what: forced ? 'fail' : 'done', text, grade, type: a.type }; this.queue.push(ev); this.drain(ctx); return ev;
   }
