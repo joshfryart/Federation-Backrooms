@@ -253,5 +253,5 @@ export class Duty {
     if (this.repairRows) try { rows.push(...this.repairRows()); } catch (e) { /* the repair crew is optional */ }
     return rows;
   }
-  summary() { const tasks = { done: this.tasks.filter(t => t.state === 'done').length, unfinished: this.tasks.filter(t => t.state !== 'done').length, total: this.tasks.length }; const of = this.maxScore + this.stats.missed * 0.5;   /* a round you never got to weighs half as much as one you skipped */ return { score: of ? Math.round(this.score / of * 100) : 100, debt: +this.debt.toFixed(1), stats: { ...this.stats }, tasks, trust: +this.avgTrust.toFixed(2), chain: this.chain.slice(-8) }; }
+  summary() { const tasks = { done: this.tasks.filter(t => t.state === 'done').length, unfinished: this.tasks.filter(t => t.state !== 'done').length, total: this.tasks.length }; const of = this.maxScore + this.stats.missed * 0.5;   /* a round you never got to weighs half as much as one you skipped */ return { judged: of > 0, score: of ? Math.round(this.score / of * 100) : 100, debt: +this.debt.toFixed(1), stats: { ...this.stats }, tasks, trust: +this.avgTrust.toFixed(2), chain: this.chain.slice(-8) }; }
 }

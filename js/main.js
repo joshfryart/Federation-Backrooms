@@ -291,7 +291,7 @@ function loadDeck(n) {
   updateHUD();
   if (!G.navTour && !G.coach && !localStorage.getItem('fb_navtour')) { G.navTour = 1; const tips = document.body.classList.contains('touch') ? ['The map button at the top shows the deck, the lift and where you are going.', 'The strip at the top and the arrows on the floor lead to the place you picked.', 'In the lift, the yellow deck is the one you want.'] : ['M opens the deck map. Hold Q for the quick menu.', 'The strip at the top and the arrows on the floor lead to the place you picked.', 'In the lift, Enter takes you to the yellow deck.'];
     tips.forEach((t, i) => later(() => { if (G.phase === 'play') { G.say(t, 'good'); { const kh = !document.body.classList.contains('touch') && $('keyhint'), keys = [['M', 'G', 'Tab'], [], ['Enter']][i] || []; if (kh) { kh.innerHTML = keys.map(k => `<kbd>${k}</kbd>`).join(''); kh.style.opacity = 1; setTimeout(() => { kh.style.opacity = 0; }, 9000); } } if (i === tips.length - 1) try { localStorage.setItem('fb_navtour', '1'); } catch (e) { /* private window */ } } }, 25000 + i * 14000)); }
-  if (!document.body.classList.contains('touch')) G.say(`${ship.name}, deck ${n}: ${deckName(ship, G.shipDeck)}`, 'good', { icon: 'lift' }); if (!G.hinted) { G.hinted = 1; later(() => { if (G.phase === 'play') G.say(document.body.classList.contains('touch') ? 'Step into any tubelift and pick a deck.' : 'Step into any tubelift and pick a deck ([E] opens the panel). [Tab] shows the ship status.', 'comp'); }, 5000); }
+  if (!document.body.classList.contains('touch')) G.say(`${ship.name}, deck ${n}: ${deckName(ship, G.shipDeck)}`, 'good', { icon: 'lift' }); if (!G.hinted) { G.hinted = 1; later(() => { if (G.phase === 'play' && !G.away) G.say(document.body.classList.contains('touch') ? 'Step into any tubelift and pick a deck.' : 'Step into any tubelift and pick a deck ([E] opens the panel). [Tab] shows the ship status.', 'comp'); }, 5000); }
   
 }
 
@@ -983,7 +983,7 @@ function summaryHTML(title, lead, log = '') {
   const tile = (v, l, bad) => `<div class="${bad ? 'bad' : ''}"><b>${v}</b>${l}</div>`, chain = chainRows(D.chain), done = st.proper + st.rushed;
   const mission = md[0].toUpperCase() + md.slice(1);
   return `<h2>${title}</h2><div class="lead">${lead}</div>
-    <div class="tiles">${tile(sm.score + '%', 'Your duty', sm.score < 65)}${tile(done, done === 1 ? 'Round done' : 'Rounds done')}${tile(st.missed + st.skipped, 'Missed', st.missed + st.skipped > 0)}${sm.tasks.total ? tile(`${sm.tasks.done} of ${sm.tasks.total}`, 'Mission tasks', sm.tasks.done < sm.tasks.total) : ''}${tile(Math.round(sm.trust * 100) + '%', 'Crew trust', sm.trust < 0.4)}</div>
+    <div class="tiles">${tile(sm.judged ? sm.score + '%' : '–', 'Your duty', sm.judged && sm.score < 65)}${tile(done, done === 1 ? 'Round done' : 'Rounds done')}${tile(st.missed + st.skipped, 'Missed', st.missed + st.skipped > 0)}${sm.tasks.total ? tile(`${sm.tasks.done} of ${sm.tasks.total}`, 'Mission tasks', sm.tasks.done < sm.tasks.total) : ''}${tile(Math.round(sm.trust * 100) + '%', 'Crew trust', sm.trust < 0.4)}</div>
     ${log}
     <h4>What went wrong</h4>${chain.length ? chain.slice(0, 4).map(wentWrong).join('') + (chain.length > 4 ? `<details><summary>${chain.length - 4} more</summary>${chain.slice(4).map(wentWrong).join('')}</details>` : '') : '<div class="c">Nothing you could be blamed for.</div>'}
     <details class="rec"><summary>Full record</summary><h4>Mission</h4><div>${mission}. The crew kept ${mp.pct}% of its work on track.${ph && ph.phase !== 'nominal' && ph.label ? ` Cause of the trouble: ${ph.label.toLowerCase()}.` : ''}</div>
@@ -2215,7 +2215,7 @@ function loadSite(trip) {
   P.torch = !trip.power; torch.visible = P.torch; if (beamCone) beamCone.visible = P.torch && CFG.quality === 'high';
   G.blackout = 0; G.blackT = 1e9; G.lurchT = 1e9; G.repairT = 0; G.hints = { tube: 1 };
   G.away = { trip, data: d, trail: [[P.x, P.z]], label: S.name };
-  $('decklbl').textContent = trip.name; $('shipname').textContent = d.siteName;
+  $('decklbl').textContent = trip.name; $('shipname').textContent = `Away from ${G.ship.name}`;
   G.phase = 'play'; fade(0, 600); deckPrograms(); updateHUD();
   const n = trip.finds.length;
   G.say(`${trip.by === 'shuttle' ? 'Shuttle down' : 'You materialise'} on ${trip.name}. ${n ? `${n} find${n > 1 ? 's' : ''} to pick up.` : 'Nothing to find here.'} ${trip.by === 'shuttle' ? '[E] at the shuttle flies you home.' : '[U] beams you up.'}`, 'good');
