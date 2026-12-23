@@ -80,6 +80,10 @@ export async function navBrowser(page, fail) {
     // a room on another deck: walk, ride, walk
     const other = (G.shipDeck + 2) % G.ship.decks, od = G.shipDecks[other].data, rm = od.rooms.find(r => r.type !== 'jefferies');
     N.pinRoom(other, rm); tick(2); out.crossLegs = N.plan?.legs.map(l => l.kind).join();
+    // a system breaks: it is on the board, a press on its row leads to its panel, and mending it ends the guide
+    { const rp = g.repairPts.find(q => !q.main), S = g.shipState; S.damage(rp.sys, 0.9); tick(4); const H = G.hud2; H.openBoard(); const row = document.querySelector(`#bd-panel .s-fault[data-k="${rp.sys}"]`);
+      out.faultMark = N.markers.some(m => m.type === 'repair'); row?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); tick(6); const end = N.plan?.dest, [rx, ry] = w.tile(rp.x, rp.z);
+      out.faultWay = !!row && N.pin?.sys === rp.sys && end?.tx === rx && end?.ty === ry && !H.boardOpen; S.repair(rp.sys); tick(6); out.faultDone = N.pin?.sys !== rp.sys; if (H.boardOpen) H.closeBoard(); }
     // a duty comes due -> auto-pinned; G cycles
     N.setPin(null, false); const L = G.duty.loops; for (const l of L) { l.state = 'idle'; l.next = 1e9; } tick(10); L[0].next = 0; if (L[1]) L[1].next = 0; tick(10);
     out.auto = N.pin ? N.pin.kind + ':' + N.pin.id : null; out.expectAuto = 'duty:' + (G.duty.loops.find(l => l.state === 'due') ? N.pin?.id : '?');
@@ -98,7 +102,7 @@ export async function navBrowser(page, fail) {
     return out;
   });
   console.log('nav hud:', JSON.stringify(r));
-  const ok = r.liftRoute > 2 && r.chevrons > 0 && r.beacon && r.card && r.crossLegs === 'walk,ride,walk' && r.auto && r.auto.startsWith('duty:') && /lift/.test(r.seq) && r.seq.includes('-') && r.seq.split(',').some(s => s === 'duty')
+  const ok = r.faultMark && r.faultWay && r.faultDone && r.liftRoute > 2 && r.chevrons > 0 && r.beacon && r.card && r.crossLegs === 'walk,ride,walk' && r.auto && r.auto.startsWith('duty:') && /lift/.test(r.seq) && r.seq.includes('-') && r.seq.split(',').some(s => s === 'duty')
     && r.mini.w === 416 && r.mini.lit > 400 && r.mapOpen && r.paused && r.mapLit > 200 && r.decks && r.mapClosed && r.schematic >= 20 && r.brief;
   if (!ok) fail('nav hud');
 }
