@@ -117,6 +117,11 @@ export function dutyStops(D, max = 4) {
   rows.sort((a, b) => rank(a) - rank(b) || a.sec - b.sec); return rows.slice(0, max).map((r, i) => ({ ...r, next: i === 0, where: i === 0 && r.st !== 'done' ? D.placeOf?.(r.room) || '' : '' }));
 }
 
+/** on an away site: what is still lying there, or the way home, then the ship's next duty (its clock runs on) */
+export function awayStops(D, trip) {
+  const n = trip.finds.length, got = trip.finds.filter(f => f.got).length, left = got < n;
+  return [{ id: 'away', label: left ? 'Pick up the finds' : trip.by === 'shuttle' ? 'Walk back to the shuttle' : 'Beam home', icon: 'star', st: left ? 'doing' : 'done', txt: n ? `${got} of ${n}` : 'Nothing here', next: true, where: '' }, ...(D.roam ? [] : dutyStops(D).slice(0, 1).map(r => ({ ...r, next: false })))];
+}
 /** free roam (js/roam.js): how the mission stands, the work you picked, and the last thing someone finished */
 export function roamStops(D) {
   const pr = D.missionProgress(), k = D.picked, last = D.crew.last, b = D.busy, out = [{ id: 'mission', label: D.crew.breakLeft > 0 ? 'Mission complete' : MISSION_NAME(D.mission), icon: 'mission', st: 'doing', txt: D.crew.breakLeft > 0 ? 'The next one is coming' : `Crew: ${pr.done} of ${pr.total} jobs done`, roam: true }];
@@ -204,7 +209,7 @@ export class DutyHUD {
   /** the duty rounds as boxes bolted to the left pipe; hudMode 1 (key B) = times only */
   renderStops(D) {
     const done = D.tasks.filter(t => t.state === 'done').length, bad = D.tasks.some(t => t.state === 'missed'), reps = this.repairs(), alert = UIHUB.menus?.alertTop?.();
-    const h = (D.roam ? roamStops(D) : dutyStops(D)).map(r => `<div class="cds s-${r.st}${r.next ? ' nx' : ''}${r.roam ? ' rm' : ''}"><i></i><div class="bx">${ico(r.icon)}<span><b>${esc(r.label)}</b><em>${esc(r.txt)}</em>${r.where ? `<small>${esc(r.where)}</small>` : ''}</span></div></div>`).join('')
+    const trip = UIHUB.menus?.G?.away?.trip, h = (trip ? awayStops(D, trip) : D.roam ? roamStops(D) : dutyStops(D)).map(r => `<div class="cds s-${r.st}${r.next ? ' nx' : ''}${r.roam ? ' rm' : ''}"><i></i><div class="bx">${ico(r.icon)}<span><b>${esc(r.label)}</b><em>${esc(r.txt)}</em>${r.where ? `<small>${esc(r.where)}</small>` : ''}</span></div></div>`).join('')
       + (D.tasks.length || reps.length || alert ? `<div class="cds tk${bad ? ' bad' : ''}"><i></i><div class="bx">${D.tasks.length ? `${ico('mission')}<span>Tasks ${done} of ${D.tasks.length}</span>` : ''}${reps.map(r => `<span class="rp ${r.status}" title="${esc(r.label)} · ${r.status}">${ico(r.status === 'needs' ? 'box' : 'repair')}</span>`).join('')}${alert ? `<span style="color:${alert.colour || '#ffb347'}">${ico('alert')}</span>` : ''}</div></div>` : '');
     if (h === this._stops && this.boardEl.firstChild) return; this._stops = h; this.boardEl.innerHTML = `<div class="cdu${this.big ? ' small' : ''}">${h}</div>`;
   }
@@ -287,10 +292,10 @@ export class DutyHUD {
       const st = b.st, here = l.room === room || l.room === 'any', secs = (qq) => Math.max(2.5, l.dur * SHIP_SEC_PER_MIN * (l.q?.[qq]?.[0] ?? 1) * 1.2 * (D.pace?.performMul ?? 1));
       if (['done', 'rushed', 'faked', 'skipped', 'missed'].includes(st) && b.ref.entry != null) body = `<div class="lbl">Report to the bridge</div><div class="row">${q('rep1', 'report', 'Honest', 'trust +')}${st !== 'done' ? q('rep0', 'fake', '"All fine"', 'risky') : ''}</div>`;
       else if (st === 'delegated') { const j = D.jobs.find(x => x.delegateOf === l.id); body = `<div class="lbl">${j ? esc(j.person.short) + ' has this' : 'Delegated'}</div><div class="row">${q('hail', 'hail', 'Check in', j ? j.person.short : '')}</div>`; }
-      else if (b.ref.live || st === 'due' || st === 'overdue' || st === 'doing') {
+      else if ((b.ref.live && st !== 'pending') || st === 'due' || st === 'overdue' || st === 'doing') {
         body = `<div class="lbl">How will you do it?${here ? '' : ` <span style="color:#ff7a6b">· go to ${esc(l.room)}</span>`}</div><div class="row">${QUALITIES.map(qq => q('q:' + qq, { proper: 'proper', rushed: 'rush', faked: 'fake', skipped: 'skip' }[qq], { proper: 'Properly', rushed: 'Rush', faked: 'Fake log', skipped: 'Skip' }[qq], qq === 'skipped' ? '0 s' : qq === 'faked' ? 'risk' : qq === 'proper' && !here ? 'go there' : Math.round(secs(qq)) + ' s', (!here && qq !== 'proper') || st === 'doing')).join('')}</div>`;
         const subs = D.subs().slice(0, 6); if (subs.length && st !== 'doing') body += `<div class="lbl">Or delegate to</div><div class="row">${subs.map(p => `<button class="act" data-do="deleg:${p.id}" data-k="${esc(k)}">${PT ? PT.img(p, 26, 'ap') : ico('person')}${esc(p.family || p.short)}<em>${Math.round(D.trust(p) * 100)}%</em></button>`).join('')}</div>`;
-      } else body = `<div class="lbl">Later · in ${fmtLeft(b.a - D.t)}</div><div class="row">${q('pin', 'pin', 'Where', l.room)}</div>`;
+      } else body = `<div class="lbl">Later · in ${fmtLeft(b.a - D.t)}</div><div class="row">${b.ref.live && D.early(l) ? q('q:proper', 'proper', 'Do it early', here ? '' : 'go there') : ''}${q('pin', 'pin', 'Show the way', D.placeOf?.(l.room) || l.room)}</div>`;
     } else if (b.ref.task) {
       const t = D.tasks.find(x => x.id === b.ref.task); title = t.task; small = `${t.room} · ${b.st}`;
       if (t.state === 'active') body = `<div class="lbl">Do the task${t.room === room ? '' : ` <span style="color:#ff7a6b">· go to ${esc(t.room)}</span>`}</div><div class="row">${['proper', 'rushed', 'faked'].map(qq => q('t:' + qq, { proper: 'proper', rushed: 'rush', faked: 'fake' }[qq], { proper: 'Properly', rushed: 'Rush', faked: 'Fake' }[qq], qq === 'proper' && t.room !== room ? 'go there' : '', t.room !== room && qq !== 'proper')).join('')}</div>`;

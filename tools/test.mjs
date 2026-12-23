@@ -969,6 +969,7 @@ const aw = await page.evaluate(async () => {
     o.away = !!G.away; if (!G.away) { o.why = W.canGo(p.id, S, C, by).why; out.push(o); continue; }
     const w = g.world, ents = g.ents || [];
     const E = () => (g.ents || []).filter(e => e.kind?.startsWith('away'));
+    G.hud2.renderBoard(); o.plate = /0 of \d/.test(document.getElementById('bd-board').textContent) || !W.trip.finds.length; { const c = document.getElementById('nv-compass'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); G.nav.drawT = 0; G.nav.awayFrame(1, E()); o.compass = x.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0); }
     o.finds = W.trip.finds.length; o.team = W.trip.team.length; o.mates = E().filter(e => e.kind === 'awaymate').length; o.exit = E().some(e => e.kind === 'awayexit');
     o.onSolid = w.solidAt(P.x, P.z); o.power0 = w.powerTarget; o.label = document.getElementById('roomname').textContent;
     run(30, 100); const m0 = E().find(e => e.kind === 'awaymate'); const mz0 = m0 && [m0.x, m0.z];
@@ -990,7 +991,7 @@ const aw = await page.evaluate(async () => {
 });
 console.log('away:', JSON.stringify(aw));
 for (const o of aw) {
-  const bad = o.err || o.why || (!o.away ? 'did not go' : !o.exit ? 'no landing marker' : o.mates !== o.team ? 'team not all down' : o.onSolid ? 'landed in a wall' : !o.followed ? 'team did not follow' : o.got !== o.finds ? `picked up ${o.got}/${o.finds}` : o.picked !== o.finds ? 'pickup lines' : !o.home ? 'not home' : o.hold !== o.finds ? `pad has ${o.hold}/${o.finds}` : o.homeSolid ? 'home in a wall' : o.awayEnts ? 'site left behind' : (o.kind === 'derelict' && !(o.power0 === 0 && o.power1 === 1)) ? `derelict power ${o.power0}->${o.power1}` : (o.by === 'transporter' ? o.room !== 'transporter' : o.room !== 'shuttlebay') ? `came home to ${o.room}` : '');
+  const bad = o.err || o.why || (!o.away ? 'did not go' : !o.exit ? 'no landing marker' : !o.plate || !o.compass ? "no count of the finds or no compass" : o.mates !== o.team ? 'team not all down' : o.onSolid ? 'landed in a wall' : !o.followed ? 'team did not follow' : o.got !== o.finds ? `picked up ${o.got}/${o.finds}` : o.picked !== o.finds ? 'pickup lines' : !o.home ? 'not home' : o.hold !== o.finds ? `pad has ${o.hold}/${o.finds}` : o.homeSolid ? 'home in a wall' : o.awayEnts ? 'site left behind' : (o.kind === 'derelict' && !(o.power0 === 0 && o.power1 === 1)) ? `derelict power ${o.power0}->${o.power1}` : (o.by === 'transporter' ? o.room !== 'transporter' : o.room !== 'shuttlebay') ? `came home to ${o.room}` : '');
   if (bad) fail(`away ${o.kind} (${o.by}): ${bad}`);
 }
 });

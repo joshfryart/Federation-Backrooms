@@ -167,6 +167,14 @@ export class NavHUD {
     if (h !== this.cardHTML) { this.cardHTML = h; this.card.innerHTML = h; this.card.classList.toggle('dim', dim); }
   }
 
+  /** on an away site there is no deck plan: the compass points at the nearest find still lying there (a tricorder bearing, straight through the rock) and at the way home */
+  awayFrame(dt, ents) {
+    if ((this.drawT -= dt) > 0) return; this.drawT = 1 / 30; const P = this.P, d = (e) => Math.hypot(e.x - P.x, e.z - P.z), at = (e, o) => ({ x: e.x / this.TS, y: e.z / this.TS, ...o });
+    const f = ents.filter(e => e.kind === 'awayfind').sort((a, b) => d(a) - d(b))[0], home = ents.find(e => e.kind === 'awayexit'), m = [];
+    if (home) m.push(at(home, { icon: this.G.away?.trip.by === 'shuttle' ? 'ship' : 'up', color: f ? '#cfe1f3' : ROUTE, main: !f, txt: f ? '' : `${Math.round(d(home))}m` })); if (f) m.push(at(f, { icon: 'star', color: ROUTE, main: true, txt: `${Math.round(d(f))}m` }));
+    this.compass.draw({ yaw: P.yaw, px: P.x / this.TS, py: P.z / this.TS, markers: m }); if (this._turn && this._turnTxt) { this._turnTxt = ''; this._turn.style.display = 'none'; }
+  }
+
   // ---- per frame
   frame(dt) {
     const w = this.world; if (!w || !this.on() || typeof document === 'undefined') return; this.t += dt;

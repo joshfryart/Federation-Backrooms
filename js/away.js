@@ -121,7 +121,7 @@ export class AwayTeam {
   canGo(id, space, core, by = 'transporter') {
     const p = space?.poi(id); if (!p) return { ok: false, why: 'No contact selected.' };
     const kind = siteKind(p); if (!kind) return { ok: false, why: `Nowhere to set down on the ${KIND_NAME[p.kind] || p.kind}.` };
-    if (!(space.scans[id] >= 1)) return { ok: false, why: 'Scan it first (active or survey): nobody goes down blind.' };
+    if (!(space.scans[id] >= 1)) return { ok: false, why: 'Scan it first: nobody goes down blind.' };
     if (this.trip) return { ok: false, why: 'The away team is already out.' };
     if (core.flight.warp > 0) return { ok: false, why: 'Not at warp.' };
     const far = space.surface(p);
