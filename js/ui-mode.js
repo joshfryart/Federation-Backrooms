@@ -86,7 +86,8 @@ export function createUIMode(fx = {}) {
     },
     onLockError() { if (!this.frozen) { this.needClick = true; f.onChange(this); } },
     // P / Start: a pause the script asked for. The game shows its pause screen; we only make the unlock expected.
-    scriptPause() { const all = this.stack.slice().reverse(); this.stack = []; this.wheel = null; for (const L of all) { try { L.close?.(); } catch { } } this.expectUnlock = f.isLocked(); f.exitLock(); this.needClick = false; this.note('script pause'); f.onChange(this); },
+    // A layer opened with { keep: true } (a job in progress, js/hands/ui.js) waits behind the pause screen instead of closing: its pause() is called.
+    scriptPause() { const all = this.stack.slice().reverse(); this.stack = this.stack.filter(L => L.keep); this.wheel = null; for (const L of all) { try { if (L.keep) L.pause?.(); else L.close?.(); } catch { } } this.expectUnlock = f.isLocked(); f.exitLock(); this.needClick = false; this.note('script pause'); f.onChange(this); },
   };
   return UI;
 }

@@ -10,7 +10,7 @@ import { show } from './views.js';
 import { handsRun } from './run.js';
 import { setInkHeight } from '../ink.js';
 
-const CSS = `#hands{position:fixed;inset:0;z-index:19;display:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:none;color:#fff;font:600 1rem/1.25 var(--f-d,Arial,sans-serif)}#hands.on{display:block}
+const CSS = `#hands{position:fixed;inset:0;z-index:19;display:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:none;color:#fff;font:600 1rem/1.25 var(--f-d,Arial,sans-serif)}#hands.on{display:block}#hands.off{display:none}
 body.hands-on>:not(#view):not(#hands):not(#tc):not(.screen):not(#fade):not(#danger):not(#caps):not(#ws-result):not(#padhint):not(script):not(style){visibility:hidden!important}body.hands-on #caps{z-index:20;bottom:6%!important}
 #hands .hw-top{position:absolute;left:50%;top:calc(.7rem + env(safe-area-inset-top));transform:translateX(-50%);width:min(34rem,calc(100vw - 1.4rem));box-sizing:border-box;padding:.55rem 1.1rem .6rem;text-align:center;pointer-events:none;color:var(--cink,#1a1420);background:#f6e9cb;border:3px solid #120a18;border-radius:.9rem}
 #hands .hw-j{font:700 .92rem/1.1 var(--f-d,Arial);opacity:.75;margin-bottom:.22rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#hands .hw-j:empty{display:none}
@@ -51,7 +51,7 @@ export class Hands {
   }
   start(run, site, o = {}) {
     if (this.run) this.close(true); this.mount(); this.K ||= new Stage(); this.run = run; this.site = site; this.o = o; this.keys.clear(); this.kt = 0; this.want = false; this.pid = null; this.target = null; this.byKeys = false; this.faultT = 0;
-    this.G.menus?.UI.open('hands', { live: true, close: () => this.close(), key: (e) => { if (SLOW.includes(e.code)) this.keys.add(e.code); else if (KEYS[e.code] || GRIP.includes(e.code)) { this.keys.add(e.code); this.byKeys = true; } } });
+    this.G.menus?.UI.open('hands', { live: true, keep: true, pause: () => this.pause(), close: () => this.close(), key: (e) => { if (SLOW.includes(e.code)) this.keys.add(e.code); else if (KEYS[e.code] || GRIP.includes(e.code)) { this.keys.add(e.code); this.byKeys = true; } } });
     document.body.classList.add('hands-on'); this.el.classList.add('on'); this.el.classList.toggle('tch', !!document.querySelector('#tc[data-mode=play],#tc[data-mode=menu]')); this.next(); return true;
   }
   // a desk or console job: no sites to walk between, the close-up opens where the station is and the job ends when its steps are done
@@ -65,15 +65,20 @@ export class Hands {
     const r = this.run, i = this.site, s = r.stepAt(i); this.step = s; this.act = r.act(i); this.room = { ...this.o.paint, sleeve: this.sleeve?.() }; this.draw = show(this.K, this.act, s.p, this.room); this.q = { x: 0, y: -0.25, down: false }; this.target = null; this.okT = 0; this.idle = 0; this.prog0 = this.act.prog; this.ghost = null; this.size = '';
     this.$.j.textContent = r.def?.name || ''; const S = r.steps(i); this.$.n.innerHTML = (S.length > 1 ? S.map((_, k) => `<i class="${k < r.cur[i] ? 'd' : k === r.cur[i] ? 'c' : ''}"></i>`).join('') : '') + `<span></span>`; this.$.n.lastChild.textContent = s.name; this.$.ok.classList.remove('on'); this.$.w.classList.add('on'); requestAnimationFrame(() => this.$?.w.classList.remove('on')); this.text = ''; this.say(); this.showGhost = true; this.log.push(s.act); this.$.k.textContent = this.log.length <= 4 ? 'Hold the mouse button and move. Or use the arrow keys and E; Shift goes slower' : '';   // the first few times on a PC
   }
-  close(silent) { if (!this.run) return; this.hp0 = undefined; this.hurtT = 0; const o = this.o; this.run = null; this.act = null; this.draw = null; this.K.clear(); this.el.classList.remove('on'); this.$.g.classList.remove('on'); this.$.f.classList.remove('on'); document.body.classList.remove('hands-on'); this.keys.clear(); this.G.menus?.UI.closed('hands'); if (!silent) o.closed?.(); }
+  // the step on screen is done: count it. True when it was the last one here, and then the job is finished too
+  passStep() { this.okT = 0; if (!this.run.stepDone(this.site)) return false; const o = this.o; this.close(true); o.done?.(); return true; }
+  // the game is paused: the job waits behind the pause screen (tick() brings it back), and the hand lets go
+  pause() { this.keys.clear(); this.want = false; this.pid = null; this.stick = null; this.q.down = false; this.el.classList.add('off'); }
+  close(silent) { if (!this.run) return; if (!silent && this.okT > 0 && this.G.phase === 'play' && this.passStep()) return;   // leaving while "Done" shows: it is done
+    this.hp0 = undefined; this.hurtT = 0; const o = this.o; this.run = null; this.act = null; this.draw = null; this.K.clear(); this.okT = 0; this.el.classList.remove('on', 'off'); this.$.g.classList.remove('on'); this.$.f.classList.remove('on'); document.body.classList.remove('hands-on'); this.keys.clear(); this.G.menus?.UI.closed('hands'); if (!silent) o.closed?.(); }
   say() { const a = this.act, t = this.step.p.note || a.note, u = a.note && a.note !== t && a.prog > 0 ? a.note : a.said && !a.prog ? a.said : a.note || t; if (u !== this.text) { this.text = u; this.$.s.textContent = u; } }
   layout() { const k = innerWidth + 'x' + innerHeight; if (k === this.size) return; this.size = k; const W = innerWidth, H = innerHeight, short = H <= 480, r = this.$.top.getBoundingClientRect(); this.K.fit(W / H, short ? { t: 0.02, b: 0.02, l: Math.min(0.42, (r.right || 260) / W), r: 0.02 } : { t: Math.min(0.3, ((r.bottom || 110) + 10) / H), b: Math.min(0.14, 76 / H), l: 0.01, r: 0.01 }); }
   tick(dt) {
-    const a = this.act; if (!a) return; if (this.G.phase !== 'play') { this.close(); return; } this.layout();
+    const a = this.act; if (!a) return; if (this.G.phase === 'paused') return; if (this.G.phase !== 'play') { this.close(); return; } this.el.classList.remove('off'); this.layout();
     // the health bar is out of sight here, so say so when something is hurting you
     const hp = this.G.hp; if (hp < (this.hp0 ?? hp) - 0.01) this.hurtT = 2.5; else if (this.hurtT > 0) this.hurtT -= dt; this.hp0 = hp; const hh = this.hurtT > 0 ? `You are being hurt. Health ${Math.max(0, Math.ceil(hp))}` : ''; if (hh !== this.hurtS) { this.hurtS = hh; this.$.h.textContent = hh; this.$.h.classList.toggle('on', !!hh); }
     if (this.faultT > 0 && (this.faultT -= dt) <= 0) this.$.f.classList.remove('on');
-    if (this.okT > 0) { this.okT -= dt; this.draw(dt); if (this.okT <= 0) { const i = this.site, r = this.run; if (r.stepDone(i)) { const o = this.o; this.close(true); o.done?.(); } else this.next(); } return; }
+    if (this.okT > 0) { this.okT -= dt; this.draw(dt); if (this.okT <= 0 && !this.passStep()) this.next(); return; }
     // the hand: finger / mouse, or the keys
     const q = this.q; const J = this.stick; let mx = J?.x || 0, my = J?.y || 0, grip = !!J?.down; if (mx || my || grip) this.byKeys = true; for (const k of this.keys) { if (KEYS[k]) { mx += KEYS[k][0]; my += KEYS[k][1]; } if (GRIP.includes(k)) grip = true; }
     let tx = this.target?.x ?? q.x, ty = this.target?.y ?? q.y, down = !!this.want; if (this.byKeys) { this.kt = mx || my ? this.kt + dt : 0; const v = SLOW.some(k => this.keys.has(k)) ? 0.35 : Math.min(a.kv && grip ? a.kv : 0.85, 0.3 + this.kt * 2.4);   // a tap nudges the hand, a held key moves it

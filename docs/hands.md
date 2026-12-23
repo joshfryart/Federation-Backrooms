@@ -8,7 +8,7 @@ tool in your hand. Your finger or the mouse is the hand: drag to sweep, haul, wi
 - **The motion comes from the real task.** A spill is mopped, a strap is ratcheted, a wheel goes round, a wound gets a bandage wound over and under it.
 - **One hand, one idea.** Drag and press is all there is. A yellow ghost finger ("Like this") plays the motion until you have the hang of it, and comes back after 7 idle seconds.
 - **No clock.** Real work takes as long as it takes. Three mistakes in a job and it is done, but logged as rushed.
-- **The ship keeps running.** Calls and alerts still come in. Back / Esc steps away: at a marked spot what you did stays done; a desk job stays due.
+- **The ship keeps running.** Calls and alerts still come in. Back / Esc steps away: at a marked spot what you did stays done; a desk job stays due. Leaving while "Done" shows still counts that step. Pausing (P, Start, the pause button) keeps the job where it was. No other menu opens over a job.
 
 | Input | Move the hand | Grip / press | Step away |
 |---|---|---|---|
