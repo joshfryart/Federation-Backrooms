@@ -19,6 +19,7 @@
 // An event in progress is not saved: a new shift starts clean. The log and the record are.
 
 import { an } from './data.js';
+import { SYSTEMS } from './crew.js';
 
 export const EVENT_TYPES = {
   ion_storm: { name: 'Ion storm', par: 240, alert: 'yellow', weight: 3 },
@@ -240,7 +241,7 @@ export class ShipEvents {
     const a = this.active, ship = ctx.ship || ctx.core?.state, core = ctx.core; a.hitT += dt;
     if (a.hitT < 15) return; a.hitT = 0;
     let text = null;
-    if (a.type === 'ion_storm' && !core?.shields?.up) { const id = STORM_HITS[Math.floor(this.r() * STORM_HITS.length)]; ship?.damage(id, 0.12, { part: 'ion strike' }); a.harm++; text = `The storm hits us unshielded: ${id} damaged.`; }
+    if (a.type === 'ion_storm' && !core?.shields?.up) { const id = STORM_HITS[Math.floor(this.r() * STORM_HITS.length)]; ship?.damage(id, 0.12, { part: 'ion strike' }); a.harm++; text = `The storm hits us unshielded: damage to ${SYSTEMS.find(x => x.id === id)?.name || id}.`; }
     else if (a.type === 'hull_breach' && !((core?.fields?.sif ?? 0) >= 0.95 - 1e-6)) { a.hits++; if (a.hits % 2 === 0) { a.harm++; text = `The breach is widening. ${a.hits / 2 === 1 ? 'One crew member' : `${a.hits / 2} crew`} hurt.`; } }
     else if (a.type === 'fire' && a.i === 0) { a.hits++; if (a.hits % 2 === 0) { a.harm++; ship?.damage('lighting', 0.1, { part: 'scorched wiring' }); text = `The fire in the ${ROOM_NAME[a.x.room] || a.x.room} is spreading.`; } }
     else if (a.type === 'outbreak' && a.i < 2) { a.hits++; if (a.hits % 2 === 0) { a.harm++; text = `More crew are falling sick (${2 + a.hits} now).`; } }
