@@ -88,6 +88,7 @@ export class Menus {
       if (code === 'Escape') { UI.escape(); return; }
       if (code === 'Backspace') { UI.back(); return; }
       if (top.toggle && top.toggle === code) { UI.close(top.kind); return; }
+      if (top.kind === 'hands' && code !== 'KeyP') { top.key?.(e); return; }   // hands on a job: the close-up covers every other panel, so none may open behind it
       if (code === 'KeyJ') { this.G.hud2?.toggleBoard(); return; }
       if (code === 'KeyH' || code === 'KeyK' || code === 'KeyL') { this.comms?.openPanel({ KeyH: 'radio', KeyK: 'details', KeyL: 'log' }[code]); return; }
       if (code === 'KeyQ') { this.openWheel('main', false); return; }
@@ -267,7 +268,7 @@ export class Menus {
   // ---------------------------------------------------------------- per animation frame (runs while the world is paused)
   frame(dt) {
     const G = this.G;  this.t += dt;
-    if (G.phase !== 'play' && this.UI.frozen && G.phase !== 'paused' && G.phase !== 'talk') { this.view.hide(); this.UI.stack.length = 0; this.UI.wheel = null; }   // lift / death / end: no layers survive
+    if (G.phase !== 'play' && this.UI.frozen && G.phase !== 'paused' && G.phase !== 'talk') { this.view.hide(); this.UI.stack.length = 0; this.UI.wheel = null; if (G.hands?.open) G.hands.close(); }   // lift / death / end: no layers survive
     this.sync(); this.gamepad();
     if (this.hold && !this.hold.opened && performance.now() - this.hold.t0 > HOLD_MS) this.holdTimeout();
     if (!G.testMode) { this.portraits.tick(this.UI.frozen ? 2 : 1); this.warmPortraits(dt); }   /* ?test=1 (tools/test.mjs): no background portraits (~1 s and ~100+ MB of browser-process memory each on SwiftShader); cards show the silhouette, renderNow still works */

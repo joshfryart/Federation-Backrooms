@@ -1293,7 +1293,7 @@ addEventListener('mousemove', (e) => {
 });
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('mousedown', (e) => { if (e.target.closest?.('.ui-layer') || (G.phase === 'play' && (G.menuPause || G.panels?.open || G.stowUI?.open))) return; if (G.phase === 'play' && locked && e.button === 2) { if (!(G.combat?.secondary(true))) fireGrapple(); } else if (G.phase === 'play' && locked && e.button === 0) { if (performance.now() - lockAt > 400) fire(); } else if (G.phase === 'paused' && !e.target.closest('.settings, .noresume')) resumeGame(); else if (G.phase === 'play' && !locked && !e.target.closest('#liftui')) requestLock(); });
-function resumeGame() { hideScreens(); G.phase = 'play'; requestLock(); }
+function resumeGame() { hideScreens(); G.phase = 'play'; if (!G.hands?.open) requestLock(); }   // back to a job in progress: the cursor stays free
 $('sens').oninput = (e) => { CFG.sens = +e.target.value; saveCfg(); };
 $('vol').oninput = (e) => { CFG.vol = +e.target.value; sound.setVolume(CFG.vol); saveCfg(); };
 for (const [id, k] of MIX_UI) { const el = $(id); if (!el) continue; el.value = CFG[k] ?? MIX_DEF[k]; el.oninput = (e) => { CFG[k] = +e.target.value; sound.setMix(mixOf(CFG)); saveCfg(); }; }   // the mixer: effects, ambience, music, voices

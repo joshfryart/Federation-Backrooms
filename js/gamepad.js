@@ -53,7 +53,7 @@ export class PadInput {
 
   tick(dt = 1 / 60) {
     const gp = this.gp(); this.t += dt;
-    if (!gp) { if (this.pad != null) { this.pad = null; this.setActive(false); } return; }
+    if (!gp) { if (this.pad != null) { this.pad = null; this.mode = null; this.releaseAll(); if (this.G.hands) this.G.hands.stick = null; this.setActive(false); } return; }   // unplugged or flat: let go of everything it held
     if (this.pad !== gp.index) { this.pad = gp.index; this.prev = gp.buttons.map(x => x.pressed); this.swallow = new Set(this.prev.map((v, i) => v ? i : -1).filter(i => i >= 0)); }
     const btn = gp.buttons.map(x => !!(x.pressed || x.value > 0.5)), ax = (i) => gp.axes[i] || 0;
     const dz = (x, y, d) => { const m = Math.hypot(x, y); if (m < d) return [0, 0]; const k = (m - d) / (1 - d) / m; return [x * k, y * k]; };
