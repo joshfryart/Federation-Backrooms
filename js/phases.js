@@ -76,7 +76,7 @@ export class Phases {
     if (!this.mode && to >= 1) { this.mode = this.chooseMode(); const def = this.modeDef; this.pulseT = 6; this.emit({ type: 'mode', mode: this.mode, label: def.label }); this.say(def.first, 'warn'); if (this.mode === 'sabotage') this.pickSaboteur(); if (this.mode === 'hull_fatigue') { const S = this.shipState?.ship, n = S?.plan?.length || +S?.decks || 5; this.breachDeck = n > 1 ? 2 + (hash('breach', this.seed) % Math.min(4, n - 1)) : 1; } }
     if (to >= 2 && this.alerts && !this.alerts.has('yellow')) this.alerts.raise('yellow', { source: 'auto', reason: 'The ship is degrading.' });
     this.emit({ type: 'phase', from: PHASES[from], to: PHASES[to], text: PHASE_TEXT[PHASES[to]] }); if (PHASE_TEXT[PHASES[to]]) this.say(PHASE_TEXT[PHASES[to]], to >= 3 ? 'warn' : 'comp');
-    if (to >= 3 && this.alerts && this.modeDef) { this.patched = false; this.alerts.raise(this.modeDef.alert, { source: 'auto', reason: this.modeDef.label, ...(this.breachDeck ? { scope: 'deck', deck: this.breachDeck - 1 } : {}) }); }
+    if (to >= 3 && this.alerts && this.modeDef) { this.patched = false; const al = this.alerts.raise(this.modeDef.alert, { source: 'auto', reason: this.modeDef.label, ...(this.breachDeck ? { scope: 'deck', deck: this.breachDeck - 1 } : {}) }); if (al) al.fromEvent = null; }   // up already for a ship event: from here on it is this one's, and stays when the event is over
     if (to >= 4 && this.alerts) { this.alerts.raise('red', { source: 'auto', reason: 'Collapse' }); }
   }
   // free roam: the crew are on top of it again, one step at a time, back to a quiet ship

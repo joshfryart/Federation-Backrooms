@@ -3,7 +3,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), imp = (p) => import(pathToFileURL(join(ROOT, p)).href);
 export async function phaseTests(fail) {
-  const { SHIPS } = await imp('js/ships.js'), C = await imp('js/crew.js'), A = await imp('js/alerts.js'), P = await imp('js/phases.js');
+  const { SHIPS } = await imp('js/ships.js'), C = await imp('js/crew.js'), A = await imp('js/alerts.js'), P = await imp('js/phases.js'), { ShipEvents } = await imp('js/events.js');
   const ck = (c, m) => { if (!c) fail('phases: ' + m); return !!c; }, out = { modes: new Set(), collapse: 0, hazards: 0 };
   for (let seed = 1; seed <= 24; seed++) {
     const ship = SHIPS[seed % SHIPS.length], roster = C.makeComplement(ship, seed), ss = new C.ShipState(ship, seed); ss.auto = false; for (const s of C.SYSTEMS) ss.repair(s.id);
@@ -28,6 +28,9 @@ export async function phaseTests(fail) {
   // free roam: easing off takes down only the alerts that phase put up, not a condition the bridge ordered or an emergency of its own
   { const ship = SHIPS[0], ss = new C.ShipState(ship, 3); ss.auto = false; for (const s of C.SYSTEMS) ss.repair(s.id); const al = new A.AlertState(), ph = new P.Phases({ shipState: ss, alerts: al, roster: C.makeComplement(ship, 3), seed: 3, roam: true });
     ph.advance(4); ph.easeOff(); ck(!al.has('red'), 'the collapse alert comes down'); ph.easeOff(); ph.easeOff(); ck(!al.active().length, 'nothing left up'); al.raise('red', { source: 'bridge' }); al.raise('yellow', { source: 'bridge' }); ph.easeOff(); ck(al.has('red') && al.has('yellow'), 'the bridge\'s own alert stays'); }
+  // a tired hull gives way while a ship event's breach is open: the alert is the hull's now, so the end of the event leaves it up (it is what the hole to patch hangs on)
+  { const ship = SHIPS[0], ss = new C.ShipState(ship, 3); ss.auto = false; const al = new A.AlertState(), ph = new P.Phases({ shipState: ss, alerts: al, roster: C.makeComplement(ship, 3), seed: 3 }), E = new ShipEvents({ seed: 1 }), ctx = { alerts: al, ship: ss, plan: [['lounge'], [], [], ['bridge']] };
+    ph.mode = 'hull_fatigue'; ph.breachDeck = 4; ph.index = 2; E.start('hull_breach', ctx); const a = al.get('hull_breach'); a.smokeDeck = a.deck; ph.advance(4); ck(a.deck === 3 && a.smokeDeck == null, 'the breach and its smoke are on the hull\'s deck'); E.seal(ctx); ck(al.has('hull_breach'), 'the alert outlives the event'); ph.patchBreach(); ck(!al.has('hull_breach') && !ph.hazard(4), 'and is patched by hand'); }
   // debt pushes phases early
   const ship = SHIPS[0], roster = C.makeComplement(ship, 3), ss = new C.ShipState(ship, 3); for (const s of C.SYSTEMS) ss.repair(s.id);
   const ph = new P.Phases({ shipState: ss, roster, seed: 3, duty: { debt: 12, ledger: { reactor: 4 } } }); ph.tick(1); ck(ph.index >= 2, 'debt accelerates phases'); ck(ph.mode === 'reactor_drift', 'neglected system picks the mode: ' + ph.mode);

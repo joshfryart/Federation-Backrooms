@@ -82,7 +82,7 @@ export class AlertState {
   raise(id, o = {}) {
     const def = ALERTS[id]; if (!def || id === 'nominal') return null;
     const cur = this.map.get(id);
-    if (cur) { Object.assign(cur, o.reason ? { reason: o.reason } : {}, o.deck != null ? { deck: o.deck } : {}); return cur; }
+    if (cur) { if (o.deck != null && o.deck !== cur.deck) cur.smokeDeck = null;   /* it has moved: the smoke is there now */ Object.assign(cur, o.reason ? { reason: o.reason } : {}, o.deck != null ? { deck: o.deck } : {}); return cur; }
     const scope = o.scope || def.scope, a = { id, def, scope, deck: scope === 'deck' ? (o.deck ?? null) : null, source: o.source || 'bridge', reason: o.reason || '', byPerson: o.byPerson || null, since: this.t, seq: ++this.seq };
     this.map.set(id, a); this.history.push({ ev: 'raise', id, t: this.t }); this.emit('raise', a); return a;
   }
