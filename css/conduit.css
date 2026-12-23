@@ -348,7 +348,7 @@ html body.cdt:has(#liftui.show) #cdt-r :is(#ac-pa, #nv-legend, #nv-card), html b
 /* phones: panels use the whole view and leave room for the Back button */
 @media (max-width: 860px), (max-height: 480px) {
   html body.cdt.touch:not(#lc-0) :is(#bd-panel, #cm-log, #cm-radio) { inset: .3rem .3rem calc(4rem + env(safe-area-inset-bottom)) .3rem; width: auto; max-width: none; max-height: none; transform: none; } html body.cdt.touch:not(#lc-0) #ac-details { inset: .3rem .3rem auto .3rem; width: auto; transform: none; max-height: calc(100vh - 5rem); }
-  html body.cdt.touch:not(#lc-0) #liftui { top: .3rem; transform: translateX(-50%); min-width: min(24rem, 96vw); max-height: calc(100vh - 4.6rem); overflow: auto; box-sizing: border-box; border-width: .8rem; padding: .8rem .9rem .6rem; } html body.cdt.touch #liftui .lr > span { display: none; } html body.cdt.touch:has(#liftui.show) :is(#cdt-l, #nv-compass, #bars) { visibility: hidden; }
+  html body.cdt.touch:not(#lc-0):not(#lc-1) #liftui { top: .3rem; transform: translateX(-50%); min-width: min(24rem, 96vw); max-height: calc(100vh - 4.6rem); overflow: auto; box-sizing: border-box; border-width: .8rem; padding: .8rem .9rem .6rem; } html body.cdt.touch #liftui .lr > span { display: none; } html body.cdt.touch:has(#liftui.show) :is(#cdt-l, #nv-compass, #bars) { visibility: hidden; }
   html body.cdt.touch:not(#lc-0) :is(#bd-menu) { bottom: 4.4rem; max-height: calc(100vh - 5rem); overflow: auto; }
 }
 @media (prefers-reduced-motion: reduce) { html body.cdt #tc button { transition: none; } html body.cdt.hp-low #bars .mrow.hp .ico { animation: none; } }
@@ -477,3 +477,5 @@ html body.cdt:not(#lc-0) #nv-legend { font-size: 1rem; gap: .2rem .75rem; } html
 html body.cdt #cm-radio .quick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); } html body.cdt.touch #cm-radio .quick { grid-template-columns: repeat(3, minmax(0, 1fr)); } html body.cdt #cm-radio .quick .opt { width: auto; min-width: 0; }
 @media (orientation: landscape) { html body.cdt.touch #cm-radio .quick { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 html body.cdt .lgw summary { font: 700 1.125rem/1.4 var(--f-d); letter-spacing: 0; text-transform: none; } html body.cdt.ui-menu .ntag { opacity: .3; }
+/* the lift: what is on each deck lines up on the right, and "your way" is spaced like "you are here" */
+html body.cdt #liftrows .lr b::after { letter-spacing: 0; } html body.cdt:not(.touch) #liftui .lr > span { margin-left: auto; text-align: right; }
