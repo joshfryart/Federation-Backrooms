@@ -71,6 +71,8 @@ export async function awayTests(fail) {
     place(S, p, 15000); W.lock(p.id, S, c); ev = []; for (let t = 0; t < 30; t++) ev.push(...W.tick(1, S, c));
     ck(ev.some(e => e.what === 'towed' && e.item === 'Escape pod') && W.towAt(p.id, S) === null && /Already towed/.test(W.canTow(p.id, S, c).why), 'towed in once');
     ck(S.log.some(s => /Escape pod: towed in/.test(s)), 'tow logged');
+    for (const q of S.sector.pois.filter(x => ['derelict', 'comet', 'station'].includes(x.kind))) {   // the autopilot's own stopping place is in range
+      S.courseTo(q.id, c); S.engage(c); for (let k = 0; k < 2400 && S.auto; k++) c.tick(0.25); S.scans[q.id] = 1; const why = W.canTow(q.id, S, c).why || ''; ck(!/range/.test(why), `tow at ${q.name} after the autopilot stops: ${why}`); }
     const pl = of(S, 'planet'); S.scans[pl.id] = 1; ck(/Nothing there to tow/.test(W.canTow(pl.id, S, c).why), 'nothing to tow at a planet');
   }
   { // save round trip and clean

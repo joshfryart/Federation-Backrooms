@@ -142,7 +142,7 @@ export class AwayTeam {
     const c = this.canGo(id, space, core, by); if (!c.ok) return c;
     const p = space.poi(id), S = SITES[c.kind], r = rng(hash(`${id}|${this.trips}|${this.seed}`));
     const known = space.findsAt(id).filter(x => x.beam && !x.taken).map(x => ({ name: x.name, poi: true }));
-    const extra = siteLook(p, c.kind).extra.slice().sort(() => r() - 0.5).slice(0, 2).filter(n => !this.log.some(l => l.poi === id && l.items.includes(n))).map(name => ({ name, poi: false }));
+    const extra = siteLook(p, c.kind).extra.slice().sort(() => r() - 0.5).slice(0, 2).filter(n => !this.log.some(l => l.poi === id && l.name === p.name && l.items.includes(n))).map(name => ({ name, poi: false }));
     this.trip = { poi: id, name: p.name, kind: c.kind, by, t0: t, team: (team || []).map(m => ({ ...m })), finds: [...known, ...extra].map(f => ({ ...f, got: false, tile: null })), power: S.power, calls: {}, aboard: false };
     this.trips++;
     return { ok: true, trip: this.trip, secs: c.secs };
@@ -196,7 +196,7 @@ export class AwayTeam {
     if (this.towed.includes(`${space.sector.seed}|${id}`)) return { ok: false, why: `Already towed in the ${TOW[p.kind].toLowerCase()}.` };
     if (core.flight.warp > 0) return { ok: false, why: 'Not at warp.' };
     if ((core.flight.kms || 0) > SLOW_KMS + 1) return { ok: false, why: 'Slow to a quarter impulse or less.' };
-    if (space.surface(p) > TRACTOR_KM) return { ok: false, why: `Out of tractor range: ${fmtKm(space.surface(p))} (20,000 km at most).` };
+    if (space.surface(p) > TRACTOR_KM + 1) return { ok: false, why: `Out of tractor range: ${fmtKm(space.surface(p))} (20,000 km at most).` };   // + 1: the autopilot stops at exactly 20,000 km, and rounding refused every other tow
     if (core.shields.up) return { ok: false, why: 'Shields are up. Lower them to use the tractor beam.' };
     if (core.sat('fields') < 0.6) return { ok: false, why: 'Not enough power to the field grid.' };
     return { ok: true, item: TOW[p.kind] };
