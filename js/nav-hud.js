@@ -170,9 +170,10 @@ export class NavHUD {
       if (conduitOn()) {   // one instruction in words, then how far and how long
         const far = Math.round(nd), next = nm && nm.at * this.TS > 1 ? Math.round(nm.at * this.TS) : 0, lift = toLift ? `the lift to deck ${p.dest.deck + 1}` : '';
         const soon = !siteMode && far < 3 && !lift ? this.items.find(i => (i.kind === pin.kind && i.id === pin.id) || (pin.kind === 'job' && pin.id === 'job:' + i.id)) : null, wait = soon && !soon.due && soon.eta > 0 ? (this.canStart(soon.id) ? 'You can start now' : `starts in ${fmt(soon.eta)}`) : '';   // you got here early: start at once, or see how long there is to wait
-        const say = siteMode ? (sd < 3 ? 'Right here' : 'At the marker') : turn === 'uturn' ? 'Turn around' : leg.kind === 'ride' ? `Ride to deck ${leg.to + 1}` : far < 3 ? (lift ? `Take ${lift}` : 'You are here') : next ? `${nm.kind === 'turnL' ? 'Left' : nm.kind === 'turnR' ? 'Right' : 'Turn back'} in ${next} m` : lift ? `Straight to ${lift}` : 'Straight ahead';
+        const side = !siteMode && leg.kind === 'walk' && far >= 3 && (turn === 'turnL' || turn === 'turnR'), soonTurn = !side && turn === 'straight' && !siteMode && next && next <= 8 ? nm.kind : null;   // the picture and the words say the same: face the way first, then the next corner
+        const say = siteMode ? (sd < 3 ? 'Right here' : 'At the marker') : turn === 'uturn' ? 'Turn around' : side ? (turn === 'turnL' ? 'Turn left' : 'Turn right') : leg.kind === 'ride' ? `Ride to deck ${leg.to + 1}` : far < 3 ? (lift ? `Take ${lift}` : 'You are here') : next ? `${nm.kind === 'turnL' ? 'Left' : nm.kind === 'turnR' ? 'Right' : 'Turn back'} in ${next} m` : lift ? `Straight to ${lift}` : 'Straight ahead';
         const more = wait || [far >= 3 ? `${far} m` : '', lift && !say.includes(lift) ? `to ${lift}` : lift && far >= 3 ? 'away' : '', p.eta >= 1 ? `${far >= 3 ? '· ' : ''}about ${p.eta < 55 ? Math.ceil(p.eta / 5) * 5 + ' s' : Math.round(p.eta / 60) + ' min'}${late ? ', running late' : ''}` : ''].filter(Boolean).join(' ');
-        h = `<div class="ttl pinned"><span>${esc(pin.label || label(pin.room || p.dest.type))}</span><span class="nv-k">G</span></div><div class="row"><span style="color:${ROUTE}">${ico(turn, 28, ROUTE)}</span><div style="flex:1"><div class="say">${say}</div><div class="sub">${more}</div></div></div>`;
+        h = `<div class="ttl pinned"><span>${esc(pin.label || label(pin.room || p.dest.type))}</span><span class="nv-k">G</span></div><div class="row"><span style="color:${ROUTE}">${ico(soonTurn || turn, 28, ROUTE)}</span><div style="flex:1"><div class="say">${say}</div><div class="sub">${more}</div></div></div>`;
         if (h !== this.cardHTML) { this.cardHTML = h; this.card.innerHTML = h; this.card.classList.toggle('dim', false); } return;
       }
       const then = toLift ? `${ico('lift', 11)}${ico('chev', 9)}D${p.dest.deck + 1}` : r?.man[1] ? `${ico('chev', 9)}${ico(r.man[1].kind, 11)}` : nm ? `${ico('chev', 9)}${ico('pin', 11)}` : '';
@@ -201,7 +202,8 @@ export class NavHUD {
     this.drawT -= dt;
     if (this.drawT <= 0) {
       this.drawT = 1 / 30; const mm = document.getElementById('minimap');
-      if (mm) { if (mm.width !== 416) { mm.width = mm.height = 416; } this.drawMini(mm, f, ld); }
+      if (this.t - (this._miniAt ?? -9) > 1) { this._miniAt = this.t; this._miniOn = !!mm && getComputedStyle(mm.parentElement).display !== 'none'; }   // a phone has no deck plan in the corner: drawing it anyway took a quarter of the game's own work per frame
+      if (mm && this._miniOn) { if (mm.width !== 416) { mm.width = mm.height = 416; } this.drawMini(mm, f, ld); }
       const car = w.car || { tx: w.d.exit[0], ty: w.d.exit[1] };
       const cm = [{ x: car.tx + 0.5, y: car.ty + 0.5, icon: 'lift', color: '#cfe1f3' }, ...this.markers.filter(m => !m.dest && m.item?.due).map(m => ({ x: m.x, y: m.y, icon: m.icon, color: m.color, frac: m.frac }))];
       // the big marker points at the next stretch of the ROUTE (~2 tiles ahead), not straight at the destination through the walls; the metres are the path length
@@ -353,9 +355,11 @@ export class NavHUD {
     const G = this.G, S = G.shipState; if (!S || !el || !this.on()) return false;
     const here = {}; for (const r of this.c.repairPts || []) here[r.sys] = `${r.where} · ${Math.round(Math.hypot(r.x - this.P.x, r.z - this.P.z))} m`;
     const ppl = G.roster?.people || [], cnt = (s) => ppl.filter(p => p.status === s).length, N = G.ship.decks;
-    if (conduitOn() && document.body.classList.contains('touch')) {
-      const c = G.shipCore?.summary(), al = c?.alert || 'green', up = (t) => t[0].toUpperCase() + t.slice(1), sc = el.scrollTop, gone = cnt('dead') + cnt('corpse');
-      el.innerHTML = statusListHTML(S, { here, name: G.ship.name, sub: `You are on deck ${(G.shipDeck ?? 0) + 1}, ${deckName(G.ship, G.shipDeck ?? 0)}`, facts: [...(c ? [['Condition', up(al), al === 'green' ? 'good' : 'bad'], ['Speed', up(c.speed)], ['Shields', up(c.shields)], ['Reactor', `${c.reactor} MW`]] : []), ['Crew aboard', String(ppl.length - gone - cnt('evacuated'))], ...(gone ? [['Lost', String(gone), 'bad']] : [])] }); el.scrollTop = sc; return true;
+    if (conduitOn()) {   // the ship in five facts, then its systems: a list on a phone, the hull with a name under every system on a PC
+      const c = G.shipCore?.summary(), al = c?.alert || 'green', up = (t) => t[0].toUpperCase() + t.slice(1), gone = cnt('dead') + cnt('corpse'), touch = document.body.classList.contains('touch'), sub = `You are on deck ${(G.shipDeck ?? 0) + 1}, ${deckName(G.ship, G.shipDeck ?? 0)}`;
+      const facts = [...(c ? [['Condition', up(al), al === 'green' ? 'good' : 'bad'], ['Speed', up(c.speed)], ...(touch ? [] : [['Heading', String(c.heading).padStart(3, '0')]]), ['Shields', up(c.shields)], ['Reactor', touch ? `${c.reactor} MW` : `${c.reactor} MW, ${c.spare} spare`, c.brownouts.length ? 'bad' : '']] : []), ['Crew aboard', String(ppl.length - gone - cnt('evacuated'))], ...(gone ? [['Lost', String(gone), 'bad']] : []), ...(c?.brownouts.length ? [['Short of power', c.brownouts.map(up).join(', '), 'bad']] : [])];
+      if (touch) { const sc = el.scrollTop; el.innerHTML = statusListHTML(S, { here, name: G.ship.name, sub, facts }); el.scrollTop = sc; return true; }
+      el.innerHTML = schematicHTML(S, { here, facts, head: `<span><b>${esc(G.ship.name)}</b> ${esc(sub)}</span>`, foot: 'Let go of Tab to close' }); return true;
     }
     el.innerHTML = schematicHTML(S, { here, head: `<span><b>${esc(G.ship.name)}</b> ${esc(G.ship.reg)} · D${(G.shipDeck ?? 0) + 1}/${N} · ${esc(deckZone(G.ship, G.shipDeck ?? 0).label)}</span>`, foot: `${this.coreLine()}crew ${ppl.length} · ${cnt('dead') + cnt('corpse')} dead · ${cnt('crazed')} crazed · ${cnt('evacuated')} evacuated · hold Tab` });
     return true;
