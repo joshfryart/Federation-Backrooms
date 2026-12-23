@@ -21,7 +21,7 @@ import { readShipChoice, saveShipChoice, nominalShip, mountShipControl } from '.
 import { ShipCore } from './shipcore.js';
 import { setInkHeight } from './ink.js';   // cel look ink outlines: line width in px follows the canvas height
 import { CEL_WASH } from './gi.js';   // the TV set wash in the materials when the post chain is off (Low)
-import { Space } from './space.js';
+import { Space, inSentence } from './space.js';
 import { Research } from './research.js';
 import { ShipEvents, EVENT_TYPES } from './events.js';   // ship events: ion storms, hull breaches, outbreaks, power cascades, hails, drills (G.shipCore.events)   // research missions: the mission board at the command chair, log and service record (G.shipCore.research)
 import { Voyage } from './voyage.js';   // voyage and career: same crew watch after watch, promotions, captain's log (G.voyage, kept in the ship save)
@@ -2064,9 +2064,9 @@ function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power br
   else if (ev.type === 'powered') { const N = powerNews(); N.off.delete(ev.name); if (N.byHand.delete(ev.name)) N.next = 0; sound.powerUp(); }
   else if (ev.type === 'scram') { G.say(ev.why === 'overheat' ? 'Computer: reactor overheating, output cut to 40 %. Open the coolant valve.' : 'Engineering: reactor scrammed. Output zero.', 'warn'); sound.powerDown(); }
   else if (ev.type === 'space') {   // js/space.js: arriving, dropping out of warp, scan results, a new system ahead
-    const SAY = { arrive: [`Helm: arriving at ${ev.name}. All stop.`, 'comp'], dropout: [`Helm: dropping out of warp, ${ev.name} ahead.`, 'comp'], manual: ['Helm: autopilot off, flying by hand.', 'comp'],
+    const SAY = { arrive: [`Helm: arriving at ${inSentence(ev.name)}. All stop.`, 'comp'], dropout: [`Helm: dropping out of warp, ${inSentence(ev.name)} ahead.`, 'comp'], manual: ['Helm: autopilot off, flying by hand.', 'comp'],
       scan: [`Science: ${ev.name}, ${ev.kind}, ${{ passive: 'identified', active: 'scanned', survey: 'surveyed' }[ev.mode]}.${ev.finds?.length ? ` Found: ${ev.finds.join(', ')}.` : ' Nothing new.'}`, ev.finds?.length ? 'good' : 'comp'],
-      scanlost: [`Science: lost the scan of ${ev.name}.`, 'warn'], sector: [`Helm: we have left the system. Long-range sensors show the ${ev.name} ahead.`, 'comp'],
+      scanlost: [`Science: lost the scan of ${inSentence(ev.name)}.`, 'warn'], sector: [`Helm: we have left the system. Long-range sensors show the ${ev.name} ahead.`, 'comp'],
       jump: [`Helm: warp jump to ${ev.name}, ${(+ev.ly).toFixed(1)} light years. About ${ev.secs} seconds.`, 'comp'], jumplost: [`Helm: out of warp. The jump to ${ev.name} is lost.`, 'warn'],
       system: [`Helm: arriving in the ${ev.name}. ${ev.desc ? ev.desc[0].toUpperCase() + ev.desc.slice(1) + '.' : ''} All stop.`, 'good'] }[ev.what];
     if (ev.what === 'system') sound.warp?.(false);

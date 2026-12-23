@@ -52,6 +52,8 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const len = (v) => Math.hypot(v[0], v[1], v[2]);
 export const dirOf = (heading, pitch) => { const h = heading * Math.PI / 180, p = pitch * Math.PI / 180; return [-Math.sin(h) * Math.cos(p), Math.sin(p), Math.cos(h) * Math.cos(p)]; };
+// a contact's name inside a sentence: "the Teleth belt", "the subspace anomaly", but "Teleth II" and "SS Kalinda"
+export const inSentence = (name) => /^(Subspace anomaly|Graviton eddy|Temporal rift|Ion pocket)$/.test(name) ? 'the ' + name[0].toLowerCase() + name.slice(1) : /(belt|Nebula|station|hub|depot|outpost|cloud|veil)$/.test(name) ? 'the ' + name : name;
 export function fmtKm(km) {
   if (km >= 0.1 * AU) return `${(km / AU).toFixed(km >= 10 * AU ? 0 : 1)} AU`;
   if (km >= 1e6) return `${(km / 1e6).toFixed(km >= 1e7 ? 0 : 1)} million km`;

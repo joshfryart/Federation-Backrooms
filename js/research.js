@@ -17,7 +17,7 @@
 //   R.accept(id, space, t) / R.abandon(t) / R.tick(dt, core) (core.space is the sector) / R.order(t) -> { dept, room, text } | { ok:false, why }
 //   R.transport(core, t) (rescue) / R.current() -> { title, step, n, of, progress } | null / R.toJSON() / R.load(o)
 // t (seconds, main.js passes G.time) only stamps the log; grades compare the mission's own ticked time with its par.
-import { BEAM_KM, arriveAt, KIND_NAME } from './space.js';
+import { BEAM_KM, arriveAt, KIND_NAME, inSentence } from './space.js';
 
 export const RESEARCH_TYPES = {
   survey: { name: 'Survey', kinds: ['planet', 'giant', 'moon', 'comet', 'asteroids'], par: 420 },
@@ -38,27 +38,27 @@ const kindName = (p) => KIND_NAME[p.kind] || p.kind;
 function stepsFor(type, p, q, extra) {
   switch (type) {
     case 'survey': return [
-      { k: 'go', poi: p.id, text: `Set course for ${p.name} and arrive` },
-      { k: 'scan', poi: p.id, tier: 2, text: `Survey scan of ${p.name} (sensors to survey)` },
+      { k: 'go', poi: p.id, text: `Set course for ${inSentence(p.name)} and arrive` },
+      { k: 'scan', poi: p.id, tier: 2, text: `Survey scan of ${inSentence(p.name)} (sensors to survey)` },
       { k: 'order', dept: 'sciences', room: 'lab', text: `Order Sciences to chart the survey in the lab` }];
     case 'sample': return [
-      { k: 'go', poi: p.id, text: `Set course for ${p.name} and arrive` },
-      { k: 'scan', poi: p.id, tier: 1, text: `Active scan of ${p.name} to find a sample` },
+      { k: 'go', poi: p.id, text: `Set course for ${inSentence(p.name)} and arrive` },
+      { k: 'scan', poi: p.id, tier: 1, text: `Active scan of ${inSentence(p.name)} to find a sample` },
       { k: 'beam', poi: p.id, n: 1, text: `Beam a sample aboard (shields down, in range)` },
       { k: 'order', dept: 'sciences', room: 'lab', text: 'Order Sciences to analyse it in the lab' }];
     case 'rescue': return [
-      { k: 'go', poi: p.id, text: `Answer the distress call: go to ${p.name}` },
+      { k: 'go', poi: p.id, text: `Answer the distress call: go to ${inSentence(p.name)}` },
       { k: 'order', dept: 'medical', room: 'transporter', text: 'Order Medical to stand by in the transporter room' },
-      { k: 'scan', poi: p.id, tier: 1, text: `Active scan of ${p.name} for life signs` },
+      { k: 'scan', poi: p.id, tier: 1, text: `Active scan of ${inSentence(p.name)} for life signs` },
       { k: 'transport', poi: p.id, n: extra.survivors, text: `Energize: beam ${extra.survivors} survivors aboard (shields down, in range)` }];
     case 'escort': return [
-      { k: 'go', poi: p.id, text: `Meet the probe ${extra.probe} at ${p.name}` },
+      { k: 'go', poi: p.id, text: `Meet the probe ${extra.probe} at ${inSentence(p.name)}` },
       { k: 'shields', up: true, text: 'Raise shields for the escort' },
       { k: 'order', dept: 'security', room: 'bridge', text: 'Order Security to the bridge for the escort' },
-      { k: 'go', poi: q.id, text: `Escort the probe to ${q.name}` },
-      { k: 'hold', poi: q.id, km: arriveAt(q) * 2 + 2e5, secs: 60, text: `Hold station at ${q.name} while the probe deploys` }];
+      { k: 'go', poi: q.id, text: `Escort the probe to ${inSentence(q.name)}` },
+      { k: 'hold', poi: q.id, km: arriveAt(q) * 2 + 2e5, secs: 60, text: `Hold station at ${inSentence(q.name)} while the probe deploys` }];
     case 'anomaly': return [
-      { k: 'go', poi: p.id, text: `Close on the ${kindName(p)}: ${p.name}` },
+      { k: 'go', poi: p.id, text: `Close on ${inSentence(p.name)}` },
       { k: 'scan', poi: p.id, tier: 1, text: `Active scan of the ${kindName(p)}` },
       { k: 'order', dept: 'engineering', room: 'engineering', text: 'Order Engineering to tune the shields to it' },
       { k: 'shields', up: true, text: 'Raise shields' },
@@ -87,11 +87,11 @@ export class Research {
       if (type === 'escort') { const o = pois.filter(x => x !== p && ['planet', 'moon', 'giant', 'station', 'comet'].includes(x.kind)); if (!o.length) continue; q = o[Math.floor(r() * o.length)]; extra.probe = `${PROBES[Math.floor(r() * PROBES.length)]}-${1 + Math.floor(r() * 9)}`; }
       if (type === 'rescue') { extra.survivors = 2 + Math.floor(r() * 5); extra.ship = p.kind === 'derelict' ? p.name : `${p.name} crew`; }
       const title = { survey: `Survey ${p.name}`, sample: `Sample from ${p.name}`, rescue: `Distress call: ${p.name}`, escort: `Escort probe ${extra.probe}`, anomaly: `Study the ${kindName(p)}` }[type];
-      const brief = { survey: `Fleet Cartography wants a full survey of ${/belt$/.test(p.name) ? 'the' : `the ${kindName(p)}`} ${p.name}.`,
-        sample: `The science council asks for a physical sample from ${p.name}.`,
-        rescue: `A distress beacon at ${p.name}: ${extra.survivors} life signs, failing life support.`,
-        escort: `Meet the survey probe ${extra.probe} at ${p.name} and see it safely to ${q?.name}.`,
-        anomaly: `Sensors read subspace distortion at ${p.name}. Shield the ship and take readings.` }[type];
+      const brief = { survey: `Fleet Cartography wants a full survey of ${/^Comet |belt$/.test(p.name) ? '' : `the ${kindName(p)} `}${inSentence(p.name)}.`,
+        sample: `The science council asks for a physical sample from ${inSentence(p.name)}.`,
+        rescue: `A distress beacon at ${inSentence(p.name)}: ${extra.survivors} life signs, failing life support.`,
+        escort: `Meet the survey probe ${extra.probe} at ${inSentence(p.name)} and see it safely to ${inSentence(q?.name || '')}.`,
+        anomaly: `${p.kind === 'anomaly' ? 'Long-range sensors have picked up a subspace anomaly' : `Sensors read subspace distortion in ${inSentence(p.name)}`}. Shield the ship and take readings.` }[type];
       out.push({ id: `${type}-${S.seed}-${this.seq}`, type, title, brief, poi: p.id, to: q?.id || null, extra });
     }
     this._key = key; this._offers = out; if (!out.some(o => o.id === this.pick)) this.pick = out[0]?.id || null;
@@ -149,7 +149,7 @@ export class Research {
     if (S.surface(p) > BEAM_KM) return { ok: false, why: 'Out of transporter range (50,000 km at most).' };
     if (core.shields?.up) return { ok: false, why: 'Shields are up. Lower them to beam.' };
     if (core.lvl && core.lvl('transport') >= 2) return { ok: false, why: 'Transporter offline.' };
-    this.advance(t, `${s.n} survivors beamed aboard from ${p.name}.`); return { ok: true, survivors: s.n };
+    this.advance(t, `${s.n} survivors beamed aboard from ${inSentence(p.name)}.`); return { ok: true, survivors: s.n };
   }
 
   // check the current step against the ship; returns the events of this tick: [{ what: 'step'|'done', text }]
