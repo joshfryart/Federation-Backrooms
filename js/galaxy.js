@@ -93,9 +93,10 @@ export class Galaxy {
   label(s) { s = typeof s === 'string' ? this.sys(s) : s; if (!s) return 'none'; return this.known(s.id) ? s.name : `Uncharted star (${s.id})`; }
   describe(s) { s = typeof s === 'string' ? this.sys(s) : s; if (!s) return ''; if (!this.known(s.id)) return 'no data'; return s.home ? 'yellow star, home system' : `${STAR_CLASSES[s.cls].label}, ${THEMES[s.theme].label}`; }
   // arrived in a system (by a jump, or flying out past the edge)
-  enter(id) { if (!this.sys(id)) return false; this.cur = id; this.visited.add(id); this.charted.delete(id); this.chartAround(id); if (this.pick && !this.linked(this.cur, this.pick)) this.pick = null; return true; }
-  // flying out of the system heading dx, dz (km, the sector's x and z): the lane that points most nearly that way
-  exitToward(dx, dz) { const c = this.current(), L = Math.hypot(dx, dz) || 1; let best = null; for (const n of this.neighbours()) { const vx = n.x - c.x, vy = n.y - c.y, cos = (vx * dx + vy * dz) / ((Math.hypot(vx, vy) || 1) * L); if (!best || cos > best[1]) best = [n, cos]; } return best?.[0] || null; }
+  enter(id) { if (!this.sys(id)) return false; if (id !== this.cur) this.prev = this.cur; this.cur = id; this.visited.add(id); this.charted.delete(id); this.chartAround(id); if (this.pick && !this.linked(this.cur, this.pick)) this.pick = null; return true; }
+  // flying out of the system heading dx, dz (km, the sector's x and z): the lane that points most nearly that way, somewhere new
+  // before somewhere seen, and back where she just came from only when she points straight at it or there is no other lane (she used to swing between two systems all watch)
+  exitToward(dx, dz) { const c = this.current(), L = Math.hypot(dx, dz) || 1; let best = null; for (const n of this.neighbours()) { const vx = n.x - c.x, vy = n.y - c.y, cos = (vx * dx + vy * dz) / ((Math.hypot(vx, vy) || 1) * L), score = cos - (cos > 0.97 ? 0 : n.id === this.prev ? 3 : this.visited.has(n.id) ? 1.2 : 0); if (!best || score > best[1]) best = [n, score]; } return best?.[0] || null; }
   stats() { return { visited: this.visited.size, charted: this.charted.size, total: this.map.systems.length }; }
   toJSON() { return { seed: this.map.seed, cur: this.cur, visited: [...this.visited], charted: [...this.charted], pick: this.pick }; }
   load(o) {

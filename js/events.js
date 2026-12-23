@@ -118,7 +118,7 @@ export class ShipEvents {
       power_cascade: 'The EPS grid is overloading. Power is failing deck by deck.',
       first_contact: `An unknown ${x.vessel} has dropped out of warp nearby and is hailing us.`,
       drill: 'The captain has called a general quarters drill. The crew is being timed.',
-      fire: `Fire in the ${ROOM_NAME[x.room] || x.room}, deck ${(x.deck ?? 0) + 1}. The room is filling with smoke.` }[type];
+      fire: `Fire in the ${ROOM_NAME[x.room] || x.room}, deck ${(x.deck ?? 0) + 1}. The room is filling with smoke.` }[type], head = brief.toLowerCase().includes(title.toLowerCase()) ? '' : `${title}. `;   // a title the first sentence says anyway is not said twice
     this.active = { id: `${type}-${++this.seq}`, type, title, brief, x, steps: stepsFor(type, x).map(s => ({ ...s, done: false, held: 0 })), i: 0, spent: 0, idle: 0, was: {}, gave: {}, pre: settings(ctx), hits: 0, harm: 0, hitT: 0 };
     this.lastType = type;
     if (T.alert && ctx.alerts) { const a = ctx.alerts.raise(T.alert, { source: 'event', reason: brief, deck: x.deck, scope: x.deck != null ? 'deck' : undefined }); if (a) { a.fromEvent = this.active.id; a.roomType = x.room; } }
@@ -130,7 +130,7 @@ export class ShipEvents {
       else if (type === 'power_cascade') ship.damage('eps', Math.max(0, ship.hp('eps') - 0.45), { part: 'conduit overload' });
     }
     this.note(t, `${title}: ${brief}`);
-    return { ok: true, event: this.active, text: `${title}. ${brief} First: ${this.active.steps[0].text}.` };
+    return { ok: true, event: this.active, text: `${head}${brief} First: ${this.active.steps[0].text}.` };
   }
 
   current() {

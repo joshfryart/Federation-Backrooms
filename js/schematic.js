@@ -39,17 +39,19 @@ export function schematicHTML(shipState, o = {}) {
       + `<path d="${SHAPES[k.s]}" fill="${v === 'offline' ? '#3a0c08' : '#0c1424'}" stroke="${c}" stroke-width="${v !== 'nominal' ? 2.6 : 1.6}"${v === 'degraded' ? ' stroke-dasharray="5 2.5"' : ''}/>`
       + `<g transform="translate(5 5.2) scale(.58)" fill="none" stroke="${v === 'offline' ? '#ff9a8c' : '#fff'}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[ic] || ICONS.dots}"/></g>`
       + (v === 'offline' ? `<path d="M4 4l16 16M20 4L4 20" stroke="#ff4d3d" stroke-width="2" opacity=".85"/>` : '') + (v === 'degraded' ? `<circle cx="20" cy="4" r="4.4" fill="#ffd23f"/><path d="M20 2v3.2M20 6.6v.1" stroke="#000" stroke-width="1.5" stroke-linecap="round"/>` : '')
-      + (here[s.id] && v !== 'nominal' ? `<circle cx="4" cy="20" r="3.6" fill="#8ef3ff"/>` : '') + `</g>`;
+      + (here[s.id] && v !== 'nominal' ? `<circle cx="4" cy="20" r="3.6" fill="#8ef3ff"/>` : '') + `</g>`
+      + `<text class="nv-nm" x="${p[0]}" y="${p[1] + 28}" text-anchor="middle">${esc(s.name.replace(/ (Network|Safeties)$/, ''))}</text>`;
   }
   const bad = SYSTEMS.filter(s => st(s.id) !== 'nominal');
   const rows = bad.map(s => { const v = st(s.id); return `<div class="nv-sr ${v}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="${COL[v]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[sysIcon(s.id)] || ICONS.dots}"/></svg><b>${esc(s.name)}</b><span>${esc(v === 'offline' ? s.eff.off : s.eff.deg)}</span>${here[s.id] ? `<em>${esc(here[s.id])}</em>` : ''}</div>`; }).join('');
   const leg = ['nominal', 'degraded', 'offline'].map(v => `<span class="nv-chip" style="border-color:${COL[v]};color:${COL[v]}">${{ nominal: 'OK', degraded: '! degraded', offline: '× offline' }[v]}</span>`).join('');
-  return `<div class="nv-sch-head">${o.head || ''}<span class="nv-sch-leg">${leg}</span></div><svg class="nv-sch" viewBox="0 0 800 310">${h}</svg><div class="nv-sch-rows">${rows || '<div class="nv-sr nominal"><b>All systems nominal</b></div>'}</div>${o.foot ? `<div class="nv-sch-foot">${o.foot}</div>` : ''}`;
+  return `<div class="nv-sch-head">${o.head || ''}<span class="nv-sch-leg">${leg}</span></div>${o.facts ? `<div class="stl nv-facts">${factsHTML(o.facts)}</div>` : ''}<svg class="nv-sch" viewBox="0 62 800 244">${h}</svg><div class="nv-sch-rows">${rows || '<div class="nv-sr nominal"><b>All systems nominal</b></div>'}</div>${o.foot ? `<div class="nv-sch-foot">${o.foot}</div>` : ''}`;
 }
+const factsHTML = (facts = []) => `<div class="stl-f">${facts.map(([k, t, c]) => `<div${c ? ` class="${c}"` : ''}><small>${esc(k)}</small><b>${esc(t)}</b></div>`).join('')}</div>`;
 /** phones: the same state as a list to read. What is broken comes first with what it does and where to mend it, then what is fine, by name */
 export function statusListHTML(shipState, o = {}) {
   const v = (s) => shipState.status(s.id), bad = SYSTEMS.filter(s => v(s) !== 'nominal').sort((a, b) => (v(b) === 'offline') - (v(a) === 'offline')), ok = SYSTEMS.filter(s => v(s) === 'nominal'), up = (t) => t ? t[0].toUpperCase() + t.slice(1) : '';
-  return `<div class="stl"><h2>${esc(o.name || '')}</h2><p>${esc(o.sub || '')}</p><div class="stl-f">${(o.facts || []).map(([k, t, c]) => `<div${c ? ` class="${c}"` : ''}><small>${esc(k)}</small><b>${esc(t)}</b></div>`).join('')}</div>`
+  return `<div class="stl"><h2>${esc(o.name || '')}</h2><p>${esc(o.sub || '')}</p>${factsHTML(o.facts)}`
     + (bad.length ? `<h4>Broken</h4>${bad.map(s => `<div class="stl-b ${v(s)}"><b>${esc(s.name)}</b><em>${v(s) === 'offline' ? 'Offline' : 'Failing'}</em><span>${esc(v(s) === 'offline' ? s.eff.off : s.eff.deg)}</span>${o.here?.[s.id] ? `<span>${esc(up(o.here[s.id]))}</span>` : ''}</div>`).join('')}` : '')
     + `<h4>${bad.length ? 'Working' : 'All systems working'}</h4><div class="stl-ok">${ok.map(s => `<span>${esc(s.name)}</span>`).join('')}</div></div>`;
 }
@@ -61,4 +63,5 @@ export const SCHEMATIC_CSS = `
 .nv-sr{display:grid;grid-template-columns:20px auto 1fr;gap:2px 8px;align-items:center;padding:3px 8px;background:rgba(13,18,32,.9);border-left:3px solid #4fd18b;font-size:12px}.nv-sr.degraded{border-left-color:#ffd23f}.nv-sr.offline{border-left-color:#ff4d3d}
 .nv-sr span{opacity:.75;font-size:11px}.nv-sr em{grid-column:2/4;font-style:normal;color:#8ef3ff;font-size:10px}
 #shipstatus .nv-sch-foot{max-width:1100px;margin:6px auto 0;font-size:10px;opacity:.6;font-family:var(--f-m,monospace)}
+.nv-nm{font:600 9.5px var(--f-d,Arial);fill:#cfe1f3}
 .nv-node.offline{animation:nvblink 1s steps(2) infinite}@keyframes nvblink{50%{opacity:.55}}`;

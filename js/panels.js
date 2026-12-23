@@ -39,7 +39,7 @@ const SPACE = {
   dest: { id: 'dest', type: 'select', label: 'Plot course to', opts: contacts, get: (c) => SP(c)?.target ?? null, set: (c, v) => SP(c)?.courseTo(v, c) || { ok: false, why: 'no sector data' } },
   ro_dest: { id: 'ro_dest', type: 'readout', label: 'Course', get: (c) => { const S = SP(c), t = S?.poi(S.target); if (!t) return S?.arrived ? 'arrived' : 'none plotted'; const e = S.eta(c); return `${S.label(t)}, ${fmtKm(S.dist(t))}${e != null ? `, ${secs(e)}` : ''}`; } },
   engage: { id: 'engage', type: 'button', label: 'Engage', run: (c, ctx) => { const r = SP(c)?.engage(c); if (r && !r.ok) ctx?.say?.(`Helm: ${r.why}.`, 'warn'); else if (r) ctx?.say?.(r.warp ? `Helm: course laid in. Warp ${r.warp}, engage.` : 'Helm: course laid in. Full impulse.', 'comp'); } },
-  clear: { id: 'clear_course', type: 'button', label: 'Clear course', run: (c) => SP(c)?.cancel() },
+  clear: { id: 'clear_course', type: 'button', label: 'Clear course', run: (c, ctx) => { const S = SP(c), had = !!(S?.target || S?.auto); S?.cancel(); ctx?.say?.(had ? 'Helm: course cleared.' : 'Helm: no course to clear.', 'comp'); } },
   contact: { id: 'contact', type: 'select', label: 'Contact', opts: contacts, get: (c) => SP(c)?.focus ?? null, set: (c, v) => SP(c)?.setFocus(v) },
   ro_contact: { id: 'ro_contact', type: 'readout', label: 'Contact data', get: (c) => { const S = SP(c), p = S?.poi(S.focus); if (!p) return 'no sensor data'; return `${S.known(p) ? cap(KIND_NAME[p.kind]) : 'Unidentified'}, ${fmtKm(S.dist(p))}${S.scans[p.id] != null ? `, ${['identified', 'scanned', 'surveyed'][S.scans[p.id]]}` : ''}`; } },
   scan: { id: 'scan_contact', type: 'button', label: 'Scan contact', run: (c, ctx) => { const S = SP(c); if (!S) return ctx?.say?.('Science: no sensor data.', 'warn'); const r = S.startScan(S.focus, c); ctx?.say?.(r.ok ? `Science: ${r.mode} scan of ${S.label(S.focus)}, ${r.secs} seconds.` : `Science: ${r.why}`, r.ok ? 'comp' : 'warn'); } },
@@ -69,7 +69,7 @@ const AWAY = {
   shuttle: { id: 'away_shuttle', type: 'button', label: 'Launch shuttle to the contact', confirm: true, run: goAway('shuttle') },
   ro_tow: { id: 'ro_tow', type: 'readout', label: 'Tractor beam', get: (c) => { const W = AW(c), S = SP(c); if (!W || !S) return 'offline'; if (W.tow) return `locked: ${W.tow.item}, ${Math.round(100 * W.tow.t / 25)} %`; const it = W.towAt(S.focus, S); return it ? `ready: ${it} at ${S.label(S.focus)}` : 'idle'; }, bar: (c) => AW(c)?.tow ? AW(c).tow.t / 25 : 0 },
   lock: { id: 'tow_lock', type: 'button', label: 'Lock tractor beam', run: (c, ctx) => { const W = AW(c), S = SP(c); if (!W || !S) return; const r = W.lock(S.focus, S, c); ctx?.say?.(r.ok ? `Tractor beam locked on the ${r.item.toLowerCase()}. Hold her steady, ${r.secs} seconds.` : `Tractor beam: ${r.why}`, r.ok ? 'comp' : 'warn'); } },
-  release: { id: 'tow_release', type: 'button', label: 'Release tractor beam', run: (c, ctx) => { const w = AW(c)?.release(); if (w) ctx?.say?.(`Tractor beam released: ${w.item.toLowerCase()} let go.`, 'comp'); } },
+  release: { id: 'tow_release', type: 'button', label: 'Release tractor beam', run: (c, ctx) => { const w = AW(c)?.release(); ctx?.say?.(w ? `Tractor beam released: ${w.item.toLowerCase()} let go.` : 'Tractor beam: nothing in the beam.', 'comp'); } },
 };
 // ---- research missions (js/research.js, on core.research in the game): the mission board at the command chair
 const RS = (c) => c.research || null;
@@ -163,7 +163,7 @@ export const PANELS = {
       { id: 'pitch', type: 'lever', label: 'Plot pitch', min: -30, max: 30, step: 1, unit: '°', get: (c) => c.helm.pitch, set: (c, v) => c.setCourse(c.helm.heading, v) },
     ] },
     { title: 'Plots', controls: [
-      { id: 'mission_course', type: 'button', label: 'Resume mission course', run: (c) => c.setCourse(c.missionHeading(), 0) },
+      { id: 'mission_course', type: 'button', label: 'Resume mission course', run: (c, ctx) => { c.setCourse(c.missionHeading(), 0); ctx?.say?.(`Helm: coming about to ${String(Math.round(c.missionHeading()) % 360).padStart(3, '0')}.`, 'comp'); } },
       { id: 'reverse', type: 'button', label: 'Reverse course', run: (c) => c.setCourse(c.helm.heading + 180, -c.helm.pitch) },
       { id: 'level', type: 'button', label: 'Level off', run: (c) => c.setCourse(c.helm.heading, 0) },
       R.speed,

@@ -13,7 +13,7 @@ function css(doc) { if (doc.getElementById('sv-css')) return; const s = doc.crea
 export function renderBoard(el, save, mode, highlight = 0) {
   if (!el) return; css(el.ownerDocument);
   const rows = save.board(mode), esc = (s) => String(s).replace(/[&<>]/g, '');
-  el.className = 'sv-board'; el.dataset.mode = mode;
+  el.className = 'sv-board' + (rows.length ? '' : ' empty'); el.dataset.mode = mode;
   el.innerHTML = `<h4>Systems Nominal · local top 10</h4>` + (rows.length ? '<ol>' + rows.map((r, i) => { const t = rowText(mode, r); return `<li${i + 1 === highlight ? ' class="me"' : ''}><b>${i + 1}.</b><span>${esc(t.main)}</span><i>${esc(t.sub)}</i></li>`; }).join('') + '</ol>' : '<em>No runs recorded yet.</em>');
 }
 

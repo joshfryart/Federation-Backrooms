@@ -102,6 +102,7 @@ export const ICONS = {
   back: 'M16 5l-7 7 7 7',
   turnR: 'M5 21v-8a4 4 0 0 1 4-4h9 M14 4l4 5-4 5',
   turnL: 'M19 21v-8a4 4 0 0 0-4-4H6 M10 4L6 9l4 5',
+  uturn: 'M18 21V10a5.5 5.5 0 0 0-11 0v8 M3 14l4 4 4-4',
   straight: 'M12 21V5 M6 11l6-6 6 6',
   heart: 'M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z',
   bolt: 'M13 2L5 14h6l-1 8 8-12h-6z',
