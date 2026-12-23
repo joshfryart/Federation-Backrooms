@@ -116,7 +116,7 @@ export class CommsHUD {
 
   // ---- banner / badge
   renderBanner() {
-    const act = this.alerts.active(), room = document.body.classList.contains('touch') ? 2 : 3; this.sig = act.map(a => a.id).join(',');
+    const act = this.alerts.active(), room = document.body.classList.contains('touch') ? 2 : 3; this.sig = act.map(a => a.id + a.deck).join(',');
     this.elBadge.style.display = act.length ? 'none' : ''; this.fold();
     this.elBadge.innerHTML = `Condition green<i>— ${esc(ALERTS.nominal.short)}</i>`;
     this.elBanner.innerHTML = act.slice(0, room).map((a, i) => {
@@ -251,7 +251,7 @@ export class CommsHUD {
   update(dt) {
     this.t += dt; const vis = !this.G || VISIBLE_PHASES.has(this.G.phase), disp = vis ? '' : 'none';
     for (const e of [this.elBanner, this.elStack, this.elPa]) e.style.display = disp; if (!vis) { this.elBadge.style.display = 'none'; return; }
-    if (this.alerts.active().map(a => a.id).join(',') !== this.sig) this.renderBanner(); else this.elBadge.style.display = this.alerts.active().length ? 'none' : '';
+    if (this.alerts.active().map(a => a.id + a.deck).join(',') !== this.sig) this.renderBanner(); else this.elBadge.style.display = this.alerts.active().length ? 'none' : '';
     if ((this.elT -= dt) <= 0) { this.elT = 0.5; this.fold(); for (const el of this.elBanner.querySelectorAll('[data-el]')) { const a = this.alerts.get(el.dataset.el); if (a) el.textContent = fmtElapsed(this.alerts.elapsed(a)); } if (this.panel === 'details') this.renderDetails(); if (this.panel === 'log') this.renderLog(); }
     if (this.paT > 0 && (this.paT -= dt) <= 0) this.elPa.classList.remove('on');
     for (const l of [...this.lines]) { l.age += dt; if (l.age > l.life) { l.el.classList.add('fade'); if (l.age > l.life + 0.9) { l.el.remove(); this.lines.splice(this.lines.indexOf(l), 1); } } }
