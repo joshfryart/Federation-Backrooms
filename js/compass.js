@@ -40,6 +40,9 @@ export class Compass {
   }
   /** the Conduit look (js/conduit.js): an eight-sided box on the top pipe with the four ship directions in words; markers hang from its lower edge */
   drawConduit(s) {
+    // standing still changes nothing here: the strip is painted again only when what it shows moved by a pixel (or once a second: a late font, a resized box)
+    const key = `${colours.band}|${this.c.width}|${s.field ? 1 : 0}|${Math.round(s.yaw * 400)}|` + (s.markers || []).map(m => `${m.icon}${m.color}${m.main ? 1 : 0}${m.txt || ''}${m.frac == null ? '' : Math.round(m.frac * 60)}@${Math.round(bearing(m.x - s.px, m.y - s.py) * 400)}`).join(), now = performance.now();
+    if (key === this._key && now - this._at < 1000) return; this._key = key; this._at = now;
     const c = this.c, g = this.g, w = c.width, h = c.height, span = Math.PI * 1.1, head = -s.yaw, bh = h * 0.55, X = (a) => { const d = relAngle(a, head); return { x: w / 2 + d / span * w, d }; };
     const oct = (x, y, W, H, k) => { g.beginPath(); g.moveTo(x + k, y); g.lineTo(x + W - k, y); g.lineTo(x + W, y + k); g.lineTo(x + W, y + H - k); g.lineTo(x + W - k, y + H); g.lineTo(x + k, y + H); g.lineTo(x, y + H - k); g.lineTo(x, y + k); g.closePath(); };
     const F = (px, wt = 700) => `${wt} ${Math.round(px)}px "Saira Condensed","Arial Narrow",Arial,sans-serif`;
