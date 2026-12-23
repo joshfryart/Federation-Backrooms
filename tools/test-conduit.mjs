@@ -11,6 +11,7 @@ export async function conduitTests(fail) {
   for (const c of [0x000000, 0xffffff, 0x18b8a8, 0xd84030, 0x5f82d8, '#f08a24']) { const p = C.pipeColours(c), l = C.toHsl(p.band)[2]; ck(l > 0.48 && l < 0.66 && C.toHsl(p.shade)[2] < l && C.toHsl(p.shine)[2] > l, `pipe colours for ${c}: ${JSON.stringify(p)}`); }
   { const [h, s, l] = C.toHsl('#5f82d8'); ck(C.fromHsl(h, s, l) === '#5f82d8', 'hsl round trip'); }
   ck(C.touchText('[E] Talk to Fraser') === 'Use: Talk to Fraser' && C.touchText('Press [RMB] to grab') === 'Press Grab to grab' && C.touchText('[Hold E] Repair') === 'Hold Use: Repair' && C.touchText('[3 items]') === '[3 items]', 'key names read as button names on a phone');
+  ck(C.touchText('You take a glass. [G] put it down, or hand it to someone.') === 'You take a glass.' && C.touchText('Your hands are full (tray). [G] to put it down first.') === 'Your hands are full (tray). Put it down first.', `carrying reads as a sentence: ${C.touchText('Your hands are full (tray). [G] to put it down first.')}`);
   ck(C.touchText('Hold E at a door to pry it open.') === 'Hold Use at a door to pry it open.', 'a key named in plain words becomes the button too');
   ck(C.touchText('[LMB] strike · [RMB] grab') === 'Strike · Grab', `a button name is said once: ${C.touchText('[LMB] strike · [RMB] grab')}`);
   { const p = C.keyParts('[E] Open locker (2 items)'); ck(p.length === 2 && p[0].key === 'E' && p[1].text === 'Open locker (2 items)', 'prompt splits into key and words'); }

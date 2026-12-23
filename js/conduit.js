@@ -33,13 +33,13 @@ export const boxArt = (band, fill) => uri(`<path d="${oct(1.8, 1.8, 60.4, 60.4, 
 export const signArt = (fill, edge = INK) => uri(`<path d="${oct(2.2, 2.2, 59.6, 59.6, 15)}" fill="${fill}" stroke="${edge}" stroke-width="4.4"/>`);
 
 // ---- keys -> words. On a phone '[E]' means nothing: the text names the button instead
-export const TOUCH_NAME = { E: 'Use', 'Hold E': 'Hold Use', C: 'Crouch', SPACE: 'Jump', SHIFT: 'Run', LMB: 'Strike', RMB: 'Grab', G: 'More, Drop', V: 'Tool', X: 'More, Use tool', T: 'More, Throw', R: 'More, Cart', J: 'More, Duty', H: 'More, Radio', M: 'Map', Q: 'More, Quick menu', TAB: 'More, Ship', P: 'Pause', ESC: 'Back', K: 'More, Alert', L: 'More, Log', U: 'Beam home', Y: 'Skip training', B: 'More, HUD', F: 'More, Torch' };
+export const TOUCH_NAME = { E: 'Use', 'Hold E': 'Hold Use', C: 'Crouch', SPACE: 'Jump', SHIFT: 'Run', LMB: 'Strike', RMB: 'Grab', G: 'Put down', V: 'Tool', X: 'More, Use tool', T: 'More, Throw', R: 'More, Cart', J: 'More, Duty', H: 'More, Radio', M: 'Map', Q: 'More, Quick menu', TAB: 'More, Ship', P: 'Pause', ESC: 'Back', K: 'More, Alert', L: 'More, Log', U: 'Beam home', Y: 'Skip training', B: 'More, HUD', F: 'More, Torch' };
 /** the on-screen button for a key name, or null */
 export const touchName = (k) => { const h = /^hold (.+)$/i.exec(k); if (h) { const n = touchName(h[1]); return n && `Hold ${n}`; } return TOUCH_NAME[String(k).trim().toUpperCase()] || null; };
 /** split 'text [E] text' into [{ key }, { text }] parts */
 export function keyParts(s) { return String(s).split(/(\[[^\]]{1,12}\])/).filter(t => t.trim()).map(t => /^\[[^\]]+\]$/.test(t) ? { key: t.slice(1, -1) } : { text: t.trim() }); }
 /** the same line for a phone: '[E] Talk to Fraser' -> 'Use: Talk to Fraser' */
-export function touchText(s) { return String(s).replace(/\[((?:Hold )?(?:[A-Z]|LMB|RMB|Tab|Esc|Space|Shift))\](\s*)/gi, (all, k, sp, at) => { const n = touchName(k); return n ? (at === 0 ? `${n}: ` : n + sp) : all; }).replace(/\b([Hh]old|[Tt]ap|[Pp]ress) ([EJKPV])\b/g, (all, how, k) => `${how} ${touchName(k)}`).replace(/\b(Strike|Grab|Use|Jump|Crouch)(:?) +\1\b/gi, '$1'); }   // 'Grab grab' says it once
+export function touchText(s) { return String(s).replace(/ \[G\] put it down(, or hand it to someone)?\.?/, '')   /* the Put down button is up while you carry something: no need to say it */.replace(/\[G\] (?:to )?put/g, 'Put').replace(/\[((?:Hold )?(?:[A-Z]|LMB|RMB|Tab|Esc|Space|Shift))\](\s*)/gi, (all, k, sp, at) => { const n = touchName(k); return n ? (at === 0 ? `${n}: ` : n + sp) : all; }).replace(/\b([Hh]old|[Tt]ap|[Pp]ress) ([EJKPV])\b/g, (all, how, k) => `${how} ${touchName(k)}`).replace(/\b(Strike|Grab|Use|Jump|Crouch)(:?) +\1\b/gi, '$1'); }   // 'Grab grab' says it once
 
 // ------------------------------------------------------------------------------------------------ browser half
 const has = typeof document !== 'undefined' && !!document.body;

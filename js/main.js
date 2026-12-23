@@ -32,6 +32,7 @@ import { PilotView } from './pilotview.js';   // the helm's outside view: fly th
 import { PanelUI, stationFor, PANELS } from './panels.js';
 import { Stowage, StowUI, isStowProp, stowName } from './stowage.js';
 import { fixtureFor } from './fixtures.js';
+import { Doing, actFor } from './doing.js';   // sit, lie, run, wash: what using a fitting looks like
 import { CrewResponse } from './crewresp.js';
 import { makeComplement, be, ShipState, SYSTEMS, SYS, DEPT, DEPARTMENTS, DIVISION, HOST_LABEL, DEPT_LINES, hardwareSites, renderOrgChart, renderLoadout, statusPill, STATUS_CSS } from './crew.js';
 import { makeJunction, setLamp, makeBeacon, setJunctionDoor } from './sysview.js';
@@ -223,6 +224,7 @@ function updateHUD() {
 
 // ---------------- level loading ----------------
 function clearLevel() {
+  if (G.doing) { if (G.doing.lids) fade(0, 200); G.doing = null; }
   if (world) { scene.remove(world.group); giDispose(world); world.dispose(preDeck ? geoSet(preDeck.world.group) : null); }   // geometries the next deck's prebuilt world shares (model instances) stay uploaded
   for (const e of ents) { scene.remove(e.mesh); releaseHuman(e.mesh); }   // bone textures (js/humans.js releaseHuman)
   for (const r of repairPts) if (r.obj) scene.remove(r.obj);
@@ -1408,6 +1410,8 @@ function climbCatwalkLadder(lp) {
 }
 G.climbCatwalkLadder = climbCatwalkLadder;
 function interact() {
+  if (G.doing) { G.doing.stop(); return; }   // [E] Get up
+  if (G.eatE && G.carry?.own) { eatCarried(); return; }
   if (G.away) { awayInteract(); return; }   // on an away site E only boards the shuttle / beams up at the landing spot
   if (G.sites?.press()) return;   // E at a work site wins (js/worksite-ui.js); holding E there does the work
   if (G.phase === 'play' && G.sites?.near()) { G.say('Face the marked item, then hold [E].', 'warn'); return; }   // never talk to a crew member standing at the job
@@ -1461,8 +1465,17 @@ const fixtureCtx = {
   cycles: G.fixCycles, t: () => G.time || 0, later: (s, fn) => later(fn, s * 1000), score: () => 1200 + Math.floor(Math.random() * 40) * 50,
 };
 function useFixture(lp = lookedPropObj()) {
-  const f = fixtureAt(lp); if (!f) return false; const r = f.run(fixtureCtx, world.d.room[lp.ty]?.[lp.tx] || 'corridor', `${G.shipDeck}:${lp.tx}:${lp.ty}`);
-  if (r?.text) G.say(r.text, r.cls || 'comp'); sound.pickup(); updateHUD(); return true;
+  const f = fixtureAt(lp); if (!f) return false; const act = actFor(lp.kind), target = { x: (lp.tx + 0.5) * 2.5, z: (lp.ty + 0.5) * 2.5 };
+  const run = () => { const r = f.run(fixtureCtx, world.d.room[lp.ty]?.[lp.tx] || 'corridor', `${G.shipDeck}:${lp.tx}:${lp.ty}`); if (r?.text) G.say(r.text, r.cls || 'comp'); updateHUD(); };
+  if (act.hands && G.carry) { run(); return true; }   // it only says your hands are full
+  if (act.eye && ents.some(e => e.kind === 'crew' && e.mesh && Math.hypot(e.x - target.x, e.z - target.z) < 0.6)) { G.say('Someone is using that one.', 'comp'); return true; }
+  G.doing = new Doing({ act, target, start: { x: P.x, z: P.z, eye: P.eye, yaw: P.yaw }, sound, calm: CFG.calm || G.reduceMotion, dark: (k) => fade(k, 700), done: run }); return true;
+}
+// a meal or a drink you got for yourself: a few bites or sips, then it is gone and you feel better for it
+function eatCarried() {
+  const c = G.carry, drink = c.own === 'Drink'; G.eatE = false;
+  G.doing = new Doing({ act: actFor(drink ? 'drink' : 'eat'), target: { x: P.x - Math.sin(P.yaw), z: P.z - Math.cos(P.yaw) }, start: { x: P.x, z: P.z, eye: P.eye, yaw: P.yaw }, sound, calm: CFG.calm || G.reduceMotion,
+    done: () => { if (G.carry !== c) return; G.carry = null; G.stamina = Math.min(100, G.stamina + (drink ? 40 : 60)); if (!drink) G.hp = Math.min(G.maxHp, G.hp + 10); G.say(drink ? 'You finish the drink. That helped.' : 'You eat it while it is hot. You feel better.', 'good'); updateHUD(); } });
 }
 function nearestFixture() {   // the wall fixture in reach that you face
   if (!world?.searchSites) return null; const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); let best = null, bd = 1.9;
@@ -1618,6 +1631,10 @@ function step(dt, t) {
   if (keys.KeyW) fz -= 1; if (keys.KeyS) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1;
   if (G.touchMove) { fx += G.touchMove.x; fz += G.touchMove.z; }   // js/touch.js: the on-screen move stick (analog direction)
   if (G.seat || G.hands?.open) { fx = 0; fz = 0; }   // at a station panel: you stay put until you step away (E / Esc)
+  if (G.doing) {   // using a fitting: a step, a jump or being pulled away ends it (js/doing.js)
+    if (G.seat || G.hands?.open || G.away || ((fx || fz || pressed.jump) && G.doing.t > 0.35)) G.doing.stop(); fx = fz = 0; pressed.jump = false;
+    if (!G.doing.tick(dt)) G.doing = null; else P.yaw += G.doing.view.turn;
+  }
   const moving = fx || fz;
   P.slow = (P.cbSlow ?? 1) * (P.smokeSlow ?? 1);   // smokeSlow: dense alert smoke (smokeStep)   // cbSlow: holding / grabbed / restrained / staggered (js/grapple.js)
   movePlayer(dt, P, world, { fx, fz, sprint: !!(keys.ShiftLeft || keys.ShiftRight), crouch: !!(keys.KeyC || keys.ControlLeft), crouchPressed: pressed.crouch, jump: pressed.jump, grappleCancel: pressed.grappleCancel }, moveApi);
@@ -1675,7 +1692,7 @@ function step(dt, t) {
 
   // prompt
   let prompt = '';
-  if (G.away) prompt = awayPrompt(); else {
+  if (G.doing) prompt = G.doing.prompt(); else if (G.away) prompt = awayPrompt(); else {
   const npc = nearest(2.2, e => ['crew', 'emh'].includes(e.kind) && !e.used && !['fight', 'hostile', 'arrest'].includes(e.cb?.ai));   // no talk line for somebody swinging at you
   const rp = nearestRepair(true);
   if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
@@ -1691,6 +1708,7 @@ function step(dt, t) {
   if (!prompt) { const c = nearestClutter(); if (c) prompt = (G.hud2 && !G.carry ? '[E] Take ' : '') + (same(c.name, c.real) || c.real.length > 40 ? c.name : `${c.name} (${c.real})`); else { const lp = lookedProp(); if (lp) prompt = same(lp.name, lp.real) || String(lp.real).length > 40 ? lp.name : `${lp.name} — ${lp.real}`; } }
   if (G.phase === 'play' && !G.carry && !G.sites?.wants() && dutyHere()) prompt = '';   // the duty bar below names what E starts; no competing talk / take line
   }
+  G.eatE = !!G.carry?.own && !G.doing && !G.away && !G.sites?.wants() && !/\[(Hold )?E\]/.test(prompt) && !dutyHere(); if (G.eatE) prompt = `[E] ${G.carry.own} the ${G.carry.name}`;   // your own meal or drink, when nothing else is in reach
   if (G.combat?.g || G.combat?.grabbedBy) prompt = '';   // hands full of somebody: no talk line, the fight has its own controls
   $('prompt').textContent = prompt; G.askE = /\[(Hold )?E\]/.test(prompt);
 
@@ -1769,6 +1787,7 @@ function step(dt, t) {
   camera.position.set(P.x, P.y + P.eye + bobY - dip, P.z);
   camera.rotation.order = 'YXZ';
   camera.rotation.set(P.pitch - dip * 0.35 + (Math.random() - 0.5) * P.shake * 0.05 * shakeK, P.yaw + (onFoot ? Math.sin(P.bob * 1.1) * 0.004 : 0) + (Math.random() - 0.5) * P.shake * 0.05 * shakeK, P.roll + (onFoot ? Math.sin(P.bob * 1.1) * 0.006 : 0));
+  if (G.doing) { const v = G.doing.view; camera.position.x += v.x; camera.position.y += v.y; camera.position.z += v.z; camera.rotation.x += v.pitch; camera.rotation.z += v.roll; }
   const fovT = 75 + Math.max(0, Math.min(1, (speedNow - 3.6) / 6)) * 15 + (P.mode === 'grapple' ? 7 : 0) + (P.mode === 'slide' ? 4 : 0);
   camera.fov += (fovT - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix();
   $('grap').className = P.mode === 'grapple' ? 'on' : P.grapCd > 0 ? 'cd' : ''; $('grap').firstElementChild.style.width = (100 - Math.min(1, P.grapCd / MOVE.grapCooldown) * 100) + '%';
@@ -1970,7 +1989,7 @@ const panelCtx = {
   },
   replicate(what, label) {   // a tool to your belt, a cup or tray to your hands
     if (['cup', 'glass', 'tray'].includes(what)) { if (G.carry) { G.say(`Your hands are full (${G.carry.name}).`, 'warn'); return false; }
-      const name = { cup: 'cup of coffee, black', glass: 'glass of synthehol', tray: 'meal tray, hot' }[what]; G.carry = { name, real: name, item: classifyItem(name, name) }; G.say(`The replicator hums. ${cap1(name)}. [G] put it down.`, 'good'); return true; }
+      const name = { cup: 'cup of coffee, black', glass: 'glass of synthehol', tray: 'meal tray, hot' }[what]; G.carry = { name, real: name, item: classifyItem(name, name), own: what === 'tray' ? 'Eat' : 'Drink' }; G.say(`The replicator hums. ${cap1(name)}. [G] put it down.`, 'good'); return true; }
     const K = G.kit; if (!K || !HANDHELDS[what]) { G.say('Replicator: pattern not on file.', 'warn'); return false; }
     if (K.belt.length >= 5) { G.say('Your belt is full: five things. Stow one first.', 'warn'); return false; }
     K.add(newInstance(what, G.runSeed + 977 + (G.repN = (G.repN || 0) + 1))); G.say(`The replicator hums. ${label}, on your belt.`, 'good'); return true;

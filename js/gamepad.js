@@ -46,7 +46,7 @@ export class PadInput {
   /** which input layer is live right now */
   modeNow() {
     const G = this.G, UI = G.menus?.UI;
-    if (G.phase === 'play') { if (UI?.wheel) return 'wheel'; if (G.hands?.open) return 'hands'; if (G.jobgame?.active && G.jobgame.phase) return 'job'; if (UI?.stack?.length) return 'layer'; if (G.nav?.mapOpen) return 'map'; return 'play'; }
+    if (G.phase === 'play') { if (G.pilot?.active) return 'none'; if (UI?.wheel) return 'wheel'; if (G.hands?.open) return 'hands'; if (G.jobgame?.active && G.jobgame.phase) return 'job'; if (UI?.stack?.length) return 'layer'; if (G.nav?.mapOpen) return 'map'; return 'play'; }
     if (G.phase === 'paused' && G.scriptPaused) return 'none';   // menus.js: Start resumes
     return 'screen';
   }
