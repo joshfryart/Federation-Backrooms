@@ -101,6 +101,7 @@ export function startAgain(file, rnd = Math.random) { const f = newCareer({ char
 const LINES = {
   welcome: { p: ['Good, there you are. We work one job at a time here. I tell you what I need, you tell me if there is a problem.', 'Welcome aboard. Do the job properly, and tell me early if you cannot. That is all I ask.'], T: ['You are here. Good. One job at a time.'], W: ['Welcome! Glad to have you. One job at a time, and ask me anything.'] },
   morning: { p: ['Right on time. Let us get started.', 'Good. You are here, so the day can begin.'], T: ['Good. Start.'], W: ['Good to see you again. Ready for another one?'] },
+  waited: { p: ['There you are. Let us get started.'], T: ['Good. Start.'] },
   tardy: { p: ['I was waiting for you. We will do this over the badge, then.', 'You did not report in. Next time, find me first.'] },
   nudge: { p: ['Your shift has started. Come and find me, please.', 'I am waiting for you. Are you on your way?'], T: ['You are due. Come here.'] },
   order: { p: ['I have a job for you. {job}, {where}. You have {time}.', 'Next one: {job}, {where}. Take {time}.', '{job}, {where}. That should take you {time}.'], T: ['{job}. {Where}. {Time}.'], W: ['Could you take this one? {job}, {where}. You have {time}.'] },
@@ -164,7 +165,7 @@ export class CareerDuty extends RoamDuty {
   report(id, honest) { return id === undefined ? this._begin(false) : super.report(id, honest); }
   _begin(tardy) {
     if (this.shift !== 'report') return null; this.shift = 'duty'; this.wait = 6; if (tardy) this._mark(POINTS.tardy, 'Did not report in', 'late');
-    const text = tardy ? `${this.line('tardy')}${this.ep ? ` ${this.ep.s.fresh ? `Crewman ${this.ep.wrong}, is it? ` : ''}${this.ep.intro}` : ''}` : this.ep ? this.ep.welcome : this.line(this.known ? 'morning' : 'welcome'); this.emit({ type: 'career', what: 'reported', tardy }); return text;
+    const text = tardy ? `${this.line('tardy')}${this.ep ? ` ${this.ep.s.fresh ? `Crewman ${this.ep.wrong}, is it? ` : ''}${this.ep.intro}` : ''}` : this.ep ? this.ep.welcome : this.line(this.known ? (this.nudges ? 'waited' : 'morning') : 'welcome'); this.emit({ type: 'career', what: 'reported', tardy }); return text;
   }
   /** what your boss could ask of you now: your own post's jobs that can be done safely, fewest repeats first, then where the ship needs it most */
   candidates() {
