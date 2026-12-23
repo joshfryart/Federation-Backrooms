@@ -121,6 +121,7 @@ export class NavHUD {
     if (!pin || !decks) { this.plan = null; this.dest = null; this.planKey = key; }
     else if (key !== this.planKey || !this.dest) { this.plan = planRoute(G.plan, decks, cur, from, this.targetOf(pin), { world: w, TS: this.TS, ladder: !!G.fx?.liftLocked }); this.dest = this.plan?.dest || null; this.planKey = key; }
     else { const d = this.dest; this.plan = planRoute(G.plan, decks, cur, from, d.lift ? { lift: true, deck: d.deck } : { deck: d.deck, tx: d.tx, ty: d.ty, type: d.type, at: d.at }, { world: w, TS: this.TS, ladder: !!G.fx?.liftLocked }); }
+    if (this.plan?.legs[0]?.to?.ladder && G.phase === 'play' && !(Math.abs(G.time - this._ladderT) < 180)) { this._ladderT = G.time; G.say?.('The tubelift is out of order. The guide takes you by the service ladder.', 'comp'); }   // the card with the way is not on a phone
     const leg = this.plan?.legs[0]; this.route = leg && leg.kind === 'walk' && leg.deck === cur ? leg.route : null;
     // arrived at a room / the lift: a plain "go there" pin is done
     if (pin && (pin.kind === 'room' || pin.kind === 'lift') && this.plan && this.plan.legs.length === 1 && this.route && this.route.len * this.TS < 2.2) { this.pins.set(null); this.pins.cleared = true; G.say?.(`Arrived: ${pin.label || label(pin.room)}`, 'good'); this.plan = this.route = this.dest = null; }
