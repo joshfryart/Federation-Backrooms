@@ -17,6 +17,11 @@ export async function phaseTests(fail) {
     // repair relieves the mode
     const sev = ph.severity; ph.onRepair(ph.modeDef.watch); ck(ph.severity < sev || sev === 0, 'repair lowers severity');
   }
+  // mended things hold for a moment, and a frightened crew does not say the same thing over and over
+  { const ship = SHIPS[0], roster = C.makeComplement(ship, 3), ss = new C.ShipState(ship, 3); ss.auto = false; for (const s of C.SYSTEMS) ss.repair(s.id); const said = [], ph = new P.Phases({ shipState: ss, roster, seed: 3, say: (t) => said.push(t) });
+    const at = {}; let soon = 0; ph.on(e => { if (e.type === 'pulse' && ph.t - (at[e.sys] ?? -1e9) < 40) soon++; });
+    for (let t = 0; t < 1190; t++) { ph.tick(1); if (ph.mode && t > 150) ph.mode = 'psychological'; if (t % 20 === 0) for (const s of ph.modeDef?.systems || []) if (ss.status(s) !== 'nominal') { ss.repair(s, { hp: 0.85, by: 'npc' }); ph.onRepair(s, { npc: true }); at[s] = ph.t; } }
+    ck(!soon, `a system broke again within 40 s of being mended, ${soon} times`); const l = said.filter(t => P.NERVES.includes(t)); ck(l.length > 3 && l.length < 16 && new Set(l).size >= Math.min(l.length, P.NERVES.length), `nerves: ${l.length} lines, ${new Set(l).size} different`); }
   // debt pushes phases early
   const ship = SHIPS[0], roster = C.makeComplement(ship, 3), ss = new C.ShipState(ship, 3); for (const s of C.SYSTEMS) ss.repair(s.id);
   const ph = new P.Phases({ shipState: ss, roster, seed: 3, duty: { debt: 12, ledger: { reactor: 4 } } }); ph.tick(1); ck(ph.index >= 2, 'debt accelerates phases'); ck(ph.mode === 'reactor_drift', 'neglected system picks the mode: ' + ph.mode);
