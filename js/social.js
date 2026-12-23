@@ -269,7 +269,7 @@ export function generateSocial(roster, { seed = 1, plan = null, data = null, clo
     if (g && (g.kind === 'hobby' || g.kind === 'rec-regulars' || g.kind === 'confidant-circle')) return `are regulars at ${ACTIVITIES[g.activity]?.phrase || g.name.toLowerCase()}`;
     if (g && g.kind === 'route-crew') return `work the ${g.name.toLowerCase().replace(/^\w+ /, '')} together on ${I[a].w} watch`;
     if (h && R('hintwhy', a, b) < 0.6) return PROFILE_REL[h].friendWhy || PROFILE_REL[h].why;
-    if (I[a].p.dept === I[b].p.dept && I[a].w === I[b].w) return I[a].p.dept === 'medical' ? 'confide in each other after hard shifts' : `stand the same ${I[a].p.dept} watch (${I[a].w})`;
+    if (I[a].p.dept === I[b].p.dept && I[a].w === I[b].w) return I[a].p.dept === 'medical' ? 'confide in each other after hard shifts' : `stand the same ${I[a].p.dept} watch`;
     if (I[a].w === I[b].w && overlap(I[a].off, I[b].off) && R('offwhy', a, b) < 0.7) return `keep running into each other in the ${[...I[a].off].find(r => I[b].off.has(r))} after ${I[a].w} watch`;
     if (qDeck(a) === qDeck(b) && R('nbr', a, b) < 0.5) return `are neighbours on deck ${qDeck(a)}`;
     return MEET_WHY[RI('meet', a, b) % MEET_WHY.length];
@@ -590,7 +590,7 @@ export class SocialGraph {
     const love = T.find(r => (r.type === 'spouse' || r.type === 'romance') && r.b !== you);
     if (love && (love.visible || intimate)) bits.push(love.visible ? (love.type === 'spouse' ? `Mostly with ${fam(love.b)} — we share quarters.` : `${fam(love.b)} and I have been seeing each other.`) : `Between us? ${fam(love.b)} and I are together. Keep it quiet.`);
     const fr = T.filter(r => ['close-friend', 'friend', 'old-shipmate'].includes(r.type) && r.b !== you).sort((a, b) => b.strength - a.strength || a.b - b.b).slice(0, 2);
-    if (fr.length) bits.push(fr.length === 2 ? `I ${['eat with', 'knock about with', 'spend my off hours with'][h(1) % 3]} ${fam(fr[0].b)} and ${fam(fr[1].b)}.` : `${fam(fr[0].b)}, mostly — we ${fr[0].reason}.`);
+    if (fr.length) bits.push(fr.length === 2 ? `I ${['eat with', 'knock about with', 'spend my off hours with'][h(1) % 3]} ${fam(fr[0].b)} and ${fam(fr[1].b)}.` : bits.length ? `And ${fam(fr[0].b)}: we ${fr[0].reason}.` : `${fam(fr[0].b)}, ${pr.loner ? 'now and then' : 'mostly'}: we ${fr[0].reason}.`);
     const g = this.groupsOf(id).find(g => ['hobby', 'rec-regulars', 'clique', 'confidant-circle'].includes(g.kind) && g.meet);
     if (g) bits.push(`I never miss ${g.kind === 'clique' ? 'the crowd' : ACTIVITIES[g.activity]?.phrase || g.name.toLowerCase()}${String(ACTIVITIES[g.activity]?.phrase).includes(g.room) ? '' : ' ' + inRoom(g.room)}, ${hhmm(g.meet.from)} hours.`);
     if (pr.loner && bits.length < 2) bits.unshift('Honestly? I keep to myself.');

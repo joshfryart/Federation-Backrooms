@@ -86,7 +86,7 @@ export class Bridge {
   _ackText(msg, sender, r, routed = false) {
     const dn = deptName(msg.from), sys = msg.sysName, k = msg.kind || 'report', pick = (a) => a[Math.floor(this._r('t') * a.length)];
     if (msg.alert) return pick([`Acknowledged, ${dn}. Maintain your alert posture.`, `${cap(dn)}, Bridge copies. Hold your station.`, `Bridge copies, ${sender}. Keep reports coming.`]);
-    if (k === 'fault') return pick([`${cap(dn)}, Bridge copies${sys ? ' ' + sys : ''}. ${routed ? 'I will pass it to the bridge.' : 'Do what you can; keep us posted.'}`, `Understood${sys ? ', ' + sys : ''}. ${routed ? 'Passing it on.' : 'Repair teams will back you up.'}`]);
+    if (k === 'fault') return pick([`${cap(dn)}, Bridge copies. ${routed ? 'I will pass it to the bridge.' : 'Do what you can; keep us posted.'}`, `Understood. ${routed ? 'Passing it on.' : sys ? `Repair teams are being sent to ${sys}.` : 'Repair teams will back you up.'}`]);
     if (k === 'hail') return pick([`Go ahead, ${sender}.`, `${sender}, Bridge. Go ahead.`, `Bridge here. Go ahead, ${sender}.`]);
     if (msg.priority === 'emergency') return pick([`Understood, ${sender}. All stations alerted.`, `Copy, ${sender}. Help is on the way.`]);
     if (msg.priority === 'urgent') return pick([`Copy that, ${sender}. We are on it.`, `Understood, ${sender}. Stand by for orders.`]);

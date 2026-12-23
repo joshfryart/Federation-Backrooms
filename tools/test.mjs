@@ -328,6 +328,10 @@ S('space', null, async () => {   // the sector outside (js/space.js): course to 
   // a long hop at warp: lines up first, drops out of warp short of it, arrives without overshooting
   { const c = fresh(), S = c.space, far = S.sector.pois.filter(p => p.kind === 'planet' || p.kind === 'giant').sort((a, b) => S.dist(b) - S.dist(a))[0]; S.courseTo(far.id, c); const e = S.engage(c), got = []; c.on(ev => ev.type === 'space' && got.push(ev.what));
     ck(e.ok && c.helm.warp >= 1, 'a far contact is a warp hop'); run(c, 600, 0.05); ck(got.includes('dropout') && got.includes('arrive'), `drops out of warp and arrives at ${far.name} (${got})`); ck(S.dist(far) < SP.arriveAt(far) + 5e4, `ends near ${far.name} (${SP.fmtKm(S.dist(far))})`); }
+  // every contact of eight systems, one after the other: the autopilot arrives at each (she circled some moons for good, and outer nebulae lay past the edge of the system)
+  for (let sd = 17; sd < 25; sd++) { const c = fresh(), S = c.space; S.newSector(sd); let lost = null; c.on(ev => { if (ev.what === 'sector') lost = 'left the system'; });
+    for (const p of S.sector.pois) { if (p.kind === 'star') continue; S.courseTo(p.id, c); if (!S.engage(c).ok) continue; let t = 0; while (S.auto && t < 300 && !lost) { c.tick(0.25); t += 0.25; }
+      if (!ck(!lost && S.arrived, `system ${sd}: arrives at ${p.name} (${lost || SP.fmtKm(S.dist(p)) + ' off after ' + t + ' s'})`)) break; } }
   // turning the helm by hand lets the autopilot go
   { const c = fresh(), S = c.space; S.courseTo(S.sector.pois[0].id, c); c.tick(0.1); PN.setControl(c, 'helm', 'turn_port', true); c.tick(0.1); ck(!S.auto && S.target == null, 'a hand on the helm cancels the plotted course'); }
   // scans: range by mode, power, time; passive identifies, active finds tier 1, survey finds the rest
@@ -1572,6 +1576,19 @@ S('shared-materials', 'nominal', async (page) => {   // drawing a crew portrait 
     const people = G.roster.people.slice(0, 12); for (const p of people) G.portraits.cache.delete(G.portraits.key(p)); const n = G.portraits.renderMany(people).filter(x => x.url).length; off.forEach(f => f()); return { used: used.size, drawn: n, hit };
   });
   console.log('shared materials:', JSON.stringify(r)); if (!(r.used > 10 && r.drawn === 12) || Object.keys(r.hit).length) fail('shared-materials: a portrait disposed the deck crew\'s materials ' + JSON.stringify(r));
+});
+
+S('deck-memory', 'nominal', async (page) => {   // clearing a deck frees what was built for it alone: junction cabinets, their label pictures and tribbles used to stay in graphics memory for good
+  const r = await page.evaluate(() => {
+    const g = __game, G = g.G; if (!G.ship) { g.newRun(); G.phase = 'play'; } const left = new Set(); let geos = 0, labels = 0;
+    const watch = (o, kind) => { const n = `${kind} ${left.size}`; left.add(n); const f = () => { left.delete(n); o.removeEventListener('dispose', f); }; o.addEventListener('dispose', f); };
+    for (let d = 1; d <= Math.min(3, G.ship.decks); d++) {
+      g.loadDeck(d); const roots = g.ents.filter(e => e.kind === 'tribble').map(e => e.mesh); g.world.group.parent.traverse(o => { if (o.userData.junction) roots.push(o); });
+      for (const root of roots) root.traverse(o => { if (o.geometry) { geos++; watch(o.geometry, 'geometry'); } if (root.userData.junction && o.material?.map?.isCanvasTexture) { labels++; watch(o.material.map, 'label'); } });
+    }
+    g.loadDeck(1); return { geos, labels, left: [...left].slice(0, 5), n: left.size };
+  });
+  console.log('deck memory:', JSON.stringify(r)); if (!(r.geos > 20 && r.labels > 2) || r.n) fail('deck-memory: graphics memory kept after a deck was cleared ' + JSON.stringify(r));
 });
 
 S('voices-speech', 'nominal', async (page2) => {   // speaking in headless: every mode works without throwing and leaves a subtitle (the voice / tag checks are the node section voices)
