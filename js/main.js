@@ -810,15 +810,17 @@ function missionCrew(dept, room, secs, activity) {
 // ship events (js/events.js): something happens to the ship every few minutes; the bridge works through the steps
 function eventsTick(dt) {
   const E = G.shipCore?.events; if (!E || G.phase !== 'play') return;
-  const ctx = { core: G.shipCore, alerts: G.comms?.alerts, ship: G.shipState, plan: G.ship?.plan };
+  const lead = !G.duty?.roam && (G.player?.dept === 'command' || ['bridge', 'readyroom'].includes(G.duty?.place?.room));   // yours to handle: the watch gives you time and you hear every step. Anyone else hears what is wrong and what is being done
+  const ctx = { core: G.shipCore, alerts: G.comms?.alerts, ship: G.shipState, plan: G.ship?.plan, crew: lead ? 75 : 20 };
   if (G.eventUrl && EVENT_TYPES[G.eventUrl] && !E.active) { const r = E.start(G.eventUrl, ctx, G.time || 0); G.eventUrl = null; if (r.ok) G.say(`${r.text}`, 'warn'); }   // ?event=ion_storm etc.: start one at once (testing)
   const evs = E.tick(dt, ctx, G.time || 0);
   for (const e of evs) {
-    if (e.what === 'start') { G.say(e.text, 'warn'); if (e.type === 'first_contact') { sound.chirp?.(); G.say('Comms: incoming hail. Answer at the comms station (Hails).', 'comp'); } }
+    if (e.what === 'start') { G.say(lead ? e.text : E.active?.brief || e.text, 'warn'); if (e.type === 'first_contact') { sound.chirp?.(); if (lead) G.say('Comms: incoming hail. Answer at the comms station (Hails).', 'comp'); } }
     else if (e.what === 'worse') { G.say(e.text, 'warn'); P.shake = Math.max(P.shake, 0.2); sound.thud?.(0.3); }
     else if (e.what === 'done') { G.say(e.text, 'good'); music.sting('win'); }
     else if (e.what === 'fail') G.say(e.text, 'warn');
-    else G.say(`Event: ${e.text}`, 'comp');
+    else if (e.what === 'order') { missionCrew(e.dept, e.room, 60, 'answering a call'); G.say(`Bridge: ${e.text[0].toUpperCase() + e.text.slice(1)}.`, 'comp'); }
+    else if (lead) G.say(e.text, 'comp');
   }
   if (evs.some(e => e.what === 'done' || e.what === 'fail')) saveShip();
 }
@@ -1437,7 +1439,10 @@ function climbCatwalkLadder(lp) {
   G.say('You climb the ladder onto the catwalk.', 'good'); return true;
 }
 G.climbCatwalkLadder = climbCatwalkLadder;
+/** the open breach within arm's reach: holding E there patches it, before anything else E could do */
+function breachHere() { const B = G.breach; return B && !B.sealed && !G.away && Math.hypot(B.x - P.x, B.z - P.z) < 3.2 ? B : null; }
 function interact() {
+  if (breachHere()) return;
   if (G.doing) { G.doing.stop(); return; }   // [E] Get up
   if (G.eatE && G.carry?.own) { eatCarried(); return; }
   if (G.away) { awayInteract(); return; }   // on an away site E only boards the shuttle / beams up at the landing spot
@@ -1754,8 +1759,9 @@ function step(dt, t) {
   let prompt = '';
   if (G.doing) prompt = G.doing.prompt(); else if (G.away) prompt = awayPrompt(); else {
   const npc = personHere(), ladder = wellLadder(), zz = !npc && G.hud2 && sleeperHere();
-  const rp = nearestRepair(true);
-  if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
+  const rp = nearestRepair(true), hole = breachHere();
+  if (hole) prompt = hole.t > 0 ? `Patching the breach… ${Math.floor(hole.t / 8 * 100)}%` : '[Hold E] Patch the breach';
+  else if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
   else if (ladder) prompt = ladderPrompt();
   else if (G.haul?.atHand()) prompt = G.haul.prompt();
   else if (G.combat?.prompt()) prompt = G.combat.prompt();   // the arms locker: E asks it before anybody or anything beside it
@@ -1823,15 +1829,15 @@ function step(dt, t) {
   smokeStep(dt);
   // hull breach: while the alert is up a breach opens at one spot on the deck (seeded per deck): air rushes toward it, pulling you in and hurting inside 3 m.
   // Holding an emergency breather halves the damage; getting out of line of sight / > 14 m ends the pull. Cleared when the alert clears.
-  { const top = G.comms?.alerts?.top?.(), on = !!top && top.def.id === 'hull_breach' && G.phase === 'play' && world;
+  { const top = G.comms?.alerts?.top?.(), on = !!top && top.def.id === 'hull_breach' && (top.deck == null || top.deck === G.shipDeck) && G.phase === 'play' && world;
     if (!on) G.breach = null;
     else {
-      if (!G.breach || G.breach.deck !== G.deck) { const t = world.d.pickTile(([x, y]) => !world.d.room[y][x] && world.d.dist[x + y * world.W] > world.d.maxD * 0.3) || world.d.start; const [bx, bz] = world.center(t[0], t[1]); G.breach = { deck: G.deck, x: bx, z: bz }; G.say('HULL BREACH on this deck — air is venting. Get away from the roar.', 'warn'); caption('air venting', bx, bz); }
+      if (!G.breach || G.breach.deck !== G.deck) { const t = world.d.pickTile(([x, y]) => !world.d.room[y][x] && world.d.dist[x + y * world.W] > world.d.maxD * 0.3) || world.d.start; const [bx, bz] = world.center(t[0], t[1]); G.breach = { deck: G.deck, x: bx, z: bz }; G.say('Hull breach on this deck: air is venting. Get away from the roar, or patch it.', 'warn'); caption('air venting', bx, bz); }
       const B = G.breach, dx = B.x - P.x, dz = B.z - P.z, d = Math.hypot(dx, dz);
-      if (!B.sealed && d < 3.2 && keys.KeyE) { B.t = (B.t || 0) + dt * (G.carry?.item === 'patch_plate' ? 2 : 1); if (Math.random() < dt * 4) sound.clang?.(0.12); if (B.t >= 8) { B.sealed = true; G.say('Breach sealed. The roar dies away.', 'good'); caption('air stops venting'); } else if (!B.hinted2) { B.hinted2 = 1; } }
+      if (breachHere() && keys.KeyE) { B.t = (B.t || 0) + dt * (G.carry?.item === 'patch_plate' ? 2 : 1); if (Math.random() < dt * 4) sound.clang?.(0.12); if (B.t >= 8) { B.sealed = true; G.say('Breach sealed. The roar dies away.', 'good'); G.shipCore?.events?.seal({ core: G.shipCore, alerts: G.comms?.alerts }, G.time || 0); caption('air stops venting'); } else if (!B.hinted2) { B.hinted2 = 1; } }
       else if (!keys.KeyE && B.t && !B.sealed) B.t = Math.max(0, B.t - dt);   // let go and the patch slips
-      if (!B.sealed && !B.hinted && d < 12) { B.hinted = 1; G.say('Hold E at the breach to patch it (a hull patch plate in hand halves the time).', ''); }
-      if (!B.sealed && d < 14 && world.los(P.x, P.z, B.x, B.z)) { const pull = (1 - d / 14) * 4.5; P.kbx += dx / (d || 1) * pull * dt * 6; P.kbz += dz / (d || 1) * pull * dt * 6; if (Math.random() < dt * 8) steam.add(B.x, 0.3 + Math.random() * 1.8, B.z, (Math.random() - 0.5) * 3, 0.4, (Math.random() - 0.5) * 3, STEAM, 1.2); if (d < 3) { G.hp -= (G.carry?.item === 'breather' ? 3 : 7) * dt; P.shake = Math.max(P.shake, 0.2); if (G.hp <= 0) { nomDie('decompression at the hull breach'); } } }
+      if (!B.sealed && !B.hinted && d < 12) { B.hinted = 1; G.say('Someone has to patch that breach. A hull patch plate in hand halves the time.', ''); }
+      if (!B.sealed && d < 14 && world.los(P.x, P.z, B.x, B.z)) { const pull = (1 - d / 14) * 4.5; P.kbx += dx / (d || 1) * pull * dt * 6; P.kbz += dz / (d || 1) * pull * dt * 6; if (Math.random() < dt * 8) steam.add(B.x, 0.3 + Math.random() * 1.8, B.z, (Math.random() - 0.5) * 3, 0.4, (Math.random() - 0.5) * 3, STEAM, 1.2); if (d < 3) { G.hp -= (G.carry?.item === 'breather' ? 3 : B.t > 0 ? 4 : 7) * dt; P.shake = Math.max(P.shake, 0.2); if (G.hp <= 0) { nomDie('decompression at the hull breach'); } } }
     } }
   for (const st of world.steamers) {
     st.t -= dt;

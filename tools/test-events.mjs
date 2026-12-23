@@ -69,6 +69,10 @@ export async function eventsTests(fail) {
     ck(first != null && first >= 290, `first event after the opening gap (at ${first})`);
     const seen = new Set(); const E = on.core.events; for (let i = 0; i < 40; i++) { if (E.active) E.finish(0, on, 'Failed'); seen.add(E.pickType()); E.lastType = [...seen].at(-1); }
     ck(seen.size >= 5, `the kinds vary (${[...seen].join(',')})`); }
+  // nobody at the board: the watch works through it, and the settings they changed go back. Without ctx.crew nothing is done for you
+  for (const k of EVENT_ORDER) { const ctx = fresh(), C = ctx.core, set = () => JSON.stringify([C.persist(), C.helm, C.alert.manual, C.shields.manual]); ctx.crew = 20; C.setWarp(3); const was = set(); C.events.start(k, ctx); const ev = run(ctx, EVENT_TYPES[k].par * 2);
+    ck(!C.events.active && !ev.some(e => e.what === 'fail'), `${k}: the watch handles it`); ck(set() === was, `${k}: settings go back`); }
+  { const ctx = fresh(), E = ctx.core.events; E.start('hull_breach', ctx); ck(ctx.alerts.get('hull_breach').deck === E.active.x.deck, 'the alert names the deck of the breach'); ck(E.seal(ctx, 5) && !E.active && !ctx.alerts.has('hull_breach'), 'patched by hand: over, alert down'); ck(!E.seal(ctx), 'nothing left to patch'); }
   { // save: the log and record survive, an event in progress does not
     const ctx = fresh(), E = ctx.core.events; E.start('drill', ctx); run(ctx, 300, (t) => doStep(ctx, t)); E.start('outbreak', ctx);
     const j = JSON.parse(JSON.stringify(E.toJSON())), F = new ShipEvents({ seed: 1, enabled: false }).load(j);
