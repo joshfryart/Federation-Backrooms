@@ -1870,7 +1870,7 @@ export class World {
       }
     }
     G.im.count = n; G.im.instanceMatrix.needsUpdate = true; if (G.im.instanceColor) G.im.instanceColor.needsUpdate = true;
-    G.bg.visible = !!beacon;
+    G.bg.visible = !!beacon && !(route && route.len * TS < 1.8);   // standing in the beam only tints the whole view
     if (beacon) {
       G.bg.position.set((beacon.tx + 0.5) * TS, 0, (beacon.ty + 0.5) * TS); G.spr.position.y = 2.45 + Math.sin(t * 2) * 0.06;
       if (beacon.key !== G.key && beacon.canvas) { G.key = beacon.key; G.spr.material.map?.dispose(); G.spr.material.map = new THREE.CanvasTexture(beacon.canvas); G.spr.material.map.colorSpace = THREE.SRGBColorSpace; G.spr.material.needsUpdate = true; }

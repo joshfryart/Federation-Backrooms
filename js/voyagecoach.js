@@ -4,7 +4,7 @@
 // (localStorage fb_vcoach); Y skips it.
 export const VOYAGE_SEATS = new Set(['nav', 'helm', 'command']);
 export const VOYAGE_STEPS = [
-  { id: 'pick', t: 'Pick a star system to visit', s: (q) => q.seat === 'nav' ? 'On this Navigation panel, under Star chart, press a system in "Warp to system". Only systems one lane away are listed.' : 'Destinations are picked at the Navigation console, under Star chart. Step away (E) and sit at Navigation.' },
+  { id: 'pick', t: 'Pick a star system to visit', s: (q) => q.seat === 'nav' ? 'On this Navigation panel, under Star chart, press a system in "Warp to system". Only systems one lane away are listed.' : 'Destinations are picked at the Navigation console, under Star chart. Step away and sit at Navigation.' },
   { id: 'jump', t: 'Engage the warp jump', s: (q) => q.seat === 'nav' ? 'Press "Engage warp jump". The ship needs to be clear of the planets first; the readout says how far.' : 'At Navigation press "Engage warp jump". Helm\'s Plotted course group shows the jump too.' },
   { id: 'arrive', t: 'Hold warp until you arrive', s: () => 'The jump counts down at warp. Dropping below warp 1 aborts it. The star chart rings the new system when you get there.' },
 ];

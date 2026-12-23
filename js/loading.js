@@ -12,6 +12,10 @@
 const $ = (id) => (typeof document !== 'undefined' ? document.getElementById(id) : null);
 export const paint = () => new Promise((res) => { let done = false; const go = () => { if (!done) { done = true; res(); } }; if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 80); });
 let high = 0, slot = 0;
+// one useful line while the ship is made: true in every mode and on every kind of control
+const TIPS = ['The arrows on the floor lead to your next duty.', 'A yellow duty on the left is due now.', 'Running is loud and it tires you. Walking is neither.', 'Take your time on a job. Three slips and it counts as rushed.', 'Everyone aboard has a name, a post and a schedule.',
+  'Lockers, crates and first-aid boxes really hold what they list. Look inside.', 'Stepping away from a marked spot keeps what you did there.', 'Broken hardware can be mended by hand. Look for sparks.', 'The lift goes straight to the deck your duty is on. That deck is marked in the lift.', 'You can sit down at any station on the bridge.'];
+export const loadTip = () => 'Tip: ' + TIPS[Math.floor(Math.random() * TIPS.length)];
 export const Loading = {
   show(title = 'Loading', sub = '') {
     const el = $('boot'); if (!el) return; high = 0;

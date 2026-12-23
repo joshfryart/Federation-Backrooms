@@ -1,0 +1,25 @@
+// First-shift training (js/coach.js) and the guide pin: every lesson can be finished with a finger, a mouse or a pad, and says so in the right words.
+//   node tools/test.mjs --only coach
+export async function coachBrowser(page, fail) {
+  const { installHelpers } = await import('./test-helpers.mjs'); await installHelpers(page); const vp = page.viewportSize(); await page.setViewportSize({ width: 844, height: 390 });
+  const R = await page.evaluate(async () => {
+    const { Coach } = await import('/js/coach.js'), g = __game, G = g.G, P = g.P, cl = document.body.classList, out = {}, old = localStorage.getItem('fb_coach'), hide = () => document.querySelectorAll('.screen').forEach(s => s.classList.remove('show'));
+    g.newRun(); hide(); G.phase = 'play'; const restore = __T.quiet(); const had = ['touch', 'pad-on'].filter(c => cl.contains(c)); let C = null;
+    const txt = () => document.querySelector('#fc-card').textContent, run = (s = 1.3) => { for (let i = 0; i < s * 20; i++) C.tick(0.05); C.render(true); };
+    for (const how of ['keys', 'touch', 'pad']) {
+      cl.toggle('touch', how === 'touch'); cl.toggle('pad-on', how === 'pad'); localStorage.removeItem('fb_coach'); C = G.coach = new Coach({ G, P, getPhase: () => G.phase }); const o = out[how] = { said: [], steps: [] }; const x0 = P.x;
+      C.tick(0.05); C.render(true); o.said.push(txt()); o.keys = getComputedStyle(document.querySelector('#fc-keys')).display !== 'none'; o.inView = (() => { const r = document.querySelector('#fc-card').getBoundingClientRect(); return (r.left >= 0 && r.right <= innerWidth && r.width > 100) || [r.left, r.right, r.width, innerWidth, innerHeight, document.body.className]; })();
+      for (let i = 0; i < 10; i++) { P.yaw += 0.12; C.tick(0.05); } run(); o.steps.push(C.step); o.said.push(txt());   // the head turned, whatever turned it
+      for (let i = 0; i < 40; i++) { P.x += 0.2; C.tick(0.05); } run(); o.steps.push(C.step); o.said.push(txt());
+      C.keys.add('Shift'); for (let i = 0; i < 40; i++) { P.x -= 0.2; C.tick(0.05); } C.keys.delete('Shift'); run(); o.steps.push(C.step); o.said.push(txt());
+      C.mapped = true; run(); o.steps.push(C.step); o.said.push(txt()); const f = C.firstLoop(), due = (l) => l.dueAt ?? l.next ?? 0; o.first = !G.duty.loops.some(l => G.plan?.[l.room]?.length && due(l) < due(f)); o.routed = !!G.jobGo || !!G.hands?.open || !!G.sites?.active || !!G.jobgame?.active;
+      G.sites?.cancel?.('test'); G.hands?.close?.(); G.clearJobGo(); P.x = x0; C.destroy(); G.coach = null;
+    }
+    // a round that is nearly due may be done early by someone who is there; one that is far off may not
+    { const D = G.duty, l = D.loops[0], s0 = [l.state, l.next]; l.state = 'idle'; l.next = D.t + 30; out.early = D.early(l); l.next = D.t + 400; out.late = D.early(l); [l.state, l.next] = s0; }
+    cl.remove('touch', 'pad-on'); for (const c of had) cl.add(c); if (old) localStorage.setItem('fb_coach', old); else localStorage.removeItem('fb_coach'); restore(); return out;
+  });
+  await page.setViewportSize(vp);
+  const chk = (c, m) => { if (!c) fail('training: ' + m + ' ' + JSON.stringify(R)); };
+  chk(R.early && !R.late, 'a round can be started early, but not long before'); for (const how of ['keys', 'touch', 'pad']) { const o = R[how]; chk(o.steps.join() === '1,2,3,4', how + ': every lesson can be finished'); chk(o.inView === true, how + ': the card is in view'); chk(o.first && o.routed, how + ': it leads to the duty that is due first'); if (how !== 'keys') chk(!o.keys && !/Mouse|WASD|Shift|\bskip\b/.test(o.said.join(' ')), how + ': no keyboard or mouse words'); else chk(/Mouse/.test(o.said[0]) && o.keys, 'keys: mouse and keys are named'); }
+}

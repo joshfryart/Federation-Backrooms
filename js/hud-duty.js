@@ -104,15 +104,16 @@ export function ringFor(D, l) {
   return { st, frac: 1, txt: st === 'done' ? '✓' : st === 'missed' ? '✗' : '·' };
 }
 
-const DUE_RANK = { doing: 0, overdue: 1, due: 2, delegated: 4, pending: 3 };
+const DUE_RANK = { doing: 0, overdue: 1, due: 2, task: 3, pending: 4, delegated: 5 };
 /** the duty rounds as stops on the pipe (js/conduit.js look), most urgent first: { id, label, icon, st, txt, next } */
 export function dutyStops(D, max = 4) {
   const rows = D.loops.map(l => {
     const st = loopState(D, l), sec = st === 'pending' ? l.next - D.t : st === 'due' ? (l.period || 120) * 0.9 - (D.t - l.dueAt) : st === 'doing' ? D.busy?.left ?? 0 : 0, r = ringFor(D, l);
-    return { id: l.id, label: l.label, icon: loopIcon(l), st, sec, txt: st === 'pending' ? `in ${mmss(sec)}` : st === 'due' ? `${mmss(sec)} left` : st === 'overdue' ? 'Late' : st === 'doing' ? `${mmss(sec)} to go` : st === 'delegated' ? r.txt : st === 'done' ? 'Done' : st[0].toUpperCase() + st.slice(1) };
+    return { id: l.id, label: l.label, room: l.room, icon: loopIcon(l), st, sec, txt: st === 'pending' ? `in ${mmss(sec)}` : st === 'due' ? `${mmss(sec)} left` : st === 'overdue' ? 'Late' : st === 'doing' ? `${mmss(sec)} to go` : st === 'delegated' ? r.txt : st === 'done' ? 'Done' : st[0].toUpperCase() + st.slice(1) };
   });
+  for (const t of D.tasks || []) if (t.state === 'active') rows.push({ id: t.id, label: t.task, room: t.room, icon: 'mission', st: 'task', sec: 1e5, txt: 'Mission task' });
   const rank = (r) => DUE_RANK[r.st] ?? -1;   // a round just finished stays on top for the few seconds its result shows
-  rows.sort((a, b) => rank(a) - rank(b) || a.sec - b.sec); return rows.slice(0, max).map((r, i) => ({ ...r, next: i === 0 }));
+  rows.sort((a, b) => rank(a) - rank(b) || a.sec - b.sec); return rows.slice(0, max).map((r, i) => ({ ...r, next: i === 0, where: i === 0 && r.st !== 'done' ? D.placeOf?.(r.room) || '' : '' }));
 }
 
 /** free roam (js/roam.js): how the mission stands, the work you picked, and the last thing someone finished */
@@ -144,11 +145,11 @@ export class DutyHUD {
   get boardOpen() { return !!this.panelEl && this.panelEl.classList.contains('show'); }
   showBriefing(b, onBegin) {
     this.brief.innerHTML = `<div class="card"><div class="bdc"><h2>${esc(b.rank)} ${esc(b.given ? b.given + ' ' + b.family : b.name.replace(/^\S+\s/, ''))}</h2><div class="sub">${esc(b.title)} · reports to ${esc(b.boss)}${b.subs ? ` · ${b.subs} under your command` : ''}</div>
-      <h4>Mission</h4><div>${esc(b.missionText)}.</div><h4>Your role</h4><div>${esc(b.role)}</div>
+      <h4>Mission</h4><div>${esc(b.missionText[0].toUpperCase() + b.missionText.slice(1))}.</div><h4>Your role</h4><div>${esc(b.role)}</div>
       <h4>Your duty rounds</h4><ul>${b.loops.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <h4>Mission tasks</h4><ul>${b.tasks.map(x => `<li>${esc(x)}</li>`).join('') || '<li>None assigned.</li>'}</ul>
       <h4>How you can play it</h4><ul>${b.can.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${b.tempt ? `<h4>Temptation</h4><div>${esc(b.tempt)}</div>` : ''}
-      <h4>First minute</h4><div>A step-by-step guide runs at the top of the screen. Just do what it says. <b>?</b> shows the controls any time.</div><h4>Keys</h4><div>WASD move · mouse look · Shift run · E use · M map · Tab ship status · Hold Q quick wheel · J duty board (hold: duty wheel) · H radio (hold: radio wheel) · V tools · 1-9 belt · K alerts · L comm log · P pause</div></div><button id="bd-go">Begin watch</button></div>`;
+      <h4>First minute</h4><div>A step-by-step guide runs at the top of the screen. Just do what it says.${document.body.classList.contains('touch') ? '' : ' <b>?</b> shows the controls any time.'}</div>${document.body.classList.contains('touch') ? '' : '<h4>Keys</h4><div>WASD move · mouse look · Shift run · E use · M map · Tab ship status · Hold Q quick wheel · J duty board (hold: duty wheel) · H radio (hold: radio wheel) · V tools · 1-9 belt · K alerts · L comm log · P pause</div>'}</div><button id="bd-go">Begin watch</button></div>`;
     this.brief.classList.add('show'); const go = () => { this.brief.classList.remove('show'); onBegin?.(); };
     this.brief.querySelector('#bd-go').onclick = go; this._brGo = go;
   }
@@ -202,7 +203,7 @@ export class DutyHUD {
   /** the duty rounds as boxes bolted to the left pipe; hudMode 1 (key B) = times only */
   renderStops(D) {
     const done = D.tasks.filter(t => t.state === 'done').length, bad = D.tasks.some(t => t.state === 'missed'), reps = this.repairs(), alert = UIHUB.menus?.alertTop?.();
-    const h = (D.roam ? roamStops(D) : dutyStops(D)).map(r => `<div class="cds s-${r.st}${r.next ? ' nx' : ''}${r.roam ? ' rm' : ''}"><i></i><div class="bx">${ico(r.icon)}<span><b>${esc(r.label)}</b><em>${esc(r.txt)}</em></span></div></div>`).join('')
+    const h = (D.roam ? roamStops(D) : dutyStops(D)).map(r => `<div class="cds s-${r.st}${r.next ? ' nx' : ''}${r.roam ? ' rm' : ''}"><i></i><div class="bx">${ico(r.icon)}<span><b>${esc(r.label)}</b><em>${esc(r.txt)}</em>${r.where ? `<small>${esc(r.where)}</small>` : ''}</span></div></div>`).join('')
       + (D.tasks.length || reps.length || alert ? `<div class="cds tk${bad ? ' bad' : ''}"><i></i><div class="bx">${D.tasks.length ? `${ico('mission')}<span>Tasks ${done} of ${D.tasks.length}</span>` : ''}${reps.map(r => `<span class="rp ${r.status}" title="${esc(r.label)} · ${r.status}">${ico(r.status === 'needs' ? 'box' : 'repair')}</span>`).join('')}${alert ? `<span style="color:${alert.colour || '#ffb347'}">${ico('alert')}</span>` : ''}</div></div>` : '');
     if (h === this._stops && this.boardEl.firstChild) return; this._stops = h; this.boardEl.innerHTML = `<div class="cdu${this.big ? ' small' : ''}">${h}</div>`;
   }

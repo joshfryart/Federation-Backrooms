@@ -1,27 +1,32 @@
 // First-shift coach (Systems Nominal): a persistent, step-by-step "what do I do now" card plus an always-on controls card.
 // Steps advance on what the player actually does (look, walk, sprint, map, first duty round); the last one routes them to a real duty (G.goJob).
-// After training (or when already done once, localStorage fb_coach) the card becomes a slim "next duty" line. [?] toggles the controls card, [Y] skips training.
+// After training (or when already done once, localStorage fb_coach) the card goes away: the duty list on the left says what is next and where. [?] toggles the controls card, [Y] skips training.
 // DOM only; injects its own CSS. Off under webdriver / ?coach=0 (tests). Ticked from js/main.js nomTick.
 import { VoyageCoach } from './voyagecoach.js';
 const CSS = `
-#fc-card{position:fixed;left:50%;top:138px;transform:translateX(-50%);z-index:6;pointer-events:none;width:min(560px,92vw);font:14px/1.4 'Helvetica Neue',Arial,sans-serif;color:#e6eef7;text-shadow:0 1px 2px #000;display:none}
+#fc-card{position:fixed;left:50%;top:138px;transform:translateX(-50%);z-index:6;pointer-events:none;box-sizing:border-box;width:min(35rem,92vw);font:600 1.0625rem/1.3 var(--f-d,Arial,sans-serif);color:var(--csoft,#cfc6e4);display:none}
 #fc-card.show{display:block}
-#fc-card .in{background:rgba(5,8,14,.82);border-left:4px solid var(--lc1,#f2a03d);padding:9px 14px 10px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
-#fc-card .h{display:flex;justify-content:space-between;font:700 10px var(--f-d,Arial);letter-spacing:.22em;text-transform:uppercase;color:var(--lc1,#f2a03d)}
-#fc-card .h em{font-style:normal;color:#8fa0b6;letter-spacing:.08em}
-#fc-card .t{font:700 20px var(--f-d,Arial);margin:3px 0 1px;color:#fff}#fc-card .s{font-size:13px;color:#b9c8da}
-#fc-card kbd,#fc-keys kbd{display:inline-block;min-width:22px;padding:1px 7px;margin:0 2px;border:1px solid var(--lc1,#f2a03d);border-radius:4px;background:rgba(7,11,19,.85);color:var(--lc4,#ffd9a0);font:700 .9em var(--f-m,monospace);text-align:center}
-#fc-card .bar{height:3px;background:#1f2b3d;margin-top:7px}#fc-card .bar i{display:block;height:100%;background:var(--lc1,#f2a03d);transition:width .4s}
-#fc-card.ok .in{border-left-color:#4fd18b}#fc-card.ok .t{color:#7dffb0}
-#fc-card.slim .in{padding:5px 12px}#fc-card.slim .t{font-size:14px;margin:0}#fc-card.slim .s,#fc-card.slim .bar{display:none}
-#fc-card.pulse .t{animation:fcp 1.4s ease-in-out infinite}@keyframes fcp{50%{text-shadow:0 0 12px rgba(255,200,120,.9)}}
-#fc-keys{position:fixed;right:14px;bottom:14px;columns:2;column-gap:16px;max-width:360px;z-index:6;pointer-events:none;display:none;background:rgba(5,8,14,.8);border-left:3px solid var(--lc1,#f2a03d);padding:8px 12px;font:12px/1.75 'Helvetica Neue',Arial,sans-serif;color:#cfe0f0;text-shadow:0 1px 2px #000}
-#fc-keys.show{display:block}#fc-keys b{display:block;font:700 10px var(--f-d,Arial);letter-spacing:.22em;color:var(--lc1,#f2a03d);margin-bottom:2px}
-#fc-tag{position:fixed;right:14px;bottom:14px;z-index:6;pointer-events:none;display:none;font:700 10px var(--f-d,Arial);letter-spacing:.2em;color:#8fa0b6;text-shadow:0 1px 2px #000}
+#fc-card .in,#fc-keys{border:1px solid transparent;border-image:var(--cd-box) 20 fill / 1rem / 0 stretch;background:none}
+#fc-card .in{padding:.75rem 1.3rem .85rem}
+#fc-card .h{display:flex;justify-content:space-between;gap:1rem;font-size:.9375rem;color:#ffc98a}
+#fc-card .h em{font-style:normal;color:var(--csoft,#cfc6e4)}
+#fc-card .t{font-size:1.375rem;font-weight:700;line-height:1.25;margin:.1rem 0;color:#fff}
+#fc-card kbd,#fc-keys kbd,#fc-tag kbd{display:inline-block;min-width:1.1em;padding:0 .35em;margin:0 .1em;text-align:center}
+#fc-card .fcb{display:flex;gap:.3rem;margin-top:.45rem}#fc-card .fcb i{flex:1;height:.35rem;border-radius:.2rem;background:var(--cmute,#4b4262)}#fc-card .fcb i.on{background:var(--cyel,#ffd23c)}
+#fc-card.ok .t{color:#7fe3a8}
+#fc-keys{position:fixed;left:50%;transform:translateX(-50%);bottom:.8rem;width:27rem;max-width:44vw;box-sizing:border-box;columns:3;column-gap:.7rem;z-index:6;pointer-events:none;display:none;padding:.7rem 1.1rem .75rem;font:600 .9375rem/1.55 var(--f-d,Arial,sans-serif);color:#fff;white-space:nowrap}
+#fc-keys.show{display:block}
+#fc-tag{position:fixed;left:50%;transform:translateX(-50%);bottom:.8rem;z-index:6;pointer-events:none;display:none;font:600 .9375rem/1 var(--f-d,Arial,sans-serif);color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000}
 #fc-tag.show{display:block}
-body.bd-menu-open #fc-card,body.bd-menu-open #fc-keys{display:none!important}
+body.bd-menu-open :is(#fc-card,#fc-keys,#fc-tag),body.ui-menu :is(#fc-card,#fc-keys,#fc-tag),body.hands-on :is(#fc-card,#fc-keys,#fc-tag),body.touch :is(#fc-keys,#fc-tag),body.pad-on :is(#fc-keys,#fc-tag){display:none!important}
+/* phones: under the compass, clear of the thumbs. Upright, the lesson takes the place of the duty times until it is done */
+body.touch #fc-card{top:calc(4.6rem + env(safe-area-inset-top));width:min(23rem,var(--slotw,23rem))}body.touch #fc-card .in{padding:.55rem 1rem .65rem}body.touch #fc-card .t{font-size:1.25rem}
+@media (orientation:landscape) and (max-width:780px){body.touch #fc-card{left:calc(50% - 3.4rem)}body.touch #fc-card .s{font-size:1rem;line-height:1.2}}
+@media (orientation:portrait){body.touch #fc-card{top:calc(9.6rem + env(safe-area-inset-top));width:94vw}body.touch.fc-on .cds{visibility:hidden}body.touch.fc-on #tc #tc-top [data-tc=skip]{position:absolute;top:18.2rem;right:0}}
 `;
-const KEYS = [['W A S D', 'move'], ['Mouse', 'look'], ['Shift', 'run (loud)'], ['C', 'creep'], ['Space', 'jump / climb'], ['E', 'use · repair'], ['J', 'duty board'], ['M', 'map'], ['Q', 'quick wheel (hold)'], ['G', 'guide pin · put down'], ['Tab', 'ship status'], ['H', 'radio'], ['P / Esc', 'pause']];
+const KEYS = [['W A S D', 'move'], ['Mouse', 'look'], ['Shift', 'run'], ['C', 'creep'], ['Space', 'jump / climb'], ['E', 'use · repair'], ['J', 'duty board'], ['M', 'map'], ['Q', 'wheel (hold)'], ['G', 'guide · put down'], ['Tab', 'ship status'], ['H', 'radio'], ['P / Esc', 'pause']];
+/** what the player holds right now: 'touch', 'pad' or 'keys' */
+const how = () => { const c = document.body.classList; return c.contains('pad-on') ? 'pad' : c.contains('touch') ? 'touch' : 'keys'; };
 const k = (t) => `<kbd>${t}</kbd>`;
 const mkEl = (id, cls = '') => { const e = document.createElement('div'); e.id = id; if (cls) e.className = cls; document.body.appendChild(e); return e; };
 
@@ -33,48 +38,41 @@ export class Coach {
     this.voy = new VoyageCoach(vdone);   // tutorial voyage: starts the first time you sit at Navigation / Helm
     this.step = done ? -1 : 0; this.fin = 0; this.lastP = null; this.routeT = 0; this.taskDone = false; this.keysOn = !done;
     if (!document.getElementById('fc-css')) { const st = document.createElement('style'); st.id = 'fc-css'; st.textContent = CSS; document.head.appendChild(st); }
-    this.card = mkEl('fc-card'); this.keysEl = mkEl('fc-keys'); this.tag = mkEl('fc-tag'); this.tag.innerHTML = `${k('?')} CONTROLS`;
-    this.keysEl.innerHTML = '<b style="column-span:all">CONTROLS</b>' + KEYS.map(([a, b]) => `${a.split(' ').length > 1 ? a.split(' ').map(k).join('') : k(a)} ${b}<br>`).join('') + `<span style="column-span:all;display:block">${k('?')} hide</span>`;
+    this.card = mkEl('fc-card'); this.keysEl = mkEl('fc-keys'); this.tag = mkEl('fc-tag'); this.tag.innerHTML = `${k('?')} controls`;
+    this.keysEl.innerHTML = '' + KEYS.map(([a, b]) => `${a.split(' ').length > 1 ? a.split(' ').map(k).join('') : k(a)} ${b}<br>`).join('') + `${k('?')} hide`;
     this.onKey = (e) => {
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.keys.add('Shift');
       if (e.repeat || this.getPhase() !== 'play') return;
-      if (e.key === '?') { this.keysOn = !this.keysOn; this.userKeys = true; this.render(true); }
+      if ((e.key === '?' || (e.code === 'Slash' && e.shiftKey))) { this.keysOn = !this.keysOn; this.userKeys = true; this.render(true); }
       else if (e.code === 'KeyM') this.mapped = true;
       else if (e.code === 'KeyY' && this.step >= 0 && this.step < 5) this.finish(true);
       else if (e.code === 'KeyY' && this.voy.active) { this.voy.skip(); this.saveVoy(); this.render(true); }
     };
     this.onUp = (e) => { if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.keys.delete('Shift'); };
-    this.onMove = (e) => { if (this.getPhase() === 'play') this.look += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); };
-    addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.onUp, true); addEventListener('mousemove', this.onMove, true);
+    addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.onUp, true);
     this.G.duty?.on((ev) => { if ((ev.type === 'done' && !ev.auto) || ev.type === 'taskdone') this.taskDone = true; });
     this.poll = setInterval(() => { if (this.G.nav?.mapOpen) this.mapped = true; this.render(); }, 250);   // the map's own key handler runs first and swallows M, so watch its state instead this.render(true);
   }
-  destroy() { clearInterval(this.poll); removeEventListener('keydown', this.onKey, true); removeEventListener('keyup', this.onUp, true); removeEventListener('mousemove', this.onMove, true); for (const e of [this.card, this.keysEl, this.tag]) e.remove(); }
+  destroy() { clearInterval(this.poll); removeEventListener('keydown', this.onKey, true); removeEventListener('keyup', this.onUp, true); for (const e of [this.card, this.keysEl, this.tag]) e.remove(); document.body.classList.remove('fc-on'); }
   finish(skip = false) { this.step = 5; this.fin = skip ? 0.1 : 9; this.stepT = 0; try { localStorage.setItem('fb_coach', '1'); } catch { /* private window */ } this.render(true); }
   saveVoy() { try { localStorage.setItem('fb_vcoach', '1'); } catch { /* private window */ } }
   voyQ() { const G = this.G, S = G.shipCore?.space, X = S?.galaxy; return { space: !!X, seat: G.seat?.pid || null, pick: X?.pick || null, cur: X?.cur || null, jumping: !!S?.jump }; }
   // the first real duty round: routed (pin + auto-start on arrival) through main.js goJob
-  firstLoop() { const D = this.G.duty; return D.loops.find(l => this.G.plan?.[l.room]?.length) || D.loops[0] || D.tasks[0]; }
+  firstLoop() { const D = this.G.duty; if (this.first && D.loops.includes(this.first)) return this.first; const has = D.loops.filter(l => this.G.plan?.[l.room]?.length).sort((a, b) => (a.dueAt ?? a.next ?? 0) - (b.dueAt ?? b.next ?? 0)); return this.first = has[0] || D.loops[0] || D.tasks[0]; }   // the one that comes due first, and the same one all through the lesson
   steps() {
-    const G = this.G, D = G.duty, L = this.firstLoop();
+    const G = this.G, D = G.duty, L = this.firstLoop(), me = G.player, H = how(), say = (keys, touch, pad) => H === 'touch' ? touch : H === 'pad' ? pad : keys, board = say(k('J'), 'More, then Duty,', 'the duty button');
     return [
-      { t: `Move the ${k('Mouse')} to look around`, s: 'You are the crew member on the HUD. The mouse turns your head.', done: () => this.look > 700 },
-      { t: `Walk with ${['W', 'A', 'S', 'D'].map(k).join('')}`, s: 'Go forward, back, left and right. Walk a few steps.', done: () => this.walked > 6 },
-      { t: `Hold ${k('Shift')} while walking to run`, s: 'Running is loud: people hear it. Walking is quiet.', done: () => this.sprinted > 3 },
-      { t: `Press ${k('M')} to open the map`, s: 'Shows the deck, the lift and where your duty is. Press M or Esc to close it.', done: () => this.mapped },
-      { t: L ? `Do your first duty: ${L.label || L.task}` : 'Do your first duty', done: () => this.taskDone,
-        s: () => G.jobgame?.active || G.sites?.active || D?.busy ? `Working. Follow the prompts on screen to finish. ${k('J')} opens the duty board; work stops if you walk away.` : G.jobGo ? `Follow the cyan route + floor arrows to the ${G.jobGo.where}. The job starts when you get there.` : `Press ${k('J')}, pick the duty, then "Do it properly". It routes you there.` },
+      { t: say(`Move the ${k('Mouse')} to look around`, 'Drag on the right side to look around', 'Look around with the right stick'), s: me ? `You are ${me.full || me.short}, ${me.title}. This is your watch.` : 'This is your watch.', done: () => this.look > 0.8 },
+      { t: say(`Walk with ${['W', 'A', 'S', 'D'].map(k).join('')}`, 'Push the stick to walk', 'Walk with the left stick'), s: 'Take a few steps.', done: () => this.walked > 6 },
+      { t: say(`Hold ${k('Shift')} while walking to run`, 'Press Run, then push the stick', 'Press the left stick in to run'), s: 'Running tires you, and people hear it.', done: () => this.sprinted > 3 },
+      { t: say(`Press ${k('M')} to open the map`, 'Press the map button at the top', 'Press down on the d-pad for the map'), s: say(`It shows the deck, the lift and your next duty. ${k('M')} closes it.`, 'It shows the deck, the lift and your next duty. Back closes it.', 'It shows the deck, the lift and your next duty. Press it again to close.'), done: () => this.mapped && !G.nav?.mapOpen },
+      { t: L ? `Your first duty: ${L.label || L.task}` : 'Do your first duty', done: () => this.taskDone,
+        s: () => G.jobgame?.active || G.sites?.active || G.hands?.open || D?.busy ? 'Follow the prompts to finish it. If you walk away, the work stops.' : G.jobGo ? `Follow the arrows on the floor to the ${G.jobGo.where}. The job starts when you get there.` : `Open ${board} pick the duty, then "Do it properly". It shows you the way.` },
     ];
-  }
-  deckOf(room) { const G = this.G, here = G.shipDeck + 1, l = (G.plan?.[room] || []).slice().sort((a, b) => Math.abs(a.deckNo - here) - Math.abs(b.deckNo - here)); return l.length && l[0].deckNo !== undefined ? ` (deck ${l[0].deckNo})` : ''; }
-  slim() {   // after training: always show what is next
-    const D = this.G.duty; if (!D) return null; const due = D.loops.find(l => l.state === 'due') || D.tasks.find(t => t.state === 'active');
-    if (due) return `DUE NOW: ${due.label || due.task} → ${due.room}${this.deckOf(due.room)}   ${k('J')}`;
-    const nx = D.loops.filter(l => l.state === 'idle').sort((a, b) => a.next - b.next)[0]; if (nx && nx.next - D.t < 120) return `Next duty: ${nx.label} in ${Math.max(1, Math.round(nx.next - D.t))}s → ${nx.room}${this.deckOf(nx.room)}`;
-    return null;
   }
   tick(dt) {
     if (this.getPhase() !== 'play') return; this.t += dt; this.stepT += dt; const P = this.P;
+    if (this.lastA) this.look += Math.abs(P.yaw - this.lastA[0]) + Math.abs(P.pitch - this.lastA[1]); this.lastA = [P.yaw, P.pitch];   // whatever turned the head: mouse, finger or stick
     if (this.lastP) { const d = Math.hypot(P.x - this.lastP[0], P.z - this.lastP[1]); if (d < 3) { this.walked += d; if (this.keys.has('Shift')) this.sprinted += d; } } this.lastP = [P.x, P.z];
     if (this.step >= 3 && !this.userKeys) this.keysOn = false;   // the card has done its job once you know the map key; [?] brings it back
     if (this.step >= 0 && this.step < 5) {
@@ -90,13 +88,13 @@ export class Coach {
   render(force = false) {
     const c = this.card; if (!c) return; let html = '', cls = '', v;
     if (this.getPhase() !== 'play' && this.getPhase() !== 'paused') { c.className = ''; this._sig = null; this.keysEl.classList.remove('show'); this.tag.classList.remove('show'); return; }   // not over the briefing / lift / loading
-    if (this.step >= 0 && this.step < 5) {
+    if (how() === 'touch' && (this.G.sites?.active || this.G.jobgame?.active)) { /* a phone has room for one card, and the job's own card says what to do */ }
+    else if (this.step >= 0 && this.step < 5) {
       const st = this.steps()[this.step], sub = typeof st.s === 'function' ? st.s() : st.s, ok = this.ok > 0;
-      html = `<div class="in"><div class="h"><span>First shift training</span><em>${this.step + 1} / 5 · ${k('Y')} skip</em></div><div class="t">${ok ? '✓ Good.' : st.t}</div><div class="s">${ok ? '&nbsp;' : sub}</div><div class="bar"><i style="width:${(this.step + (ok ? 1 : 0)) / 5 * 100}%"></i></div></div>`; cls = 'show' + (ok ? ' ok' : ' pulse');
-    } else if (this.step === 5) { html = `<div class="in"><div class="h"><span>Training complete</span></div><div class="t">You know the loop.</div><div class="s">Rings top-left show duty rounds as they come due. ${k('J')} duty board · ${k('Tab')} ship status · ${k('?')} controls.</div></div>`; cls = 'show ok'; }
-    else if ((v = this.voy.view(this.voyQ()))) { html = `<div class="in"><div class="h"><span>${v.head}</span>${v.of ? `<em>${v.of} · ${k('Y')} skip</em>` : ''}</div><div class="t">${v.t}</div><div class="s">${v.s || '&nbsp;'}</div>${v.end ? '' : `<div class="bar"><i style="width:${v.frac * 100}%"></i></div>`}</div>`; cls = 'show' + (v.ok ? ' ok' : ' pulse'); }
-    else { const m = this.slim(); if (m) { html = `<div class="in"><div class="t">${m}</div></div>`; cls = 'show slim'; } }
+      html = `<div class="in"><div class="h"><span>First shift training</span><em>${this.step + 1} of 5${how() === 'keys' ? ` · ${k('Y')} skip` : ''}</em></div><div class="t">${ok ? '✓ Good.' : st.t}</div><div class="s">${ok ? '&nbsp;' : sub}</div><div class="fcb">${[0, 1, 2, 3, 4].map(i => `<i class="${i < this.step + (ok ? 1 : 0) ? 'on' : ''}"></i>`).join('')}</div></div>`; cls = 'show' + (ok ? ' ok' : ' pulse');
+    } else if (this.step === 5) { html = `<div class="in"><div class="h"><span>Training complete</span></div><div class="t">You know the loop.</div><div class="s">Your duties are listed on the left. A yellow one is due.${how() === 'keys' ? ` ${k('J')} duty board · ${k('?')} controls` : ''}</div></div>`; cls = 'show ok'; }
+    else if ((v = this.voy.view(this.voyQ()))) { html = `<div class="in"><div class="h"><span>${v.head}</span>${v.of ? `<em>${v.of}${how() === 'touch' ? '' : ` · ${k('Y')} skip`}</em>` : ''}</div><div class="t">${v.t}</div><div class="s">${v.s || '&nbsp;'}</div>${v.end ? '' : `<div class="fcb">${[1, 2, 3].map(i => `<i class="${v.frac * 3 >= i - 0.01 ? 'on' : ''}"></i>`).join('')}</div>`}</div>`; cls = 'show' + (v.ok ? ' ok' : ' pulse'); }
     const sig = cls + html; if (force || sig !== this._sig) { this._sig = sig; c.innerHTML = html; c.className = cls; }
-    const kk = this.keysOn; this.keysEl.classList.toggle('show', kk); this.tag.classList.toggle('show', !kk);
+    document.body.classList.toggle('fc-on', this.step >= 0 && this.step < 5); const kk = this.keysOn; this.keysEl.classList.toggle('show', kk); this.tag.classList.toggle('show', !kk);
   }
 }

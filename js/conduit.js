@@ -86,7 +86,8 @@ function mount() {
   const askTick = () => {
     const t = $('prompt')?.textContent || '', k = (touch() ? 't' : 'k') + t; if (k === asked) return; asked = k;
     ask.textContent = ''; ask.classList.toggle('on', !!t.trim()); if (!t.trim()) return;
-    for (const p of keyParts(t)) { const n = p.key && (touch() ? touchName(p.key) : p.key.replace(/^RMB$/, 'Right click').replace(/^LMB$/, 'Click')), e = document.createElement(p.key ? 'b' : 'span'); e.textContent = p.key ? n || p.key : p.text; ask.appendChild(e); }
+    let first = true;   // 'take the broom' beside a button reads 'Take the broom'
+    for (const p of keyParts(t)) { if (p.text && first) { p.text = p.text[0].toUpperCase() + p.text.slice(1); first = false; } const n = p.key && (touch() ? touchName(p.key) : p.key.replace(/^RMB$/, 'Right click').replace(/^LMB$/, 'Click')), e = document.createElement(p.key ? 'b' : 'span'); e.textContent = p.key ? n || p.key : p.text; ask.appendChild(e); }
   };
   // hints, tips and messages on a phone: button names instead of keys
   const words = (el) => {
