@@ -4,7 +4,7 @@ import { setMapPalette } from './minimap.js';
 import { setRoom, conduitOn } from './conduit.js';   // the console look: pipes in the room's paint colour
 import { roomPaint } from './roompaint.js';
 import { Loading, loadTip, paint } from './loading.js';
-import { SHIPS, ROOMS, pick } from './data.js';
+import { SHIPS, ROOMS, pick, theRoom } from './data.js';
 import { World, TS, genShip, shipPlan, setSpaceFlight, viewscreenCanvas } from './world.js';
 import { tubeStep } from './tube.js';
 import { Sound, primeVerbs } from './audio.js';
@@ -294,7 +294,7 @@ function loadDeck(n) {
 }
 
 function showCard(n, ship, flooded) {
-  const c = $('card'); if (document.body.classList.contains('touch')) { c.innerHTML = `<b>Deck ${n}</b><span>${deckName(ship, G.shipDeck)}</span>${flooded ? '<em>Coolant leak: deck flooded</em>' : ''}`; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); return; }   // a phone: the deck and what is on it. The drawing of the ship is a thumbnail there, in the way of everything
+  const c = $('card'); if (document.body.classList.contains('touch') || document.body.classList.contains('cdt')) { c.innerHTML = `<b>Deck ${n}</b><span>${deckName(ship, G.shipDeck)}</span>${flooded ? '<em>Coolant leak: deck flooded</em>' : ''}`; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); return; }   // a phone: the deck and what is on it. The drawing of the ship is a thumbnail there, in the way of everything
   c.innerHTML = `<small>${ship.cls.toUpperCase()}-CLASS</small><b>DECK ${n}</b><span>${ship.name} · ${ship.reg} · ship deck ${String(G.shipDeck + 1).padStart(2, '0')} of ${ship.decks}</span>${flooded ? '<em>Coolant leak — deck flooded</em>' : ''}`;
   { const cv = document.createElement('canvas'); cv.width = 640; cv.height = 250; drawSchematic(cv, ship, G.shipDeck); c.appendChild(cv); }
   c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
@@ -641,7 +641,7 @@ function goJob(it, quiet = false) {
   const j = jobFor({ ...it, label }), where = j?.type === 'sites' || j?.host === 'room' ? (ROOMS[it.room]?.label || it.room) : stationName(it);
   G.jobGo = { id: it.id, task: !!it.task, label, room: it.room, spot: it.spot, where, at: G.time };
   G.nav?.setPin?.({ kind: 'job', id: 'job:' + it.id, label, icon: 'do', ...jobTarget(it) }, false);
-  if (!quiet) G.say(`Follow the guide to the ${where.split(' · ')[0]}. The job starts when you get there.`, 'comp'); sound.tone?.(520, 0.07, 'sine', 0.05);
+  if (!quiet) G.say(`Follow the guide to ${theRoom(where.split(' · ')[0])}. The job starts when you get there.`, 'comp'); sound.tone?.(520, 0.07, 'sine', 0.05);
   return { ok: true, routed: true };
 }
 function clearJobGo() { if (!G.jobGo) return; G.jobGo = null; const N = G.nav; if (N?.pin?.kind === 'job') { N.setPin(null, false); N.pins.cleared = false; } }
@@ -829,7 +829,7 @@ function nomTick(dt) {
   const d = !G.away && world?.d; if (d) { const tx = Math.floor(P.x / TS), ty = Math.floor(P.z / TS); D.setPlace(G.shipDeck + 1, d.room?.[ty]?.[tx] || 'corridor'); }
   if (D.roam) D.phaseIndex = G.phases?.index || 0; D.tick(dt); G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); if (G.hands?.bench) G.hands.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
   if (G.phases && !G.away) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * dt; $('danger').style.opacity = 0.5; if (!G.hazT || G.hazT < G.time - 8) { G.hazT = G.time; G.say(`Warning: ${hz.cause}. Get out!`, 'warn'); } if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
-  if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? (G.sites.wants() ? '' : G.sites.hint()) : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo && conduitOn() ? ''   /* the route card says it */ : G.jobGo ? `✦ ${G.jobGo.label}: go to the ${G.jobGo.where} — it starts when you get there · [G] guide` : D.roam ? roamHint() : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : dutyHint()); }
+  if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? (G.sites.wants() ? '' : G.sites.hint()) : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo && conduitOn() ? ''   /* the route card says it */ : G.jobGo ? `✦ ${G.jobGo.label}: go to ${theRoom(G.jobGo.where)}. It starts when you get there · [G] guide` : D.roam ? roamHint() : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : dutyHint()); }
 }
 // the whole world pauses while any menu / wheel / panel / map / terminal / conversation is open (G.menuPause is set by the menus agent)
 function worldPaused() { return !!(G.menuPause || G.paused); }
@@ -1743,8 +1743,10 @@ function step(dt, t) {
   if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
   else if (ladder) prompt = ladderPrompt();
   else if (G.haul?.atHand()) prompt = G.haul.prompt();
+  else if (G.combat?.prompt()) prompt = G.combat.prompt();   // the arms locker: E asks it before anybody or anything beside it
   else if (npc) prompt = npc.kind === 'emh' ? '[E] Speak to hologram' : `[E] Talk to ${npc.mesh.userData.rank || 'crewman'}`;
   else if (G.hud2 && G.shipCore && !G.carry && (() => { const lp = lookedPropObj(); return lp && stationFor(lp.kind, world.d.room[lp.ty]?.[lp.tx]) && Math.hypot((lp.tx + 0.5) * 2.5 - P.x, (lp.ty + 0.5) * 2.5 - P.z) < 3.4; })()) { const lp = lookedPropObj(); prompt = `[E] Use the ${PANELS[stationFor(lp.kind, world.d.room[lp.ty]?.[lp.tx])]?.title.toLowerCase() || 'station'} panel`; }
+  else if (G.hud2 && ['console', 'servers'].includes(lookedPropObj()?.kind)) prompt = '[E] Use terminal';   // before a loose item, as interact() has it
   else if (takeable()) prompt = `[E] Take the ${lowFirst(plainName(takeable().name))}`;
   else if (G.hud2 && stowTarget()) { const so = stowTarget(); prompt = `[E] Open ${stowName(so.kind)}${G.stow.map.has(so.key) ? ` (${G.stow.count(so.key)} items)` : ''}`; }
   else if (G.hud2 && fixtureAt()) prompt = `[E] ${fixtureAt().verb}`;
@@ -1752,7 +1754,7 @@ function step(dt, t) {
   if (G.sites?.wants()) prompt = G.sites.hint();   // at a work site: E works the site (js/worksite-ui.js), not the clutter beside it
   if (!prompt && G.haul) prompt = G.haul.prompt();
   if (!prompt && G.combat) prompt = G.combat.prompt();
-  if (!prompt && G.hud2) { const lp = lookedPropObj(); if (lp && (lp.kind === 'console' || lp.kind === 'servers')) prompt = '[E] Use terminal'; else if (lp && lp.kind === 'ship_ladder' && lp.cw) prompt = P.y < 0.5 ? '[E] Climb the ladder to the catwalk' : ''; else if (G.carry) prompt = `Carrying: ${plainName(G.carry.name)}. [G] put it down`; }
+  if (!prompt && G.hud2) { const lp = lookedPropObj(); if (lp && lp.kind === 'ship_ladder' && lp.cw) prompt = P.y < 0.5 ? '[E] Climb the ladder to the catwalk' : ''; else if (G.carry) prompt = `Carrying: ${plainName(G.carry.name)}. [G] put it down`; }
   if (!prompt) { const c = nearestClutter(); if (c) prompt = plainName(c.name).replace(/^./, x => x.toUpperCase()); else { const lp = lookedProp(); if (lp) prompt = lookedPropObj()?.kind === 'viewscreen' ? 'Main viewscreen' : plainName(lp.name).replace(/^./, c => c.toUpperCase()); } }
   if (G.phase === 'play' && !G.carry && !G.sites?.wants() && dutyHere()) prompt = '';   // the duty bar below names what E starts; no competing talk / take line
   }

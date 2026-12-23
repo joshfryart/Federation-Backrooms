@@ -3,6 +3,7 @@
 // After training (or when already done once, localStorage fb_coach) the card goes away: the duty list on the left says what is next and where. [?] toggles the controls card, [Y] skips training.
 // DOM only; injects its own CSS. Off under webdriver / ?coach=0 (tests). Ticked from js/main.js nomTick.
 import { VoyageCoach } from './voyagecoach.js';
+import { theRoom } from './data.js';
 const CSS = `
 #fc-card{position:fixed;left:50%;top:138px;transform:translateX(-50%);z-index:6;pointer-events:none;box-sizing:border-box;width:min(35rem,92vw);font:600 1.0625rem/1.3 var(--f-d,Arial,sans-serif);color:var(--csoft,#cfc6e4);display:none}
 #fc-card.show{display:block}
@@ -68,7 +69,7 @@ export class Coach {
       { t: say(`Press ${k('M')} to open the map`, 'Press the map button at the top', 'Press down on the d-pad for the map'), s: say(`It shows the deck, the lift and your next duty. ${k('M')} closes it.`, 'It shows the deck, the lift and your next duty. Back closes it.', 'It shows the deck, the lift and your next duty. Press it again to close.'), done: () => this.mapped && !G.nav?.mapOpen },
       { t: L ? `Your first duty: ${L.label || L.task}` : 'Do your first duty', done: () => this.taskDone,
         s: () => G.jobgame?.active || G.sites?.active || G.hands?.open || D?.busy ? 'Follow the prompts to finish it. If you walk away, the work stops.' : G.jobGo && ride() != null ? `It is on deck ${ride() + 1}. Follow the arrows to the lift, then press ${say(k('E'), 'Use', 'the use button')} and pick deck ${ride() + 1}.`
-          : G.jobGo ? `Follow the arrows on the floor to the ${G.jobGo.where.replace(' · ', ', ')}. The job starts when you get there.` : `Open ${board} pick the duty, then "Do it properly". It shows you the way.` },
+          : G.jobGo ? `Follow the arrows on the floor to ${theRoom(G.jobGo.where.replace(' · ', ', '))}. The job starts when you get there.` : `Open ${board} pick the duty, then "Do it properly". It shows you the way.` },
     ];
   }
   tick(dt) {

@@ -125,7 +125,7 @@ export function awayStops(D, trip) {
 /** free roam (js/roam.js): how the mission stands, the work you picked, and the last thing someone finished */
 export function roamStops(D) {
   const pr = D.missionProgress(), k = D.picked, last = D.crew.last, b = D.busy, out = [{ id: 'mission', label: D.crew.breakLeft > 0 ? 'Mission complete' : MISSION_NAME(D.mission), icon: 'mission', st: 'doing', txt: D.crew.breakLeft > 0 ? 'The next one is coming' : `Crew: ${pr.done} of ${pr.total} jobs done`, roam: true }];
-  if (k) out.unshift({ id: k.id, label: k.label || k.task, icon: loopIcon(k), st: b ? 'doing' : 'due', txt: b ? `${mmss(b.left)} to go` : 'You picked this', next: true, where: D.placeOf?.(k.room) || '', roam: true });
+  if (k) out.unshift({ id: k.id, label: k.label || k.task, icon: loopIcon(k), st: b ? 'doing' : 'due', txt: b ? `${mmss(b.left)} to go` : D.placeOf?.(k.room) || 'You picked this', next: true, where: b ? D.placeOf?.(k.room) || '' : '', roam: true });
   else if (last && D.t - last.t < 40 && last.person !== D.player) out.push({ id: 'last', label: last.label, icon: 'person', st: 'done', txt: `Done by ${last.person.short}`, roam: true });
   return out;
 }
@@ -171,7 +171,7 @@ export class DutyHUD {
   renderMenu() {
     const m = this.menuStack[this.menuStack.length - 1]; if (!m || !this.menuEl) return;
     const face = m.person && this.PT ? this.PT.img(m.person, 28, 'mp') : '';
-    this.menuEl.innerHTML = `<h3>${face}${esc(m.title)}</h3>` + m.opts.map((o, i) => `<div class="o${o.info ? ' info' : o.off ? ' off' : ''}" data-i="${i}">${o.info ? '' : `<b>${i + 1}</b>`}${o.person && this.PT ? this.PT.img(o.person, 22, 'op') : o.icon ? ico(o.icon) : ''}<span>${esc(o.label)}${o.note ? ` <small style="opacity:.6">— ${esc(o.note)}</small>` : ''}</span></div>`).join('') + `<div class="hint">${esc(m.hint || (document.body.classList.contains('touch') ? '' : 'digit or click · Backspace back · Esc closes'))}</div>`;
+    this.menuEl.innerHTML = `<h3>${face}${esc(String(m.title).replace(/ — /g, ', '))}</h3>` + m.opts.map((o, i) => `<div class="o${o.info ? ' info' : o.off ? ' off' : ''}" data-i="${i}">${o.info ? '' : `<b>${i + 1}</b>`}${o.person && this.PT ? this.PT.img(o.person, 22, 'op') : o.icon ? ico(o.icon) : ''}<span>${esc(String(o.label).replace(/ — /g, ', '))}${o.note ? ` <small style="opacity:.7">${esc(o.note)}</small>` : ''}</span></div>`).join('') + `<div class="hint">${esc(m.hint || (document.body.classList.contains('touch') ? '' : 'digit or click · Backspace back · Esc closes'))}</div>`;
     this.menuEl.classList.add('show'); document.body.classList.add('bd-menu-open');
   }
   choose(i) { const m = this.menuStack[this.menuStack.length - 1], o = m?.opts[i]; if (!o || o.off || o.info) return false;   /* info: a line to read, not to choose */ if (o.keepOpen) o.run?.(); else { this.closeMenu(); o.run?.(); } return true; }
