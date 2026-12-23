@@ -10,10 +10,11 @@ import { RANKS } from './data.js';
 import { LOOKS, POSTS, optionsFor, randomLook, randomName, newCharacter, cleanLook, readCharacter, saveCharacter } from './looks.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const HAIR = 0.8;
 const SECTIONS = [
   { id: 'post', label: 'Role', near: 0 },
   { id: 'body', label: 'Body', near: 0, rows: [['body', 'Shape'], ['build', 'Build'], ['tall', 'Height'], ['skin', 'Skin']] },
-  { id: 'hair', label: 'Hair', near: 0.8, rows: [['cut', 'Cut'], ['hair', 'Colour'], ['dye', 'Dye'], ['dyeAs', 'Dye goes']] },
+  { id: 'hair', label: 'Hair', near: HAIR, rows: [['cut', 'Cut'], ['hair', 'Colour'], ['dye', 'Dye'], ['dyeAs', 'Dye goes']] },
   { id: 'face', label: 'Face', near: 1, rows: [['nose', 'Nose'], ['jaw', 'Jaw'], ['eyes', 'Eyes'], ['rest', 'Usual look'], ['beard', 'Beard'], ['paint', 'Eye paint'], ['marks', 'Marks']] },
   { id: 'wear', label: 'Extras', near: 1, rows: [['glasses', 'Glasses'], ['earrings', 'Earrings']] },
 ];
@@ -80,23 +81,30 @@ export function mountWho({ renderer, roster, brief, onBegin = () => {}, onBack =
 
 // the person on a small turntable: drag (or let them turn), the camera close on the face or back for the whole body
 function stage(renderer, cv, cx) {
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 3 / 4, 0.05, 20), head = new THREE.Vector3();
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 3 / 4, 0.05, 20), head = new THREE.Vector3(), vtx = new THREE.Vector3();
   scene.add(new THREE.HemisphereLight(0xfff6ee, 0x30343c, 1.5));
   for (const [c, i, x, y, z] of [[0xfff1e2, 2.6, 0.8, 1.2, 1.6], [0xdfe8ff, 0.7, -1.4, 0.2, 1], [0xfff0dd, 1.2, 0, 1, -1.5]]) { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); scene.add(l); }   // as js/portraits.js
-  let who = null, key = '', near = 0, zoom = 0, yaw = 0.35, held = null, free = 0, raf = 0, last = 0, wait = null, H = null, headY = 1.55;
+  let who = null, key = '', near = 0, zoom = 0, yaw = 0.35, held = null, free = 0, raf = 0, last = 0, wait = null, H = null, headY = 1.55, topY = 1.8, side = 0.2, all = 0;   // topY, side: how high and how wide the hair goes; all: 1 = the Hair tab, where the whole of it must be in the picture
+  let look = 0;   // seconds until the hair is measured (again: it is put on a moment after the body is made)
+  const measure = () => {
+    let top = headY + 0.2, wide = 0.2; who.updateMatrixWorld(true);
+    who.traverse(o => { const P = o.isMesh && o.visible && o.geometry?.attributes.position; if (P) for (let i = 0; i < P.count; i += 7) { o.getVertexPosition(i, vtx).applyMatrix4(o.matrixWorld); if (vtx.y > headY + 0.05 && vtx.y < headY + 1.2) { top = Math.max(top, vtx.y); wide = Math.max(wide, Math.min(0.8, Math.hypot(vtx.x, vtx.z))); } } });
+    if (Math.abs(top - topY) > 0.03) topY = top; if (Math.abs(wide - side) > 0.03) side = wide;   // not for every breath
+  };
   const drop = () => { if (!who) return; scene.remove(who); releaseHuman(who); who = null; H = null; };
   const build = () => {
     const p = wait; wait = null; if (!p || !humansReady()) { wait = p; return; }
     drop(); who = makeHuman({ person: p, kind: p.body, rank: p.rank, uniform: p.uniform, shadow: true }); if (!who) return; H = who.userData.human; scene.add(who); H.play('idle', { fade: 0 }); H.update(0.4); who.updateMatrixWorld(true);
     if (H.bones.Head) { H.bones.Head.getWorldPosition(head); headY = head.y; }
+    look = 0;
   };
   const draw = (dt) => {
     if (wait) build(); if (!who) return; const R = renderer, dpr = Math.min(2, globalThis.devicePixelRatio || 1), size = R.getDrawingBufferSize(new THREE.Vector2());
     const w = Math.min(size.x, Math.round(cv.clientWidth * dpr)), h = Math.min(size.y, Math.round(cv.clientHeight * dpr)); if (w < 8 || h < 8) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    zoom += (near - zoom) * Math.min(1, dt * 6); 
+    zoom += (near - zoom) * Math.min(1, dt * 6); all += ((near === HAIR ? 1 : 0) - all) * Math.min(1, dt * 6);
     if (held == null && (free -= dt) <= 0) yaw += ((near ? 0.3 : 0) + 0.5 * Math.sin(performance.now() / 2600) * (near ? 0.4 : 1) - Math.atan2(Math.sin(yaw), Math.cos(yaw))) * Math.min(1, dt * 2.5);   // left alone, they shift a little from side to side; a drag stays put for a few seconds
-    who.rotation.y = yaw; H.update(Math.min(dt, 0.05)); cam.aspect = w / h;
-    const wide = Math.max(1, 0.48 / cam.aspect), dist = (5.1 + (1.25 - 5.1) * zoom) * wide, y = 1.05 + (headY + 0.075 - 1.05) * zoom; cam.position.set(0, y + 0.12 * (1 - zoom), dist); cam.lookAt(0, y, 0); cam.updateProjectionMatrix();
+    who.rotation.y = yaw; H.update(Math.min(dt, 0.05)); cam.aspect = w / h; if (near === HAIR && (look -= dt) <= 0) { look = 0.5; measure(); }
+    const wide = Math.max(1, 0.48 / cam.aspect), t = Math.tan(cam.fov * Math.PI / 360), low = headY - 0.22, hd = Math.max((topY + 0.06 - low) / 2 / t + side * 0.5, Math.min(3.4, 0.85 * side / t / cam.aspect)); let dist = (5.1 + (1.25 - 5.1) * zoom) * wide, y = 1.05 + (headY + 0.075 - 1.05) * zoom; dist += (hd - dist) * all; y += (topY + 0.06 - (hd - side * 0.5) * t - y) * all; cam.position.set(0, y + 0.12 * (1 - zoom), dist); cam.lookAt(0, y, 0); cam.updateProjectionMatrix();
     const T = R.getRenderTarget(), tm = R.toneMapping, col = R.getClearColor(new THREE.Color()), a = R.getClearAlpha(), auto = R.autoClear, pr = R.getPixelRatio(), sh = R.shadowMap.autoUpdate;
     try { R.setRenderTarget(null); R.toneMapping = THREE.NoToneMapping; R.shadowMap.autoUpdate = false; R.autoClear = true; R.setClearColor(0x2a2438, 1); R.setViewport(0, 0, w / pr, h / pr); R.setScissor(0, 0, w / pr, h / pr); R.setScissorTest(true); R.render(scene, cam); cx.drawImage(R.domElement, 0, size.y - h, w, h, 0, 0, w, h); }
     finally { R.setScissorTest(false); R.setViewport(0, 0, size.x / pr, size.y / pr); R.setRenderTarget(T); R.toneMapping = tm; R.setClearColor(col, a); R.autoClear = auto; R.shadowMap.autoUpdate = sh; }
@@ -109,6 +117,6 @@ function stage(renderer, cv, cx) {
     set(p, close) { near = close; const k = JSON.stringify([p.id, p.given, p.family, p.body, p.rank, p.uniform, p.look]); if (k === key && (who || wait)) return; key = k; wait = p; },
     start() { last = performance.now(); if (!raf) raf = requestAnimationFrame(loop); },
     stop() { cancelAnimationFrame(raf); raf = 0; drop(); key = ''; },
-    draw, turn(y) { yaw = y; }, snap() { zoom = near; }, get person() { return who; },
+    draw, turn(y) { yaw = y; }, snap() { zoom = near; all = near === HAIR ? 1 : 0; }, get person() { return who; },
   };
 }
