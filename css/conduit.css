@@ -504,3 +504,5 @@ html body.cdt #jobgame .jg-r { white-space: nowrap; } @media (orientation: portr
 /* "Carry on as" on an upright phone: two columns, so every choice and the way back to the menu are on the card */
 @media (max-width: 520px) and (orientation: portrait) { html body.cdt:not(#lc-1):not(#lc-2) #bd-end .acts.pick { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; } html body.cdt:not(#lc-1):not(#lc-2) #bd-end .acts.pick > * { width: auto; margin: 0; padding-left: .4rem; padding-right: .4rem; } html body.cdt #bd-end .acts.pick > :is(h4, .lbl) { grid-column: 1 / -1; } }
 @media (max-width: 380px) and (orientation: portrait) { html body.cdt:not(#lc-1):not(#lc-2) #bd-end .acts.pick button { font-size: 1.05rem; padding-left: .2rem; padding-right: .2rem; } html body.cdt:not(#lc-1):not(#lc-2) #bd-end h4 { margin-top: .4rem; margin-bottom: .2rem; } }
+/* loading screen: the bar's frame is one plain rounded line (its corners showed blue chips), the crew member's job can be read */
+html body.cdt:not(#lc-1) #boot .btrack { box-shadow: none; clip-path: none; } html body.cdt:not(#lc-1) #boot .bslot div span { font-size: .9375rem; color: var(--csoft, #cfc6e4); }
