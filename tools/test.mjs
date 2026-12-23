@@ -533,6 +533,7 @@ S('galaxy', null, async () => {   // the bigger galaxy (js/galaxy.js + js/space.
     ck(S.sector.pois[0].name.startsWith(n.name), 'the sector is the new system');
     // a dropped jump stays home
     const c2 = fresh(), S2 = c2.space, n2 = S2.galaxy.neighbours()[0]; S2.jumpTo(n2.id, c2); for (let i = 0; i < 4; i++) S2.tick(0.5, c2); c2.setWarp(0); S2.tick(0.5, c2); ck(!S2.jump && S2.galaxy.cur === 's0', 'dropping out of warp loses the jump');
+    const c9 = fresh(), S9 = c9.space; S9.jumpTo(S9.galaxy.neighbours()[0].id, c9); c9.tick(0.5); c9.scram(); for (let i = 0; i < 80; i++) c9.tick(0.5); ck(!S9.jump && S9.galaxy.cur === 's0', 'so does losing the engines on the way');
     // save and load: the system, chart and sector come back
     const j = cleanShip({ core: c.persist(), space: S.toJSON() }); ck(j.space.galaxy?.cur === n.id, 'save keeps the chart');
     const L = new SP.Space({ seed: 7 }).load(j.space); ck(L.galaxy.cur === n.id && L.sector.seed === n.seed && JSON.stringify(L.sector.pois.map(p => p.name)) === JSON.stringify(S.sector.pois.map(p => p.name)), 'load puts you back in that system');

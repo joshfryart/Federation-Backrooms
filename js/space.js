@@ -169,7 +169,7 @@ export class Space {
     if (!core || !(dt > 0)) return;
     if (this.jump) {   // in the warp corridor between systems: the ship holds no place in either until she comes out
       const J = this.jump, name = this.galaxy.label(J.to);
-      if (core.helm.warp < 1) { this.jump = null; core.emit?.({ type: 'space', what: 'jumplost', name }); return; }
+      if (core.helm.warp < 1 || core.warpCap() < 1) { this.jump = null; core.allStop(); core.emit?.({ type: 'space', what: 'jumplost', name }); return; }
       if ((J.t += dt) < J.secs) return;
       this.jump = null; this.enterSystem(J.to); core.setWarp(0); core.allStop(); core.flight.warp = 0; core.flight.kms = 0;
       core.emit?.({ type: 'space', what: 'system', name: this.sector.name, desc: this.galaxy.describe(J.to) });
