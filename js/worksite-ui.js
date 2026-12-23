@@ -153,8 +153,8 @@ export class WorkSites {
       const i = this.onBelt(def); if (i >= 0 && K) { K.hand = i; G.say?.(`You take the ${HANDHELDS[K.belt[i].id].name} off your belt. [E] ${def.verb.toLowerCase()}.`, 'good'); this.sound?.pickup?.(); }
       else { const f = r.sites.findIndex(s => s.act === 'fetch'); G.say?.(`You need ${an(this.itemName(def))}${f >= 0 ? '. The supply point is marked' : ''}.`, 'warn'); }
     } else if (e.type === 'fetch') {
-      const id = r.item || def.item[0], inst = newInstance(id, (G.runSeed || 1) + 77); if (K) { if (!K.add(inst)) { const j = K.belt.findIndex(b => b.id !== 'commbadge'); K.belt[j >= 0 ? j : K.belt.length - 1] = inst; K.hand = j >= 0 ? j : K.belt.length - 1; } }
-      r.fetched(); this.sound?.pickup?.(); G.say?.(`Issued: ${HANDHELDS[id].name} (in hand). Now the ${def.site.toLowerCase()}s.`, 'good'); this.pinNext();
+      const id = r.item || def.item[0], inst = newInstance(id, (G.runSeed || 1) + 77); let back = null; if (K) { if (!K.add(inst)) { const j = K.belt.findIndex(b => b.id !== 'commbadge'); back = K.belt[j >= 0 ? j : K.belt.length - 1]; K.belt[j >= 0 ? j : K.belt.length - 1] = inst; K.hand = j >= 0 ? j : K.belt.length - 1; } }
+      r.fetched(); this.sound?.pickup?.(); G.say?.(`Issued: ${HANDHELDS[id].name} (in hand).${back ? ` Your belt was full, so you hand in the ${HANDHELDS[back.id].name}.` : ''} Now the ${def.site.toLowerCase()}s.`, 'good'); this.pinNext();
     } else if (e.type === 'blocked') G.say?.(e.why === 'fetch' ? `Draw the ${this.itemName(def)} at the supply point first.` : e.why === 'hands' ? `Your hands are full — set the load down at ${r.sites[r.next]?.name || 'a marked spot'} first.` : e.why === 'empty' ? `Nothing to set down — lift a load at ${r.sites[r.next]?.name || 'the marked point'} first.` : `${r.sites[r.next]?.name || 'The next site'} first — follow the marker.`, 'warn');
   }
   openHands(i) {   // step up to a site: the close-up opens and the job is in your hands (js/hands/ui.js)
