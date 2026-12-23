@@ -214,13 +214,13 @@ export function planRoute(plan, decks, fromDeck, fromTile, target, o = {}) {
  *  shift: no countdown (left = null), they are simply 'open' while active. */
 export function dutyItems(duty) {
   if (!duty) return [];
-  const out = [], t = duty.t || 0;
+  const out = [], t = duty.t || 0, unsafe = (room) => !!duty.unsafe?.(room);   // a room nobody should be led to right now (js/main.js deadlyRoom)
   for (const l of duty.loops || []) {
     const st = duty.status ? duty.status(l) : l.state, due = l.state === 'due' || l.state === 'doing';
     const total = l.window ?? (l.period ? l.period * 0.9 : 0), dl = l.deadline ?? (l.dueAt != null ? l.dueAt + total : null);
-    out.push({ kind: 'duty', id: l.id, label: l.label, room: l.room, icon: sysIcon(l.sys), status: st, due, late: st === 'overdue', left: due && dl != null ? Math.max(0, dl - t) : null, total, eta: l.state === 'idle' ? Math.max(0, (l.next || 0) - t) : 0, lead: duty.earlyBy?.(l) });
+    out.push({ kind: 'duty', id: l.id, label: l.label, room: l.room, icon: sysIcon(l.sys), status: st, due, late: st === 'overdue', left: due && dl != null ? Math.max(0, dl - t) : null, total, eta: l.state === 'idle' ? Math.max(0, (l.next || 0) - t) : 0, lead: duty.earlyBy?.(l), unsafe: unsafe(l.room) });
   }
-  (duty.tasks || []).forEach((k, i) => out.push({ kind: 'task', id: k.id, label: k.task, room: k.room, icon: taskIcon(k.task), status: k.state, due: k.state === 'active', late: false, left: null, total: null, eta: Math.max(0, (k.at_s || 0) - t), lead: 105, order: i }));
+  (duty.tasks || []).forEach((k, i) => out.push({ kind: 'task', id: k.id, label: k.task, room: k.room, icon: taskIcon(k.task), status: k.state, due: k.state === 'active', late: false, left: null, total: null, eta: Math.max(0, (k.at_s || 0) - t), lead: 105, order: i, unsafe: unsafe(k.room) }));
   return out;
 }
 /** smaller = more urgent: late duties, then least time left, then open tasks (board order), then the soonest upcoming */
@@ -231,14 +231,14 @@ const fromItem = (it, auto) => ({ kind: it.kind, id: it.id, room: it.room, label
 export class Pins {
   constructor() { this.pin = null; this.seen = new Set(); this.lastExt = ''; this.cleared = false; this.rev = 0; }
   set(p) { const k = pinKey(this.pin); this.pin = p; if (pinKey(p) !== k) this.rev++; return p; }
-  due(items) { return items.filter(it => it.due && it.status !== 'doing' && it.room && it.room !== 'any').sort((a, b) => urgency(a) - urgency(b)); }
+  due(items) { return items.filter(it => it.due && !it.unsafe && it.status !== 'doing' && it.room && it.room !== 'any').sort((a, b) => urgency(a) - urgency(b)); }
   /** per tick: adopt an external pin (G.pin from the tasks agent), drop finished items, auto-pin the most urgent when something comes due */
   update(items, ext = null, near = false) {
     const ek = ext ? pinKey({ kind: ext.kind || 'ext', ...ext }) : '';
     if (ek !== this.lastExt && !(ext && ['job', 'site'].includes(this.pin?.kind))) {   // a job you picked and are walking to, or working at, keeps the guide: the new task waits its turn (it led you to another room, where nothing started)
       this.lastExt = ek; if (ext) { this.cleared = false; return this.set({ ...ext, kind: ext.kind || 'room', ext: true, auto: false }); } else if (this.pin?.ext) this.set(null); }
     const p = this.pin;
-    if (p && !p.ext && (p.kind === 'duty' || p.kind === 'task')) { const it = items.find(i => i.kind === p.kind && i.id === p.id); if (it?.due) p.ahead = false; if (!it || (!it.due && !p.ahead)) { this.set(null); this.cleared = false; } }   // 'ahead': picked before it was due
+    if (p && !p.ext && (p.kind === 'duty' || p.kind === 'task')) { const it = items.find(i => i.kind === p.kind && i.id === p.id); if (it?.due) p.ahead = false; if (!it || (!it.due && !p.ahead) || (it.unsafe && p.auto)) { this.set(null); this.cleared = false; } }   // 'ahead': picked before it was due
     const due = this.due(items); let fresh = false;
     for (const it of due) { const k = it.kind + ':' + it.id; if (!this.seen.has(k)) { this.seen.add(k); fresh = true; } }
     for (const k of [...this.seen]) if (!due.some(it => it.kind + ':' + it.id === k)) this.seen.delete(k);   // done: its next round counts as fresh again
@@ -248,7 +248,7 @@ export class Pins {
     return this.pin;
   }
   /** what comes up next when nothing is due: the soonest round or task with a room of its own */
-  next(items) { const it = items.filter(i => !i.due && i.room && i.room !== 'any' && (i.status === 'idle' || i.status === 'locked' || i.status === 'pending' || i.eta > 0)).sort((a, b) => a.eta - b.eta)[0]; return it ? { ...fromItem(it, false), ahead: true, eta: it.eta, lead: it.lead ?? 75 } : null; }
+  next(items) { const it = items.filter(i => !i.due && !i.unsafe && i.room && i.room !== 'any' && (i.status === 'idle' || i.status === 'locked' || i.status === 'pending' || i.eta > 0)).sort((a, b) => a.eta - b.eta)[0]; return it ? { ...fromItem(it, false), ahead: true, eta: it.eta, lead: it.lead ?? 75 } : null; }
   /** G: most urgent -> next due ... -> nearest lift -> none -> most urgent. With nothing due, the next duty comes first */
   cycle(items) {
     const due = this.due(items).map(it => fromItem(it, false)), nx = due.length ? null : this.next(items), order = [...(nx ? [nx] : due), { kind: 'lift', id: 'lift', label: 'Nearest lift', icon: 'lift' }, null];

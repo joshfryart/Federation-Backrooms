@@ -230,7 +230,7 @@ export class Duty {
   // Continue as another crew member: their loops start fresh, but the ship's debt, history and the crew's opinion of "you" stay.
   inherit(old) {
     this.t = old.t; for (const l of this.loops) l.next += old.t; this.tasks = this.tasks.map(t => { const o = old.tasks.find(x => x.task === t.task); return { ...t, state: o?.state === 'done' ? 'done' : this.t >= t.at_s ? 'active' : 'pending' }; });   // tasks stay open to the shift end
-    this.repairRows = old.repairRows; this.ended = old.ended; this.atJob = old.atJob; this.placeOf = old.placeOf; this.hold = old.hold; this.broken = old.broken; this.phaseIndex = old.phaseIndex;   // what the game hung on the first person's duty holds for the next one: without placeOf the round lost its room
+    this.repairRows = old.repairRows; this.ended = old.ended; this.atJob = old.atJob; this.placeOf = old.placeOf; this.hold = old.hold; this.unsafe = old.unsafe; this.broken = old.broken; this.phaseIndex = old.phaseIndex;   // what the game hung on the first person's duty holds for the next one: without placeOf the round lost its room
     Object.assign(this, { ledger: old.ledger, debt: old.debt, entries: old.entries, chain: old.chain, score: old.score, maxScore: old.maxScore, trustMap: old.trustMap, stats: old.stats, audit: old.audit });
     this.listeners = old.listeners; return this;
   }
@@ -253,5 +253,5 @@ export class Duty {
     if (this.repairRows) try { rows.push(...this.repairRows()); } catch (e) { /* the repair crew is optional */ }
     return rows;
   }
-  summary() { const tasks = { done: this.tasks.filter(t => t.state === 'done').length, unfinished: this.tasks.filter(t => t.state !== 'done').length, total: this.tasks.length }; return { score: this.maxScore ? Math.round(this.score / this.maxScore * 100) : 100, debt: +this.debt.toFixed(1), stats: { ...this.stats }, tasks, trust: +this.avgTrust.toFixed(2), chain: this.chain.slice(-8) }; }
+  summary() { const tasks = { done: this.tasks.filter(t => t.state === 'done').length, unfinished: this.tasks.filter(t => t.state !== 'done').length, total: this.tasks.length }; const of = this.maxScore + this.stats.missed * 0.5;   /* a round you never got to weighs half as much as one you skipped */ return { score: of ? Math.round(this.score / of * 100) : 100, debt: +this.debt.toFixed(1), stats: { ...this.stats }, tasks, trust: +this.avgTrust.toFixed(2), chain: this.chain.slice(-8) }; }
 }

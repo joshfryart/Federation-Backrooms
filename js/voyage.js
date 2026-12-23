@@ -57,8 +57,9 @@ export class Voyage {
     const sd = this.stardate, R = rep.research || {}, E = rep.events || {}, A = rep.away || {}, S = this.seen;
     const d = (k, now) => { const v = Math.max(0, n0(now) - n0(S[k])); S[k] = n0(now); return v; };
     const missions = d('missions', R.done), commended = d('commended', R.commended), events = d('events', E.handled), evc = d('evCommended', E.commended), trips = d('trips', A.trips), finds = d('finds', A.finds);
-    const good = !rep.phase || rep.phase === 'nominal', score = clamp(+rep.score || 0, 0, 100), trustAvg = clamp(+rep.avgTrust || 0, 0, 1);
-    const merit = missions * 2 + commended * 2 + events + evc + Math.min(2, trips) + (good ? 1 : 0) + (score >= 70 ? 1 : 0) + (trustAvg >= 0.6 ? 1 : 0);
+    const did = +rep.score > 0 || missions + events + trips > 0;   // a watch slept through earns nothing, however well the ship ran without you
+    const good = did && (!rep.phase || rep.phase === 'nominal'), score = clamp(+rep.score || 0, 0, 100), trustAvg = clamp(+rep.avgTrust || 0, 0, 1);
+    const merit = missions * 2 + commended * 2 + events + evc + Math.min(2, trips) + (good ? 1 : 0) + (score >= 70 ? 1 : 0) + (did && trustAvg >= 0.6 ? 1 : 0);
     this.watches++; this.merit += merit;
     Object.assign(this.stats, { missions: this.stats.missions + missions, commended: this.stats.commended + commended, events: this.stats.events + events, trips: this.stats.trips + trips, finds: this.stats.finds + finds });
     if (rep.trust) this.keepTrust(rep.trust);

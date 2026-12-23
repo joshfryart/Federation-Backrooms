@@ -177,7 +177,7 @@ export const DEPT_LINES = {
 const LEVEL = { nominal: 0, degraded: 1, offline: 2 };
 export class ShipState {
   constructor(ship, seed = 1) {
-    this.ship = ship; this.rnd = mulberry32((seed * 40503) >>> 0); this.sys = {}; this.log = []; this.nextFault = 45; this.listeners = []; this.auto = true; this.since = {};
+    this.ship = ship; this.rnd = mulberry32((seed * 40503) >>> 0); this.sys = {}; this.log = []; this.nextFault = 45; this.listeners = []; this.auto = true; this.since = {}; this.holds = {};   // holds: seconds a repair is safe from cascades
     for (const s of SYSTEMS) this.sys[s.id] = { hp: 1, faults: [] };
     // the ship is already in trouble when you wake up
     const pre = ['lighting', 'comms', 'coolant', 'eps', 'replicators', 'security', 'armory', 'holo'];
@@ -197,15 +197,16 @@ export class ShipState {
     this.emit(ev); return ev;
   }
   // repair(id) restores fully (the player); repair(id, { hp: 0.85, by: 'npc' }) is a crew patch (js/repair.js): never above hp, never 100%
-  repair(id, { hp = 1, by = null } = {}) { const s = this.sys[id], was = this.status(id); s.hp = Math.max(s.hp, hp); if (s.hp >= 0.75) s.faults = []; const ev = { type: 'repair', id, name: SYS[id].name, was, hp: s.hp, by, npc: by === 'npc' }; this.emit(ev); return ev; }
+  repair(id, { hp = 1, by = null } = {}) { const s = this.sys[id], was = this.status(id); s.hp = Math.max(s.hp, hp); if (s.hp >= 0.75) { s.faults = []; this.holds[id] = 40; } const ev = { type: 'repair', id, name: SYS[id].name, was, hp: s.hp, by, npc: by === 'npc' }; this.emit(ev); return ev; }
   // call every frame; returns a fault event when something breaks. ctx: { deckTime, tension (0..1), deck }
   // time each system has spent in its current status; fires cascades. Returns the cascade event, if any.
   cascade(dt) {
-    let out = null; dt /= this.paceT || 1;   // pace (js/pace.js): cascade timers are ship time, stretched by T
+    let out = null; for (const id in this.holds) if ((this.holds[id] -= dt) <= 0) delete this.holds[id];
+    dt /= this.paceT || 1;   // pace (js/pace.js): cascade timers are ship time, stretched by T
 
     for (const s of SYSTEMS) { const st = this.status(s.id), k = this.since[s.id]; this.since[s.id] = k && k.st === st ? { st, t: k.t + dt, fired: k.fired } : { st, t: 0, fired: {} }; }
     for (const c of CASCADES) {
-      const k = this.since[c.from]; if (k.st !== c.when || k.t < c.after || k.fired[c.to] || this.status(c.to) === 'offline') continue;
+      const k = this.since[c.from]; if (k.st !== c.when || k.t < c.after || k.fired[c.to] || this.status(c.to) === 'offline' || (this.holds[c.to] || 0) > 0) continue;   // mended a moment ago: the knock-on waits, it does not undo the work at once
       k.fired[c.to] = true; out = this.damage(c.to, c.amount, { part: c.why }); out.cascade = c.from;
     }
     return out;

@@ -154,6 +154,8 @@ export class NavHUD {
     const r = to.type !== 'lift' && this.dest?.room && !this.dest.at && this.plan.legs.length === 1 ? this.dest.room : null;
     return { x: r ? r.x + r.w / 2 : to.tx + 0.5, y: r ? r.y + r.h / 2 : to.ty + 0.5, tx: to.tx, ty: to.ty, type: to.type || 'lift', icon: to.type === 'lift' ? 'lift' : (pin?.icon || to.type) };
   }
+  /** a job ahead of its time that E would start already (js/duty.js early / soon) */
+  canStart(id) { const D = this.G.duty, l = D?.loop?.(id), t = l ? null : D?.findTask?.(id); return l ? !!D.early?.(l) : t ? !!D.soon?.(t) : false; }
   renderCard() {
     const pin = this.pin, p = this.plan; let h, dim = false;
     if (!pin) { dim = true; const n = this.items.filter(i => i.due).length; h = `<div class="row">${ico('guide', 20)}<span class="nv-k">G</span><span class="ttl">No guide<small>pin your next duty</small></span><span class="due" style="font:600 10px var(--f-m,monospace)">${n ? `${n} ${ico('clock', 11)}` : ''}</span></div>`; if (conduitOn()) h = `<div class="row"><span class="nv-k">G</span><span class="ttl">Show the way<small>to your next duty</small></span></div>`; }
@@ -167,7 +169,7 @@ export class NavHUD {
       const nxt = !siteMode && nm && nm.at * this.TS > 1 ? `${nm.kind === 'turnL' ? 'left' : nm.kind === 'turnR' ? 'right' : 'U-turn'} in ${Math.round(nm.at * this.TS)}m` : '';
       if (conduitOn()) {   // one instruction in words, then how far and how long
         const far = Math.round(nd), next = nm && nm.at * this.TS > 1 ? Math.round(nm.at * this.TS) : 0, lift = toLift ? `the lift to deck ${p.dest.deck + 1}` : '';
-        const soon = !siteMode && far < 3 && !lift ? this.items.find(i => (i.kind === pin.kind && i.id === pin.id) || (pin.kind === 'job' && pin.id === 'job:' + i.id)) : null, wait = soon && !soon.due && soon.eta > 0 ? `starts in ${fmt(soon.eta)}` : '';   // you got here early: say how long there is to wait
+        const soon = !siteMode && far < 3 && !lift ? this.items.find(i => (i.kind === pin.kind && i.id === pin.id) || (pin.kind === 'job' && pin.id === 'job:' + i.id)) : null, wait = soon && !soon.due && soon.eta > 0 ? (this.canStart(soon.id) ? 'You can start now' : `starts in ${fmt(soon.eta)}`) : '';   // you got here early: start at once, or see how long there is to wait
         const say = siteMode ? (sd < 3 ? 'Right here' : 'At the marker') : turn === 'uturn' ? 'Turn around' : leg.kind === 'ride' ? `Ride to deck ${leg.to + 1}` : far < 3 ? (lift ? `Take ${lift}` : 'You are here') : next ? `${nm.kind === 'turnL' ? 'Left' : nm.kind === 'turnR' ? 'Right' : 'Turn back'} in ${next} m` : lift ? `Straight to ${lift}` : 'Straight ahead';
         const more = wait || [far >= 3 ? `${far} m` : '', lift && !say.includes(lift) ? `to ${lift}` : lift && far >= 3 ? 'away' : '', p.eta >= 1 ? `${far >= 3 ? '· ' : ''}about ${p.eta < 55 ? Math.ceil(p.eta / 5) * 5 + ' s' : Math.round(p.eta / 60) + ' min'}${late ? ', running late' : ''}` : ''].filter(Boolean).join(' ');
         h = `<div class="ttl pinned"><span>${esc(pin.label || label(pin.room || p.dest.type))}</span><span class="nv-k">G</span></div><div class="row"><span style="color:${ROUTE}">${ico(turn, 28, ROUTE)}</span><div style="flex:1"><div class="say">${say}</div><div class="sub">${more}</div></div></div>`;
