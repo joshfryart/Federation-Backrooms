@@ -88,6 +88,11 @@ export async function trafficTests(fail) {
     const r = raid(ctx); ctx.core.flight.impulse = 0; ctx.core.setWarp(6); run(ctx, 40); ck(!of(ctx, 'raider') && ctx.T.stats.escaped === 1, 'warp outruns the raider');
     const ctx2 = fresh(), p = of(ctx2, 'science'); park(ctx2, p, 1e5); const f = ctx2.T.fire(ctx2.core); ck(f.ok && p.ship.state === 'leaving', 'firing on a friend sends it off');
   }
+  { // a jump to another system ends the attack out loud (the red alert it raised stands down on that event), and nobody shoots in the corridor
+    const ctx = fresh(), S = ctx.S, r = raid(ctx); S.pos = [5e8, 0, 0]; r.pos = [5e8 + 5e4, 0, 0]; run(ctx, 1); ctx.T.hail(ctx.core); ctx.T.answer(ctx.core, 'refuse'); ck(r.ship.state === 'attack', `under attack (${r.ship.state})`);
+    const j = S.jumpTo(S.galaxy.neighbours()[0].id, ctx.core); ck(j.ok, `jump under attack: ${j.why}`); run(ctx, 3); const hits = ctx.T.stats.hits; run(ctx, 40);
+    ck(!S.jump && S.galaxy.cur !== 's0', 'came out in the other system'); ck(ctx.ev.filter(e => e.what === 'escaped').length === 1 && ctx.T.stats.escaped === 1, 'the jump ends the attack as escaped, once'); ck(ctx.T.stats.hits === hits, 'no hits in the corridor');
+  }
   { // board controls: Ships (comms), Tactical (ops), Docking (helm) all answer on a ship with traffic
     const ctx = fresh(), all = PN.ALL_CONTROLS(), mine = all.filter(c => /^(trf_|tac_|dock_)/.test(c.id)), said = [], pctx = { say: (t) => said.push(t) };
     ck(mine.length >= 9, `traffic controls on the boards (${mine.length})`);
