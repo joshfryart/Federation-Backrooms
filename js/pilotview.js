@@ -278,7 +278,7 @@ export class PilotView {
     this.o = o; this.active = false; this.assist = true; this.keys = {};
     this.stick = { yaw: 0, pitch: 0, thr: 0 }; this.bank = 0; this.orbit = { yaw: 0.35, pitch: 0.22, dist: 24 }; this.cam = null;
     this.onKey = (e) => this.key(e, true); this.onKeyUp = (e) => this.key(e, false);
-    this.onDown = (e) => { if (!this.active || e.target.closest?.('button') || this.drag) return; this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; e.stopPropagation(); };
+    this.onDown = (e) => { if (!this.active || e.target.closest?.('button') || this.drag) return; const nm = e.target.closest?.('[data-p]'); if (nm) { this.plot(nm.dataset.p); e.stopPropagation(); return; } this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; e.stopPropagation(); };
     this.onMove = (e) => { if (!this.active || this.drag?.id !== e.pointerId) return; const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y; this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; this.orbit.yaw -= dx * 0.006; this.orbit.pitch = Math.max(-1.2, Math.min(1.3, this.orbit.pitch + dy * 0.005)); };
     this.onUp = (e) => { if (this.drag?.id === e.pointerId) this.drag = null; };
     this.onWheel = (e) => { if (!this.active) return; this.orbit.dist = Math.max(12, Math.min(70, this.orbit.dist * (e.deltaY > 0 ? 1.1 : 0.91))); };
@@ -311,7 +311,7 @@ export class PilotView {
   }
   open() {
     const core = this.o.getCore(); if (!core?.space) { this.o.say?.('Helm: no sector data for an outside view.', 'warn'); return false; }
-    this.build(); this.setHull(this.o.getHull?.()); this.active = true; this.keys = {}; this.fingers?.clear(); this.cam = null; this.stick = { yaw: 0, pitch: 0, thr: 0 };
+    this.build(); this.setHull(this.o.getHull?.()); this.active = true; this.keys = {}; this.fingers?.clear(); this.cam = null; this.stick = { yaw: 0, pitch: 0, thr: 0 }; this.round = [];
     addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.onKeyUp, true); addEventListener('pointerdown', this.onDown, true); addEventListener('pointermove', this.onMove); addEventListener('pointerup', this.onUp); addEventListener('wheel', this.onWheel, { passive: true });
     this.hud?.classList.add('show'); if (typeof document !== 'undefined') document.body.classList.add('pilot-on'); return true;
   }
@@ -319,6 +319,17 @@ export class PilotView {
     if (!this.active) return; this.active = false; this.drag = null;
     removeEventListener('keydown', this.onKey, true); removeEventListener('keyup', this.onKeyUp, true); removeEventListener('pointerdown', this.onDown, true); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp); removeEventListener('wheel', this.onWheel);
     this.hud?.classList.remove('show'); if (typeof document !== 'undefined') document.body.classList.remove('pilot-on'); this.o.onExit?.();
+  }
+  /** tap a name: plot a course to it and turn that way (Engage course sends her) */
+  plot(id) {
+    const core = this.o.getCore(), S = core?.space, p = S?.poi(id); if (!p) return; if (S.target === id) { this.press('KeyQ', true); this.press('KeyQ', false); return; }
+    S.courseTo(id, core); this.o.say?.(`Helm: course to ${S.label(p)}, ${fmtKm(S.dist(p))}.`, 'comp');
+  }
+  /** the next contact out from the ship: nearest first, then round again */
+  nextContact() {
+    const S = this.o.getCore()?.space; if (!S) return; const list = S.sector.pois.slice().sort((a, b) => S.dist(a) - S.dist(b)); if (!list.length) return;
+    this.round = (this.round || []).filter(id => list.some(p => p.id === id)); let p = list.find(q => q.id !== S.target && !this.round.includes(q.id)); if (!p) { this.round = []; p = list.find(q => q.id !== S.target) || list[0]; }
+    this.round.push(p.id); if (p.id !== S.target) this.plot(p.id);
   }
   toggleAssist() { this.assist = !this.assist; this.o.say?.(`Helm: flight assist ${this.assist ? 'on' : 'off'}.`, 'comp'); }
   // keys: held ones steer, single presses give orders. Every key is kept from the game underneath while the view is up.
@@ -334,6 +345,7 @@ export class PilotView {
     else if (code === 'KeyT') this.toggleAssist();
     else if (m && +m[1] === 0 || code === 'KeyX') { core.allStop(); this.stick.thr = 0; }
     else if (m || code === 'warp') { const w = Math.min(m ? +m[1] : Math.floor(core.helm.warp) + 1, MAX_WARP), cap = core.warpCap(); if (cap < 1) this.o.say?.('Helm: no warp available.', 'warn'); else core.setWarp(Math.min(w, cap)); }
+    else if (code === 'KeyN') this.nextContact();
     else if (code === 'KeyQ') { const r = core.space.engage(core); this.o.say?.(r.ok ? (r.warp ? `Helm: warp ${r.warp}, engage.` : 'Helm: full impulse.') : `Helm: ${r.why}.`, r.ok ? 'comp' : 'warn'); }
   }
   // per frame while active: inputs to the helm, then draw. dt real seconds.
@@ -402,7 +414,7 @@ export class PilotView {
       list.push({ p, dist, pos: m.position });
     }
     for (const [k, m] of this.bodies) if (!seen.has(k)) { this.contactGroup.remove(m); freeContact(m); this.bodies.delete(k); }
-    this.near = list.sort((a, b) => a.dist - b.dist).slice(0, 7);
+    this.near = list.sort((a, b) => a.dist - b.dist).filter((q, i) => i < 7 || q.p.id === S.target);
     // phaser fire between the Saint John and another ship (js/traffic.js shot): a short bright line
     const shot = core.traffic?.shot, other = shot && this.bodies.get(`${S.sector.seed}|${shot.from === 'us' ? shot.to : shot.from}`);
     if (!this.beam) { this.beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xff7a3a, toneMapped: false })); this.beam.frustumCulled = false; this.scene.add(this.beam); }
@@ -411,19 +423,22 @@ export class PilotView {
   }
   drawHud(core) {
     if (!this.hud) return;
-    const f = core.flight, S = core.space, t = S.poi(S.target), eta = S.eta(core);
+    const f = core.flight, S = core.space, t = S.poi(S.target), eta = S.eta(core), going = !!S.auto && (core.helm.warp >= 1 || core.helm.impulse >= 1);   // plotted is not under way: that takes Engage
     const sp = f.warp > 0 ? `warp ${f.warp.toFixed(1)}` : f.impulse > 0.005 ? `impulse ${Math.round(f.impulse * 100)} %` : 'all stop';
     this.hud.querySelector('.tl').innerHTML = `<b>${esc(S.sector.name)}</b><div>${sp[0].toUpperCase() + sp.slice(1)} · heading ${String(Math.round(f.heading)).padStart(3, '0')}°${Math.round(f.pitch) ? ` · nose ${f.pitch > 0 ? 'up' : 'down'} ${Math.abs(Math.round(f.pitch))}°` : ''}</div>`
-      + `<div>${t ? `${S.auto ? 'On course to' : 'Course plotted:'} ${esc(S.label(t))}, ${fmtKm(S.dist(t))}${eta != null ? `, ${eta < 90 ? Math.round(eta) + ' s' : Math.round(eta / 60) + ' min'}` : ''}` : 'No course plotted'}</div>`;
+      + `<div>${t ? `${going ? 'On the way to' : 'Course plotted:'} ${esc(S.label(t))}, ${fmtKm(S.dist(t))}${eta != null ? `, ${eta < 90 ? Math.round(eta) + ' s' : Math.round(eta / 60) + ' min'}` : ''}` : 'No course plotted'}</div>`;
     const as = this.hud.querySelector('[data-k=assist]'), at = `Flight assist ${this.assist ? 'on' : 'off'}`; if (as.textContent !== at) { as.textContent = at; as.classList.toggle('on', this.assist); }
-    this.hud.querySelector('[data-fly=KeyQ]').hidden = !t || !!S.auto;
+    this.hud.querySelector('[data-fly=KeyQ]').hidden = !t || going;
     const w = innerWidth, h = innerHeight, v = new THREE.Vector3(), put = [], wide = 150, tall = 38;   // a name that would land on a nearer one is left out
-    this.hud.querySelector('.labels').innerHTML = [...(this.near || [])].sort((a, b) => (b.p.id === S.target) - (a.p.id === S.target)).map(({ p, dist, pos }) => { v.copy(pos).project(this.camera); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return ''; const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; if (put.some(([a, b]) => Math.abs(a - x) < wide && Math.abs(b - y) < tall)) return ''; put.push([x, y]); return `<span class="${p.id === S.target ? 'tgt' : ''}" style="left:${x.toFixed(0)}px;top:${y.toFixed(0)}px">${esc(S.label(p))}<em>${fmtKm(dist)}</em></span>`; }).join('');
+    this.hud.querySelector('.labels').innerHTML = [...(this.near || [])].sort((a, b) => (b.p.id === S.target) - (a.p.id === S.target)).map(({ p, dist, pos }) => { v.copy(pos).project(this.camera); const tgt = p.id === S.target;
+      if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) {   // where you are headed is out of view: its name waits at the edge, on the side to turn to
+        if (!tgt) return ''; const side = pos.clone().applyMatrix4(this.camera.matrixWorldInverse).x >= 0 ? 1 : -1; return `<span data-p="${esc(p.id)}" class="tgt edge" style="${side > 0 ? 'right' : 'left'}:12px;top:${(h * 0.38).toFixed(0)}px">${side > 0 ? '' : '◀ '}${esc(S.label(p))}${side > 0 ? ' ▶' : ''}<em>${fmtKm(dist)}</em></span>`;
+      } const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h; if (put.some(([a, b]) => Math.abs(a - x) < wide && Math.abs(b - y) < tall)) return ''; put.push([x, y]); return `<span data-p="${esc(p.id)}" class="${tgt ? 'tgt' : ''}" style="left:${x.toFixed(0)}px;top:${y.toFixed(0)}px">${esc(S.label(p))}<em>${fmtKm(dist)}</em></span>`; }).join('');
   }
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-const HELP = [['W S', 'Impulse'], ['A D', 'Turn'], ['R F', 'Nose up, down'], ['1 7', 'Warp 1 to 7'], ['X', 'All stop'], ['Q', 'Engage course'], ['T', 'Flight assist'], ['V', 'Back']];
-const FLY = [['KeyR', '▲', 'Nose up'], ['KeyA', '◀', 'Turn to port'], ['KeyD', '▶', 'Turn to starboard'], ['KeyF', '▼', 'Nose down'], ['KeyW', 'Faster'], ['KeyS', 'Slower'], ['warp', 'Warp +'], ['KeyX', 'All stop'], ['KeyQ', 'Engage course']];
+const HELP = [['W S', 'Impulse'], ['A D', 'Turn'], ['R F', 'Nose up, down'], ['1 7', 'Warp 1 to 7'], ['X', 'All stop'], ['Q', 'Engage course'], ['T', 'Flight assist'], ['N', 'Next contact'], ['V', 'Back']];
+const FLY = [['KeyR', '▲', 'Nose up'], ['KeyA', '◀', 'Turn to port'], ['KeyD', '▶', 'Turn to starboard'], ['KeyF', '▼', 'Nose down'], ['KeyW', 'Faster'], ['KeyS', 'Slower'], ['warp', 'Warp +'], ['KeyX', 'All stop'], ['KeyQ', 'Engage course'], ['KeyN', 'Next contact']];
 const CSS = `
 #pilothud{position:fixed;inset:0;z-index:58;pointer-events:none;display:none;font:14px/1.35 'Antonio','Arial Narrow',sans-serif;color:#f3d9a9;letter-spacing:.03em}
 #pilothud.show{display:block}
