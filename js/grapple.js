@@ -275,7 +275,7 @@ export class Melee {
     const [tx, ty] = C.world.tile(suspect === 'player' ? C.P.x : suspect.x, suspect === 'player' ? C.P.z : suspect.z), room = C.world.d.room[ty]?.[tx] || G.duty?.place.room || 'corridor';
     for (const p of ppl) S?.redirect(p, room, 'door', 120, 'responding', { prio: 2, site: { deckNo: G.shipDeck + 1, tx, ty } });
     this.sec = { suspect, people: ppl, t: 0, phase: 'coming', deadline: 70, room, reason };
-    if (suspect !== 'player') G.comms?.alerts?.raise('intruder', { scope: 'deck', deck: G.shipDeck + 1, source: 'security', reason: reason || `A violent crew member on deck ${G.shipDeck + 1}` });
+    if (suspect !== 'player') G.comms?.alerts?.raise('intruder', { scope: 'deck', deck: G.shipDeck, source: 'security', reason: reason || `A violent crew member on deck ${G.shipDeck + 1}` });
     G.say(`Security (comm): "${ppl[0].short} is on the way."`, 'comp'); return this.sec;
   }
   secStep(dt) {

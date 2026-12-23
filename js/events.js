@@ -76,7 +76,7 @@ function stepsFor(type, x) {
 export class ShipEvents {
   constructor({ seed = 1, enabled = true } = {}) {
     this.r = rng((seed * 2654435761) >>> 0); this.enabled = enabled; this.active = null; this.log = []; this.record = []; this.seq = 0;
-    this.gap = 300 + this.r() * 180; this.lastType = null; this.queue = []; this.toClear = [];
+    this.gap = 300 + this.r() * 180; this.lastType = null; this.queue = []; this.toClear = []; this.helped = null;
   }
   note(t, text) { this.log.push({ t: Math.round(t || 0), text }); if (this.log.length > 40) this.log.splice(0, this.log.length - 40); return text; }
   trim() { if (this.record.length > 50) this.record.splice(0, this.record.length - 50); }
@@ -105,7 +105,7 @@ export class ShipEvents {
       power_cascade: 'The EPS grid is overloading. Power is failing deck by deck.',
       first_contact: `An unknown ${x.vessel} has dropped out of warp nearby and is hailing us.`,
       drill: 'The captain has called a general quarters drill. The crew is being timed.' }[type];
-    this.active = { id: `${type}-${++this.seq}`, type, title, brief, x, steps: stepsFor(type, x).map(s => ({ ...s, done: false, held: 0 })), i: 0, spent: 0, hits: 0, harm: 0, hitT: 0 };
+    this.active = { id: `${type}-${++this.seq}`, type, title, brief, x, steps: stepsFor(type, x).map(s => ({ ...s, done: false, held: 0 })), i: 0, spent: 0, idle: 0, was: {}, hits: 0, harm: 0, hitT: 0 };
     this.lastType = type;
     if (T.alert && ctx.alerts) { const a = ctx.alerts.raise(T.alert, { source: 'event', reason: brief, deck: x.deck, scope: type === 'hull_breach' ? 'deck' : undefined }); if (a) a.fromEvent = this.active.id; }
     if (ship) {   // the first blow
@@ -171,7 +171,7 @@ export class ShipEvents {
       return out;
     }
     const a = this.active, ship = ctx.ship || ctx.core?.state, T = EVENT_TYPES[a.type]; a.spent += dt;
-    this.worsen(dt, ctx, out, t);
+    this.worsen(dt, ctx, out, t); this.crewStep(dt, ctx, t);
     for (let guard = 0; guard < 8 && this.active === a; guard++) {
       const s = this.step(); if (!s || s.k === 'order' || s.k === 'answer') break;
       if (s.k === 'hold') { if (this.met(s, ctx)) s.held += dt; if (s.held < s.secs) break; }
@@ -184,6 +184,30 @@ export class ShipEvents {
     if (this.active === a && a.spent > T.par * 3) this.fail(t, ctx);
     return this.drain(ctx, out);
   }
+
+  // the watch does not wait for you: a step left alone for ctx.crew seconds is done by whoever has the post (main.js gives longer when you are the one in command). No ctx.crew: nobody helps
+  crewStep(dt, ctx, t) {
+    const a = this.active, s = this.step(), core = ctx.core; if (!a || !s || !(ctx.crew > 0) || !core) return;
+    if (s.k !== 'order' && s.k !== 'answer' && this.met(s, ctx)) { a.idle = 0; return; }
+    a.idle += dt; if (a.idle < ctx.crew) return; a.idle = 0; this.helped = core;
+    const was = (k, v) => { if (!(k in a.was)) a.was[k] = v; }, need = s.k === 'hold' ? { shields: 'shields', sif: 'sif', scrub: 'scrub', red: 'alert' }[s.need] : s.k;
+    if (need === 'shields') { was('shields', core.shields.manual); core.setShields(s.up ?? true); }
+    else if (need === 'slow') { if (core.helm.warp > 0 || core.helm.impulse > s.max) { was('helm', { ...core.helm }); core.setWarp(0); core.setImpulse(s.max); } }   // still slowing down: the helm is already set
+    else if (need === 'sif') { was('sif', core.fields.sif); core.setSif(1); }
+    else if (need === 'scrub') { was('scrub', core.atmo.scrubbers); core.setScrubbers(s.mode); }
+    else if (need === 'reactor') { was('reactor', core.reactor.setting); core.setReactor(s.max ?? Math.max(s.min, a.was.reactor)); }
+    else if (need === 'alert') { was('alert', core.alert.manual); core.setAlert(s.level ?? 'red'); }
+    else if (need === 'answer') this.answer('greet', ctx, t);
+    else if (need === 'order') { const o = this.order(t); if (o.ok) this.queue.unshift({ what: 'order', dept: o.dept, room: o.room, text: o.text }); }
+  }
+  /** over: the settings the watch changed go back to what they were */
+  putBack(a, core) {
+    const w = a.was; if (!core) return;   // the watch never had to step in
+    if ('shields' in w) core.setShields(w.shields); if (w.helm && !(core.helm.warp > 0)) { if (w.helm.warp > 0) core.setWarp(w.helm.warp); else core.setImpulse(w.helm.impulse); }
+    if ('sif' in w) core.setSif(w.sif); if ('scrub' in w) core.setScrubbers(w.scrub); if ('reactor' in w) core.setReactor(w.reactor); if ('alert' in w) core.setAlert(w.alert);
+  }
+  /** someone patched the breach with their own hands: that ends it */
+  seal(ctx = {}, t = 0) { const a = this.active; if (a?.type !== 'hull_breach') return false; for (const s of a.steps) s.done = true; this.finish(t, ctx, null); return true; }
 
   // what happens while it is not handled
   worsen(dt, ctx, out, t) {
@@ -198,7 +222,7 @@ export class ShipEvents {
   }
 
   advance(t, text, ctx = {}) {
-    const a = this.active, s = a.steps[a.i]; s.done = true; a.i++; this.note(t, text);
+    const a = this.active, s = a.steps[a.i]; s.done = true; a.i++; a.idle = 0; this.note(t, text);
     if (a.i < a.steps.length) { const ev = { what: 'step', text: `Next: ${a.steps[a.i].text}.` }; this.queue.push(ev); return ev; }
     return this.finish(t, ctx, null);
   }
@@ -210,7 +234,7 @@ export class ShipEvents {
     this.record.push({ title: a.title, type: a.type, grade, mins: Math.round(secs / 60), harm: a.harm }); this.trim();
     const done = { ion_storm: 'The storm has passed.', hull_breach: 'The breach is sealed.', outbreak: 'The outbreak is contained.', power_cascade: 'The EPS grid is stable.', first_contact: 'Contact logged.', drill: 'Drill over.' }[a.type];
     const text = forced ? `${a.title}: ${forced.toLowerCase()}. ${a.harm} harmed along the way.` : `${done} ${a.title}: ${grade}.`;
-    this.note(t, text); this.active = null;
+    this.note(t, text); this.active = null; this.putBack(a, this.helped); this.helped = null;
     const ev = { what: forced ? 'fail' : 'done', text, grade, type: a.type }; this.queue.push(ev); this.drain(ctx); return ev;
   }
   // the clock ran out: the event ends on its own, badly (and leaves its damage behind)

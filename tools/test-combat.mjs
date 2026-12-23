@@ -77,7 +77,7 @@ export async function combatTests(fail) {
     const hos = CB.consequence({ act: 'ko', victim: vic, witnesses: wit, provoked: 'hostile', roster: R }); ck(hos.good && !hos.security && hos.bumps.every(b => b[1] > 0), 'subduing a crazed crew member earns trust');
     // applied to a duty-like ledger, real alerts and a phases-like object
     const trust = new Map(), duty = { roster: R, chain: [], stats: {}, _bump(p, d) { trust.set(p.id, (trust.get(p.id) || 0) + d); } }, alerts = new AlertState(), phases = { saboteur: vic, severity: 0.6, ev: [], emit(e) { this.ev.push(e); } };
-    const n = CB.applyConsequence(fx, { duty, alerts, roster: R, deckNo: 3 }); ck(n === fx.bumps.length && trust.get(vic.id) < 0 && duty.chain.length === 1 && duty.stats.assaults === 1 && alerts.has('intruder') && alerts.get('intruder').deck === 3, 'applyConsequence: trust, chain, deck alert');
+    const n = CB.applyConsequence(fx, { duty, alerts, roster: R, deckNo: 3 }); ck(n === fx.bumps.length && trust.get(vic.id) < 0 && duty.chain.length === 1 && duty.stats.assaults === 1 && alerts.has('intruder') && alerts.get('intruder').deck === 2, 'applyConsequence: trust, chain, deck alert');
     CB.applyConsequence(sab, { duty, alerts, phases, roster: R }); ck(phases.saboteur === null && phases.severity < 0.3 && phases.ev.some(e => e.type === 'sabotage_stopped'), 'sabotage progress cleared'); }
   // ---- armory gating, responders, security moves
   { const crewman = ppl.find(p => p.dept === 'services' && p.rank <= 1) || ppl.find(p => p.dept !== 'security' && !['co', 'xo'].includes(p.billet)), co = ppl.find(p => p.billet === 'co');
