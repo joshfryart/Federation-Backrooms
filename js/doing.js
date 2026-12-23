@@ -12,6 +12,7 @@ export const ACTS = {
   treadmill: { pose: 'run', secs: 8, eye: 1.8, say: 'Running', snd: [[1 / 2.8, 'step', 0.16], [1.4, 'breath', 0.07]] },
   exercise_bike: { pose: 'ride', secs: 7, eye: 1.5, say: 'Riding', snd: [[0.8, 'whir', 0.03], [1.7, 'breath', 0.07]] },
   dumbbell_rack: { pose: 'lift', secs: 6.4, say: 'Lifting', snd: [[1.6, 'breath', 0.12]], end: ['clang', 0.1] },
+  table: sit({ eye: 1.2 }),
   sparring_set: { pose: 'hit', secs: 4.8, say: 'Sparring', snd: [[0.6, 'thud', 0.3], [1.8, 'breath', 0.09]] },
   arcade: { pose: 'look', secs: 5, down: -0.2, say: 'Playing', snd: [[0.45, 'chirp'], [1.3, 'chip']] },
   pool_table: { pose: 'look', secs: 3.6, down: -0.45, say: 'Playing', snd: [[1.2, 'flick']] },

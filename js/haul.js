@@ -193,9 +193,10 @@ export class Haul {
     const names = c.mesh.userData.names || []; const known = names.length && names[names.length - 1].item === id ? names.pop() : null;
     G.carry = known || { name: ITEMS[id]?.name || id, real: '', item: id }; C.sound?.pickup?.(); G.say(`You take ${G.carry.name} off the cart.`, 'good'); return true;
   }
+  atHand() { return !!(C.P.cart || this.cartInFront() || (this.droppedInFront()?.inst || (this.droppedInFront() && !C.G.carry))); }   // E would work a cart or a put-down item (main.js asks before it offers a talk)
   prompt() {
     const P = C.P, G = C.G, cr = G.carry;
-    if (P.cart) return `Pushing the ${P.cart.mesh.userData.name} — [E] let go${cr ? ` · [G] put ${cr.name} on it` : P.cart.mesh.userData.load.length ? ' · [R] take a load' : ''}`;
+    if (P.cart) return `Pushing the ${P.cart.mesh.userData.name} · [E] let go${cr ? ` · [G] put ${cr.name} on it` : P.cart.mesh.userData.load.length ? ' · [R] take a load' : ''}`;
     const it = this.droppedInFront(); if (it && (it.inst || !cr)) return `[E] Pick up ${it.inst ? it.name : it.carry.name}`;
     const c = this.cartInFront(); if (c) { const u = c.mesh.userData; return `[E] Push the ${u.name}${cr ? ` · [G] put ${cr.name} on it` : u.load.length ? ` · [R] take ${ITEMS[u.load[u.load.length - 1]]?.name || 'a load'}` : ''}`; }
     return G.kit?.prompt() || '';
