@@ -30,6 +30,7 @@ export const FIXTURES = {
   // galley and mess
   range: { verb: 'Cook a meal', run: (ctx) => meal(ctx, 'meal tray, hot', 'tray') },
   servery: { verb: 'Take a meal', run: (ctx) => meal(ctx, 'meal tray', 'tray') },
+  table: { verb: 'Sit down', run: (ctx) => { ctx.rest(0.3); return { text: 'You sit at the table for a while.', cls: 'good' }; } },
   bar: { verb: 'Pour a drink', run: (ctx) => meal(ctx, 'glass of synthehol', 'glass') },
   sinkunit: { verb: 'Wash your hands', run: () => ({ text: 'You wash your hands. Warm water, the good soap.', cls: 'good' }) },
   wastebin: { verb: 'Bin what you carry', run: (ctx) => { const c = ctx.carry(); if (!c) return { text: 'The bin is half full. You have nothing to throw away.', cls: 'comp' }; ctx.setCarry(null); return { text: `You bin the ${c.name}.`, cls: 'good' }; } },

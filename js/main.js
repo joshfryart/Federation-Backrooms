@@ -1301,7 +1301,7 @@ addEventListener('keydown', (e) => {
   if (G.phase === 'select') { const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (m && +m[1] >= 1 && +m[1] <= G.ship.decks) chooseDeck(+m[1] - 1); else if (e.code === 'Enter' && G.nav?.rideTarget?.() != null && G.nav.rideTarget() !== G.shipDeck) chooseDeck(G.nav.rideTarget()); else if (e.code === 'Escape' || e.code === 'KeyE') closeLiftPanel(); }
   if (G.phase === 'play') {
     if (e.code === 'KeyF') { P.torch = !P.torch; torch.visible = P.torch; if (beamCone) beamCone.visible = P.torch && CFG.quality === 'high'; sound.flick(); }
-    if (e.code === 'KeyG' && G.carry && !G.haul?.putDown()) { G.say(`You put ${G.carry.name} down.`); G.carry = null; }   // onto a cart / surface in js/haul.js
+    if (e.code === 'KeyG' && G.carry && !G.haul?.putDown()) { G.say(`You put the ${lowFirst(plainName(G.carry.name))} down.`); G.carry = null; }   // onto a cart / surface in js/haul.js
     if (e.code === 'KeyR') G.haul?.takeFromCart();
     if (e.code === 'KeyV' && G.kit) { if (e.shiftKey && G.kit.inst) { const st = G.kit.cycleSetting(); if (st) G.say(`Setting: ${st}`); } else G.kit.cycle(); }   // handhelds: V switch (Shift+V phaser setting), X use, T throw
     if (e.code === 'KeyX' && G.kit) G.kit.useJob();
@@ -1392,7 +1392,21 @@ function dutyHere() {
 }
 // a round that is nearly due, at your own station: E starts it only when E has nothing else to do there (sit down, talk, take, open)
 function earlyHere() { const D = G.duty; if (!D || D.roam || !world) return null; const room = D.place.room; return D.loops.find(l => D.early(l) && l.room === room && !NO_STATION.includes(l.spot) && nearSpot(l.spot, room)) || null; }
-// service ladder well (Systems Nominal): E at the ship's ladder in a dead-end corridor climbs down to the next deck (Shift+E up); you arrive at that deck's own ladder well. Fades out and in over ~1.7 s.
+// service ladder well (Systems Nominal): E at the ship's ladder in a dead-end corridor climbs down to the next deck, or up when you look up the ladder (or hold Shift); you arrive at that deck's own ladder well. Fades out and in over ~1.7 s.
+const LADDER_UP = 0.22;   // look this far above level and the ladder means up
+function ladderDir() {
+  const well = (i) => !!G.shipDecks?.[i]?.data?.ladderWell, down = well(G.shipDeck + 1), up = well(G.shipDeck - 1);
+  return up && (!down || P.pitch > LADDER_UP || keys.ShiftLeft || keys.ShiftRight) ? -1 : 1;
+}
+function ladderPrompt() {
+  const d = ladderDir(), both = G.shipDeck > 0 && G.shipDecks?.[G.shipDeck + 1]?.data?.ladderWell && G.shipDecks?.[G.shipDeck - 1]?.data?.ladderWell;
+  return d < 0 ? `[E] Climb up to Deck ${G.shipDeck}` : `[E] Climb down to Deck ${G.shipDeck + 2}${both ? ' (look up to go up)' : ''}`;
+}
+function wellLadder() {   // the service ladder in front of you, whether you look at its rungs, its foot or the hatch above it
+  const w = world?.d.ladderWell, lp = lookedPropObj(); if (!w || (lp && lp.kind !== 'ship_ladder')) return null;
+  const dx = (w[0] + 0.5) * 2.5 - P.x, dz = (w[1] + 0.5) * 2.5 - P.z, d = Math.hypot(dx, dz);
+  return d < (lp ? 4.2 : 3) && (-Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz) / (d || 1) > 0.85 ? w : null;
+}
 function climbWell(dir) {
   if (G.phase !== 'play' || !G.ship) return false; const D = G.ship.decks; let to = G.shipDeck + dir; if (to < 0 || to >= D) { to = G.shipDeck - dir; if (to < 0 || to >= D) return false; }
   if (!G.shipDecks?.[to]?.data?.ladderWell) { G.say('The ladder ends at a sealed hatch.', 'warn'); sound.denied?.(); return true; }   // the far deck has no ladder well
@@ -1418,7 +1432,7 @@ function interact() {
   if (G.away) { awayInteract(); return; }   // on an away site E only boards the shuttle / beams up at the landing spot
   if (G.sites?.press()) return;   // E at a work site wins (js/worksite-ui.js); holding E there does the work
   if (G.phase === 'play' && G.sites?.near()) { G.say('Face the marked item, then hold [E].', 'warn'); return; }   // never talk to a crew member standing at the job
-  if (G.phase === 'play') { const lp = lookedPropObj(); if (lp && lp.kind === 'ship_ladder' && !lp.cw && Math.hypot((lp.tx + 0.5) * 2.5 - P.x, (lp.ty + 0.5) * 2.5 - P.z) < 4.2 && climbWell(keys.ShiftLeft || keys.ShiftRight ? -1 : 1)) return; }
+  if (G.phase === 'play') { if (wellLadder() && climbWell(ladderDir())) return; }
   if (G.phase === 'play' && P.y < 0.5 && !P.mant && P.mode !== 'mantle') { const lp = lookedPropObj(); if (lp && lp.kind === 'ship_ladder' && lp.cw && climbCatwalkLadder(lp)) return; }   // E at a catwalk's ship ladder (tall rooms): up its rungs to the deck's end
   if (G.phase === 'play' && P.y < 0.5 && !P.mant && P.mode !== 'mantle') { const lp = lookedPropObj(), top = lp && lp.kind === 'catwalk' ? world.topAt(lp.tx, lp.ty) : 0;   // E at a catwalk module: climb the ladder rungs up onto its deck (a scripted 1.8 s mantle; step off an edge to come down)
     if (top > 1 && Math.hypot((lp.tx + 0.5) * 2.5 - P.x, (lp.ty + 0.5) * 2.5 - P.z) < 3.4) { P.mode = 'mantle'; P.grap = null; P.mant = { x0: P.x, z0: P.z, y0: P.y, x: (lp.tx + 0.5) * 2.5, z: (lp.ty + 0.5) * 2.5, top, dx: 0, dz: 0, t: 0, dur: 1.8, exit: 0, fast: false }; G.say('You climb onto the catwalk.', 'good'); return; } }
@@ -1427,13 +1441,13 @@ function interact() {
   if (G.haul?.interact()) return;   // grab / let go of a cart, pick a put-down item back up
   if (G.combat?.interact()) return;   // the armory arms locker (draw a phaser) / someone knocked down or in a fight (js/grapple.js)
   if (G.phase === 'play') { const du0 = dutyHere(); if (du0) { const r0 = goJob(du0); if (!r0.ok) G.say(r0.why, 'warn'); return; } }   // a duty due at this station wins over talking / taking / searching
-  const near = nearest(2.2, e => ['crew', 'emh'].includes(e.kind) && !e.used);
+  const near = personHere();
   if (near && near.kind === 'crew' && near.person && G.hud2) { if (G.talk && world) hemi.intensity = 1.9 * (0.03 + 0.97 * world.powerAmt);   /* the world freezes during the talk: never start it inside a flicker dip (intensity only, no program change) */ if (!G.talk?.begin(near)) talkMenu(near); return; }   // close-up conversation (js/talk.js); the list menu is the fallback
   if (!near && G.hud2) {
     const lp = lookedPropObj(), st = lp && G.shipCore && stationFor(lp.kind, world.d.room[lp.ty]?.[lp.tx]);
     if (st && sitAt(lp, st)) return;   // a station: its control panel (js/panels.js)
     if (lp && (lp.kind === 'console' || lp.kind === 'servers')) { terminalMenu(); return; }
-    const c = !G.carry && nearestClutter(); if (c && world.takeClutter(c)) { G.carry = { name: c.name, real: c.real, item: classifyItem(c.name, c.real) }; sound.pickup(); G.say(`You take: ${c.name}. [G] put it down`, 'good'); return; }
+    const c = takeable(lp); if (c && world.takeClutter(c)) { G.carry = { name: c.name, real: c.real, item: classifyItem(c.name, c.real) }; sound.pickup(); G.say(`You take: ${plainName(c.name)}. [G] put it down`, 'good'); return; }
     const so = stowTarget(lp); if (so && G.stowUI.show(so)) { sound.pickup(); return; }   // a container: open it, see everything in it (js/stowage.js)
     if (useFixture(lp)) return;   // an everyday fitting: rest on a bunk, run the washer, cook a meal (js/fixtures.js)
   }
@@ -1491,7 +1505,7 @@ function stowTake(it, cont) {
     K.add(newInstance(it.tool, G.runSeed + K.belt.length * 7 + (G.stowN = (G.stowN || 0) + 1))); G.say(`You take the ${it.name}. On your belt, in hand.`, 'good'); return { ok: true }; }
   if (it.use === 'heal') { if (G.hp >= G.maxHp) return { ok: false, why: 'You are not hurt. Leave it for someone who is.' }; G.hp = Math.min(G.maxHp, G.hp + 15); sound.heal(); G.say(`You use the ${it.name}: +15 health.`, 'good'); updateHUD(); return { ok: true }; }
   if (G.carry) return { ok: false, why: `Your hands are full (${G.carry.name}). Stow it or put it down [G] first.` };
-  G.carry = { name: it.name, real: it.name, item: classifyItem(it.name, it.name), from: cont.name }; G.say(`You take: ${it.name}. [G] put it down`, 'good'); return { ok: true };
+  G.carry = { name: it.name, real: it.name, item: classifyItem(it.name, it.name), from: cont.name }; G.say(`You take: ${plainName(it.name)}. [G] put it down`, 'good'); return { ok: true };
 }
 function stowables() {
   const out = []; if (G.carry) out.push({ id: 'carry', name: G.carry.name });
@@ -1504,13 +1518,20 @@ function stowPut(id) {
   return null;
 }
 // true when the real-world equivalent adds nothing to the name
-const same = (a, b) => !b || a.toLowerCase().includes(b.toLowerCase()) || b.toLowerCase().includes(a.toLowerCase());
+/** what a person would call it: "Wet floor sign, folding" reads as "Wet floor sign"; the inspect card keeps the full entry */
+const plainName = (n) => { const s = String(n || ''), h = s.split(/\s*(?:[,;(]|\s[—–-]\s)/)[0]; return h.length > 3 ? h : s; };
+const lowFirst = (s) => /^[A-Z][a-z]+\b/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;   // "CO2 extinguisher" keeps its capitals
 // loose clutter in reach and in front of the player
 function nearestClutter() {
   if (!world?.clutter) return null;
   const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); let best = null, bd = 2.0;
   for (const c of world.clutter) { const dx = c.x - P.x, dz = c.z - P.z, d = Math.hypot(dx, dz); if (d < bd && (dx * fx + dz * fz) / (d || 1) > 0.8) { bd = d; best = c; } }
   return best;
+}
+// the loose thing E would pick up now. When you look at a cabinet or a fitting it has to be right in front of you, or it would come before the door you want to open
+function takeable(lp = lookedPropObj()) {
+  const c = !G.carry && G.hud2 ? nearestClutter() : null; if (!c || !(stowTarget(lp) || fixtureAt(lp))) return c;
+  const dx = c.x - P.x, dz = c.z - P.z; return (-Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz) / (Math.hypot(dx, dz) || 1) > 0.97 ? c : null;
 }
 // the prop under the crosshair (within reach): its inventory name and real-world equivalent
 function lookedProp() {
@@ -1527,12 +1548,33 @@ function lookedPropObj() {
   if (!world) return null; const o = camera.position, q = camera.quaternion, key = `${o.x},${o.y},${o.z},${q.x},${q.y},${q.z},${q.w}`;
   if (lpMemo.key === key && lpMemo.d === world.d) return lpMemo.v;
   const dir = camera.getWorldDirection(lpDir), h = world.raycast(o.x, o.y, o.z, dir.x, dir.y, dir.z, 3.0);
-  lpMemo.key = key; lpMemo.d = world.d; lpMemo.v = h && h.kind === 'prop' ? world.d.props.find(p => p.tx === h.tx && p.ty === h.ty) || null : null; return lpMemo.v;
+  lpMemo.key = key; lpMemo.d = world.d; lpMemo.v = h && h.kind === 'prop' ? world.d.props.find(p => p.tx === h.tx && p.ty === h.ty) || null : null;
+  if (!lpMemo.v && !(h && h.kind === 'prop')) lpMemo.v = lowProp(dir); return lpMemo.v;
+}
+// a bench, a bunk or a bin is lower than a level gaze: standing at it and facing it counts as looking at it, no need to aim at the floor
+function lowProp(dir) {
+  const l = Math.hypot(dir.x, dir.z); if (l < 0.4 || dir.y > 0.35 || !G.hud2 || G.away) return null; const fx = dir.x / l, fz = dir.z / l;
+  const h = world.raycast(P.x, P.y + 0.3, P.z, fx, 0, fz, 2.4), far = h ? h.dist + 0.1 : 2.4;
+  const useful = (tx, ty) => { const p = world.d.props.find(q => q.tx === tx && q.ty === ty); return p && (fixtureFor(p.kind) || isStowProp(p.kind) || stationFor(p.kind, world.d.room[ty]?.[tx])) ? p : null; };
+  if (h && h.kind === 'prop') return useful(h.tx, h.ty);
+  for (let d = 0.6; d <= Math.min(far, 2.1); d += 0.3) { const p = useful(...world.tile(P.x + fx * d, P.z + fz * d)); if (p) return p; }   // a treadmill or a punch bag: its box is narrower than its tile
+  return null;
 }
 function nearest(r, pred) {
   let best = null, bd = r;
   for (const e of ents) { if (pred && !pred(e)) continue; const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } }
   return best;
+}
+/** whoever E would talk to: the person you face. Somebody beside or behind you only counts when you are not looking at something you can use, so a crew member at your elbow does not stand between you and a console */
+function personHere() {
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), ok = (e) => ['crew', 'emh'].includes(e.kind) && !e.used && !['fight', 'hostile', 'arrest'].includes(e.cb?.ai);   // nobody chats with somebody swinging at them
+  const facing = (e) => { const dx = e.x - P.x, dz = e.z - P.z; return (dx * fx + dz * fz) / (Math.hypot(dx, dz) || 1); };
+  const busy = G.hud2 && usableHere();
+  return nearest(2.2, e => ok(e) && facing(e) > (busy ? 0.85 : 0.5)) || (busy ? null : nearest(2.2, ok));
+}
+function usableHere(lp = lookedPropObj()) {
+  if (lp && (lp.kind === 'console' || lp.kind === 'servers' || (G.shipCore && stationFor(lp.kind, world.d.room[lp.ty]?.[lp.tx]))) && Math.hypot((lp.tx + 0.5) * 2.5 - P.x, (lp.ty + 0.5) * 2.5 - P.z) < 3.4) return true;
+  return !!(stowTarget(lp) || fixtureAt(lp));
 }
 
 // ---------------- minimap ----------------
@@ -1696,19 +1738,22 @@ function step(dt, t) {
   // prompt
   let prompt = '';
   if (G.doing) prompt = G.doing.prompt(); else if (G.away) prompt = awayPrompt(); else {
-  const npc = nearest(2.2, e => ['crew', 'emh'].includes(e.kind) && !e.used && !['fight', 'hostile', 'arrest'].includes(e.cb?.ai));   // no talk line for somebody swinging at you
+  const npc = personHere(), ladder = wellLadder();
   const rp = nearestRepair(true);
   if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
+  else if (ladder) prompt = ladderPrompt();
+  else if (G.haul?.atHand()) prompt = G.haul.prompt();
   else if (npc) prompt = npc.kind === 'emh' ? '[E] Speak to hologram' : `[E] Talk to ${npc.mesh.userData.rank || 'crewman'}`;
+  else if (G.hud2 && G.shipCore && !G.carry && (() => { const lp = lookedPropObj(); return lp && stationFor(lp.kind, world.d.room[lp.ty]?.[lp.tx]) && Math.hypot((lp.tx + 0.5) * 2.5 - P.x, (lp.ty + 0.5) * 2.5 - P.z) < 3.4; })()) { const lp = lookedPropObj(); prompt = `[E] Use the ${PANELS[stationFor(lp.kind, world.d.room[lp.ty]?.[lp.tx])]?.title.toLowerCase() || 'station'} panel`; }
+  else if (takeable()) prompt = `[E] Take the ${lowFirst(plainName(takeable().name))}`;
   else if (G.hud2 && stowTarget()) { const so = stowTarget(); prompt = `[E] Open ${stowName(so.kind)}${G.stow.map.has(so.key) ? ` (${G.stow.count(so.key)} items)` : ''}`; }
   else if (G.hud2 && fixtureAt()) prompt = `[E] ${fixtureAt().verb}`;
-  else if (G.hud2 && G.shipCore && !G.carry && (() => { const lp = lookedPropObj(); return lp && stationFor(lp.kind, world.d.room[lp.ty]?.[lp.tx]) && Math.hypot((lp.tx + 0.5) * 2.5 - P.x, (lp.ty + 0.5) * 2.5 - P.z) < 3.4; })()) { const lp = lookedPropObj(); prompt = `[E] Use the ${PANELS[stationFor(lp.kind, world.d.room[lp.ty]?.[lp.tx])]?.title.toLowerCase() || 'station'} panel`; }
   else if (Math.hypot(P.x - world.liftPos.x, P.z - world.liftPos.z) < 2.8) prompt = G.fx.liftLocked ? 'Tubelift locked out — lift controller offline' : inCarTile() ? (G.nav?.rideTarget?.() != null ? `[E] Take the lift to deck ${G.nav.rideTarget() + 1}` : '[E] Choose a deck') : '';
   if (G.sites?.wants()) prompt = G.sites.hint();   // at a work site: E works the site (js/worksite-ui.js), not the clutter beside it
   if (!prompt && G.haul) prompt = G.haul.prompt();
   if (!prompt && G.combat) prompt = G.combat.prompt();
-  if (!prompt && G.hud2) { const lp = lookedPropObj(); if (lp && (lp.kind === 'console' || lp.kind === 'servers')) prompt = '[E] Use terminal'; else if (lp && lp.kind === 'ship_ladder' && lp.cw) prompt = P.y < 0.5 ? '[E] Climb the ladder to the catwalk' : ''; else if (lp && lp.kind === 'ship_ladder') prompt = `[E] Climb down to Deck ${G.shipDeck + 2 <= G.ship.decks ? G.shipDeck + 2 : G.shipDeck} · [Shift+E] up`; else if (G.carry) prompt = `Carrying: ${G.carry.name} — [G] put it down`; }
-  if (!prompt) { const c = nearestClutter(); if (c) prompt = (G.hud2 && !G.carry ? '[E] Take ' : '') + (same(c.name, c.real) || c.real.length > 40 ? c.name : `${c.name} (${c.real})`); else { const lp = lookedProp(); if (lp) prompt = same(lp.name, lp.real) || String(lp.real).length > 40 ? lp.name : `${lp.name} — ${lp.real}`; } }
+  if (!prompt && G.hud2) { const lp = lookedPropObj(); if (lp && (lp.kind === 'console' || lp.kind === 'servers')) prompt = '[E] Use terminal'; else if (lp && lp.kind === 'ship_ladder' && lp.cw) prompt = P.y < 0.5 ? '[E] Climb the ladder to the catwalk' : ''; else if (G.carry) prompt = `Carrying: ${plainName(G.carry.name)}. [G] put it down`; }
+  if (!prompt) { const c = nearestClutter(); if (c) prompt = plainName(c.name).replace(/^./, x => x.toUpperCase()); else { const lp = lookedProp(); if (lp) prompt = lookedPropObj()?.kind === 'viewscreen' ? 'Main viewscreen' : plainName(lp.name).replace(/^./, c => c.toUpperCase()); } }
   if (G.phase === 'play' && !G.carry && !G.sites?.wants() && dutyHere()) prompt = '';   // the duty bar below names what E starts; no competing talk / take line
   }
   G.eatE = !!G.carry?.own && !G.doing && !G.away && !G.sites?.wants() && !/\[(Hold )?E\]/.test(prompt) && !dutyHere(); if (G.eatE) prompt = `[E] ${G.carry.own} the ${G.carry.name}`;   // your own meal or drink, when nothing else is in reach
@@ -1964,7 +2009,7 @@ const panelCtx = {
   pilotView() { if (G.seat?.pid !== 'helm') return G.say('The outside view is at the helm.', 'warn'); if (!G.pilot) G.pilot = new PilotView({ renderer, getCore: () => G.shipCore, getHull: () => G.ship?.hull, say: (m, c) => G.say(m, c), onExit: () => G.say('Back at the helm console.', 'comp') }); G.pilot.open(); },
   takeFind(it) {   // the transporter pad: a find beamed aboard goes into your hands (G put it down, like anything you carry)
     if (G.carry) { G.say(`Your hands are full (${G.carry.name}). [G] to put it down first.`, 'warn'); return false; }
-    G.carry = { name: it.name, real: it.name, item: classifyItem(it.name, it.name), from: `transporter pad, from ${it.from}` }; sound.pickup?.(); G.say(`You take: ${it.name}. [G] put it down`, 'good'); return true;
+    G.carry = { name: it.name, real: it.name, item: classifyItem(it.name, it.name), from: `transporter pad, from ${it.from}` }; sound.pickup?.(); G.say(`You take: ${plainName(it.name)}. [G] put it down`, 'good'); return true;
   },
   condition(v) {   // the bridge sets the condition through the ship's alert system: klaxon, PA, crew to stations, lockdown (js/alerts.js, comms.js)
     const A = G.comms?.alerts, C = G.shipCore; if (!A) return C?.setAlert(v); C.setAlert(null);

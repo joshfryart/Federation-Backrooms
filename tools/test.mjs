@@ -1215,11 +1215,12 @@ const lw = await page.evaluate(async () => {
   out.climbed = G.climbWell(1); for (let i = 0; i < 80; i++) g.step(0.05, 1 + i * 0.05);   // 'later' runs on the test clock
   out.down = G.shipDeck; out.phase = G.phase; const w1 = g.world.d.ladderWell; out.well1 = !!w1;
   if (w1) { const [tx, ty] = g.world.tile(P.x, P.z); out.atWell = Math.abs(tx - (w1[0] + w1[2])) + Math.abs(ty - (w1[1] + w1[3])) === 0; }
+  { const say = () => { for (let i = 0; i < 3; i++) g.step(1 / 60, 8 + i / 60); return document.getElementById('prompt').textContent; }, w = g.world.d.ladderWell; P.yaw = Math.atan2(w[2], w[3]); P.pitch = 0; const a = say(); P.pitch = 0.5; const b = say(); out.look = [a, b]; P.pitch = 0; }   // level: down, looking up: up (a phone has no Shift)
   out.up = G.climbWell(-1); for (let i = 0; i < 80; i++) g.step(0.05, 10 + i * 0.05); out.back = G.shipDeck;
   return out;
 });
 console.log('ladder well:', JSON.stringify(lw));
-if (!(lw.well && lw.kind === 'ship_ladder' && lw.climbed && lw.down === lw.start + 1 && lw.phase === 'play' && lw.well1 && lw.atWell && lw.up && lw.back === lw.start)) fail('ladder well ' + JSON.stringify(lw));
+if (!(lw.well && lw.kind === 'ship_ladder' && lw.climbed && lw.down === lw.start + 1 && lw.phase === 'play' && lw.well1 && lw.atWell && lw.up && lw.back === lw.start && /Climb up to Deck 1$/.test(lw.look?.[1]) && (lw.look[0] === lw.look[1] || /Climb down to Deck 3/.test(lw.look[0])))) fail('ladder well ' + JSON.stringify(lw));
 // every deck has the same number of lights (a dark stand-in lamp where there is no well): three.js keys lit shader programs on the light count, so one light
 // more or less recompiled every lit material at the next lift arrival (js/world.js _ladderWellDress, tools/decktime.mjs)
 const lc = await page.evaluate(() => {
