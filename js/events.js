@@ -261,7 +261,7 @@ export class ShipEvents {
     if (T.alert) this.toClear.push([T.alert, a.id]);
     this.record.push({ title: a.title, type: a.type, grade, mins: Math.round(secs / 60), harm: a.harm }); this.trim();
     const done = { ion_storm: 'The storm has passed.', hull_breach: 'The breach is sealed.', outbreak: 'The outbreak is contained.', power_cascade: 'The EPS grid is stable.', first_contact: 'Contact logged.', drill: 'Drill over.', fire: 'The fire is out.' }[a.type];
-    const text = forced ? `${a.title}: ${forced.toLowerCase()}. ${a.harm} harmed along the way.` : watch ? `${done}${a.type === 'drill' ? '' : ' The watch dealt with it.'}` : `${done} ${a.title}: ${grade}.`;
+    const text = forced ? `${a.title}: ${forced.toLowerCase()}. ${a.harm} harmed along the way.` : watch ? `${done} The watch dealt with it.` : `${done} ${a.title}: ${grade}.`;
     this.note(t, text); this.active = null; this.putBack(a, this.helped); this.helped = null;
     const ev = { what: forced ? 'fail' : 'done', text, grade, type: a.type }; this.queue.push(ev); this.drain(ctx); return ev;
   }
