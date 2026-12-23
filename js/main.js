@@ -345,11 +345,11 @@ function deadlyRoom(room) {
 }
 /** the deck that is open to space, or null (a whole deck: the lift panel says so before you ride there) */
 function airlessDeck() { const H = G.phases; if (!H || H.index < 3 || !H.breachDeck || H.patched || H.mode !== 'hull_fatigue') return null; return H.breachDeck - 1; }
-/** how much of a hull breach reaches you: most of it near the hole, less down the corridor, little with a breather in hand. Time enough to run in and patch it */
+/** how much of a hull breach reaches you: most of it near the hole, less down the corridor, little with a breather in hand. Time enough to run in and patch it. (Toxic air is on every deck, so nobody can walk out of it: about a minute, time to reach the junction from anywhere) */
 function breachShare() { const B = G.breach, near = B && Math.hypot(B.x - P.x, B.z - P.z) < 9; return (near ? 0.5 : 0.35) * (G.carry?.item === 'breather' ? 0.4 : 1); }
 function hazardTell(cause) {
   const air = cause === 'toxic atmosphere'; if (G.time - (G.hazT ?? -1e9) < (air ? 45 : 15)) return; G.hazT = G.time;
-  if (air) { G.co2Said = G.time; G.say(`Toxic air on every deck. Mend life support${lifeFaultAt()}.`, 'warn'); } else G.say(cause === 'decompression' ? 'Warning: this deck is losing air. Patch the breach or get out!' : `Warning: ${cause}. Get out!`, 'warn');
+  if (air) { G.co2Said = G.time; G.say(`Toxic air on every deck: you can last about a minute. Mend life support${lifeFaultAt()}.`, 'warn'); } else G.say(cause === 'decompression' ? 'Warning: this deck is losing air. Patch the breach or get out!' : `Warning: ${cause}. Get out!`, 'warn');
 }
 function evacuationStep(dt) {
   if (!G.phases || G.phases.index < 4 || !G.sim) return; G.evacT = (G.evacT || 0) - dt; if (G.evacT > 0) return; G.evacT = 1.2;
@@ -858,7 +858,7 @@ function nomTick(dt) {
   const D = G.duty; if (!D) return;
   const d = !G.away && world?.d; if (d) { const tx = Math.floor(P.x / TS), ty = Math.floor(P.z / TS); D.setPlace(G.shipDeck + 1, d.room?.[ty]?.[tx] || 'corridor'); }
   if (D.roam) D.phaseIndex = G.phases?.index || 0; if (!G.away || D.roam) D.tick(dt);   /* the watch clock waits for the away team, so its rounds wait too */ G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); if (G.hands?.bench) G.hands.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
-  if (G.phases && !G.away) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * (hz.cause === 'decompression' ? breachShare() : 1) * dt; $('danger').style.opacity = 0.5; hazardTell(hz.cause); if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
+  if (G.phases && !G.away) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * (hz.cause === 'decompression' ? breachShare() : hz.cause === 'toxic atmosphere' && G.carry?.item === 'breather' ? 0.4 : 1) * dt; $('danger').style.opacity = 0.5; hazardTell(hz.cause); if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
   if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? (G.sites.wants() ? '' : G.sites.hint()) : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo && conduitOn() && G.nav?.pin?.kind === 'job' ? ''   /* the route card says it */ : G.jobGo ? `✦ ${G.jobGo.label}: go to ${theRoom(G.jobGo.where)}. It starts when you get there · [G] guide` : D.roam ? roamHint() : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : dutyHint()); }
 }
 // the whole world pauses while any menu / wheel / panel / map / terminal / conversation is open (G.menuPause is set by the menus agent)
