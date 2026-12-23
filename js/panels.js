@@ -17,7 +17,7 @@ import { fmtKm, KIND_NAME, SCAN_MODES } from './space.js';
 import { chartSVG, jumpSecs } from './galaxy.js';
 
 const pct = (x) => `${Math.round(x * 100)} %`;
-const breakerRow = (g) => ({ id: 'brk_' + g.id, type: 'toggle', label: g.name, on: 'Closed', off: 'Open',
+const breakerRow = (g) => ({ id: 'brk_' + g.id, type: 'toggle', label: g.name, on: 'On', off: 'Off',
   get: (c) => c.breakers[g.id], set: (c, v) => c.setBreaker(g.id, v),
   note: (c) => { const p = c.power[g.id]; return p ? `${Math.round(p.got)}/${Math.round(p.demand)} MW` : ''; },
   warn: (c) => c.breakers[g.id] && c.sat(g.id) < 0.6 });
@@ -79,7 +79,7 @@ const MSN = {
   ro_step: { id: 'ro_msn_step', type: 'readout', label: 'Next step', get: (c) => RS(c)?.current()?.step || 'pick an offer and accept it', bar: (c) => RS(c)?.current()?.progress || 0 },
   offer: { id: 'msn_offer', type: 'select', label: 'Offers', opts: (c) => RS(c) && c.space ? RS(c).offers(c.space).map(o => [o.id, o.title]) : [],
     get: (c) => RS(c)?.pick ?? null, set: (c, v) => { const R = RS(c); if (!R) return { ok: false, why: 'no mission board' }; R.pick = v; } },
-  ro_brief: { id: 'ro_msn_brief', type: 'readout', label: 'Orders from Starfleet', get: (c) => { const R = RS(c), o = R && c.space ? R.offers(c.space).find(x => x.id === R.pick) : null; return o ? o.brief : 'no offers'; } },
+  ro_brief: { id: 'ro_msn_brief', type: 'readout', label: 'Orders from the Fleet', get: (c) => { const R = RS(c), o = R && c.space ? R.offers(c.space).find(x => x.id === R.pick) : null; return o ? o.brief : 'no offers'; } },
   accept: { id: 'msn_accept', type: 'button', label: 'Accept mission', run: (c, ctx) => { const R = RS(c); if (!R || !c.space) return ctx?.say?.('No mission board.', 'warn'); const r = R.accept(R.pick, c.space, now(ctx)); ctx?.say?.(r.ok ? `Mission accepted: ${r.mission.title}. First: ${r.mission.steps[0].text}.` : r.why, r.ok ? 'good' : 'warn'); if (r.ok) ctx?.missionChanged?.(); } },
   course: { id: 'msn_course', type: 'button', label: 'Plot course to mission target', run: (c, ctx) => { const m = RS(c)?.current(); if (!m?.poi) return ctx?.say?.(m ? 'This step needs no course.' : 'No mission under way.', 'warn'); const r = SP(c)?.courseTo(m.poi, c); ctx?.say?.(r?.ok ? `Helm: course plotted to ${SP(c).label(m.poi)}. Engage at the helm.` : 'Helm: cannot plot that.', r?.ok ? 'comp' : 'warn'); } },
   orders: { id: 'msn_orders', type: 'button', label: 'Give the crew their orders', run: (c, ctx) => { const R = RS(c); if (!R) return; const r = R.order(now(ctx)); if (!r.ok) return ctx?.say?.(r.why, 'warn'); if (ctx?.orderCrew) ctx.orderCrew(r); else ctx?.say?.(`Ordered: ${r.text}.`, 'comp'); ctx?.missionChanged?.(); } },
@@ -385,6 +385,7 @@ const CSS = `
 #sn-panel .row{display:flex;align-items:center;gap:8px;margin:5px 0}
 #sn-panel .lab{flex:0 0 120px;color:#c9b48d;font-size:13px}
 #sn-panel .val{min-width:74px;max-width:62%;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#sn-panel .sp{flex:1}
 #sn-panel .note{color:#8a93ad;font-size:12px;min-width:70px}
 #sn-panel .warn .val,#sn-panel .warn .note{color:#ff6a4d}
 #sn-panel button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:5px 12px;background:#f7a541;color:#111;text-transform:uppercase;letter-spacing:.05em}
@@ -441,21 +442,22 @@ export class PanelUI {
   render(full = false) {
     if (!this.el || !this.pid) return; const m = panelModel(this.core, this.pid, this.ctx); if (!m) return;
     const esc = (s) => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const T = document.body.classList.contains('touch'), txt = (l) => T ? String(l).replace(/\s*\[\w+\]$/, '') : l;   // no key names on a phone
     if (full || !this.built) {
       const row = (c) => {
         let mid = '';
-        if (c.type === 'readout') mid = c.bar != null ? `<span class="bar"><i></i></span>` : '<span style="flex:1"></span>';
-        else if (c.type === 'button') mid = `<button data-btn="${c.id}" class="${c.danger ? 'danger' : ''}">${esc(c.label)}</button><span style="flex:1"></span>`;
-        else if (c.type === 'toggle') mid = `<button data-tog="${c.id}"></button><span style="flex:1"></span>`;
-        else if (c.type === 'select') mid = `<span class="seg">${c.opts.map(([k, l]) => `<button data-sel="${c.id}" data-v="${k}">${esc(l)}</button>`).join('')}</span><span style="flex:1"></span>`;
-        else if (c.type === 'lever') mid = `<input type="range" data-ctl="${c.id}" min="${c.min}" max="${c.max}" step="${c.step}" aria-label="${esc(c.label)}">`;
+        if (c.type === 'readout') mid = c.bar != null ? `<span class="bar"><i></i></span>` : '<span class="sp"></span>';
+        else if (c.type === 'button') mid = `<button data-btn="${c.id}" class="${c.danger ? 'danger' : ''}">${esc(txt(c.label))}</button><span class="sp"></span>`;
+        else if (c.type === 'toggle') mid = `<button data-tog="${c.id}"></button><span class="sp"></span>`;
+        else if (c.type === 'select') mid = `<span class="seg">${c.opts.map(([k, l]) => `<button data-sel="${c.id}" data-v="${k}">${esc(l)}</button>`).join('')}</span><span class="sp"></span>`;
+        else if (c.type === 'lever') mid = `<input type="range" class="lc-range" data-ctl="${c.id}" min="${c.min}" max="${c.max}" step="${c.step}" aria-label="${esc(c.label)}">`;
         else if (c.type === 'chart') return `<div class="row chart" data-row="${c.id}"><div class="svg" aria-label="${esc(c.label)}"></div></div>`;
-        else if (c.type === 'valve') mid = `<span class="valve" data-turn="${c.id}" title="Drag up or down, or scroll"><i></i></span><span style="flex:1"></span>`;
-        return `<div class="row" data-row="${c.id}"><span class="lab">${c.type === 'button' ? '' : esc(c.label)}</span>${mid}<span class="val"></span><span class="note"></span></div>`;
+        else if (c.type === 'valve') mid = `<span class="valve" data-turn="${c.id}" title="Drag up or down, or scroll"><i></i></span><span class="sp"></span>`;
+        return `<div class="row t-${c.type}" data-row="${c.id}"><span class="lab">${c.type === 'button' ? '' : esc(c.label)}</span>${mid}<span class="val"></span><span class="note"></span></div>`;
       };
-      this.el.innerHTML = `<button class="x" data-close>Stand up [E]</button><h2>${esc(m.title)}</h2><div class="sub">${esc(m.sub)}</div>` +
+      this.el.innerHTML = `<button class="x" data-close>${txt('Stand up [E]')}</button><h2>${esc(m.title)}</h2><div class="sub">${esc(m.sub)}</div><div class="grps">` +
         m.groups.map(g => `<div class="grp"><h3>${esc(g.title)}</h3>${g.controls.map(row).join('')}</div>`).join('') +
-        `<div class="foot">Click a control · drag or scroll a valve · E or Esc to step away</div>`;
+        `</div><div class="foot">${T ? 'Drag a dial up or down to turn it' : 'Click a control · drag or scroll a valve · E or Esc to step away'}</div>`;
       this.built = this.pid;
     }
     for (const g of m.groups) for (const c of g.controls) {
@@ -470,11 +472,12 @@ export class PanelUI {
         if (seg && (seg.dataset.k ?? keys) !== keys) seg.innerHTML = c.opts.map(([k, l]) => `<button data-sel="${c.id}" data-v="${esc(k)}">${esc(l)}</button>`).join('');
         if (seg) { seg.dataset.k = keys; c.opts.forEach(([, l], i) => { const b = seg.children[i]; if (b && b.textContent !== String(l)) b.textContent = l; }); }
         for (const b of r.querySelectorAll('button')) b.classList.toggle('sel', b.dataset.v === c.value);
+        r.hidden = !c.opts.length;   // nothing to choose from yet
       }
-      if (c.type === 'lever') { const i = r.querySelector('input'); if (document.activeElement !== i && !this.drag) i.value = c.value; }
+      if (c.type === 'lever') { const i = r.querySelector('input'); if (document.activeElement !== i && !this.drag) i.value = c.value; i.style.setProperty('--lc-v', `${(i.value - c.min) / (c.max - c.min) * 100}%`); }
       if (c.type === 'chart') { const box = r.querySelector('.svg'); if (box && box.dataset.s !== c.svg) { box.innerHTML = c.svg; box.dataset.s = c.svg; } }
       if (c.type === 'valve') r.querySelector('.valve i').style.transform = `rotate(${(c.value - c.min) / (c.max - c.min) * 270 - 135}deg)`;
-      if (c.type === 'button') { const b = r.querySelector('button'); b.textContent = this.armed === c.id ? `${c.label}: click again` : c.label; }
+      if (c.type === 'button') { const b = r.querySelector('button'); b.textContent = this.armed === c.id ? `${txt(c.label)}: ${T ? 'tap' : 'click'} again` : txt(c.label); }
     }
   }
   // per frame (main.js tickWorld): redraw values ~8 times a second; a lift ride / death / end of watch closes the panel

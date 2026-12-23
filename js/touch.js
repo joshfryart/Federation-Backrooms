@@ -194,7 +194,7 @@ export function initTouch() {
   const releaseAll = () => { endStick(); T.look = null; for (const [, h] of T.held) { h.b?.classList.remove('dn'); if (h.id) T.press(h.id, false); } T.held.clear(); if (T.more) ACT.more(); };
   const modeOf = () => {
     const g = G(); if (!g) return 'off'; const ph = g.phase;
-    if (ph === 'play') return g.menuPause || g.nav?.mapOpen || g.hands?.open ? 'menu' : 'play';
+    if (ph === 'play') return g.menuPause || g.nav?.mapOpen || g.hands?.open || g.panels?.open ? 'menu' : 'play';
     if (ph === 'select' || ph === 'talk') return 'menu';
     if (ph === 'ride') return 'ride';
     return 'off';

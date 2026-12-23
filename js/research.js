@@ -1,5 +1,5 @@
 // Research missions (Systems Nominal): the mission board on the bridge (command chair, js/panels.js group 'Missions').
-// Starfleet sends the Saint John research work in the sector she is in. Pick an offer, accept it, and it walks you
+// The Fleet sends the Saint John research work in the sector she is in. Pick an offer, accept it, and it walks you
 // through its steps one at a time; each step is checked against the ship and the sector (js/space.js), so you do the
 // real thing: fly there, scan, beam, raise shields, hold station, and give your crew the orders the job needs.
 // A finished mission goes in the service record with a grade; everything that happens goes in the mission log.
@@ -86,7 +86,7 @@ export class Research {
       if (type === 'escort') { const o = pois.filter(x => x !== p && ['planet', 'moon', 'giant', 'station', 'comet'].includes(x.kind)); if (!o.length) continue; q = o[Math.floor(r() * o.length)]; extra.probe = `${PROBES[Math.floor(r() * PROBES.length)]}-${1 + Math.floor(r() * 9)}`; }
       if (type === 'rescue') { extra.survivors = 2 + Math.floor(r() * 5); extra.ship = p.kind === 'derelict' ? p.name : `${p.name} crew`; }
       const title = { survey: `Survey ${p.name}`, sample: `Sample from ${p.name}`, rescue: `Distress call: ${p.name}`, escort: `Escort probe ${extra.probe}`, anomaly: `Study the ${kindName(p)}` }[type];
-      const brief = { survey: `Starfleet Cartography wants a full survey of the ${kindName(p)} ${p.name}.`,
+      const brief = { survey: `Fleet Cartography wants a full survey of the ${kindName(p)} ${p.name}.`,
         sample: `The science council asks for a physical sample from ${p.name}.`,
         rescue: `A distress beacon at ${p.name}: ${extra.survivors} life signs, failing life support.`,
         escort: `Meet the survey probe ${extra.probe} at ${p.name} and see it safely to ${q?.name}.`,

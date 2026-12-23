@@ -122,7 +122,7 @@ export class Space {
   // the contacts nearest the ship, nearest first (the panels list these); keep always includes ids that must stay listed
   nearest(n = 8, keep = []) { const s = this.sector.pois.slice().sort((a, b) => this.dist(a) - this.dist(b)), out = s.slice(0, n); for (const id of keep) { const p = this.poi(id); if (p && !out.includes(p)) out.push(p); } return out; }
   known(p) { p = typeof p === 'string' ? this.poi(p) : p; return p && this.scans[p.id] != null; }
-  label(p) { p = typeof p === 'string' ? this.poi(p) : p; if (!p) return 'none'; return this.known(p) || (p.kind === 'ship' && !p.dark) || p.kind === 'star' || p.kind === 'planet' || p.kind === 'giant' || p.kind === 'moon' ? p.name : `Unknown contact (${p.id})`; }
+  label(p) { p = typeof p === 'string' ? this.poi(p) : p; if (!p) return 'none'; return this.known(p) || (p.kind === 'ship' && !p.dark) || p.kind === 'star' || p.kind === 'planet' || p.kind === 'giant' || p.kind === 'moon' ? p.name : `Unknown contact ${this.sector.pois.indexOf(p) + 1}`; }
 
   // ---- course
   setFocus(id) { if (!this.poi(id)) return false; this.focus = id; return true; }
