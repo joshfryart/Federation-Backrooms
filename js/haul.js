@@ -91,6 +91,7 @@ export class Haul {
   constructor() {
     this.carts = []; this.jobs = []; this.dropped = []; this.t = 6; this.n = 0; this.vm = null; this.vmId = undefined;
     const P = C.P; P.cart = null; P.pushing = false; P.carryMul = 1; this.seed = (C.G.runSeed ^ (C.G.shipDeck * 7919)) >>> 0; this.park();
+    const G = C.G; if (G.putDowns?.run !== G.shipDecks) G.putDowns = { run: G.shipDecks }; this.dropped = G.putDowns[G.shipDeck] ||= []; for (const it of this.dropped) C.scene.add(it.mesh);   // what you put down or threw on this deck earlier is still lying there
   }
   get W() { return C.world; }
   addCart(kind, x, z, yaw, loaded = false) { const mesh = makeCart(kind, loaded); mesh.position.set(x, 0, z); mesh.rotation.y = yaw; C.scene.add(mesh); const c = { mesh, kind, x, z, yaw, pusher: null }; this.carts.push(c); return c; }
