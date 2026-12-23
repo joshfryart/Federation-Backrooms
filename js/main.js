@@ -1535,7 +1535,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyM') { mapOn = !mapOn; $('minimap').style.display = mapOn ? '' : 'none'; }
     if (e.code === 'KeyE') { interact(); }
   }
-  if ((e.code === 'Enter') && G.phase === 'title') { if (G.who?.isOpen) G.who.begin(); else if (G.files?.isOpen) { /* the button in focus takes it */ } else if ($('title').classList.contains('show')) begin(); }
+  if ((e.code === 'Enter') && G.phase === 'title') { if (G.who?.isOpen) G.who.begin(); else if (G.files?.isOpen) { /* the button in focus takes it */ } else if ($('title').classList.contains('show') && !e.target.closest?.('button, a, select, input')) { e.preventDefault(); begin(); } }   // a button in focus takes its own Enter; and this Enter must not also press the button the next screen puts in focus
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'Tab') showStatus(false); });
