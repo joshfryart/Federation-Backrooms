@@ -159,7 +159,7 @@ export class LostProperty {
 
   // ---- scenes
   card() {
-    const s = this.s, me = this.me, boss = this.boss?.short || 'your boss', B = this.bunk, c = (id, label, sub) => ({ id, label, sub }), first = s.fresh;
+    const s = this.s, me = this.me, boss = this.boss?.short || 'your boss', B = this.bunk, c = (id, label, sub) => ({ id, label, sub }), first = s.fresh && !this.D.file?.record?.some(r => /jobs done/.test(r.text));
     if (s.card === 'open') return { title: this.title, text: [first ? 'Your first morning aboard. You are still looking for your left boot.' : 'Morning. You are looking for your left boot.', `Your bunkmate, ${B.short}, has turned out both lockers and is now looking under your pillow.`, '“My mug. Blue, with a chip in it. It was on the shelf last night. Mugs do not walk.”'], head: 'You are due on shift',
       actions: [c('look', 'Help them look', 'You can spare a minute.'), c('go', 'Go to work', 'It will turn up.')] };
     if (s.card === 'tag') return { title: 'Borrowed', text: ['You put your tools away, and one is missing. In its place hangs a small paper tag, cut very straight. The handwriting is neat and old-fashioned.', '“Borrowed. Will return.”', 'The lights dip, just for a moment, and come back.'], head: 'What do you do with the tag?',
