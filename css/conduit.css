@@ -473,3 +473,7 @@ html body.cdt #sn-panel .t-toggle .note { min-width: 5.4rem; text-align: right; 
 /* small print a PC could not read: the quick wheel's words, and the map key (its row of nameless room shapes said nothing) */
 @media (min-aspect-ratio: 4/3) { html body.cdt:not(.touch) #ui-wheel svg.wv { transform: scale(1.4); } }
 html body.cdt:not(#lc-0) #nv-legend { font-size: 1rem; gap: .2rem .75rem; } html body.cdt #nv-legend > span:last-child { display: none; }
+/* the badge's six calls stand in even rows; the list of alerts reads like the rest; names over people step back with the HUD behind a panel */
+html body.cdt #cm-radio .quick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); } html body.cdt.touch #cm-radio .quick { grid-template-columns: repeat(3, minmax(0, 1fr)); } html body.cdt #cm-radio .quick .opt { width: auto; min-width: 0; }
+@media (orientation: landscape) { html body.cdt.touch #cm-radio .quick { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+html body.cdt .lgw summary { font: 700 1.125rem/1.4 var(--f-d); letter-spacing: 0; text-transform: none; } html body.cdt.ui-menu .ntag { opacity: .3; }
