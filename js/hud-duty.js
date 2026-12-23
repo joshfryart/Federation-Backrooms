@@ -140,7 +140,7 @@ export function careerStops(D) {
   else if (ep?.stage === 'close') out.push(row('off', 'See who woke up', 'heart', 'doing', at('mess')));
   else if (D.shift === 'off') out.push(row('off', 'Off duty', 'heart', 'doing', 'Turn in when you like'));
   else out.push(row('wait', 'Between jobs', 'clock', 'doing', `${name} will call you`));
-  out.push({ id: 'day', label: `Day ${D.file?.day || 1}`, icon: 'star', st: 'done', txt: ((n) => `${n} career point${n === 1 ? '' : 's'}`)((D.file?.points || 0) + Math.max(0, D.points)), roam: true }); return out;
+  out.push({ id: 'day', label: `Day ${D.file?.day || 1}`, icon: 'star', st: 'done', txt: ((n) => `${n} career point${n === 1 ? '' : 's'}`)(Math.max(0, (D.file?.points || 0) + D.points)), roam: true }); return out;
 }
 export const MISSION_NAME = (m) => { const t = String(m || '').replace(/_/g, ' '); return t[0]?.toUpperCase() + t.slice(1); };
 
