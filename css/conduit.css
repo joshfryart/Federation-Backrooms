@@ -339,7 +339,7 @@ html body.cdt.touch:not(#lc-0) #nv-map .rm svg { flex: none; } html body.cdt.tou
 @media (orientation: landscape) { html body.cdt.touch #nv-map .col { width: 9rem; box-sizing: border-box; padding-left: calc(.6rem + env(safe-area-inset-left)); } html body.cdt.touch #nv-map .rooms { width: 14rem; padding: .6rem calc(.7rem + env(safe-area-inset-right)) .3rem 0; margin-bottom: calc(4.3rem + env(safe-area-inset-bottom)); } }
 
 html body.cdt.touch #jobgame :is(.go, .no) kbd { display: none; } @media (orientation: portrait) { html body.cdt.touch #jobgame .jg-sd { display: none; } html body.cdt.touch #jobgame .jg-ttl { font-size: 1.35rem; } }
-@media (max-height: 480px) { html body.cdt:not(#lc-0) #jobgame { left: .5rem; width: min(40rem, calc(100vw - 9.6rem)); transform: translateY(-50%); } html body.cdt:not(#lc-0) #jobgame.shake { animation: none; } html body.cdt #jobgame canvas { width: auto; max-width: 100%; max-height: calc(100vh - 13.4rem); margin: 0 auto; } html body.cdt #jobgame .jg-lbl { display: none; } }
+@media (max-height: 480px) { html body.cdt:not(#lc-0) #jobgame { left: .5rem; width: min(40rem, calc(100vw - 9.6rem)); transform: translateY(-50%); } html body.cdt:not(#lc-0) #jobgame.shake { animation: none; } html body.cdt:not(.touch) #jobgame canvas { width: auto; max-width: 100%; max-height: calc(100vh - 13.4rem); margin: 0 auto; } html body.cdt #jobgame .jg-lbl { display: none; } }
 
 /* small print of the older sheets: nothing under 13px */
 html body.cdt #liftui .lf, html body.cdt .ac-card :is(.sc, .el, .w, .k), html body.cdt .dp-now::before { font: 600 .9375rem/1.25 var(--f-d); } html body.cdt:not(#lc-0) #liftui .lr.cur b::after { font: 700 .9375rem/1.2 var(--f-d); color: #7fe3a8; } html body.cdt:not(#lc-0) #liftui .lr:is(.dest, .pinned, .here).cur b::after { color: var(--cink); } html body.cdt #liftui .lr b { flex: none; } html body.cdt #liftui .lr span { color: var(--csoft); }
@@ -483,3 +483,17 @@ html body.cdt #liftrows .lr b::after { letter-spacing: 0; } html body.cdt:not(.t
 html body.cdt:not(#lc-0):not(#lc-1) .settings { max-width: calc(100vw - .8rem); } html body.cdt .settings > a { padding-left: .8rem; }
 @media (max-width: 420px) { html body.cdt:not(#lc-0):not(#lc-1) .settings { padding-inline: .7rem; } html body.cdt.touch #card { padding-left: 6.5rem; } }
 html body.cdt .settings #sv-tools { padding-left: .8rem; }
+/* console jobs on a phone: Back is there already, so no Esc key and no key names; held sideways the buttons stand beside the picture, which leaves it half as big again */
+html body.cdt.touch:not(#lc-0):not(#lc-1) #jobgame { max-height: calc(100dvh - .5rem); overflow-y: auto; box-sizing: border-box; }
+html body.cdt.touch #jobgame :is(.jg-btns kbd, .jg-how.k, .jg-sd) { display: none; } html body.cdt.touch #jobgame .jg-fr:has(canvas) .jg-btns .no { display: none; }
+html body.cdt:not(#lc-0) #jobgame .jg-btns button { flex: 1 1 auto; max-width: 100%; } html body.cdt.touch:not(#lc-0) #jobgame .jg-btns.tight button { min-width: 2.9rem; padding-inline: .55rem; } html body.cdt.touch:not(#lc-0) #jobgame .jg-btns.tight button:is([data-k=Space], [data-k=Enter]) { flex-basis: 40%; }
+html body.cdt #jobgame .jg-r { white-space: nowrap; } @media (orientation: portrait) { html body.cdt.touch #jobgame .jg-fr:has(canvas) .jg-r { flex: 1 1 40%; } }
+@media (orientation: landscape) and (max-height: 480px) {
+  html body.cdt.touch #jobgame .jg-fr { grid-template-columns: minmax(0, 1fr) 11rem; grid-template-rows: auto auto 1fr; } html body.cdt.touch #jobgame :is(.jg-top, .jg-rail) { grid-column: 1 / -1; }
+  html body.cdt.touch #jobgame .jg-main { padding: .3rem .3rem .4rem 1rem; } html body.cdt.touch #jobgame .jg-bot { justify-content: flex-end; } html body.cdt.touch #jobgame .jg-btns { padding: .3rem .9rem .3rem .4rem; } html body.cdt.touch:not(#lc-0) #jobgame .jg-btns button { min-width: 40%; } html body.cdt.touch:not(#lc-0) #jobgame .jg-btns.tight button { min-width: 28%; }
+  html body.cdt.touch #jobgame .jg-fr:has(.tight [data-k=Space]) { grid-template-columns: minmax(0, 1fr) 14.5rem; } html body.cdt.touch:not(#lc-0) #jobgame .jg-btns.tight:has([data-k=Space]) button { min-width: 40%; padding-inline: .3rem; font-size: 1rem; }
+  html body.cdt.touch #jobgame .jg-fr:not(:has(canvas)) { grid-template-columns: minmax(0, 1fr) 7.6rem; } html body.cdt.touch #jobgame .jg-how.d, html body.cdt.touch #jobgame .jg-btns .no { display: none; } html body.cdt.touch #jobgame .jg-how { margin: .2rem 0; line-height: 1.2; }
+}
+/* small phones: the watch's five figures wrap instead of running off the card; held sideways, Begin shift is on the screen without scrolling */
+@media (max-width: 420px) { html body.cdt #bd-end .tiles { flex-wrap: wrap; } html body.cdt #bd-end .tiles > * { flex: 1 1 28%; min-width: 0; } }
+@media (orientation: landscape) and (max-height: 370px) { html body.cdt.touch #title :is(p, .eyebrow, .kick) { display: none; } }
