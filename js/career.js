@@ -201,7 +201,7 @@ export class CareerDuty extends RoamDuty {
   meet(p) { if (!p || p === this.player || this.met.includes(p.id) || this.file?.met?.includes(p.id)) return false; this.met.push(p.id); if (this.met.length <= CAP.met) this._mark(POINTS.met, `Met ${p.short}`, 'met'); return true; }
 
   tick(dt) {
-    if (this.ep?.s.card) return;   // a scene is waiting to be shown: the day waits with it
+    if (this.ep?.s.card) { if (this.busy) this._work(dt); return; }   // a scene is waiting to be shown: the day waits with it, but the job in your hands runs out first
     super.tick(dt); this.ep?.tick(dt); const o = this.order_;
     if (this.shift === 'report') { if ((this.wait -= dt) > 0) return; if (this.nudges++ < 1) { this.wait = this._reportTime() * 0.7; this._tell('nudge', this.line('nudge')); } else this._tell('tardy', this._begin(true)); return; }
     if (o) {
