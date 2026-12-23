@@ -16,7 +16,7 @@
 // The Talk class is the glue (DOM + camera rig + speaker driver); main.js gives it a ctx (see constructor).
 import { LOOK } from './look.js';
 import { ROOMS, inRoom } from './data.js';
-import { SYSTEMS, SYS, DEPT, DIVISION, RANK_SHORT, be } from './crew.js';
+import { SYSTEMS, SYS, DEPT, DIVISION, RANK_SHORT, RANK_SPOKEN, be } from './crew.js';
 import { Fidgeter } from './movement.js';
 import { babblePlan, NEUTRAL_VOICE, getMode } from './speech.js';
 import { newWheel, wheelSVG, moveTo, pickItem, digitPick, stepSel, R0, R1, lineItems, linePick, lineBack, lineStep } from './wheel.js';
@@ -417,7 +417,7 @@ export class Talk {
     const w = G.sim?.where?.(pr), duties = this.c.duties?.() || {}, S = G.shipState, cx = this.cx;
     const board = S ? SYSTEMS.filter(s => s.dept === pr.dept).map(s => ({ name: s.name, status: S.status(s.id) })) : [];
     return {
-      sir: rank > 0 ? (me.rank >= 4 ? 'sir' : RANK_SHORT[me.rank]) : '', mood: this.mood, trust: cx.trust, tags: pr.tags || [],
+      sir: rank > 0 ? (me.rank >= 4 ? 'sir' : RANK_SPOKEN[me.rank]) : '', mood: this.mood, trust: cx.trust, tags: pr.tags || [],
       bark: ((rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet || []).slice(0, 6), activity: e.repairing ? 'repairing' : w?.activity, room: w?.room,
       loop: duties.billets?.[pr.billet]?.loops?.[0]?.label, repair: cx.repair, board, deptName: DEPT[pr.dept]?.name, shipBad: S ? SYSTEMS.filter(s => S.status(s.id) !== 'nominal' && s.dept !== pr.dept).length : 0,
       alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, ...extra,

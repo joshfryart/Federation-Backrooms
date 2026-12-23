@@ -12,7 +12,7 @@
 //     .atJob = (job) => bool   optional (js/main.js): an ordered job's clock only runs once the person is in the job room ('ordered' / 'jobdone' events carry the job;
 //                              'atjob' fires once when they get there after walking / riding more than 3 s)
 import { hash, hash01 } from './clock.js';
-import { RANK_SHORT } from './crew.js';
+import { RANK_SHORT, RANK_SPOKEN } from './crew.js';
 import { PACES } from './pace.js';
 import { theRoom } from './data.js';
 
@@ -180,7 +180,7 @@ export class Duty {
     const subs = this.subs(); if (!subs.includes(p) && !delegateOf) return { ok: false, why: `${p.short} does not report to you` };
     const bl = this.duties.billets?.[p.billet]; const lp = (delegateOf ? this.loop(delegateOf) : null) || bl?.loops?.find(l => l.id === jobId) || bl?.loops?.[0]; if (!lp) return { ok: false, why: 'nothing to order' };
     const w = this.willObey(p); this.stats.orders++;
-    if (w.roll > w.p) { this.stats.refused++; this._bump(p, -0.03); this.emit({ type: 'refused', who: p.short, person: p, text: `${p.short}: "${lp.label}? I've got my own work, ${RANK_SHORT[this.player.rank]}."` }); return { ok: false, refused: true }; }
+    if (w.roll > w.p) { this.stats.refused++; this._bump(p, -0.03); this.emit({ type: 'refused', who: p.short, person: p, text: `${p.short}: "${lp.label}? I've got my own work, ${RANK_SPOKEN[this.player.rank]}."` }); return { ok: false, refused: true }; }
     const rel = 0.55 + this.trust(p) * 0.4, q = hash01('q', this.seed, p.id, Math.floor(this.t)) < rel ? 'proper' : 'rushed';
     const job = { person: p, loop: lp, q, left: Math.max(6, lp.dur * SHIP_SEC_PER_MIN * 1.6), delegateOf }; this.jobs.push(job);
     this.emit({ type: 'ordered', who: p.short, label: lp.label, delegated: !!delegateOf, job }); return { ok: true, job };

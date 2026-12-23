@@ -15,6 +15,7 @@ export const DIVISION = {
   sciences: { name: 'Sciences', color: 0x2456a6 },
 };
 export const RANK_SHORT = ['Crewman', 'Ensign', 'Lt. J.G.', 'Lt.', 'Lt. Cmdr.', 'Cmdr.', 'Capt.'];
+export const RANK_SPOKEN = ['Crewman', 'Ensign', 'Lieutenant', 'Lieutenant', 'Commander', 'Commander', 'Captain'];   // how the crew say it out loud, by rank
 
 export const DEPARTMENTS = [
   { id: 'command', name: 'Command', division: 'command', zone: 'Command', blurb: 'Commands the ship; runs the alert network.' },
