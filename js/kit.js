@@ -41,12 +41,12 @@ export class Kit {
     const h = HANDHELDS[it.id], r = useJob(it); if (!r.ok) { G.say(r.why, 'warn'); return r; }
     const say = (t, k = 'comp') => G.say(`${h.name}: ${t}`, k), S = G.shipState, near = this.front(this.crew(), 2.4, 0.5);
     switch (r.effect) {
-      case 'faults': { const f = S?.faulted?.() || []; const rp = C.nearestRepair?.(true); say(rp ? `${rp.sys} — ${S.status(rp.sys)}. Hold E: repairs ${Math.round((h.job.repairMul - 1) * 100)}% faster with this in hand.` : f.length ? `faults: ${f.map(s => s.name).slice(0, 4).join(', ')}` : 'all readings nominal.'); break; }
-      case 'vitals': if (near) { G.duty?._bump(near.person, r.heal); say(`${near.person.short}: pulse ${62 + (near.person.id % 30)}, stress ${near.cower ? 'high' : 'normal'}.`); } else say(`you: ${Math.round(G.hp)}% — ${G.hp < 50 ? 'see a medic' : 'fit for duty'}.`); break;
+      case 'faults': { const f = S?.faulted?.() || []; const rp = C.nearestRepair?.(true); const bad = rp && f.find(s => s.id === rp.sys); say(bad ? `${bad.name} ${S.status(rp.sys)}. Repairs go ${Math.round((h.job.repairMul - 1) * 100)}% faster with this in hand.` : f.length ? `faults: ${f.map(s => s.name).slice(0, 4).join(', ')}` : 'all readings nominal.'); break; }
+      case 'vitals': if (near) { G.duty?._bump(near.person, r.heal); say(`${near.person.short}: pulse ${62 + (near.person.id % 30)}, stress ${near.cower ? 'high' : 'normal'}.`); } else say(`you are at ${Math.round(G.hp)}%, ${G.hp < 50 ? 'see a medic' : 'fit for duty'}.`); break;
       case 'heal': if (near) { G.duty?._bump(near.person, r.heal); near.stunT = 0; say(`you treat ${near.person.short}. (+trust)`, 'good'); } else { G.hp = Math.min(G.maxHp, G.hp + r.selfHeal); say(`+${r.selfHeal} health.`, 'good'); } break;
-      case 'room': { C.world.reveal(P.x, P.z, 9); const [tx, ty] = C.world.tile(P.x, P.z), room = C.world.d.room[ty]?.[tx]; const items = (C.world.clutter || []).filter(c => Math.hypot(c.x - P.x, c.z - P.z) < 9).map(c => c.name); say(`${room || 'corridor'}: ${items.length ? items.slice(0, 4).join(', ') : 'nothing loose'}${items.length > 4 ? '…' : ''}. Map updated.`); break; }
+      case 'room': { C.world.reveal(P.x, P.z, 9); const [tx, ty] = C.world.tile(P.x, P.z), room = C.world.d.room[ty]?.[tx]; const items = (C.world.clutter || []).filter(c => Math.hypot(c.x - P.x, c.z - P.z) < 9).map(c => c.name); say(`${(room && G.duty?.placeOf?.(room)) || 'Corridor'}: ${items.length ? items.slice(0, 4).join(', ') : 'nothing loose'}${items.length > 4 ? '…' : ''}. Map updated.`); break; }
       case 'people': { const c = this.crew(), fake = c.filter(e => false); say(`${c.length} life signs on this deck${fake.length ? ` — one ${Math.round(Math.hypot(fake[0].x - P.x, fake[0].z - P.z))} m away does not read human` : ''}.`, fake.length ? 'warn' : 'comp'); break; }
-      case 'hull': { const ph = G.phases?.status?.(); say(ph?.mode === 'hull_fatigue' ? `microfractures — ${Math.round((ph.severity || 0) * 100)}% fatigue.` : 'hull plating within tolerance.'); break; }
+      case 'hull': { const ph = G.phases?.status?.(); say(ph?.mode === 'hull_fatigue' ? `microfractures, ${Math.round((ph.severity || 0) * 100)}% fatigue.` : 'hull plating within tolerance.'); break; }
       case 'air': { const core = G.shipCore; if (core) { say(`life support ${S?.status?.('life') || 'nominal'}; O2 ${core.o2().toFixed(1)}%, CO2 ${Math.round(core.atmo.co2)} ppm.`, core.atmo.co2 >= 5000 ? 'warn' : 'comp'); break; }
         say(`life support ${S?.status?.('life') || 'nominal'}; O2 ${S?.status?.('life') === 'nominal' ? '20.9' : '18.4'}%.`); break; }
       case 'radio': press('KeyH'); break;
@@ -55,7 +55,7 @@ export class Kit {
       case 'fire': { const a = G.comms?.alerts; if (a?.active?.().some(x => x.id === 'fire')) { a.clear?.('fire'); say('fire knocked down.', 'good'); } else say('a cloud of powder. Nothing was burning.'); break; }
       case 'clean': if (near) G.duty?._bump(near.person, 0.01); say('you mop the deck. Someone notices.'); break;
       case 'heat': if (G.carry && ['cup', 'tray', 'ration'].includes(G.carry.item)) { G.carry.warm = true; say(`you warm the ${G.carry.name}.`, 'good'); } else say(`set to ${it.setting}: a precise cutting beam.`); break;
-      default: say(`${r.verbs.join(' / ')} — keep it in hand while you work (hold E).`);
+      default: say('keep it in hand while you work.');
     }
     if (r.broke) G.say(`The ${h.name} gives out.`, 'warn'); return r;
   }
@@ -67,7 +67,7 @@ export class Kit {
     if (r.consumed) { this.arm(r, it); return true; }
     if (mode === 'ranged') C.sound?.phaser?.(); else C.sound?.hit?.();
     const t = this.target(r.range); if (mode === 'ranged') this.shotFx(t, r.range); if (t) this.apply(t, r); else if (mode === 'melee') G.say('You swing at nothing.');
-    if (r.broke) { G.say(`The ${h.name} cracks — it will not ${h.job.verbs[0]} any more.`, 'warn'); } return true;
+    if (r.broke) { G.say(`The ${h.name} cracks. It will not ${h.job.verbs[0]} any more.`, 'warn'); } return true;
   }
   shotFx(t, range) {   // the drawn bolt (js/zap.js): from the hand to whoever it hits, or along the view to the first wall
     const C = this.C, cam = C.camera, P = C.P; if (!cam) return; const f = cam.getWorldDirection(new THREE.Vector3()), eye = cam.position;
@@ -96,7 +96,7 @@ export class Kit {
     this.last = { target: pr.short, ...r };
   }
   // phaser overload: a grenade with a fuse, the phaser is gone
-  arm(r, it) { const C = this.C, P = C.P, x = P.x - Math.sin(P.yaw) * 3, z = P.z - Math.cos(P.yaw) * 3; this.belt.splice(this.belt.indexOf(it), 1); this.hand = -1; this.timers.push({ t: r.fuse, x, z, r }); C.G.say(`The ${HANDHELDS[it.id].name} whines up to overload — ${r.fuse} s!`, 'warn'); }
+  arm(r, it) { const C = this.C, P = C.P, x = P.x - Math.sin(P.yaw) * 3, z = P.z - Math.cos(P.yaw) * 3; this.belt.splice(this.belt.indexOf(it), 1); this.hand = -1; this.timers.push({ t: r.fuse, x, z, r }); C.G.say(`The ${HANDHELDS[it.id].name} whines up to overload. ${r.fuse} seconds!`, 'warn'); }
   tick(dt) {
     const C = this.C; this.cd = Math.max(0, this.cd - dt); this.swing = Math.max(0, this.swing - dt * 3.5);
     for (const tm of [...this.timers]) { tm.t -= dt; if (tm.t <= 0) { this.timers.splice(this.timers.indexOf(tm), 1); C.sound?.zap?.(); for (const g of this.crew()) if (Math.hypot(g.x - tm.x, g.z - tm.z) < tm.r.radius) this.apply(g, { ...tm.r, mode: 'ranged' }); C.G.say('The overloaded phaser goes off.', 'warn'); } }

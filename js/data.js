@@ -48,4 +48,6 @@ export function mulberry32(a) {
   };
 }
 /** a room in the middle of a sentence: "the Beam Room, deck 4", but "Engineering, deck 5" */
+/** 'a hand torch', 'an antique sextant' */
+export const an = (name) => `${/^[aeiou]/i.test(name || '') ? 'an' : 'a'} ${name}`;
 export const theRoom = (label) => /^(Engineering|Sickbay|Stores|Crew Quarters|EVA Prep)\b/.test(label || '') ? label : `the ${label}`;

@@ -585,7 +585,7 @@ G.sites = new WorkSites({ THREE, G, P, keys, scene, getWorld: () => world, CFG, 
 G.hands = new Hands({ G, CFG, sound, caption: (t) => caption(t), sleeve: () => DIVISION[DEPT[G.player?.dept]?.division]?.color });   // the hands-on close-up at a work site (js/hands/ui.js, docs/hands.md)
 // opts.console: play the station's console game even when the job is physical (tests / debugging)
 const resultCard = (res, label) => { if (res.quality === 'proper') { G.sites?.card?.(`${String(res.label || 'Done').toUpperCase()}: ${label}`, ''); return; } const ok = res.why === 'time' ? 'OUT OF TIME' : res.label.startsWith('Ran') ? 'OUT OF TIME' : 'FUMBLED'; G.sites?.card?.(`${ok} — ${label}. Logged as RUSHED, duty score down.`, 'bad'); };   // one full-width card for every job end (games, console jobs, work sites)
-const stillThere = (label) => G.duty?.roam ? `Stopped: ${label}. [E] at the station starts it again.` : `Stopped — ${label} is still due.`;
+const stillThere = (label) => G.duty?.roam ? `Stopped: ${label}. [E] at the station starts it again.` : `Stopped. ${label} is still due.`;
 function startJob(it, opts = {}) {
   const D = G.duty; if (!D) return { ok: false, why: 'no duty' };
   const run = (q, o) => it.task ? D.doTask(it.id, q) : D.perform(it.id, q, o), label = it.label || it.task;
@@ -938,7 +938,7 @@ const VERDICT = (score, bad) => score >= 85 ? 'An excellent watch.' : score >= 6
 function wentWrong(c) {   // a line of the causal chain as a heading and what came of it
   const t = String(c).replace(/&/g, '&amp;').replace(/[<>]/g, ''), m = /^Unfinished at end of shift: (.+?)(?: \(never reached\))? — (.+)$/.exec(t) || /^(.+?) — (.+)$/.exec(t), up = (x) => x[0].toUpperCase() + x.slice(1);
   if (m && NEGLECT.test(t)) return `<div class="c"><b>${up(m[1].replace(': neglected duty', ''))}</b>${up(countRounds(m[2]))}.</div>`;
-  return m ? `<div class="c"><b>${up(m[1])}</b>${/^Unfinished/.test(t) ? 'Not finished. ' : ''}${up(m[2])}</div>` : `<div class="c"><b>${up(t)}</b></div>`;
+  return m ? `<div class="c"><b>${up(m[1])}</b>${/^Unfinished/.test(t) ? 'Not finished. ' : ''}${up(m[2]).replace(/([^.!?])$/, '$1.')}</div>` : `<div class="c"><b>${up(t)}</b></div>`;
 }
 const NEGLECT = /^(.+) \S+: neglected duty — /;
 /** "A (missed), A (missed), B (rushed)" reads "missed A twice, rushed B" */
@@ -1079,7 +1079,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
     if (G.voyage) { G.voyage.begin(G.player); G.voyage.dress(G.player); }
     G.player.isPlayer = true; G.mission = readMission(location.search) ?? pickMission(G.runSeed); G.role = { choice: G.roleChoice, billet: G.player.billet, mission: G.mission, miss: G.roleChoice !== 'random' && !inRoster }; }   // Systems Nominal: you are dealt (or pick) a billet; the old mode keeps a stable crew member whose voice speaks for you
   G.liftRnd = mulberry32((G.runSeed ^ 0x11f7a3) >>> 0);
-  G.faultSaid = G.powerSaid = null; G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = new ShipCore({ shipState: G.shipState, mission: G.mission }); if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.traffic = new Traffic({ seed: G.runSeed, raids: !navigator.webdriver || new URLSearchParams(location.search).get('raids') === '1', shipName: G.ship.name.replace(/^USF /, '') }); G.shipCore.traffic.sync(G.shipCore.space); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
+  G.faultSaid = G.powerSaid = G.co2Said = G.lurchSaid = null; G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = new ShipCore({ shipState: G.shipState, mission: G.mission }); if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.traffic = new Traffic({ seed: G.runSeed, raids: !navigator.webdriver || new URLSearchParams(location.search).get('raids') === '1', shipName: G.ship.name.replace(/^USF /, '') }); G.shipCore.traffic.sync(G.shipCore.space); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
   G.director = null;   // no pacing pressure in Systems Nominal
   G.comms?.destroy(); G.comms = createShipComms({ roster: G.roster, shipState: G.shipState, seed: VS, mission: G.mission, player: G.player, sound: { alertTone: (p) => { caption('alarm klaxon'); if (G.fx?.alert !== false) sound.alertTone(p); } }, G, onLighting: (on) => { if (world && (!on || G.fx?.alert !== false)) world.setAlert(on); }, urlAlert: new URLSearchParams(location.search).get('alert') });   // bridge comms + alerts: Systems Nominal only
   if (G.voyage && G.comms) G.comms.clock.start = { alpha: 0, beta: 8, gamma: 16 }[G.comms.clock.watchOf(G.player)] + 0.5;   // a voyage: you stand your own watch each ship day
@@ -1319,7 +1319,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyV' && G.kit) { if (e.shiftKey && G.kit.inst) { const st = G.kit.cycleSetting(); if (st) G.say(`Setting: ${st}`); } else G.kit.cycle(); }   // handhelds: V switch (Shift+V phaser setting), X use, T throw
     if (e.code === 'KeyX' && G.kit) G.kit.useJob();
     if (e.code === 'KeyT' && G.kit) G.kit.throwIt();
-    if (e.code === 'KeyU' && G.away && !e.repeat) { if (G.away.trip.by === 'shuttle') G.say('Walk back to the shuttle to leave (E there).', 'warn'); else endAway(); }   // away site: beam up from anywhere
+    if (e.code === 'KeyU' && G.away && !e.repeat) { if (G.away.trip.by === 'shuttle') G.say('Walk back to the shuttle to leave.', 'warn'); else endAway(); }   // away site: beam up from anywhere
     if (e.code === 'KeyM') { mapOn = !mapOn; $('minimap').style.display = mapOn ? '' : 'none'; }
     if (e.code === 'KeyE') { interact(); }
   }
@@ -1479,7 +1479,7 @@ function interact() {
   { const du = earlyHere(); if (du && !(world && Math.hypot(P.x - world.liftPos.x, P.z - world.liftPos.z) < 2.8)) { const r = goJob(du); if (!r.ok) G.say(r.why, 'warn'); return; } }
   // lift
   if (world && Math.hypot(P.x - world.liftPos.x, P.z - world.liftPos.z) < 2.8) {
-    if (G.fx.liftLocked) { sound.denied(); G.say('Tubelift controller OFFLINE — repair it at the lift controls ([E])', 'warn'); }
+    if (G.fx.liftLocked) { sound.denied(); G.say('The tubelift is out of order. Mend its controls, just outside the doors.', 'warn'); }
     else if (inCarTile()) openLiftPanel();
   }
 }
@@ -1665,7 +1665,7 @@ function smokeStep(dt) {
   S.fog += (S.fx.fog - S.fog) * Math.min(1, dt * (CFG.calm ? 0.8 : 1.5)); if (scene.fog && G.fogBase) scene.fog.density = G.fogBase * S.fog;
   if (play && S.fx.dense) {
     G.hp -= S.fx.drain * dt;
-    if (G.time - S.sayT > 12) { S.sayT = G.time; G.say(G.carry?.item === 'breather' ? 'Thick smoke. The breather is keeping most of it out.' : 'Thick smoke — you can hardly breathe. Get low and get out.', 'warn'); }
+    if (G.time - S.sayT > 12) { S.sayT = G.time; G.say(G.carry?.item === 'breather' ? 'Thick smoke. The breather is keeping most of it out.' : 'Thick smoke. You can hardly breathe: get low and get out.', 'warn'); }
     if (S.fx.cough && (S.coughT -= dt) <= 0) { S.coughT = 1.6 + Math.random() * 2; sound.noise?.(0.13, 0.22, 650, 0.9, 'bandpass'); sound.noise?.(0.11, 0.18, 600, 0.9, 'bandpass', 0.2); caption('you cough'); if (!CFG.calm) P.shake = Math.max(P.shake, 0.12); }
     if (G.hp <= 0) { nomDie('smoke inhalation'); }
   } else S.coughT = Math.min(S.coughT, 0.4);
@@ -1772,7 +1772,7 @@ function step(dt, t) {
   else if (takeable()) prompt = `[E] Take the ${lowFirst(plainName(takeable().name))}`;
   else if (G.hud2 && stowTarget()) { const so = stowTarget(); prompt = `[E] Open ${stowName(so.kind)}${G.stow.map.has(so.key) ? ` (${G.stow.count(so.key)} items)` : ''}`; }
   else if (G.hud2 && fixtureAt()) prompt = `[E] ${fixtureAt().verb}`;
-  else if (Math.hypot(P.x - world.liftPos.x, P.z - world.liftPos.z) < 2.8) prompt = G.fx.liftLocked ? 'Tubelift locked out — lift controller offline' : inCarTile() ? (G.nav?.rideTarget?.() != null ? `[E] Take the lift to deck ${G.nav.rideTarget() + 1}` : '[E] Choose a deck') : '';
+  else if (Math.hypot(P.x - world.liftPos.x, P.z - world.liftPos.z) < 2.8) prompt = G.fx.liftLocked ? 'The tubelift is out of order' : inCarTile() ? (G.nav?.rideTarget?.() != null ? `[E] Take the lift to deck ${G.nav.rideTarget() + 1}` : '[E] Choose a deck') : '';
   if (G.sites?.wants()) prompt = G.sites.hint();   // at a work site: E works the site (js/worksite-ui.js), not the clutter beside it
   if (!prompt && G.haul) prompt = G.haul.prompt();
   if (!prompt && G.combat) prompt = G.combat.prompt();
@@ -1790,7 +1790,7 @@ function step(dt, t) {
   $('roomname').textContent = G.away ? G.away.label : rt ? ROOMS[rt].label : 'Corridor'; document.body.classList.toggle('away-now', !!G.away); setRoom(G.away ? 'away' : rt || null, roomPaint(G.away ? null : rt)?.stripe);
   sound.setSite(G.away ? G.away.trip?.kind || null : null); { const F = !G.away ? G.shipCore?.flight : null; sound.setDrive(F ? F.impulse || 0 : 0, F ? F.warp || 0 : 0); }   // away-site bed and wind; the drive under the deck
   sound.setRoom(rt || null); sound.roomTick(dt); music.set(musicMood()); music.tick();   // per-room ambience bed + events (js/audio.js ROOM_AMB)
-  if (rt === 'jefferies' && !G.hints.tube) { G.hints.tube = 1; G.say('You squeeze into a Jiffy tube. The big ones cannot follow — the small ones can.', 'npc'); }
+  if (rt === 'jefferies' && !G.hints.tube) { G.hints.tube = 1; G.say('You squeeze into the Jiffy tube.', 'npc'); }
   mapT += dt; if (mapT > 0.12) { mapT = 0; world.reveal(P.x, P.z, 3); drawMap(); updateHUD(); }
   if (G.away) G.nav?.awayFrame(dt, ents); else G.nav?.frame(dt);   // route tick 0.12 s inside; minimap / compass 30 Hz; floor chevrons + beacon
 
@@ -1878,7 +1878,7 @@ const moveApi = {
     else if (name === 'wallrun') { sound.step(0.2); }
     else if (name === 'walljump') { sound.step(0.22); }
     else if (name === 'rung') { sound.tone(180 + Math.random() * 40, 0.06, 'square', 0.03, -60); sound.step(0.07); }
-    else if (name === 'ladder') { if (!G.hints.ladder) { G.hints.ladder = 1; G.say('Ladder: W climbs · S or C climbs down · Space lets go', ''); } }
+    else if (name === 'ladder') { if (!G.hints.ladder) { G.hints.ladder = 1; G.say(document.body.classList.contains('touch') ? 'Stick forward climbs, stick back climbs down. Jump lets go.' : 'W climbs, S climbs down. Space lets go.', ''); } }
     else if (name === 'release') { sound.noise(0.18, 0.08, 2600, 2, 'bandpass'); }
   },
 };
@@ -1962,7 +1962,7 @@ function powerNews() { return G.powerSaid ||= { t: 0.5, down: [], up: [], warp: 
 function powerTell(dt) {
   const N = G.powerSaid; if (!N || (N.t -= dt) > 0) return; G.powerSaid = null;
   const list = (l) => { const u = [...new Set(l)].map(n => n === 'Lights and services' ? 'the lights' : lowFirst(n)); return u.length > 1 ? `${u.slice(0, -1).join(', ')} and ${u.at(-1)}` : u[0]; }, down = N.down.filter(n => !N.up.includes(n)), up = N.up.filter(n => !N.down.includes(n));
-  if (down.length || N.warp) G.say(`Computer: ${down.length ? `Not enough power for ${list(down)}.${N.warp ? ' We have dropped out of warp.' : ''}` : 'Dropped out of warp, not enough power to the engines.'}`, 'warn');
+  if (down.length || N.warp) G.say(`Computer: ${down.length ? `Too little power for ${list(down)}${N.warp ? ', so we are out of warp' : ''}.` : 'Dropped out of warp, not enough power to the engines.'}`, 'warn');
   if (up.length) G.say(`Computer: Power is back for ${list(up)}.`, 'good');
 }
 function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power brownouts, alert condition, shields
@@ -2302,9 +2302,9 @@ function updateShipSystems(dt) {
   // gravity
   P.gMul = G.fx.gravity;
   // life support: thin air, then suffocation
-  if (G.fx.suffocate && G.phase === 'play') { G.hp -= G.fx.suffocate * dt; G.co2T = (G.co2T || 0) - dt; if (G.co2T <= 0) { G.co2T = 9; sound.breath(0.16); G.say('CO₂ levels critical — repair life support!', 'warn'); } updateHUD(); if (G.hp <= 0) return nomDie('suffocation: the air ran out'); }
+  if (G.fx.suffocate && G.phase === 'play') { G.hp -= G.fx.suffocate * dt; G.co2T = (G.co2T || 0) - dt; if (G.co2T <= 0) { G.co2T = 9; sound.breath(0.16); if (G.time - (G.co2Said ?? -1e9) > 60) { G.co2Said = G.time; const r = repairPts.find(r => r.sys === 'life'); G.say(`${SHIP().status('life') === 'nominal' ? 'Bad air. Life support is running again, so it will clear' : 'Bad air: it hurts to breathe. Mend life support'}${r && SHIP().status('life') !== 'nominal' ? ` at ${/^junction/i.test(r.where) ? '' : 'the '}${r.where.replace(/^the /i, '')}` : ''}.`, 'warn'); } } updateHUD(); if (G.hp <= 0) return nomDie('suffocation: the air ran out'); }
   // helm: the deck lurches; dampers decide how hard
-  if (G.fx.lurchEvery) { G.lurchT -= dt; if (G.lurchT <= 0) { G.lurchT = G.fx.lurchEvery * (0.6 + Math.random() * 0.8); const a = Math.random() * 6.28, k = 3.2 * G.fx.lurchMul; P.kbx += Math.cos(a) * k; P.kbz += Math.sin(a) * k; P.shake = Math.max(P.shake, 0.35 * G.fx.lurchMul); sound.clang(0.3); sound.thud(0.35); if (G.fx.lurchHurts) { G.hp -= 4; flash('#c00', 0.25); } G.say('The deck lurches violently.', 'warn'); } }
+  if (G.fx.lurchEvery) { G.lurchT -= dt; if (G.lurchT <= 0) { G.lurchT = G.fx.lurchEvery * (0.6 + Math.random() * 0.8); const a = Math.random() * 6.28, k = 3.2 * G.fx.lurchMul; P.kbx += Math.cos(a) * k; P.kbz += Math.sin(a) * k; P.shake = Math.max(P.shake, 0.35 * G.fx.lurchMul); sound.clang(0.3); sound.thud(0.35); if (G.fx.lurchHurts) { G.hp -= 4; flash('#c00', 0.25); } if (G.time - (G.lurchSaid ?? -1e9) > 180) { G.lurchSaid = G.time; G.say('The deck lurches. It will keep doing that until the helm is mended.', 'warn'); } } }
   statusT -= dt; if (statusOpen && statusT <= 0) { statusT = 0.5; renderStatus(); }
   G.faultHudT = (G.faultHudT || 0) - dt; if (G.faultHudT <= 0) { G.faultHudT = 0.5; updateFaultHud(); }
 }
@@ -2359,7 +2359,7 @@ function renderLiftPanel() {
 $('liftrows').onclick = (e) => { const r = e.target.closest('.lr'); if (r && G.phase === 'select') chooseDeck(+r.dataset.i); };
 function openLiftPanel() {
   if (!world?.car || G.phase !== 'play') return;
-  if (G.fx.liftLocked) { sound.denied(); G.say('Tubelift controller OFFLINE — repair it at the lift controls ([E])', 'warn'); return; }
+  if (G.fx.liftLocked) { sound.denied(); G.say('The tubelift is out of order. Mend its controls, just outside the doors.', 'warn'); return; }
   G.phase = 'select'; G.lift.state = 'select'; world.setLiftOpen(false, true); sound.clang(0.2); sound.thud(0.3);
   P.vx = P.vz = 0; P.kbx = P.kbz = 0; $('prompt').textContent = ''; renderLiftPanel(); document.exitPointerLock?.();
 }
@@ -2370,7 +2370,7 @@ function closeLiftPanel() {
 function chooseDeck(i) {
   const L = G.lift; if (G.phase !== 'select' || !(i >= 0 && i < G.ship.decks)) return;
   if (i === G.shipDeck) { G.say(`You are already on Deck ${i + 1}.`, 'comp'); closeLiftPanel(); return; }
-  if (G.fx.liftLocked) { sound.denied(); G.say('Tubelift controller OFFLINE — the car will not move.', 'warn'); return; }
+  if (G.fx.liftLocked) { sound.denied(); G.say('The tubelift is out of order. The car will not move.', 'warn'); return; }
   const D = G.ship.decks, dist = Math.abs(i - G.shipDeck);
   Object.assign(L, { state: 'ride', from: G.shipDeck, to: i, disp: G.shipDeck, t: 0, dur: 3 + 5 * (dist - 1) / Math.max(1, D - 2), hum: 0 });
   // you say where you are going (in your own voice), then anyone already in the car says their stop

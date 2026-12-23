@@ -18,6 +18,8 @@
 //   E.current() -> { title, step, n, of, progress, type, hail } | null / E.stats() / E.toJSON() / E.load(o)
 // An event in progress is not saved: a new shift starts clean. The log and the record are.
 
+import { an } from './data.js';
+
 export const EVENT_TYPES = {
   ion_storm: { name: 'Ion storm', par: 240, alert: 'yellow', weight: 3 },
   hull_breach: { name: 'Hull breach', par: 240, alert: 'hull_breach', weight: 2 },
@@ -98,7 +100,7 @@ export class ShipEvents {
       const [room, deck] = opts.length ? opts[Math.floor(this.r() * opts.length)] : ['cargo', 3]; x.room = room; x.deck = deck;
     }
     if (type === 'first_contact') { x.vessel = `${VESSELS[Math.floor(this.r() * VESSELS.length)]} ${HULLS[Math.floor(this.r() * HULLS.length)]}`; x.wary = this.r() < 0.4; }
-    const title = { ion_storm: 'Ion storm', hull_breach: `Hull breach, deck ${(x.deck ?? 0) + 1}`, outbreak: 'Outbreak aboard', power_cascade: 'EPS power cascade', first_contact: `Hail from a ${x.vessel}`, drill: 'General quarters drill' }[type];
+    const title = { ion_storm: 'Ion storm', hull_breach: `Hull breach, deck ${(x.deck ?? 0) + 1}`, outbreak: 'Outbreak aboard', power_cascade: 'EPS power cascade', first_contact: `Hail from ${an(x.vessel)}`, drill: 'General quarters drill' }[type];
     const brief = { ion_storm: 'An ion storm is sweeping over the ship. Sensors and comms are hit.',
       hull_breach: `Hull breach in the ${ROOM_NAME[x.room] || x.room}, deck ${(x.deck ?? 0) + 1}. Force fields are holding, just.`,
       outbreak: 'Sickbay reports a fast-spreading illness among the crew.',
