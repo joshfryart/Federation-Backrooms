@@ -179,8 +179,8 @@ export function planRoute(plan, decks, fromDeck, fromTile, target, o = {}) {
       legs.push({ kind: 'ride', from: fromDeck, to: c.deck, secs: rideSecs(fromDeck, c.deck, N) });
       if (!c.lift) { const l2 = liftTile(d), r2 = routeTo(wOf(c.deck), { x: l2[0] + 0.5, y: l2[1] + 0.5 }, dest); if (!r2) continue; legs.push({ kind: 'walk', deck: c.deck, route: r2, to: { tx: dest[0], ty: dest[1], type: c.type }, future: true }); }
     }
-    const e = etaOf(legs, TS);
-    if (!best || e.eta < best.eta) best = { legs, ...e, dest: { deck: c.deck, tx: dest[0], ty: dest[1], type: c.lift ? 'lift' : c.type, lift: !!c.lift, room } };
+    const e = etaOf(legs, TS), far = Math.abs(c.deck - fromDeck);   // the nearest deck wins, then the shortest way: the duty rows name that deck too (placeOf), and a ride to save a few steps is no saving
+    if (!best || far < best.far || (far === best.far && e.eta < best.eta)) best = { legs, far, ...e, dest: { deck: c.deck, tx: dest[0], ty: dest[1], type: c.lift ? 'lift' : c.type, lift: !!c.lift, room } };
   }
   return best;
 }

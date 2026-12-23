@@ -116,6 +116,7 @@ export class NavHUD {
     this.items = dutyItems(G.duty); const pin = this.pins.update(this.items, G.pin || null), decks = this.decks(), cur = G.shipDeck ?? 0, from = this.from();
     { const pk = pinKey(pin); if (this._pk !== undefined && pk !== this._pk && pin && !pin.ext && G.phase === 'play') G.say?.(`Guide now: ${pin.label || label(pin.room || pin.type)}`, 'comp'); this._pk = pk; }   // never re-pin silently
     if (pin?.kind === 'fault' && !this.faults().some(f => f.id === pin.sys)) { this.pins.set(null); this.pins.cleared = false; this.planKey = ''; this._pk = pinKey(null); return this.tick(); }   // mended, or a different deck: this junction is no longer the place
+    if (pin && pin.tx == null && this.dest?.type && !this.dest.lift && w.d.room[Math.floor(from.y)]?.[Math.floor(from.x)] === this.dest.type) { const r = this.dest.room, inIt = this.dest.deck === cur && r && from.x >= r.x && from.x < r.x + r.w && from.y >= r.y && from.y < r.y + r.h; if (!inIt) this.planKey = ''; }   // already in a room of that kind: that one will do
     const key = pinKey(pin) + '@' + cur;
     if (!pin || !decks) { this.plan = null; this.dest = null; this.planKey = key; }
     else if (key !== this.planKey || !this.dest) { this.plan = planRoute(G.plan, decks, cur, from, this.targetOf(pin), { world: w, TS: this.TS }); this.dest = this.plan?.dest || null; this.planKey = key; }
