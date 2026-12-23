@@ -140,6 +140,7 @@ export class Space {
   engage(core) {
     const p = this.poi(this.target); if (!p || !core) return { ok: false, why: 'no course plotted' };
     const d = this.dist(p) - arriveAt(p); if (d <= 0) return { ok: false, why: 'already there' };
+    if (!this.auto) this.courseTo(p.id, core);   // been there and flown off by hand since: lay the course in again, or she runs off on the heading she has
     if (d > 5e6 && core.warpCap() >= 1) core.setWarp(Math.min(6, core.warpCap())); else core.setImpulse(1);
     return { ok: true, warp: core.helm.warp, impulse: core.helm.impulse };
   }

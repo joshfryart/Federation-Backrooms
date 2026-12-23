@@ -327,7 +327,8 @@ S('space', null, async () => {   // the sector outside (js/space.js): course to 
   { const c = fresh(), S = c.space, moon = S.nearest(20).find(p => p.kind === 'moon' || p.kind === 'derelict'), r = S.courseTo(moon.id, c); ck(r.ok && Math.abs(c.helm.heading - r.heading) < 1e-6, 'plotting a course turns the helm');
     const e = S.engage(c); ck(e.ok && c.helm.impulse === 1 && c.helm.warp === 0, `a near contact is an impulse hop (${JSON.stringify(e)})`); const got = []; c.on(ev => ev.type === 'space' && got.push(ev.what));
     run(c, 240); ck(got.includes('arrive') && S.arrived && c.flight.kms === 0 && c.helm.impulse === 0, `arrives and stops at ${moon.name} (${got}, ${SP.fmtKm(S.dist(moon))})`);
-    ck(Math.abs(S.dist(moon) - SP.arriveAt(moon)) < 2000, `stops at the arrival distance (${Math.round(S.dist(moon))} vs ${Math.round(SP.arriveAt(moon))})`); }
+    ck(Math.abs(S.dist(moon) - SP.arriveAt(moon)) < 2000, `stops at the arrival distance (${Math.round(S.dist(moon))} vs ${Math.round(SP.arriveAt(moon))})`);
+    c.setCourse(c.helm.heading + 180); c.setImpulse(1); run(c, 60); c.allStop(); run(c, 20); ck(S.engage(c).ok, 'engage again after flying off by hand'); run(c, 240); ck(Math.abs(S.dist(moon) - SP.arriveAt(moon)) < 2000, `and she goes back there (${SP.fmtKm(S.dist(moon))})`); }
   // a long hop at warp: lines up first, drops out of warp short of it, arrives without overshooting
   { const c = fresh(), S = c.space, far = S.sector.pois.filter(p => p.kind === 'planet' || p.kind === 'giant').sort((a, b) => S.dist(b) - S.dist(a))[0]; S.courseTo(far.id, c); const e = S.engage(c), got = []; c.on(ev => ev.type === 'space' && got.push(ev.what));
     ck(e.ok && c.helm.warp >= 1, 'a far contact is a warp hop'); run(c, 600, 0.05); ck(got.includes('dropout') && got.includes('arrive'), `drops out of warp and arrives at ${far.name} (${got})`); ck(S.dist(far) < SP.arriveAt(far) + 5e4, `ends near ${far.name} (${SP.fmtKm(S.dist(far))})`); }
