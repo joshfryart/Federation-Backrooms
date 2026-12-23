@@ -16,6 +16,11 @@ export async function saveTests(fail) {
     ck(JSON.parse(st.getItem('fb_cfg')).calm === true && st.getItem('fb_best') === '6', 'legacy keys mirrored (lcars-buttons reads fb_cfg)');
     const S2 = createSave(st); ck(S2.meta().runs === 4, 'second load reads fb_save'); }
   { ck(migrate({ v: 99 }) === null && migrate('x') === null && migrate({}).v === SAVE_VERSION, 'migrate: newer refused, junk refused, unversioned upgraded'); }
+  { // a browser that blocks site data throws on the localStorage name itself: index.html swaps in a store that lives in memory
+    const { readFileSync } = await import('node:fs'), vm = await import('node:vm'), src = readFileSync(join(ROOT, 'index.html'), 'utf8').match(/try \{ window\.localStorage[\s\S]*?\n\}\n/)?.[0], w = {};
+    Object.defineProperty(w, 'localStorage', { configurable: true, get() { throw new Error('denied'); } }); if (src) vm.runInNewContext(src, { window: w, Object, Map, String });
+    let st = null; try { st = w.localStorage; st.setItem('a', 1); } catch (e) { }
+    ck(st && st.getItem('a') === '1' && st.getItem('b') === null && st.length === 1, 'blocked localStorage: replaced by one in memory, so the game starts'); }
   { // hostile / broken storage never throws
     const bad = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('quota'); }, removeItem() { throw new Error('x'); } };
     let S; try { S = createSave(bad); S.setCfg({ sens: 2 }); S.recordRun(run()); S.exportJSON(); S.reset(); } catch (e) { fail('save: throws with blocked storage: ' + e.message); }
