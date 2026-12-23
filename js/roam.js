@@ -135,7 +135,7 @@ export class RoamDuty extends Duty {
   firstTask() { return null; }
   shiftEnd() { return []; }
   missionProgress() { return this.crew.progress(); }
-  inherit(old) { super.inherit(old); this.tasks = []; this.loops = []; this.picked = null; return this; }
+  inherit(old) { const k = old.picked; if (k?.task && k.src?.state === 'taken') { k.src.state = 'open'; k.src.opens = this.t + 20; }   /* the work they had taken on goes back on the list, or the mission could never finish */ super.inherit(old); this.tasks = []; this.loops = []; this.picked = null; return this; }
 
   // ---- work to pick up
   _loops() { const out = [], seen = new Set(), here = new Set(this.roster.people.filter(LIVE).map(p => p.billet)); for (const b of here) for (const l of this.duties.billets?.[b]?.loops || []) { if (seen.has(b + l.id) || !this.sim?.plan?.[l.room]?.length) continue; seen.add(b + l.id); out.push({ kind: 'round', label: l.label, room: l.room, sys: l.sys, own: b === this.player.billet, src: { ...l, billet: b } }); } return out; }

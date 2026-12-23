@@ -1,6 +1,7 @@
 // Walks one whole watch on foot, the way a player does: held keys, a head that turns at a human speed, the lift panel, the floor chevrons and the guide.
 // Nothing is teleported. It takes every duty that comes due "properly", walks the guide's route to it, works it, and goes on to the next.
-//   node tools/walk-shift.mjs [--role counselor] [--mission survey] [--ship saint-john|fredericton] [--seed 1] [--pace standard] [--secs 1200] [--phone upright|sideways] [--coach] [--out dir] [--shots]
+//   node tools/walk-shift.mjs [--role counselor] [--mission survey] [--ship saint-john|fredericton] [--seed 1] [--pace standard] [--secs 1200] [--phone upright|sideways] [--coach] [--live] [--out dir] [--shots]
+// --live: the ship's troubles, events and raiders run too, as they do for a player (they are off under automation).
 // Prints one line per walk (metres on the floor against the route's own length, seconds, how often the guide changed its mind) and every place the walker
 // got caught on something, stood without being told where to go, or was sent the wrong way. Not part of tools/test.mjs (about 5 minutes for a standard watch).
 import { mkdirSync, writeFileSync } from 'node:fs'; import { join, resolve } from 'node:path'; import { createRequire } from 'node:module';
@@ -13,7 +14,7 @@ const { server, port } = await startServer(0), browser = await chromium.launch({
 const ctx = await browser.newContext(o.phone ? { ...devices[o.phone === 'sideways' ? 'iPhone 13 landscape' : 'iPhone 13'], defaultBrowserType: undefined } : { viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(); page.setDefaultTimeout(300000);
 const errs = []; page.on('pageerror', (e) => errs.push(e.message));
 await page.addInitScript((s) => { let a = s >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }, o.seed);
-const q = new URLSearchParams({ test: 1, brief: 0, pace: o.pace, ...(o.role ? { role: o.role, billet: o.role } : {}), ...(o.mission ? { mission: o.mission } : {}) });
+const q = new URLSearchParams({ test: 1, brief: 0, pace: o.pace, ...(o.role ? { role: o.role, billet: o.role } : {}), ...(o.mission ? { mission: o.mission } : {}), ...(flag('live') ? { phases: 1, events: 1, raids: 1 } : {}) });
 await page.goto(`http://localhost:${port}/index.html?${q}`);
 const head = await page.evaluate(async ({ ship, seed }) => {
   const g = __game, G = g.G; const SP = await import('/js/ships.js'); window.__ship = (n) => SP.NOMINAL_SHIPS.find((s) => s.name.toLowerCase().replace(/^usf /, '').replace(' ', '-') === n).hull; await g.ready; await g.warmed; G.manual = true; G.shipChoice = window.__ship(ship); G.forceSeed = seed; g.newRun(); g.setQuality('low'); document.querySelectorAll('.screen').forEach((s) => s.classList.remove('show')); G.phase = 'play';
