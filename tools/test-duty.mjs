@@ -45,7 +45,8 @@ export async function dutyTests(fail) {
     ck(d2.stats.missed >= 1 && d2.stats.skipped === 0 && d2.maxScore === 0, 'a missed round is a gentle skip (no score penalty)'); }
   // one round at a time: starting a second over the first used to leave the first one 'doing' for the rest of the watch
   { const ship = SHIPS[2], roster = C.makeComplement(ship, 7), clock = new K.ShipClock({ seed: 7 }); clock.assign(roster); const duty = new D.Duty({ player: roster.people.find(p => (duties.billets[p.billet]?.loops || []).length > 1), roster, clock, duties, shipState: new C.ShipState(ship, 7), seed: 7, mission: 'survey' });
-    const [a, b] = duty.loops; b.room = a.room; duty.setPlace(1, a.room); ck(duty.perform(a.id, 'rushed').ok && !duty.perform(b.id, 'rushed').ok, 'no second round while one is under way'); for (let t = 0; t < 60; t++) duty.tick(1); ck(a.state !== 'doing' && a.done === 1, 'the first round is finished: ' + a.state); }
+    const [a, b] = duty.loops; b.room = a.room; duty.setPlace(1, a.room); ck(duty.perform(a.id, 'rushed').ok && !duty.perform(b.id, 'rushed').ok, 'no second round while one is under way'); for (let t = 0; t < 60; t++) duty.tick(1); ck(a.state !== 'doing' && a.done === 1, 'the first round is finished: ' + a.state);
+    duty.handsOn = () => 'Finish it first'; a.state = 'due'; ck(!duty.perform(a.id, 'rushed').ok && !duty.delegate(duty.subs()[0] || roster.people[0], a.id).ok && a.state === 'due', 'a job half done by hand is neither rushed nor handed over'); }
   ck(seen.size >= 6, 'varied billets ' + seen.size); ck(consequences > 0, 'neglect damages systems'); ck(caught > 0, 'faking and skipping get noticed'); ck(taskDone > 0, 'tasks completed');
   return { billets: seen.size, consequences, caught, taskDone, orders };
 }

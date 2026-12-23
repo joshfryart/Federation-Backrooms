@@ -105,7 +105,7 @@ export class Duty {
   // could perform(id) / doTask(id) start right now? (the same checks, nothing changes) -> { ok, why }. js/main.js asks before opening a job mini-game.
   findTask(id) { return this.tasks.find(x => x.id === id); }
   check(id) {
-    const t = this.findTask(id);
+    const t = this.findTask(id), at = this.handsOn?.(); if (at) return { ok: false, why: at };
     if (t) return t.state !== 'active' ? { ok: false, why: 'not active' } : t.room !== this.place.room ? { ok: false, why: `Go to ${theRoom(this.placeOf?.(t.room) || t.room)}` } : { ok: true };
     const l = this.loop(id); if (!l || l.state === 'doing') return { ok: false, why: 'busy' };
     if (l.state !== 'due' && l.state !== 'idle') return { ok: false, why: 'not due' };
@@ -206,7 +206,7 @@ export class Duty {
     return people.map((p, i) => ({ person: p, eta: est(p), i })).sort((a, b) => (busy(a.person) - busy(b.person)) || ((a.eta ?? 1e9) - (b.eta ?? 1e9)) || a.i - b.i).map(({ person, eta }) => ({ person, eta }));
   }
   delegate(p, loopId) {
-    const l = this.loop(loopId); if (!l || l.state === 'doing') return { ok: false, why: 'cannot delegate that now' };
+    const l = this.loop(loopId); if (!l || l.state === 'doing') return { ok: false, why: 'cannot delegate that now' }; const at = this.handsOn?.(); if (at) return { ok: false, why: at };
     const r = this.order(p, l.id, { delegateOf: l.id }); if (r.ok) { l.state = 'delegated'; this.stats.delegated++; } return r;
   }
   _jobDone(j) {
@@ -237,7 +237,7 @@ export class Duty {
   // Continue as another crew member: their loops start fresh, but the ship's debt, history and the crew's opinion of "you" stay.
   inherit(old) {
     this.t = old.t; for (const l of this.loops) l.next += old.t; this.tasks = this.tasks.map(t => { const o = old.tasks.find(x => x.task === t.task); return { ...t, state: o?.state === 'done' ? 'done' : this.t >= t.at_s ? 'active' : 'pending' }; });   // tasks stay open to the shift end
-    this.repairRows = old.repairRows; this.ended = old.ended; this.atJob = old.atJob; this.placeOf = old.placeOf; this.hold = old.hold; this.unsafe = old.unsafe; this.broken = old.broken; this.phaseIndex = old.phaseIndex;   // what the game hung on the first person's duty holds for the next one: without placeOf the round lost its room
+    this.repairRows = old.repairRows; this.ended = old.ended; this.atJob = old.atJob; this.placeOf = old.placeOf; this.hold = old.hold; this.handsOn = old.handsOn; this.unsafe = old.unsafe; this.broken = old.broken; this.phaseIndex = old.phaseIndex;   // what the game hung on the first person's duty holds for the next one: without placeOf the round lost its room
     Object.assign(this, { ledger: old.ledger, debt: old.debt, entries: old.entries, chain: old.chain, score: old.score, maxScore: old.maxScore, trustMap: old.trustMap, stats: old.stats, audit: old.audit });
     this.listeners = old.listeners; return this;
   }
