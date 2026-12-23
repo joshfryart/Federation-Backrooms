@@ -129,6 +129,17 @@ export function roamStops(D) {
   else if (last && D.t - last.t < 40 && last.person !== D.player) out.push({ id: 'last', label: last.label, icon: 'person', st: 'done', txt: `Done by ${last.person.short}`, roam: true });
   return out;
 }
+/** career (js/career.js): what your boss wants from you now with the time left, and how the day stands */
+export function careerStops(D) {
+  const o = D.order, b = D.boss, k = D.picked, name = b?.short || 'your boss', at = (r) => D.placeOf?.(r) || r, row = (id, label, icon, st, txt, x = {}) => ({ id, label, icon, st, txt, next: true, roam: true, ...x }), out = [];
+  if (D.shift === 'report') out.push(row('report', `Report to ${name}`, 'person', 'due', at(D.meetRoom)));
+  else if (o?.state === 'asked') out.push(row('order', o.label, loopIcon(o.offer.src), 'due', `${name} wants an answer`, { where: at(o.room) }));
+  else if (o) out.push(row('order', o.label, loopIcon(o.offer.src), D.working || D.busy ? 'doing' : o.called ? 'overdue' : 'due', D.busy ? `${mmss(D.busy.left)} to go` : D.working ? 'Take your time' : `${mmss(Math.max(0, o.left))} left`, { where: at(o.room) }));
+  else if (k) out.push(row(k.id, k.label || k.task, loopIcon(k), D.busy ? 'doing' : 'due', D.busy ? `${mmss(D.busy.left)} to go` : at(k.room)));
+  else if (D.shift === 'off') out.push(row('off', 'Off duty', 'heart', 'doing', 'Turn in when you like'));
+  else out.push(row('wait', 'Between jobs', 'clock', 'doing', `${name} will call you`));
+  out.push({ id: 'day', label: `Day ${D.file?.day || 1}`, icon: 'star', st: 'done', txt: ((n) => `${n} career point${n === 1 ? '' : 's'}`)((D.file?.points || 0) + Math.max(0, D.points)), roam: true }); return out;
+}
 export const MISSION_NAME = (m) => { const t = String(m || '').replace(/_/g, ' '); return t[0]?.toUpperCase() + t.slice(1); };
 
 export class DutyHUD {
@@ -209,7 +220,7 @@ export class DutyHUD {
   /** the duty rounds as boxes bolted to the left pipe; hudMode 1 (key B) = times only */
   renderStops(D) {
     const done = D.tasks.filter(t => t.state === 'done').length, bad = D.tasks.some(t => t.state === 'missed'), reps = this.repairs(), alert = UIHUB.menus?.alertTop?.();
-    const trip = UIHUB.menus?.G?.away?.trip, rows = (trip ? awayStops(D, trip) : D.roam ? roamStops(D) : dutyStops(D)).map(r => `<div class="cds s-${r.st}${r.next ? ' nx' : ''}${r.roam ? ' rm' : ''}"${!trip && !r.roam && r.room && r.room !== 'any' ? ` data-go="${esc(r.id)}"` : ''}><i></i><div class="bx">${ico(r.icon)}<span><b>${esc(r.label)}</b><em>${esc(r.txt)}</em>${r.where ? `<small>${esc(r.where)}</small>` : ''}</span></div></div>`); if (!trip) rows.splice(1, 0, this.faultRow(D)); const h = rows.join('')
+    const trip = UIHUB.menus?.G?.away?.trip, rows = (trip ? awayStops(D, trip) : D.career ? careerStops(D) : D.roam ? roamStops(D) : dutyStops(D)).map(r => `<div class="cds s-${r.st}${r.next ? ' nx' : ''}${r.roam ? ' rm' : ''}"${!trip && !r.roam && r.room && r.room !== 'any' ? ` data-go="${esc(r.id)}"` : ''}><i></i><div class="bx">${ico(r.icon)}<span><b>${esc(r.label)}</b><em>${esc(r.txt)}</em>${r.where ? `<small>${esc(r.where)}</small>` : ''}</span></div></div>`); if (!trip) rows.splice(1, 0, this.faultRow(D)); const h = rows.join('')
       + (D.tasks.length || reps.length || alert ? `<div class="cds tk${bad ? ' bad' : ''}"><i></i><div class="bx">${D.tasks.length ? `${ico('mission')}<span>Tasks ${done} of ${D.tasks.length}</span>` : ''}${reps.map(r => `<span class="rp ${r.status}" title="${esc(r.label)} · ${r.status}">${ico(r.status === 'needs' ? 'box' : 'repair')}</span>`).join('')}${alert ? `<span style="color:${alert.colour || '#ffb347'}">${ico('alert')}</span>` : ''}</div></div>` : '');
     if (h === this._stops && this.boardEl.firstChild) return; this._stops = h; this.boardEl.innerHTML = `<div class="cdu${this.big ? ' small' : ''}">${h}</div>`;
   }

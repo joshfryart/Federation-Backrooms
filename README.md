@@ -85,39 +85,32 @@ ride the tubelifts, eat, work and gather in groups.
 
 | Mode | What it is |
 |---|---|
-| **Systems Nominal** (default) | A watch with your own duty rounds and mission tasks. The ship depends on them. Pick a length: **First watch** (about 50 min, calm, with a guided start), **Standard** (about 20 min) or **Crunch** (about 14 min). |
+| **Career** (default) | You join a ship at the bottom: a Crewman with a boss who gives you one job at a time. Three save files, and you can save at any moment. Guide: [docs/career.md](docs/career.md). |
 | **Free roam** | No set tasks, no score and no end of watch. Take a random crew member or make your own (name, position, body, hair, face), then go where you like. The crew run the ship and its missions, and you join in when you want. Guide: [docs/free-roam.md](docs/free-roam.md). |
 
 <h2 align="center"><img src="docs/readme/h-rules.svg" width="100%" alt="The rules"></h2>
 
-**A watch in Systems Nominal**
+**A day in your career**
 
-1. **Duty rounds** come due at stations around the ship and come round again. **Mission tasks** open during the watch and
-   can be done any time before it ends. You have to be in the right room.
-2. **You choose how to do each one.**
+1. **Report to your boss.** They wait where you work, and the guide (**G**) shows the way.
+2. **They give you a job.** Say yes, ask what it is, ask for help, or say you cannot. You get twice the time the walk and the
+   work should take, plus a minute, and the clock stands still while you work, talk or read a menu.
+3. **You choose how to do it.**
 
    | | What it does |
    |---|---|
-   | **Properly** | Takes longest. Full score, pays off a little neglect, and anyone watching trusts you more. |
-   | **Rushed** | Faster, for about half the score. Adds some neglect. |
-   | **Faked** | You sign the log and do nothing. Little score and as much neglect as skipping. People may see you, and an audit can find it later. |
-   | **Skipped** | No score and a lot of neglect. If somebody notices, they tell others, and your superior may hear. |
+   | **Properly** | Takes longest. Full career points, and anyone watching trusts you more. |
+   | **Rushed** | Faster, for fewer points. |
+   | **Logged, not done** | No work at all. If you are caught it costs you points and your boss's trust. |
 
-3. **Neglect breaks things.** It builds up per system, and enough of it damages that system. Broken systems drag others down.
-   A round you never got to counts as half a skip.
-4. **The ship gets harder to run as the watch goes on**: anomalies, then degraded, crisis and collapse. The clock moves it along,
-   and neglect and unrepaired faults move it faster. The crew patch faults, but only you and they together keep up.
-5. **Orders and favours.** You can order people who report to you and ask others for help. Whether they agree depends on their
-   trust in you, their nature and your rank.
-6. **If you die**, you carry on as another crew member. The ship stays as you left it, but you start at the new person's own rank.
-7. **The watch ends when its time is up.** Unfinished mission tasks count against you. The end card shows your score, what went wrong
-   and why, and what the crew think of you.
-
-**Between watches** the voyage goes on: same ship, same crew, and their trust in you carries over. Good watches earn merit, and
-merit earns promotions, up to Commander. The captain's log keeps the story. You can start a new voyage at the end of any watch.
+4. **Late?** Your boss calls first. If you still do not come, somebody else gets the job.
+5. **After four jobs you are off duty.** Meet people, do some extra work, or turn in for the night. Meeting someone for the
+   first time counts too.
+6. **If you die, you choose:** wake up in sickbay, join the same voyage as someone new, start this voyage again, or go back to
+   the menu.
 
 **Free roam** has none of the scoring. The crew work through missions and upkeep themselves, trouble starts when they fall behind and
-settles when they catch up, and **J** lists work anyone could do. It never touches your Systems Nominal voyage.
+settles when they catch up, and **J** lists work anyone could do. It never touches your career files.
 
 <h2 align="center"><img src="docs/readme/h-features.svg" width="100%" alt="What you can do"></h2>
 

@@ -1,5 +1,7 @@
 # Social tracker (`js/social.js`)
 
+> In a [career](career.md) the same crew and trust are kept in the save file from day to day.
+
 Every Systems Nominal run deals the crew a social life: who eats with whom, who is friends, who is sleeping with whom, who
 cannot stand whom, which knots of people gather where in their off hours. It is random per run seed but *appropriate*:
 contact comes from the ship's real structure (department, watch, duty rooms, deck, rank, chain of command, profile

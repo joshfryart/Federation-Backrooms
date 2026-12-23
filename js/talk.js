@@ -158,6 +158,7 @@ export function buildIntents(c) {
     I('mood', 'heart', 'How are you?', 'Ask how they are doing'),
     I('small', 'dots', 'Small talk', 'Chat for a moment'),
     I('help', 'help', 'Ask help', helpWhy || 'Ask a favour', { off: !!helpWhy, why: helpWhy, kids: help }),
+    c.boss?.length ? I('boss', 'command', 'Your boss', c.boss.map(k => k.label.toLowerCase()).join(' · '), { kids: c.boss.map((k, i) => I('boss.' + k.id, k.icon, k.label, k.desc, { def: i === 0 })) }) :   // career (js/career.js): they give the orders here
     I('order', 'order', 'Order', c.isSub ? 'duty · delegate · repair' : WHY.notSub, { off: !c.isSub, why: WHY.notSub, kids: order }),
     I('give', 'give', 'Give item', c.carry ? `Hand over ${c.carry}` : WHY.noItem, { off: !c.carry, why: WHY.noItem }),
     I('social', 'heads', 'People', 'who they know · gossip', { off: !c.social, why: 'They keep to themselves', kids: [I('social.hangs', 'heads', 'Friends?', 'Who do you spend time with?', { def: true }), ...gossip] }),
@@ -213,7 +214,7 @@ const GOSSIP_TYPE = {
 // ---- "What are you on right now?": the timetable's own words (docs/crew-sim, 'eat_wind_down') said the way a person would
 const DOING = [   // first match wins; the text before {w} is a whole thought on its own
   [/^evacuating/, 'Getting out of here. You should too.'], [/^stations/, 'Emergency station{w}.'], [/^getting clear/, 'Keeping out of there until it is safe.'], [/^damage control/, 'Damage control{w}.'],
-  [/^ordered/, 'Doing what you asked me to{w}.'], [/^responding|^answering/, 'Answering a call{w}.'], [/^mission/, 'I have a job to do for the mission{w}.'], [/^detained/, 'Nothing. I am locked up.'], [/^repairing/, 'A repair{w}.'],
+  [/^ordered/, 'Doing what you asked me to{w}.'], [/^waiting for you/, 'Waiting for you{w}.'], [/^helping/, 'Giving you a hand{w}.'], [/^responding|^answering/, 'Answering a call{w}.'], [/^mission/, 'I have a job to do for the mission{w}.'], [/^detained/, 'Nothing. I am locked up.'], [/^repairing/, 'A repair{w}.'],
   [/^sleep/, 'I am meant to be asleep.'], [/^wake_up|^wake_and_(dress|prep)|^get_ready|^wash|^wake_(and_)?wash|dress$/, 'Just getting myself ready.'],
   [/clean_|serve_meal|meal_prep|prep_meal|breakfast_prep|^prep_next/, 'Working the galley.'], [/meal|breakfast|dinner|supper|^pre_duty$/, 'Having something to eat.'], [/^ops_coffee/, 'A cup of coffee with the others.'], [/coffee|tea_break/, 'A cup of coffee before I go on.'],
   [/wind_down|unwind|decompress/, 'Nothing now. I am winding down.'], [/^gym|exercise/, 'Getting some exercise.'], [/^holo_playroom|hobby|recreation|rec_bar|personal|free|reading$|stroll|walkabout$/, 'Nothing. I am off duty.'],
@@ -409,7 +410,7 @@ export class Talk {
       npc: { id: pr.id, short: pr.short, family: pr.family, rank: pr.rank, dept: pr.dept, tags: pr.tags || [] }, me: { rank: me?.rank ?? 0, dept: me?.dept }, trust,
       isSub: subs.includes(pr), sameDept: !!me && pr.dept === me.dept, carry: G.carry ? G.carry.name : null,
       due: D ? D.loops.filter(l => l.state === 'due').map(l => ({ id: l.id, label: l.label })) : [], hasDuty: !!D?.loops.some(l => l.state === 'due' || l.state === 'idle'),
-      faults, repair: job ? { sys: job.sys, name: SYS[job.sys]?.name || job.sys, pct: Math.round((job.progress || 0) * 100), state: job.state, status: S?.status(job.sys) } : null, gossip, social: !!soc,
+      faults, repair: job ? { sys: job.sys, name: SYS[job.sys]?.name || job.sys, pct: Math.round((job.progress || 0) * 100), state: job.state, status: S?.status(job.sys) } : null, gossip, social: !!soc, boss: D?.career && D.boss === pr ? D.choices() : null,
     };
   }
   lineCtx(extra = {}) {
@@ -427,6 +428,7 @@ export class Talk {
     if (!this.e) return; this.cx = this.ctxFor(this.e); const t = this.cx.trust, stress = clamp((this.G.comms?.alerts?.top?.()?.def?.severity ?? 0) / 4, 0, 1);
     this.mood = moodOf({ trust: t, stress, busy: !!this.cx.repair }); this.cats = buildIntents(this.cx);
     const W = this.W, sel = W?.sel ?? -1; this.W = newWheel(this.cats, { held: false, title: 'Leave', kind: 'talk' }); this.W.pinned = true; this.W.sel = sel;
+    if (this.cx.boss?.some(k => k.id === 'report' || k.id === 'ack')) { const i = this.cats.findIndex(c => c.id === 'boss'); this.W.sel = i; if (conduitOn()) { this.W.open = i; this.W.sub = 0; } }   // they are waiting for your answer: it is on the table at once
     this.renderWheel(); this.renderPlate(); this.renderRel();
   }
 
@@ -508,13 +510,15 @@ export class Talk {
   choose(id) {
     if (this.uiDue) this.setupUI();   // chosen before the wheel was built (a key in the first zoom frame)
     if (!this.e || !this.M.inputOk) return false; const lock = lockOf(this.cats, id); if (lock) { if (this.dom) { this.dom.you.textContent = lock; this.dom.you.className = 'you no'; } return false; }
-    const G = this.G, D = G.duty, pr = this.e.person, it = intentIndex(this.cats).get(id), you = youLine(id, it?.label);
+    const G = this.G, D = G.duty, pr = this.e.person, it = intentIndex(this.cats).get(id), you = this.cx.boss?.find(k => 'boss.' + k.id === id)?.you || youLine(id, it?.label);
     if (this.dom) { this.dom.you.textContent = 'You: “' + you + '”'; this.dom.you.className = 'you'; }
     try { G.sayLog?.push({ t: G.time, msg: `You: ${you}`, cls: 'you' }); } catch { }
     const t0 = D ? D.trust(pr) : 0.5; let line = null, bump = 0; const lc = () => this.lineCtx(), rnd = Math.random;
     const [head, , arg] = id.split('.'); const sysOf = (s) => SYS[s]?.name || s;
     try {
-      if (id === 'give') { line = this.give(); }
+      if (D?.career) D.meet(pr);
+      if (head === 'boss') line = this.c.boss ? this.c.boss(id.slice(5)) : D.answer(id.slice(5));
+      else if (id === 'give') { line = this.give(); }
       else if (head === 'help') { if (id === 'help.duty') line = resultLine('help', D.askHelp(pr), lc()); else { const r = G.repair?.order(pr, arg) || { ok: false, why: 'Nothing to fix.' }; line = resultLine('fix', r, { ...lc(), sysName: sysOf(arg) }); } }
       else if (head === 'order') {
         if (id === 'order.duty') line = resultLine('order', D.order(pr, null), lc());

@@ -5,6 +5,7 @@
 //   save.cfg() / setCfg(o)    settings (fb_cfg shape; includes learned tools)      save.meta() / setMeta(o)    career counters
 //   save.best() / setBest(n)  best deck                                            save.recordRun(run)         stats + leaderboard, returns { rank, entry }
 //   save.board(mode)          top 10 for 'nominal'                     save.exportJSON() / importJSON(text) / reset()
+//   save.career(i) / setCareer(i, file)   the three career files (js/career.js), written at any moment; null erases one
 //   save.persistent           false when storage could not be written (private window / blocked)
 //   save.ship(hull) / setShip(o, hull)  Systems Nominal: the ship's engineering settings kept between shifts { core: ShipCore.persist() } (js/panels.js); one slot per ship
 // Storage layout: one canonical key `fb_save` (schema SAVE_VERSION). The old keys fb_cfg / fb_meta / fb_best are still MIRRORED on every write, because
@@ -15,6 +16,7 @@ import { ShipEvents } from './events.js';
 import { AwayTeam } from './away.js';   // the away team slot (trips, finds, what the tractor beam towed in)
 import { Traffic } from './traffic.js';
 import { Voyage } from './voyage.js';   // the voyage slot (watches, career, captain's log)
+import { cleanCareer, SLOTS } from './career.js';   // the three career files
 import { textScale } from './a11y.js';   // text size steps
 export const SAVE_KEY = 'fb_save', SAVE_VERSION = 1, BOARD_SIZE = 10, RUN_HISTORY = 40, MODES = ['nominal'];
 const EXTRA_KEYS = ['fb_pace', 'fb_voicemode', 'fb_navtour', 'fb_ship'];
@@ -101,8 +103,10 @@ function clean(d) {   // coerce whatever was parsed into a well-formed blob
   if (isObj(d?.extra)) for (const k of EXTRA_KEYS) if (typeof d.extra[k] === 'string') o.extra[k] = d.extra[k].slice(0, 400);
   o.ships = {};   // other Systems Nominal ships' slots, by hull id (the Saint John keeps the plain ship slot, so older saves load as they were)
   if (isObj(d?.ships)) for (const [k, v] of Object.entries(d.ships).slice(0, 8)) if (/^[a-z]{1,16}$/.test(k) && k !== 'saintjohn') { const c = cleanShip(v); if (c) o.ships[k] = c; }
+  o.careers = Array.from({ length: SLOTS }, (_, i) => cleanFile(d?.careers?.[i]));
   return o;
 }
+function cleanFile(f) { try { return f && JSON.stringify(f).length < 400000 ? cleanCareer(f, cleanShip) : null; } catch (e) { return null; } }
 
 const slotOf = (hull) => typeof hull === 'string' && hull !== 'saintjohn' && /^[a-z]{1,16}$/.test(hull);
 export function createSave(storage) {
@@ -130,6 +134,9 @@ export function createSave(storage) {
     // hull: which ship's slot (js/ships.js hull id); none or 'saintjohn' = the plain slot. Each ship keeps its own engineering, sector and voyage.
     ship: (hull) => { const v = slotOf(hull) ? data.ships[hull] : data.ship; return v ? JSON.parse(JSON.stringify(v)) : null; },
     setShip(o, hull) { const c = cleanShip(o); if (slotOf(hull)) { if (c) data.ships[hull] = c; else delete data.ships[hull]; } else data.ship = c; flush(); return !!c; },
+    // the career files (js/career.js): 0, 1, 2. setCareer(i, null) erases one
+    careers: () => JSON.parse(JSON.stringify(data.careers)), career: (i) => data.careers[i] ? JSON.parse(JSON.stringify(data.careers[i])) : null,
+    setCareer(i, f) { if (!(i >= 0 && i < SLOTS)) return false; data.careers[i] = f ? cleanFile(f) : null; return flush() && (!f || !!data.careers[i]); },
     // record one finished run: update career counters + best deck, append to history, insert into the board. rank = 1-based place on the board or 0 (missed the top 10)
     recordRun(run) {
       const r = cleanRun({ t: Date.now(), ...run }); if (!r) return { rank: 0, entry: null };

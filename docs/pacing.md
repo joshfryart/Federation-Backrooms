@@ -1,5 +1,7 @@
 # Pacing, shift-end tasks, NPC repair, speech etiquette (Systems Nominal)
 
+> Watch lengths apply to the old watch, which only the tests run now. A career's timing is in [career.md](career.md).
+
 Design source: `docs/mockups/pacing-npc.md` (§1 etiquette, §2 repair, §3 pacing). This page is what is built.
 
 ## Pace presets (`js/pace.js`)

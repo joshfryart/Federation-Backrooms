@@ -88,10 +88,14 @@ export class CrewSim {
     const s = this.st.get(p.id); if (!s) return null; const t = s.transit, dest = site || this.site(p, room, t?.to?.deckNo ?? s.deckNo, { room });
     if (!t && s.room === room && dest.deckNo === s.deckNo) return 0;
     const at = t ? (t.lift ? { deckNo: t.to.deckNo, tx: this.lifts?.[t.to.deckNo - 1]?.[0] ?? t.to.tx, ty: this.lifts?.[t.to.deckNo - 1]?.[1] ?? t.to.ty } : { deckNo: s.deckNo, tx: t.to.tx, ty: t.to.ty }) : s;
-    const pre = t ? Math.max(0, t.eta) : 0, walk = (ax, ay, bx, by) => Math.min(WALK_MAX, Math.max(3, (Math.abs(bx - ax) + Math.abs(by - ay)) * TILE_S || WALK_TIME));
-    if (dest.deckNo === at.deckNo) return pre + walk(at.tx, at.ty, dest.tx, dest.ty);
+    return (t ? Math.max(0, t.eta) : 0) + this.trip(at, dest);
+  }
+  /** seconds from one tile to another { deckNo, tx, ty }, by lift when the decks differ */
+  trip(at, dest) {
+    const walk = (ax, ay, bx, by) => Math.min(WALK_MAX, Math.max(3, (Math.abs(bx - ax) + Math.abs(by - ay)) * TILE_S || WALK_TIME));
+    if (dest.deckNo === at.deckNo) return walk(at.tx, at.ty, dest.tx, dest.ty);
     const L0 = this.lifts?.[at.deckNo - 1], L1 = this.lifts?.[dest.deckNo - 1];
-    return pre + (L0 ? walk(at.tx, at.ty, L0[0], L0[1]) : 0) + LIFT_BASE + LIFT_PER_DECK * Math.abs(dest.deckNo - at.deckNo) + 1 + (L1 ? walk(L1[0], L1[1], dest.tx, dest.ty) : 0);
+    return (L0 ? walk(at.tx, at.ty, L0[0], L0[1]) : 0) + LIFT_BASE + LIFT_PER_DECK * Math.abs(dest.deckNo - at.deckNo) + 1 + (L1 ? walk(L1[0], L1[1], dest.tx, dest.ty) : 0);
   }
   inTransit() { return [...this.st.values()].filter(s => s.transit).map(s => ({ person: s.person, from: s.transit.from, to: s.transit.to, lift: s.transit.lift })); }
   // the person is removed from the abstract sim (died, or became the player)

@@ -1,5 +1,6 @@
 // "Who are you?" before a free roam: a random crew member, or your own (name, post, looks) with the person turning beside the choices.
 //   const who = mountWho({ renderer, roster: () => ({ roster, seed }), brief: (person, roster) => makeBriefing(...), duties: () => DUTIES, onBegin, onBack })
+//   who.open({ career: { title, go, posts, hull, ships, seed } | null, done(r), back() })   career: your own person only, in one of the starting posts; ships: also pick the ship
 //   who.open()  .close()  .isOpen  .begin()  .state   (state: { tab, pick, own, sec })      onBegin({ seed, kind: 'random', id } | { seed, kind: 'own', character })
 // The crew shown is the crew you board with: roster() makes it from the seed that the run then uses (js/main.js newRun).
 // The picture is drawn with the game's own renderer into a corner of its canvas (the title screen does not use it) and copied into a small 2D canvas.
@@ -21,13 +22,14 @@ const SECTIONS = [
 
 export function mountWho({ renderer, roster, brief, onBegin = () => {}, onBack = () => {}, storage = null, doc = document }) {
   const el = doc.getElementById('who'), body = el.querySelector('#whobody'), cv = el.querySelector('#whopic'), cx = cv.getContext('2d');
-  const S = { tab: 'random', sec: 'post', crew: null, seed: 0, pick: null, own: readCharacter(storage), open: false };
+  const S = { tab: 'random', sec: 'post', crew: null, seed: 0, pick: null, own: readCharacter(storage), open: false, career: null, hull: null };
   const view = stage(renderer, cv, cx);
   const post = () => POSTS.find(b => b.key === S.own.billet);
   const deal = () => { const list = S.crew.people.filter(p => p.billet !== 'player' && p !== S.pick); S.pick = list[Math.floor(Math.random() * list.length)]; };
   const person = () => { if (S.tab === 'random') return S.pick; const b = post(); return { given: S.own.given, family: S.own.family, billet: b.key, dept: b.dept, rank: b.rank, title: b.title, body: S.own.look.body, look: S.own.look }; };
   const show = () => { const p = person(); view.set({ ...p, uniform: S.crew.uniformOf(p) }, S.tab === 'own' ? SECTIONS.find(s => s.id === S.sec).near : 0); };
   const about = (p, b) => `<p class="wdo">${esc(b.role)}</p><p class="wrep">${b.boss && !/no one|nobody/i.test(b.boss) ? `Reports to ${esc(b.boss)}. ` : ''}${b.subs ? `${b.subs} ${b.subs === 1 ? 'person reports' : 'people report'} to you.` : ''}</p>`;
+  const allowed = (key) => !S.career || S.career.posts.includes(key);
   const same = (billet) => S.crew.people.find(p => p.billet === billet);
 
   function randomHTML() {
@@ -41,7 +43,8 @@ export function mountWho({ renderer, roster, brief, onBegin = () => {}, onBack =
     if (sec.id === 'post') {
       const p = same(o.billet), b = brief(p, S.crew);
       return nav + `<div class="wrow names"><label>First name <input id="whogiven" maxlength="18" autocomplete="off" value="${esc(o.given)}"></label><label>Last name <input id="whofamily" maxlength="18" autocomplete="off" value="${esc(o.family)}"></label><button type="button" class="btn alt" data-do="name">Another name</button></div>
-        <label class="wpost">Position <select id="whopost">${DEPARTMENTS.map(d => { const l = POSTS.filter(x => x.dept === d.id && same(x.key)); return l.length ? `<optgroup label="${esc(d.name)}">${l.map(x => `<option value="${x.key}"${x.key === o.billet ? ' selected' : ''}>${esc(x.title)} (${esc(RANK_SHORT[x.rank])})</option>`).join('')}</optgroup>` : ''; }).join('')}</select></label>
+        <label class="wpost">Position <select id="whopost">${DEPARTMENTS.map(d => { const l = POSTS.filter(x => x.dept === d.id && same(x.key) && allowed(x.key)); return l.length ? `<optgroup label="${esc(d.name)}">${l.map(x => `<option value="${x.key}"${x.key === o.billet ? ' selected' : ''}>${esc(x.title)} (${esc(RANK_SHORT[x.rank])})</option>`).join('')}</optgroup>` : ''; }).join('')}</select></label>
+        ${S.career?.ships ? `<label class="wpost">Ship <select id="whoship">${S.career.ships.map(x => `<option value="${x.hull}"${x.hull === S.hull ? ' selected' : ''}>${esc(x.name)}, ${x.decks} decks</option>`).join('')}</select></label>` : ''}
         <div class="wcard"><div class="wrank">${esc(RANKS[post().rank][0])}, ${esc(post().title)}</div>${about(p, b)}</div>`;
     }
     return nav + sec.rows.filter(([k]) => k !== 'dyeAs' || o.look.dye !== 'none').map(([k, label]) => `<div class="wopt" role="group" aria-label="${label}"><span>${label}</span><div>${optionsFor(k, o.look).map(x => { const on = o.look[k] === x.key, sw = LOOKS[k]?.some(q => q.css); return `<button type="button" data-k="${k}" data-v="${esc(x.key)}" aria-pressed="${on}"${sw ? ` class="sw${x.css ? '' : ' off'}" title="${esc(x.label)}" aria-label="${esc(x.label)}" style="--sw:${x.css || 'transparent'}"` : ''}>${sw ? '' : esc(x.label)}</button>`; }).join('')}${LOOKS[k]?.some(q => q.css) ? `<em>${esc(optionsFor(k, o.look).find(x => x.key === o.look[k])?.label || '')}</em>` : ''}</div></div>`).join('')
@@ -54,27 +57,31 @@ export function mountWho({ renderer, roster, brief, onBegin = () => {}, onBack =
     if (f?.k) body.querySelector(`[data-k="${f.k}"][data-v="${f.v}"]`)?.focus({ preventScroll: true });
     show();
   }
-  const keepOwn = () => saveCharacter(S.own, storage);
+  const keepOwn = () => { if (!S.career) saveCharacter(S.own, storage); };   // a career's person lives in its file, not here
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !S.open) return; const d = b.dataset;
     if (d.tab) { S.tab = d.tab; paint(); } else if (d.sec) { S.sec = d.sec; paint(); }
     else if (d.k) { const v = optionsFor(d.k, S.own.look).find(x => String(x.key) === d.v); if (v) { S.own.look = cleanLook({ ...S.own.look, [d.k]: v.key }); keepOwn(); paint(true); } }
     else if (d.do === 'another') { deal(); paint(); } else if (d.do === 'name') { Object.assign(S.own, randomName()); keepOwn(); paint(true); }
     else if (d.do === 'look') { S.own.look = randomLook(); keepOwn(); paint(true); }
-    else if (b.id === 'whogo') api.begin(); else if (b.id === 'whoback') { api.close(); onBack(); }
+    else if (b.id === 'whogo') api.begin(); else if (b.id === 'whoback') { api.close(); back(); }
   });
   el.addEventListener('input', (e) => { const id = e.target.id; if (id === 'whogiven') S.own.given = e.target.value; else if (id === 'whofamily') S.own.family = e.target.value; else return; keepOwn(); });
-  el.addEventListener('change', (e) => { if (e.target.id === 'whopost') { S.own.billet = e.target.value; keepOwn(); paint(true); body.querySelector('#whopost')?.focus(); } });
-  el.addEventListener('keydown', (e) => { if (e.code === 'Escape') { e.stopPropagation(); api.close(); onBack(); } else if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') { e.stopPropagation(); api.begin(); } else if (/INPUT|SELECT|BUTTON/.test(e.target.tagName)) e.stopPropagation(); });   // typing a name never reaches the game's keys
+  el.addEventListener('change', (e) => { if (e.target.id === 'whopost') { S.own.billet = e.target.value; keepOwn(); paint(true); body.querySelector('#whopost')?.focus(); } else if (e.target.id === 'whoship') { S.hull = e.target.value; crew(); paint(true); body.querySelector('#whoship')?.focus(); } });
+  el.addEventListener('keydown', (e) => { if (e.code === 'Escape') { e.stopPropagation(); api.close(); back(); } else if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') { e.stopPropagation(); api.begin(); } else if (/INPUT|SELECT|BUTTON/.test(e.target.tagName)) e.stopPropagation(); });   // typing a name never reaches the game's keys
 
+  /** the crew you would board with; a post this ship does not have gives way to one it has */
+  function crew() { const r = roster(S.career ? { hull: S.hull, seed: S.career.seed } : {}); S.crew = r.roster; S.seed = r.seed; if (!same(S.own.billet) || !allowed(S.own.billet)) S.own.billet = POSTS.find(b => same(b.key) && allowed(b.key)).key; }
+  const back = () => (S.career && S.o.back ? S.o.back : onBack)();
   const api = {
     get isOpen() { return S.open; }, state: S, view, person, repaint: () => paint(true),
-    open() {
-      const r = roster(); S.crew = r.roster; S.seed = r.seed; S.pick = null; deal(); S.own = S.own || newCharacter(); if (!same(S.own.billet)) S.own.billet = POSTS.find(b => same(b.key)).key;
+    open(o = {}) {
+      S.career = o.career || null; S.o = o; S.hull = S.career?.hull || null; S.pick = null; S.sec = 'post'; if (S.career) { S.wasTab ??= S.tab; S.tab = 'own'; S.was ??= S.own; S.own = { ...newCharacter(), billet: S.career.posts[Math.floor(Math.random() * S.career.posts.length)] }; } else { S.own = S.was || S.own || newCharacter(); S.tab = S.wasTab || S.tab; S.was = S.wasTab = null; }
+      crew(); deal(); el.classList.toggle('career', !!S.career); el.querySelector('h2').textContent = S.career?.title || 'Who are you?'; el.querySelector('#whogo').textContent = S.career?.go || 'Go aboard';
       S.open = true; paint(); view.start(); el.querySelector('#whogo').focus({ preventScroll: true });
     },
     close() { S.open = false; view.stop(); },
-    begin() { if (!S.open) return; api.close(); onBegin(S.tab === 'random' ? { seed: S.seed, kind: 'random', id: S.pick.id } : { seed: S.seed, kind: 'own', character: structuredClone(S.own) }); },
+    begin() { if (!S.open) return; api.close(); if (S.career) { S.o.done?.({ character: structuredClone(S.own), hull: S.hull }); return; } onBegin(S.tab === 'random' ? { seed: S.seed, kind: 'random', id: S.pick.id } : { seed: S.seed, kind: 'own', character: structuredClone(S.own) }); },
   };
   return api;
 }
