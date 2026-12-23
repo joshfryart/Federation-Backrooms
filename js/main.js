@@ -240,6 +240,8 @@ function clearLevel() {
   if (world) { scene.remove(world.group); giDispose(world); world.dispose(preDeck ? geoSet(preDeck.world.group) : null); }   // geometries the next deck's prebuilt world shares (model instances) stay uploaded
   for (const e of ents) { scene.remove(e.mesh); releaseHuman(e.mesh); }   // bone textures (js/humans.js releaseHuman)
   for (const r of repairPts) if (r.obj) scene.remove(r.obj);
+  // junction cabinets, beacons and tribbles are built anew for every deck: free their buffers and label pictures (materials stay, so no program is compiled again)
+  for (const root of [...repairPts.map(r => r.obj), ...ents.filter(e => e.kind === 'tribble').map(e => e.mesh)]) root?.traverse(o => { o.geometry?.dispose(); if (o.material?.map?.isCanvasTexture && root.userData.junction) o.material.map.dispose(); });
   ents = []; repairPts = [];
 }
 
