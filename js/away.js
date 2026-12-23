@@ -106,7 +106,7 @@ export function findTiles(d, n) {
 }
 
 export class AwayTeam {
-  constructor({ seed = 1 } = {}) { this.seed = seed; this.trip = null; this.tow = null; this.towed = []; this.trips = 0; this.got = 0; this.log = []; this.queue = []; }
+  constructor({ seed = 1 } = {}) { this.seed = seed; this.trip = null; this.tow = null; this.towed = []; this.trips = 0; this.older = 0; this.got = 0; this.log = []; this.queue = []; }
 
   // ---- the team
   pickTeam(roster, player) {
@@ -142,7 +142,7 @@ export class AwayTeam {
     const c = this.canGo(id, space, core, by); if (!c.ok) return c;
     const p = space.poi(id), S = SITES[c.kind], r = rng(hash(`${id}|${this.trips}|${this.seed}`));
     const known = space.findsAt(id).filter(x => x.beam && !x.taken).map(x => ({ name: x.name, poi: true }));
-    const extra = siteLook(p, c.kind).extra.slice().sort(() => r() - 0.5).slice(0, 2).filter(n => !this.log.some(l => l.poi === id && l.items.includes(n))).map(name => ({ name, poi: false }));
+    const extra = siteLook(p, c.kind).extra.slice().sort(() => r() - 0.5).slice(0, 2).filter(n => !this.log.some(l => l.poi === id && l.name === p.name && l.items.includes(n))).map(name => ({ name, poi: false }));
     this.trip = { poi: id, name: p.name, kind: c.kind, by, t0: t, team: (team || []).map(m => ({ ...m })), finds: [...known, ...extra].map(f => ({ ...f, got: false, tile: null })), power: S.power, calls: {}, aboard: false };
     this.trips++;
     return { ok: true, trip: this.trip, secs: c.secs };
@@ -183,7 +183,7 @@ export class AwayTeam {
     const c = this.canReturn(core); if (!c.ok) return c;
     const T = this.trip, items = T.finds.filter(f => f.got).map(f => f.name);
     for (const n of items) space?.hold.push({ name: n, from: T.name });
-    this.got += items.length; this.log.push({ poi: T.poi, name: T.name, kind: T.kind, by: T.by, items, secs: Math.round(t - T.t0) }); if (this.log.length > 30) this.log.shift();
+    this.got += items.length; this.log.push({ poi: T.poi, name: T.name, kind: T.kind, by: T.by, items, secs: Math.round(t - T.t0) }); if (this.log.length > 30) { this.log.shift(); this.older++; }   // older: trips that fell off the list still count
     this.trip = null; return { ok: true, items, by: T.by, secs: c.secs, name: T.name };
   }
 
@@ -196,7 +196,7 @@ export class AwayTeam {
     if (this.towed.includes(`${space.sector.seed}|${id}`)) return { ok: false, why: `Already towed in the ${TOW[p.kind].toLowerCase()}.` };
     if (core.flight.warp > 0) return { ok: false, why: 'Not at warp.' };
     if ((core.flight.kms || 0) > SLOW_KMS + 1) return { ok: false, why: 'Slow to a quarter impulse or less.' };
-    if (space.surface(p) > TRACTOR_KM) return { ok: false, why: `Out of tractor range: ${fmtKm(space.surface(p))} (20,000 km at most).` };
+    if (space.surface(p) > TRACTOR_KM + 1) return { ok: false, why: `Out of tractor range: ${fmtKm(space.surface(p))} (20,000 km at most).` };   // + 1: the autopilot stops at exactly 20,000 km, and rounding refused every other tow
     if (core.shields.up) return { ok: false, why: 'Shields are up. Lower them to use the tractor beam.' };
     if (core.sat('fields') < 0.6) return { ok: false, why: 'Not enough power to the field grid.' };
     return { ok: true, item: TOW[p.kind] };
@@ -213,11 +213,12 @@ export class AwayTeam {
   }
   flush(out) { while (this.queue.length) out.push(this.queue.shift()); }
 
-  stats() { return { trips: this.log.length, finds: this.got, towed: this.towed.length }; }
-  toJSON() { return { trips: this.trips, got: this.got, towed: this.towed.slice(), log: this.log.map(l => ({ ...l, items: l.items.slice() })) }; }
+  stats() { return { trips: this.older + this.log.length, finds: this.got, towed: this.towed.length }; }
+  toJSON() { return { trips: this.trips, older: this.older, got: this.got, towed: this.towed.slice(), log: this.log.map(l => ({ ...l, items: l.items.slice() })) }; }
   load(o) {
     if (!o || typeof o !== 'object') return this;
     if (Number.isFinite(+o.trips)) this.trips = Math.max(0, Math.min(9999, +o.trips | 0));
+    if (Number.isFinite(+o.older)) this.older = Math.max(0, Math.min(9999, +o.older | 0));
     if (Number.isFinite(+o.got)) this.got = Math.max(0, Math.min(99999, +o.got | 0));
     if (Array.isArray(o.towed)) this.towed = o.towed.filter(s => typeof s === 'string' && s.length < 40).slice(0, 60);
     if (Array.isArray(o.log)) this.log = o.log.filter(l => l && typeof l.name === 'string' && SITES[l.kind]).slice(-30).map(l => ({ poi: String(l.poi || '').slice(0, 40), name: l.name.slice(0, 60), kind: l.kind, by: l.by === 'shuttle' ? 'shuttle' : 'transporter', items: (Array.isArray(l.items) ? l.items : []).filter(s => typeof s === 'string').slice(0, 10).map(s => s.slice(0, 60)), secs: Math.max(0, +l.secs || 0) }));

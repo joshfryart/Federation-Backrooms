@@ -42,6 +42,14 @@ export async function researchTests(fail) {
         ck(R.record.at(-1)?.title === o.title && R.log.some(l => l.text.startsWith('Accepted')), `${o.type}: in the service record and the log`);
         ck(R.offers(core.space)[0]?.id !== o.id, `${o.type}: new offers after it`); done.add(o.type); } }
     ck(done.size === RESEARCH_ORDER.length, `all five kinds run end to end (${[...done]})`); }
+  { // six missions in a row in one sector: no offer sends you somewhere with nothing left to do, and a sample mission wants a new sample
+    let samples = 0;
+    for (let sd = 1; sd <= 12; sd++) { const core = fresh(sd), R = core.research, S = core.space;
+      for (let k = 0; k < 6; k++) { const os = R.offers(S); ck(os.length === 3, `sector ${sd}, board ${k + 1}: three offers`);
+        for (const o of os) ck(!R.finished(o.type, S.poi(o.poi), S), `sector ${sd}, board ${k + 1}: ${o.title} still has work to do`);
+        const o = os.find(x => x.type === 'sample') || os[k % 3], had = S.hold.length; R.accept(o.id, S); finish(core);
+        ck(!R.active, `sector ${sd}: ${o.title} finishes`); if (o.type === 'sample') { samples++; ck(S.hold.length === had + 1, `sector ${sd}: ${o.title} brought a new sample aboard`); } } }
+    ck(samples > 12, `sample missions played (${samples})`); }
   { // the board's buttons say no out of turn; hold needs time near the target; the step bar fills
     const core = fresh(7), R = core.research, o = R.offers(core.space)[0]; R.accept(o.id, core.space);
     ck(!R.order().ok && !R.transport(core).ok, 'orders / energize refused when the step is something else');
@@ -80,10 +88,16 @@ export async function researchTests(fail) {
     const offs = PN.optsOf(all.find(c => c.id === 'msn_offer'), core, ctx); ck(offs.length === 3, 'offers listed in the select');
     PN.setControl(core, 'command', 'msn_offer', offs[1][0], ctx); ck(core.research.pick === offs[1][0], 'select picks an offer');
     PN.setControl(core, 'command', 'msn_accept', true, ctx); ck(core.research.active?.id === offs[1][0] && ctx.changed === 1, 'accept button starts the picked mission');
+    { const w = fresh(7); w.setWarp(6); PN.setControl(w, 'command', 'msn_accept', true, ctx); ck(w.research.active && w.helm.warp === 0, 'accepting at warp with no course: the helm holds, so the mission is not left behind');
+      const v = fresh(7); v.space.courseTo(v.space.sector.pois.find(p => p.kind === 'nebula').id, v); v.space.engage(v); PN.setControl(v, 'command', 'msn_accept', true, ctx); ck(v.research.active && v.helm.warp > 0, 'accepting on a plotted course: she flies on'); }
     ck(/step 1 of/.test(PN.controlValue(core, 'command', 'ro_msn', ctx)), 'mission readout shows the step');
     PN.setControl(core, 'command', 'msn_course', true, ctx); ck(core.space.target === core.research.current().poi, 'course button plots to the target');
     const model = PN.panelModel(core, 'command', ctx); ck(JSON.stringify(model).includes('Missions'), 'panel model has the Missions group');
     for (const c of all) { try { c.type === 'readout' ? PN.controlValue(core, 'command', c.id, ctx) : null; } catch (e) { ck(false, `${c.id} throws: ${e.message}`); } }
     const bare = fresh(7); delete bare.research; for (const c of all) { try { c.type === 'readout' ? PN.controlValue(bare, 'command', c.id, ctx) : c.type === 'button' ? PN.setControl(bare, 'command', c.id, true, ctx) : null; } catch (e) { ck(false, `${c.id} throws with no board: ${e.message}`); } } }
+  { // a long voyage: the list keeps 50, the totals go on (they pay merit), through a save too
+    const { ShipEvents } = await imp('js/events.js');
+    for (const [X, k, g] of [[Research, 'done', 'Completed'], [ShipEvents, 'handled', 'Handled']]) { const E = new X(); for (let i = 0; i < 70; i++) { E.record.push({ title: 't' + i, type: 'survey', grade: i % 2 ? 'Commendation' : g, mins: 1 }); E.trim(); }
+      const F = new X().load(JSON.parse(JSON.stringify(E.toJSON()))); for (const q of [E, F]) { const s = q.stats(); ck(q.record.length === 50 && s[k] === 70 && s.commended === 35 && s.total === 70, `70 records counted (${JSON.stringify(s)})`); } } }
   console.log(`research: ${bad.length} problems`); if (bad.length) fail('research: ' + bad.slice(0, 8).join('; '));
 }

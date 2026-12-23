@@ -21,7 +21,7 @@ import { readShipChoice, saveShipChoice, nominalShip, mountShipControl } from '.
 import { ShipCore } from './shipcore.js';
 import { setInkHeight } from './ink.js';   // cel look ink outlines: line width in px follows the canvas height
 import { CEL_WASH } from './gi.js';   // the TV set wash in the materials when the post chain is off (Low)
-import { Space } from './space.js';
+import { Space, inSentence } from './space.js';
 import { Research } from './research.js';
 import { ShipEvents, EVENT_TYPES } from './events.js';   // ship events: ion storms, hull breaches, outbreaks, power cascades, hails, drills (G.shipCore.events)   // research missions: the mission board at the command chair, log and service record (G.shipCore.research)
 import { Voyage } from './voyage.js';   // voyage and career: same crew watch after watch, promotions, captain's log (G.voyage, kept in the ship save)
@@ -91,6 +91,7 @@ import { SMOKE_DEFS, roomDist, smokeAlerts, smokeDeckOf, pickSourceRoom, density
 import { BRIDGE_PARTY, ALL_PARTY } from './comms.js';   // NPC schedules (abstract everywhere, bodies only on the player's deck)   // bridge comms + ship-wide alerts (js/alerts.js, comms.js, bridge.js, hud-comms.js)
 
 const $ = (id) => document.getElementById(id);
+const setText = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };   // for labels written every frame: the same text again would still make the page lay itself out
 { const st = document.createElement('style'); st.textContent = STATUS_CSS; document.head.appendChild(st); }
 const winDeck = () => G.ship ? G.ship.decks : 8;   // a run is one ship, top deck to keel
 // what the computer says over the speakers now and then: a shuffled bag, so nothing comes round twice before the rest has been heard, and only what is true on this ship
@@ -240,6 +241,8 @@ function clearLevel() {
   if (world) { scene.remove(world.group); giDispose(world); world.dispose(preDeck ? geoSet(preDeck.world.group) : null); }   // geometries the next deck's prebuilt world shares (model instances) stay uploaded
   for (const e of ents) { scene.remove(e.mesh); releaseHuman(e.mesh); }   // bone textures (js/humans.js releaseHuman)
   for (const r of repairPts) if (r.obj) scene.remove(r.obj);
+  // junction cabinets, beacons and tribbles are built anew for every deck: free their buffers and label pictures (materials stay, so no program is compiled again)
+  for (const root of [...repairPts.map(r => r.obj), ...ents.filter(e => e.kind === 'tribble').map(e => e.mesh)]) root?.traverse(o => { o.geometry?.dispose(); if (o.material?.map?.isCanvasTexture && root.userData.junction) o.material.map.dispose(); });
   ents = []; repairPts = [];
 }
 
@@ -782,7 +785,7 @@ function setupDuty() {
   if (!roam && !navigator.webdriver && new URLSearchParams(location.search).get('coach') !== '0') G.coach = new Coach({ G, P, getPhase: () => G.phase }); if (G.duty) { G.duty.unsafe = (room) => !!deadlyRoom(room); G.duty.hold = (l) => (G.coach && G.coach.step >= 0 && G.coach.step < 5) || !!deadlyRoom(l.room); }   // a newcomer still in training never loses a round to the walk, and nobody loses one to a place that would kill them
   G.phases = new Phases({ shipState: G.shipState, alerts: G.comms.alerts, roster: G.roster, duty: G.duty, seed: G.runSeed, say: (t, k) => G.say(t, k), enabled: !navigator.webdriver || new URLSearchParams(location.search).get('phases') === '1', pace: runPace(), roam }); $('leavebtn').hidden = !roam;
   setupRepair(); G.pin = null; G.jobGo = null; G.sites?.cancel('new run'); G.intro = null; G.introDone = false; G.attn = {}; G.barkAt = G.nodAt = undefined;
-  G.phases.on((ev) => { if (ev.type === 'end') nomEnd(); else if (ev.type === 'phase' && ev.to === 'collapse' && airlessDeck() != null) G.say(`Deck ${airlessDeck() + 1} is losing air. Rounds there can wait until the breach is patched.`, 'warn'); else if (ev.type === 'sabotage') G.say(`Security: ${ev.who}'s badge was used at a junction panel.`, 'warn'); });
+  G.phases.on((ev) => { if (ev.type === 'end') nomEnd(); else if (ev.type === 'phase' && ev.to === 'collapse' && airlessDeck() != null) G.say(`Deck ${airlessDeck() + 1} is losing air. Rounds there can wait until the breach is patched.`, 'warn'); else if (ev.type === 'sabotage') { const nm = SYSTEMS.find(s => s.id === ev.sys)?.name; G.say(`Security: ${ev.who}'s badge was used ${ev.again ? 'again, ' : ''}at the ${nm || 'junction'} panel.`, 'warn'); } });
   G.duty.on((ev) => {
     const g = G.say;
     if (ev.type === 'due') { if (workingOn(ev.loop) || G.jobGo?.id === ev.loop) return;   /* you are on it, or on your way */ g(`Duty: ${ev.label} (${roomLabel(ev.room)}). [J]`, 'comp'); }
@@ -1108,7 +1111,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
   G.shipOrder = shuffle(SHIPS.map((_, i) => i));
   G.ship = G.forceShip == null ? nominalShip(G.shipChoice) : SHIPS[G.forceShip ?? G.shipOrder[0]];   // Systems Nominal boards the ship picked on the title screen (USF Saint John or USF Fredericton, js/shippick.js); G.forceShip (tests, tools) still picks a province ship
   if (G.voyage && G.voyageHull !== G.ship.hull) G.voyage = null; G.voyageHull = G.ship.hull;   // each ship keeps its own voyage
-  G.voyage = G.mode === 'roam' ? null : (G.testMode ? G.voyageTest : G.forceSeed == null) ? (G.voyage || loadVoyage()) : null; const VS = G.voyage?.seed ?? G.runSeed;   // a voyage keeps its crew and deck plan (seed VS); missions, events and the rest still vary by G.runSeed
+  G.voyage = G.mode === 'roam' ? null : (G.testMode ? G.voyageTest : G.forceSeed == null) ? ((!G.voyageStale && G.voyage) || loadVoyage()) : null; G.voyageStale = false; const VS = G.voyage?.seed ?? G.runSeed;   // a voyage keeps its crew and deck plan (seed VS); missions, events and the rest still vary by G.runSeed
   G.roster = makeComplement(G.ship, VS); const own = G.mode === 'roam' && G.roam?.kind === 'own' ? putAboard(G.roster, G.roam.character) : null; for (const p of G.roster.people) p.uniform = G.roster.uniformOf(p); G.portraits?.clear();   // portraits are cached by person id: a new crew needs new faces
   if (earlyCompile) queuePortraitPrograms();   // boarding: the faces' programs link on the GPU while the rest of newRun runs (see queuePortraitPrograms)
   { G.roleChoice = G.roleChoice || readRole(location.search, localStorage); const want = resolveRole(G.roleChoice, G.runSeed), inRoster = G.roster.people.some(p => p.billet === want && p.billet !== 'player');   // role choice (js/role.js): preferred billet, falls back to a random one when this hull has none
@@ -1117,7 +1120,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
     if (G.voyage) { G.voyage.begin(G.player); G.voyage.dress(G.player); }
     G.player.isPlayer = true; { const last = G.mission; let m = pickMission(G.runSeed); for (let k = 1; k < 9 && m === last && G.forceSeed == null; k++) m = pickMission(G.runSeed + k); G.mission = readMission(location.search) ?? m; }   /* not the same mission twice running */ G.role = { choice: G.roleChoice, billet: G.player.billet, mission: G.mission, miss: G.roleChoice !== 'random' && !inRoster }; }   // Systems Nominal: you are dealt (or pick) a billet; the old mode keeps a stable crew member whose voice speaks for you
   G.liftRnd = mulberry32((G.runSeed ^ 0x11f7a3) >>> 0);
-  G.raidRed = false; G.dousing = G.cleared = null; G.shieldsCut = false; G.faultSaid = G.powerSaid = G.co2Said = G.lurchSaid = G.hazT = G.neglect = G.saidAt = null; if (G.smoke) G.smoke.sayT = -99; if (G.sayLog) G.sayLog.length = 0; /* the clock starts again at 0: a time kept from the last watch would mute its warning */ G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = new ShipCore({ shipState: G.shipState, mission: G.mission }); if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.traffic = new Traffic({ seed: G.runSeed, raids: !navigator.webdriver || new URLSearchParams(location.search).get('raids') === '1', shipName: G.ship.name.replace(/^USF /, '') }); G.shipCore.traffic.sync(G.shipCore.space); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
+  G.raidRed = false; G.dousing = G.cleared = null; G.shieldsCut = false; G.faultSaid = G.powerSaid = G.co2Said = G.lurchSaid = G.hazT = G.neglect = G.saidAt = null; if (G.smoke) G.smoke.sayT = -99; if (G.sayLog) G.sayLog.length = 0; /* the clock starts again at 0: a time kept from the last watch would mute its warning */ G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = new ShipCore({ shipState: G.shipState, mission: G.mission }); if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.traffic = new Traffic({ seed: G.runSeed, raids: !navigator.webdriver || new URLSearchParams(location.search).get('raids') === '1', shipName: G.ship.name.replace(/^USF /, ''), pace: runPace().T }); G.shipCore.traffic.sync(G.shipCore.space); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1', pace: runPace().T }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
   G.director = null;   // no pacing pressure in Systems Nominal
   G.comms?.destroy(); G.comms = createShipComms({ roster: G.roster, shipState: G.shipState, seed: VS, mission: G.mission, player: G.player, sound: { alertTone: (p) => { caption('alarm klaxon'); if (G.fx?.alert !== false) sound.alertTone(p); } }, G, onLighting: (on) => { if (world && (!on || G.fx?.alert !== false)) world.setAlert(on); }, urlAlert: new URLSearchParams(location.search).get('alert') });   // bridge comms + alerts: Systems Nominal only
   if (G.voyage && G.comms) G.comms.clock.start = { alpha: 0, beta: 8, gamma: 16 }[G.comms.clock.watchOf(G.player)] + 0.5;   // a voyage: you stand your own watch each ship day
@@ -1141,6 +1144,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
 // programs while the real ones were still compiled on the first frame, and anything off screen then compiled mid-play when it first came into view.
 function prewarmPrograms() {
   const prev = renderer.getRenderTarget(), tgt = CFG.quality === 'high' && post?.composer ? post.composer.readBuffer : lowTarget();
+  if (world && !world.guide) world.setGuide(null);   // built now, so the first pinned route compiles nothing mid-walk
   renderer.setRenderTarget(tgt);
   try { renderer.compile(scene, camera); renderer.compile(vmScene, vmCam); } finally { renderer.setRenderTarget(prev); }
 }
@@ -1160,6 +1164,8 @@ function warmAO(C) {
 function warmDraws(skip = null) {
   const R = renderer, C = CFG.quality === 'high' ? post?.composer : null, tgts = C?.renderTarget1 ? [C.renderTarget1, C.renderTarget2] : [lowTarget()];
   const culled = [], hid = [], off = (o) => { if (skip && o.visible && !o.children.length && skip.has(o)) { o.visible = false; hid.push(o); } if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } };
+  const shown = [], one = [];   // the live guide (World.setGuide) is empty and hidden until a route is pinned: show it for these draws only
+  scene.traverse(o => { if (!o.userData.warm) return; if (!o.visible) { o.visible = true; shown.push(o); } if (o.isInstancedMesh && !o.count) { o.count = 1; one.push(o); } });
   scene.traverse(off); vmScene.traverse(off);
   const prev = R.getRenderTarget(), sm = R.shadowMap, au = sm.autoUpdate, nu = sm.needsUpdate, ac = R.autoClear, sc = R.getScissor(new THREE.Vector4()), st = R.getScissorTest();
   sm.autoUpdate = false; sm.needsUpdate = false;
@@ -1172,7 +1178,7 @@ function warmDraws(skip = null) {
     }
     if (C && post.ao?.enabled) warmAO(C);
   } finally {
-    for (const o of culled) o.frustumCulled = true; for (const o of hid) o.visible = true;
+    for (const o of culled) o.frustumCulled = true; for (const o of hid) o.visible = true; for (const o of shown) o.visible = false; for (const o of one) o.count = 0;
     R.autoClear = ac; sm.autoUpdate = au; sm.needsUpdate = nu; R.setRenderTarget(prev); R.setScissor(sc); R.setScissorTest(st);
   }
 }
@@ -1205,7 +1211,7 @@ function preDeckStep(L) {
 }
 function preDeckWarm(k) {   // k 0: compile the programs, 1: draw it into both post buffers (warmDraws) and remember what was drawn
   const p = preDeck, w = p.world, old = world.group, i = scene.children.indexOf(old); if (i < 0) return;
-  w.setFancy(CFG.quality === 'high');
+  w.setFancy(CFG.quality === 'high'); if (!w.guide) w.setGuide(null);
   scene.children[i] = w.group; w.group.parent = scene; old.parent = null;   // in place (same child order, no add/remove events), the same light count as at arrival
   const ex = p.extras?.group; if (ex) w.group.add(ex);   // the arrival stand-ins ride along in the world's group for both frames (no lights in them)
   try { if (k === 0) prewarmPrograms(); else { warmDraws(); const warm = new WeakSet(); w.group.traverseVisible((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) warm.add(o); }); p.warm = warm; } }
@@ -1307,6 +1313,7 @@ async function startRun() {
     }
     dropPortraitPrograms(); mark('run:portraits');
     if (!TEST_MODE) try { primeVerbs(sound.lite); } catch (e) { console.warn('reverbs', e.message); }
+    if (!TEST_MODE) await G.hands.warm(renderer); mark('run:hands');   // the close-ups the title screen did not get to (none, unless Begin was pressed at once)
     // every object's first draw into both post buffers (warmDraws: no canvas, so nothing waits on it here): the first play frames after Enter did ~70 of them
     // (tools/loadtime.mjs enterFrames). Queued last, so the faces above are not stuck behind it; the GPU works through it while the player reads the button,
     // and a click before it is done keeps the overlay up ("Almost ready…") until a fence says the GPU is idle, instead of a frozen first frame.
@@ -1859,12 +1866,12 @@ function step(dt, t) {
   }
   G.eatE = !!G.carry?.own && !G.doing && !G.away && !G.sites?.wants() && !/\[(Hold )?E\]/.test(prompt) && !dutyHere(); if (G.eatE) prompt = `[E] ${G.carry.own} the ${G.carry.name}`;   // your own meal or drink, when nothing else is in reach
   if (G.combat?.g || G.combat?.grabbedBy) prompt = '';   // hands full of somebody: no talk line, the fight has its own controls
-  $('prompt').textContent = prompt; G.askE = /\[(Hold )?E\]/.test(prompt);
+  setText('prompt', prompt); G.askE = /\[(Hold )?E\]/.test(prompt);
 
   // room label + exploration
   const [tx, ty] = world.tile(P.x, P.z);
   const rt = world.d.room[ty]?.[tx];
-  $('roomname').textContent = G.away ? G.away.label : rt ? ROOMS[rt].label : 'Corridor'; document.body.classList.toggle('away-now', !!G.away); setRoom(G.away ? 'away' : rt || null, roomPaint(G.away ? null : rt)?.stripe);
+  setText('roomname', G.away ? G.away.label : rt ? ROOMS[rt].label : 'Corridor'); document.body.classList.toggle('away-now', !!G.away); setRoom(G.away ? 'away' : rt || null, roomPaint(G.away ? null : rt)?.stripe);
   sound.setSite(G.away ? G.away.trip?.kind || null : null); { const F = !G.away ? G.shipCore?.flight : null; sound.setDrive(F ? F.impulse || 0 : 0, F ? F.warp || 0 : 0); }   // away-site bed and wind; the drive under the deck
   sound.setRoom(rt || null); sound.roomTick(dt); music.set(musicMood()); music.tick();   // per-room ambience bed + events (js/audio.js ROOM_AMB)
   if (rt === 'jefferies' && !G.hints.tube) { G.hints.tube = 1; G.say('You squeeze into the Jiffy tube.', 'npc'); }
@@ -1938,7 +1945,7 @@ function step(dt, t) {
   if (G.doing) { const v = G.doing.view; camera.position.x += v.x; camera.position.y += v.y; camera.position.z += v.z; camera.rotation.x = Math.max(-1.5, Math.min(1.5, camera.rotation.x + v.pitch));   /* never past straight up or down */ camera.rotation.z += v.roll; }
   const fovT = 75 + Math.max(0, Math.min(1, (speedNow - 3.6) / 6)) * 15 + (P.mode === 'grapple' ? 7 : 0) + (P.mode === 'slide' ? 4 : 0);
   camera.fov += (fovT - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix();
-  $('grap').className = P.mode === 'grapple' ? 'on' : P.grapCd > 0 ? 'cd' : ''; $('grap').firstElementChild.style.width = (100 - Math.min(1, P.grapCd / MOVE.grapCooldown) * 100) + '%';
+  { const c = P.mode === 'grapple' ? 'on' : P.grapCd > 0 ? 'cd' : ''; if ($('grap').className !== c) $('grap').className = c; } $('grap').firstElementChild.style.width = (100 - Math.min(1, P.grapCd / MOVE.grapCooldown) * 100) + '%';
   $('speed').style.opacity = Math.max(0, Math.min(0.6, (speedNow - 7) / 8));
 }
 
@@ -2057,9 +2064,9 @@ function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power br
   else if (ev.type === 'powered') { const N = powerNews(); N.off.delete(ev.name); if (N.byHand.delete(ev.name)) N.next = 0; sound.powerUp(); }
   else if (ev.type === 'scram') { G.say(ev.why === 'overheat' ? 'Computer: reactor overheating, output cut to 40 %. Open the coolant valve.' : 'Engineering: reactor scrammed. Output zero.', 'warn'); sound.powerDown(); }
   else if (ev.type === 'space') {   // js/space.js: arriving, dropping out of warp, scan results, a new system ahead
-    const SAY = { arrive: [`Helm: arriving at ${ev.name}. All stop.`, 'comp'], dropout: [`Helm: dropping out of warp, ${ev.name} ahead.`, 'comp'], manual: ['Helm: autopilot off, flying by hand.', 'comp'],
+    const SAY = { arrive: [`Helm: arriving at ${inSentence(ev.name)}. All stop.`, 'comp'], dropout: [`Helm: dropping out of warp, ${inSentence(ev.name)} ahead.`, 'comp'], manual: ['Helm: autopilot off, flying by hand.', 'comp'],
       scan: [`Science: ${ev.name}, ${ev.kind}, ${{ passive: 'identified', active: 'scanned', survey: 'surveyed' }[ev.mode]}.${ev.finds?.length ? ` Found: ${ev.finds.join(', ')}.` : ' Nothing new.'}`, ev.finds?.length ? 'good' : 'comp'],
-      scanlost: [`Science: lost the scan of ${ev.name}.`, 'warn'], sector: [`Helm: we have left the system. Long-range sensors show the ${ev.name} ahead.`, 'comp'],
+      scanlost: [`Science: lost the scan of ${inSentence(ev.name)}.`, 'warn'], sector: [`Helm: we have left the system. Long-range sensors show the ${ev.name} ahead.`, 'comp'],
       jump: [`Helm: warp jump to ${ev.name}, ${(+ev.ly).toFixed(1)} light years. About ${ev.secs} seconds.`, 'comp'], jumplost: [`Helm: out of warp. The jump to ${ev.name} is lost.`, 'warn'],
       system: [`Helm: arriving in the ${ev.name}. ${ev.desc ? ev.desc[0].toUpperCase() + ev.desc.slice(1) + '.' : ''} All stop.`, 'good'] }[ev.what];
     if (ev.what === 'system') sound.warp?.(false);
@@ -2335,9 +2342,13 @@ function panelChanged(pid, id, r) {   // engineering settings are kept between s
   if (!r?.ok || !G.shipCore) return; G.fx = shipFx();
   if (G.testMode) return; clearTimeout(shipSaveT); shipSaveT = setTimeout(saveShip, 400);
 }
-function saveShip() { if (!G.shipCore || G.testMode || G.mode === 'roam') return; SAVE.setShip({ core: G.shipCore.persist(), space: G.shipCore.space?.toJSON(), research: G.shipCore.research?.toJSON(), events: G.shipCore.events?.toJSON(), away: G.shipCore.away?.toJSON(), traffic: G.shipCore.traffic?.toJSON(), voyage: voyageJSON() }, G.ship?.hull); }   // the sector, the scans and the pad's finds are kept between shifts too
+function saveShip() { if (!G.shipCore || G.testMode || G.mode === 'roam' || G.voyageStale) return; SAVE.setShip({ core: G.shipCore.persist(), space: G.shipCore.space?.toJSON(), research: G.shipCore.research?.toJSON(), events: G.shipCore.events?.toJSON(), away: G.shipCore.away?.toJSON(), traffic: G.shipCore.traffic?.toJSON(), voyage: voyageJSON() }, G.ship?.hull); }   // the sector, the scans and the pad's finds are kept between shifts too
+// the tab closes, or a phone puts the game away (and may never come back to it): keep the ship as she is now, not as she was at the last event
+{ const keep = () => { if (G.phase === 'play' || G.phase === 'paused') saveShip(); }; addEventListener('pagehide', keep); document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); }); }
 function shipCarryOver() {   // a new shift: the reactor, coolant valve and breakers are as the last watch left them
-  const C = G.shipCore; if (!C || G.testMode || G.mode === 'roam') return; const sv = SAVE.ship(G.ship?.hull); if (!sv?.core) return; C.loadPersist(sv.core); if (sv.space) C.space?.load(sv.space); if (sv.research) C.research?.load(sv.research, C.space); if (sv.events) C.events?.load(sv.events); if (sv.away) C.away?.load(sv.away); if (sv.traffic) C.traffic?.load(sv.traffic); C.traffic?.sync(C.space);
+  const C = G.shipCore; if (!C || G.testMode || G.mode === 'roam') return; const sv = SAVE.ship(G.ship?.hull); if (!sv?.core) return; C.loadPersist(sv.core); if (sv.space) C.space?.load(sv.space); if (sv.research) C.research?.load(sv.research, C.space);
+  if (C.research?.active) { C.allStop(); C.flight.impulse = C.flight.warp = 0; }   // on a mission she waits where the last watch stopped, instead of setting off at the new watch's cruise away from the target
+  if (sv.events) C.events?.load(sv.events); if (sv.away) C.away?.load(sv.away); if (sv.traffic) C.traffic?.load(sv.traffic); C.traffic?.sync(C.space);
   const open = Object.entries(C.breakers).filter(([, v]) => !v).length, r = C.reactor;
   if (open || r.setting < 1 || Math.abs(r.coolant - 0.7) > 0.01) later(() => G.say(`Engineering log: reactor ${Math.round(r.setting * 100)} %, coolant valve ${Math.round(r.coolant * 100)} %${open ? `, ${open} breaker${open > 1 ? 's' : ''} open` : ''}.`, 'comp'), 4000);
 }
@@ -2399,7 +2410,7 @@ function updateShipSystems(dt) {
   if (G.fx.steam) {
     const cr = repairPts.find(r => r.sys === 'coolant');
     for (const v of [...(cr ? [{ x: cr.x, z: cr.z, t: 0 }] : []), ...(G.fx.steam > 1 ? G.vents : [])]) { if (Math.hypot(v.x - P.x, v.z - P.z) < 20 && Math.random() < dt * 14) steam.add(v.x, 0.3, v.z, (Math.random() - 0.5) * 0.4, 1.4 + Math.random(), (Math.random() - 0.5) * 0.4, STEAM, 2.2); }
-    if (G.fx.steam > 1) for (const v of G.vents) if (Math.hypot(v.x - P.x, v.z - P.z) < 0.9 && G.phase === 'play') { G.hp -= 9 * dt; P.shake = Math.max(P.shake, 0.1); if (Math.random() < dt * 3) { flash('#fff', 0.15); G.say('Scalding steam!', 'warn'); } if (G.hp <= 0) return nomDie('scalding steam from a coolant leak'); }
+    if (G.fx.steam > 1) for (const v of G.vents) if (Math.hypot(v.x - P.x, v.z - P.z) < 0.9 && G.phase === 'play') { G.hp -= 9 * dt; P.shake = Math.max(P.shake, 0.1); if (Math.random() < dt * 3) { flash('#fff', 0.15); sayEvery('steam', 20, 'Scalding steam! Step out of the jet.', 'warn'); } if (G.hp <= 0) return nomDie('scalding steam from a coolant leak'); }
   }
   // gravity
   P.gMul = G.away ? 1 : G.fx.gravity;   // a planet keeps its own
@@ -2640,5 +2651,5 @@ Object.defineProperty(window.__game, 'away', { get: () => G.away }); Object.defi
 Object.defineProperty(window.__game, 'talk', { get: () => G.talk }); window.__game.interact = interact; window.__game.deckPrograms = deckPrograms; window.__game.warmDraws = warmDraws;   // conversation close-up (js/talk.js)
 window.__game.preDeckInfo = () => preDeck && { to: G.shipDecks?.findIndex(s => s.data === preDeck.data), built: preDeck.world.built, gi: !!preDeck.world.gi, warmed: preDeck.warmed, extras: preDeck.extras && { left: preDeck.extras.todo.length, built: preDeck.extras.group.children.length } };   // tools/decktime.mjs: how far the next deck got during the ride   // conversation close-up (js/talk.js)
 titleBoard();
-mountSaveControls(document, SAVE, { onChange: () => { Object.assign(CFG, SAVE.cfg()); G.best = SAVE.best(); sound.vol = CFG.vol; sound.setVolume?.(CFG.vol); $('sens').value = CFG.sens; $('vol').value = CFG.vol; $('qsel').value = CFG.quality; $('calm').checked = !!CFG.calm; if ($('aoon')) $('aoon').checked = !!CFG.ao; post.setAO?.(CFG.ao); if ($('looksel')) $('looksel').value = CFG.look === 'classic' ? 'classic' : 'celtv'; post.setLook?.(CFG.look); document.body.classList.toggle('lc-refined', CFG.look !== 'classic'); $('capson').checked = !!CFG.caps; $('cbmode').checked = !!CFG.cb; document.body.classList.toggle('cb', !!CFG.cb); document.body.classList.toggle('lc-calm', !!CFG.calm); post.setCalm?.(CFG.calm); a11y(); titleBoard(); } });   // pause menu: export / import / reset save (js/save-ui.js)
+mountSaveControls(document, SAVE, { onChange: () => { G.voyageStale = true; /* a save was imported or wiped: the watch in memory must not be written over it, and the next one starts from the file */ Object.assign(CFG, SAVE.cfg()); G.best = SAVE.best(); sound.vol = CFG.vol; sound.setVolume?.(CFG.vol); $('sens').value = CFG.sens; $('vol').value = CFG.vol; $('qsel').value = CFG.quality; $('calm').checked = !!CFG.calm; if ($('aoon')) $('aoon').checked = !!CFG.ao; post.setAO?.(CFG.ao); if ($('looksel')) $('looksel').value = CFG.look === 'classic' ? 'classic' : 'celtv'; post.setLook?.(CFG.look); document.body.classList.toggle('lc-refined', CFG.look !== 'classic'); $('capson').checked = !!CFG.caps; $('cbmode').checked = !!CFG.cb; document.body.classList.toggle('cb', !!CFG.cb); document.body.classList.toggle('lc-calm', !!CFG.calm); post.setCalm?.(CFG.calm); a11y(); titleBoard(); } });   // pause menu: export / import / reset save (js/save-ui.js)
 frame();

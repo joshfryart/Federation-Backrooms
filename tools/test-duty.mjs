@@ -29,6 +29,8 @@ export async function dutyTests(fail) {
     if (mode === 2) ck(sm.debt > 5, `skipper has debt (${sm.debt}, ${player.billet})`);
     ck(duty.board().length >= duty.loops.length, 'board rows');
   }
+  // what you say when you report is speech, never the duty table's notes on when to report
+  for (const [b, v] of Object.entries(duties.billets)) for (const l of v.loops || []) { const r = D.spokenReport(l.report); ck(!r || !/\b(only|report to|reports? (to|if|drill|anything)|when the)\b/i.test(r), `${b} would say aloud: ${r}`); }
   // tasks are due by END OF SHIFT: no window expiry; shiftEnd() tallies the unfinished ones into the score and the causal chain
   { const ship = SHIPS[2], roster = C.makeComplement(ship, 7), clock = new K.ShipClock({ seed: 7 }); clock.assign(roster); const ss = new C.ShipState(ship, 7); for (const s of C.SYSTEMS) ss.repair(s.id);
     const player = roster.people.find(p => (duties.billets[p.billet]?.tasks?.survey || []).length >= 2) || D.pickBillet(roster, 7);

@@ -22,6 +22,9 @@ export const MISSIONS = {
   shakedown: 'a shakedown cruise, testing every system and logging every defect',
 };
 
+// the calls_from_bridge lists hold every order a post could ever get ("Jettison cargo", "Falsify the readiness log", "Emergency beam-out under fire"): what the bridge radios
+// round on an ordinary watch is only the everyday ones
+export const ROUTINE = /^(Report\b(?! on that contact)|Status (of|update)|Ration status|Captain's schedule|Coffee for|Locate and summon|Pull personnel|Give the crew a general|Give me our position|How long to arrival|Check the relays|Run an immediate core diagnostic|Prepare (cargo|a shuttle|samples|transporter|meals|rations)|Secure the bay|Increase O2|Send food|Assess a crew|Counselor, report|Run priority analysis|Send the survey data|Proceed to transporter)/i;
 export const party = (p) => p ? { id: p.id, short: p.short, title: p.title, billet: p.billet, dept: p.dept, rank: p.rank, rankShort: RANK_SHORT[p.rank], name: p.full || p.short } : null;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const deptName = (p) => (p && DEPT[p.dept]?.name) || 'crew';
@@ -83,7 +86,7 @@ export class Bridge {
   _ackText(msg, sender, r, routed = false) {
     const dn = deptName(msg.from), sys = msg.sysName, k = msg.kind || 'report', pick = (a) => a[Math.floor(this._r('t') * a.length)];
     if (msg.alert) return pick([`Acknowledged, ${dn}. Maintain your alert posture.`, `${cap(dn)}, Bridge copies. Hold your station.`, `Bridge copies, ${sender}. Keep reports coming.`]);
-    if (k === 'fault') return pick([`${cap(dn)}, Bridge copies${sys ? ' ' + sys : ''}. ${routed ? 'I will pass it to the bridge.' : 'Do what you can; keep us posted.'}`, `Understood${sys ? ', ' + sys : ''}. ${routed ? 'Passing it on.' : 'Repair teams will back you up.'}`]);
+    if (k === 'fault') return pick([`${cap(dn)}, Bridge copies. ${routed ? 'I will pass it to the bridge.' : 'Do what you can; keep us posted.'}`, `Understood. ${routed ? 'Passing it on.' : sys ? `Repair teams are being sent to ${sys}.` : 'Repair teams will back you up.'}`]);
     if (k === 'hail') return pick([`Go ahead, ${sender}.`, `${sender}, Bridge. Go ahead.`, `Bridge here. Go ahead, ${sender}.`]);
     if (msg.priority === 'emergency') return pick([`Understood, ${sender}. All stations alerted.`, `Copy, ${sender}. Help is on the way.`]);
     if (msg.priority === 'urgent') return pick([`Copy that, ${sender}. We are on it.`, `Understood, ${sender}. Stand by for orders.`]);
@@ -105,9 +108,9 @@ export class Bridge {
   }
   // an order to `person`, taken from their own calls_from_bridge; returns { msg, reply, minutes, refuses } or null
   order(person) {
-    const w = this.whoIsOnBridge(), s = this.speaker(w), list = this.data?.billets?.[person.billet]?.from; if (!w.manned || !s || !list?.length) return null;
-    const c = list[Math.floor(this._r('o') * list.length)], body = c.o.replace(/^[A-Za-z]+:\s*/, '').replace(/\.$/, '');
-    return { msg: { from: party(s), to: party(person), text: `${person.short}, Bridge. ${cap(body)}.`, priority: 'routine', channel: 'comm', kind: 'order' }, reply: c.r, minutes: c.min, refuses: c.no || null };
+    const w = this.whoIsOnBridge(person.id), s = this.speaker(w), list = this.data?.billets?.[person.billet]?.from?.filter(c => ROUTINE.test(c.o)); if (!w.manned || !s || !list?.length) return null;
+    const c = list[Math.floor(this._r('o') * list.length)], body = c.o.replace(/^[A-Za-z]+[:,]\s*/, '').replace(/\.$/, '');
+    return { msg: { from: party(s), to: party(person), text: `${person.short}, Bridge. ${cap(body)}${/\?$/.test(body) ? '' : '.'}`, priority: 'routine', channel: 'comm', kind: 'order' }, reply: c.r, minutes: c.min, refuses: c.no || null, status: /status|position|readiness|supplies/i.test(c.o) };
   }
   watchChange(boundary) {
     const w = this.whoIsOnBridge(), s = this.speaker(w), name = ['alpha', 'beta', 'gamma'][Math.floor(boundary / 8) % 3];

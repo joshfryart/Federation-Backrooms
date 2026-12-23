@@ -46,11 +46,15 @@ export function seenTiles(W, H, x, z, open, shut = () => false, eye = 1.6, TS = 
 
 const _b = new THREE.Box3(), hidden = [], foot = new WeakMap();   // object -> { x0, x1, z0, z1 around its origin, n: frames until measured again, skip }
 let tiles = null, wedge = null, tilesFor = null, key = '', valid = false;
-function measure(o) {
+const pose = (o) => o.rotation.x * 3 + o.rotation.y + o.rotation.z * 7 + o.scale.x * 11 + o.scale.y * 13 + o.scale.z * 17;   // turned, tipped over or resized: its footprint is another
+export function measure(o) {
   let skip = false; o.traverse(c => { if (c.isLight || c.isInstancedMesh || c.isSkinnedMesh || c.isPoints || c.isLine || c.isCamera || c.isSprite || c.userData.human || (c.isMesh && (!c.frustumCulled || [].concat(c.material).some(m => !m.depthTest)))) skip = true; });
   if (skip) return { skip, n: REMEASURE };
   o.updateWorldMatrix(true, true); const m = o.matrixWorld.elements; _b.setFromObject(o); if (_b.isEmpty()) return { skip: true, n: REMEASURE };
-  return { skip: false, n: REMEASURE, x0: _b.min.x - m[12], x1: _b.max.x - m[12], z0: _b.min.z - m[14], z1: _b.max.z - m[14], y1: _b.max.y - m[13], ry: o.rotation.y };
+  // what moves inside it between two measurements: a door's leaves slide apart along the door, a spinning part turns its corners out
+  const sl = o.userData.slide || 0; let sp = 0; o.traverse(c => { if (c.name === 'spin') sp = 0.4; }); const wide = _b.max.x - _b.min.x > _b.max.z - _b.min.z, px = sp + (wide ? sl : 0), pz = sp + (wide ? 0 : sl);
+  _b.min.x -= px; _b.max.x += px; _b.min.z -= pz; _b.max.z += pz;
+  return { skip: false, n: REMEASURE, x0: _b.min.x - m[12], x1: _b.max.x - m[12], z0: _b.min.z - m[14], z1: _b.max.z - m[14], y1: _b.max.y - m[13], ry: pose(o) };
 }
 export function ownMatrixOnly() {   // stands in for updateMatrixWorld on a hidden object: its own place stays right, its children wait
   if (this.matrixAutoUpdate) this.updateMatrix(); if (this.parent) this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix); else this.matrixWorld.copy(this.matrix); this.matrixWorldNeedsUpdate = true;
@@ -58,7 +62,7 @@ export function ownMatrixOnly() {   // stands in for updateMatrixWorld on a hidd
 function sweep(list, W, H, TS) {
   for (const o of list) {
     if (!o.visible || o.isLight || o.isInstancedMesh || o.isCamera || o.userData.human) continue;
-    let f = foot.get(o); if (!f) { f = measure(o); f.n -= (o.id * 7) % 60; foot.set(o, f); } else if (--f.n <= 0 || (!f.skip && f.ry !== o.rotation.y)) { f = measure(o); foot.set(o, f); }
+    let f = foot.get(o); if (!f) { f = measure(o); f.n -= (o.id * 7) % 60; foot.set(o, f); } else if (--f.n <= 0 || (!f.skip && f.ry !== pose(o))) { f = measure(o); foot.set(o, f); }
     if (f.skip) continue;
     const top = o.parent.matrixWorld.elements, p = o.position, X = top[12] + p.x, Z = top[14] + p.z, Y = top[13] + p.y + f.y1 + MARGIN;   // both lists sit under parents that are never turned
     const x0 = Math.floor((X + f.x0 - MARGIN) / TS), x1 = Math.floor((X + f.x1 + MARGIN) / TS), z0 = Math.floor((Z + f.z0 - MARGIN) / TS), z1 = Math.floor((Z + f.z1 + MARGIN) / TS);

@@ -328,6 +328,10 @@ S('space', null, async () => {   // the sector outside (js/space.js): course to 
   // a long hop at warp: lines up first, drops out of warp short of it, arrives without overshooting
   { const c = fresh(), S = c.space, far = S.sector.pois.filter(p => p.kind === 'planet' || p.kind === 'giant').sort((a, b) => S.dist(b) - S.dist(a))[0]; S.courseTo(far.id, c); const e = S.engage(c), got = []; c.on(ev => ev.type === 'space' && got.push(ev.what));
     ck(e.ok && c.helm.warp >= 1, 'a far contact is a warp hop'); run(c, 600, 0.05); ck(got.includes('dropout') && got.includes('arrive'), `drops out of warp and arrives at ${far.name} (${got})`); ck(S.dist(far) < SP.arriveAt(far) + 5e4, `ends near ${far.name} (${SP.fmtKm(S.dist(far))})`); }
+  // every contact of eight systems, one after the other: the autopilot arrives at each (she circled some moons for good, and outer nebulae lay past the edge of the system)
+  for (let sd = 17; sd < 25; sd++) { const c = fresh(), S = c.space; S.newSector(sd); let lost = null; c.on(ev => { if (ev.what === 'sector') lost = 'left the system'; });
+    for (const p of S.sector.pois) { if (p.kind === 'star') continue; S.courseTo(p.id, c); if (!S.engage(c).ok) continue; let t = 0; while (S.auto && t < 300 && !lost) { c.tick(0.25); t += 0.25; }
+      if (!ck(!lost && S.arrived, `system ${sd}: arrives at ${p.name} (${lost || SP.fmtKm(S.dist(p)) + ' off after ' + t + ' s'})`)) break; } }
   // turning the helm by hand lets the autopilot go
   { const c = fresh(), S = c.space; S.courseTo(S.sector.pois[0].id, c); c.tick(0.1); PN.setControl(c, 'helm', 'turn_port', true); c.tick(0.1); ck(!S.auto && S.target == null, 'a hand on the helm cancels the plotted course'); }
   // scans: range by mode, power, time; passive identifies, active finds tier 1, survey finds the rest
@@ -1553,9 +1557,17 @@ S('room-cull', 'nominal', async (page) => {   // js/roomcull.js: what the walls 
     const cv = document.createElement('canvas'), W = cv.width = 256, H = cv.height = 144, c = cv.getContext('2d', { willReadFrequently: true }), shot = (on, doors) => { g.roomCull.on = on; g.roomCull.doors = doors; g.renderOnce(); if (on) out.hidden += g.roomCull.hidden; c.drawImage(g.renderer.domElement, 0, 0, W, H); return c.getImageData(0, 0, W, H).data; };
     const diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 3) n++; return n; };
     for (let i = 0; i < 8; i++) { const [tx, ty] = fl[(i * 7919 + 40) % fl.length]; P.x = (tx + 0.5) * 2.5; P.z = (ty + 0.5) * 2.5; P.yaw = i * 2.4; G.phase = 'play'; for (let k = 0; k < 3; k++) g.advance(1 / 60);
-      shot(false, false); const a = shot(false, false), b = shot(true, false), d = shot(true, true), a2 = shot(false, false), noise = diff(a, a2); out.views++; if (diff(a, b) > noise || diff(a, d) > noise + 60) out.bad.push([i, diff(a, b), diff(a, d), noise]); }
+      shot(false, false); const a = shot(false, false), b = shot(true, false), d = shot(true, true), a2 = shot(false, false), noise = diff(a, a2); out.views++; if (diff(a, b) > noise || diff(a, d) > noise + 60) { out.bad.push([i, diff(a, b), diff(a, d), noise]);
+        // name what went missing: hide each thing in turn and see whose absence changes the same pixels
+        const px = []; for (let q = 0; q < a.length; q += 4) if (Math.max(Math.abs(a[q] - b[q]), Math.abs(a[q + 1] - b[q + 1]), Math.abs(a[q + 2] - b[q + 2])) > 3) px.push(q);
+        let set = [...w.group.children, ...g.scene.children].filter(o => o.visible && o !== w.group && !o.isLight && !o.isCamera), hit = true;
+        while (set.length > 1 && hit) { const half = set.slice(0, set.length >> 1), rest = set.slice(half.length); hit = false; for (const s of [half, rest]) { for (const o of s) o.visible = false; const h = shot(false, false); for (const o of s) o.visible = true; if (px.some(q => Math.abs(h[q] - a[q]) + Math.abs(h[q + 1] - a[q + 1]) + Math.abs(h[q + 2] - a[q + 2]) > 3)) { set = s; hit = true; break; } } }
+        const o = set[0], names = []; o.traverse(c => { if (c.name) names.push(c.name); }); (out.lost ||= []).push([i, o.type, names.slice(0, 4).join('/'), o.position.toArray().map(v => +v.toFixed(2)), Object.keys(o.userData).slice(0, 6).join('/')]); } }
+    // a door measured shut must still cover its leaves when somebody walks through (once hidden for up to 90 frames: an open leaf vanished)
+    { const { measure, MARGIN } = await import('./js/roomcull.js'), { Box3 } = await import('three'); out.doorGrow = 0; for (const d of w.doors.slice(0, 12)) { const z = [d.L.position.z, d.R.position.z]; d.L.position.z = -d.hw / 2; d.R.position.z = d.hw / 2; const f = measure(d.L.parent), o = d.hw - 0.04; d.L.position.z -= o; d.R.position.z += o; const p = d.L.parent; p.updateWorldMatrix(true, true); const b = new Box3().setFromObject(p), m = p.matrixWorld.elements;
+      out.doorGrow = Math.max(out.doorGrow, m[12] + f.x0 - b.min.x, b.max.x - m[12] - f.x1, m[14] + f.z0 - b.min.z, b.max.z - m[14] - f.z1); [d.L.position.z, d.R.position.z] = z; p.updateWorldMatrix(true, true); } out.doorOk = w.doors.length > 0 && out.doorGrow < MARGIN; }
     out.left = w.group.children.filter(o => Object.hasOwn(o, 'updateMatrixWorld')).length; g.roomCull.on = g.roomCull.doors = true; return out; });
-  console.log('room cull:', JSON.stringify(r)); if (r.bad.length || r.missed || !(r.hidden > 200) || r.left || r.door.join() !== '0,true,true' || r.wall !== null && r.wall !== Infinity) fail('room-cull ' + JSON.stringify(r));
+  console.log('room cull:', JSON.stringify(r)); if (r.bad.length || !r.doorOk || r.missed || !(r.hidden > 200) || r.left || r.door.join() !== '0,true,true' || r.wall !== null && r.wall !== Infinity) fail('room-cull ' + JSON.stringify(r));
 });
 S('shared-materials', 'nominal', async (page) => {   // drawing a crew portrait must not dispose a material the people on the deck use: it deletes their shader programs, and each portrait drawn in play then cost a recompile
   const r = await page.evaluate(() => {
@@ -1564,6 +1576,19 @@ S('shared-materials', 'nominal', async (page) => {   // drawing a crew portrait 
     const people = G.roster.people.slice(0, 12); for (const p of people) G.portraits.cache.delete(G.portraits.key(p)); const n = G.portraits.renderMany(people).filter(x => x.url).length; off.forEach(f => f()); return { used: used.size, drawn: n, hit };
   });
   console.log('shared materials:', JSON.stringify(r)); if (!(r.used > 10 && r.drawn === 12) || Object.keys(r.hit).length) fail('shared-materials: a portrait disposed the deck crew\'s materials ' + JSON.stringify(r));
+});
+
+S('deck-memory', 'nominal', async (page) => {   // clearing a deck frees what was built for it alone: junction cabinets, their label pictures and tribbles used to stay in graphics memory for good
+  const r = await page.evaluate(() => {
+    const g = __game, G = g.G; if (!G.ship) { g.newRun(); G.phase = 'play'; } const left = new Set(); let geos = 0, labels = 0;
+    const watch = (o, kind) => { const n = `${kind} ${left.size}`; left.add(n); const f = () => { left.delete(n); o.removeEventListener('dispose', f); }; o.addEventListener('dispose', f); };
+    for (let d = 1; d <= Math.min(3, G.ship.decks); d++) {
+      g.loadDeck(d); const roots = g.ents.filter(e => e.kind === 'tribble').map(e => e.mesh); g.world.group.parent.traverse(o => { if (o.userData.junction) roots.push(o); });
+      for (const root of roots) root.traverse(o => { if (o.geometry) { geos++; watch(o.geometry, 'geometry'); } if (root.userData.junction && o.material?.map?.isCanvasTexture) { labels++; watch(o.material.map, 'label'); } });
+    }
+    g.loadDeck(1); return { geos, labels, left: [...left].slice(0, 5), n: left.size };
+  });
+  console.log('deck memory:', JSON.stringify(r)); if (!(r.geos > 20 && r.labels > 2) || r.n) fail('deck-memory: graphics memory kept after a deck was cleared ' + JSON.stringify(r));
 });
 
 S('voices-speech', 'nominal', async (page2) => {   // speaking in headless: every mode works without throwing and leaves a subtitle (the voice / tag checks are the node section voices)

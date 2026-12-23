@@ -19,6 +19,7 @@
 // An event in progress is not saved: a new shift starts clean. The log and the record are.
 
 import { an } from './data.js';
+import { SYSTEMS } from './crew.js';
 
 export const EVENT_TYPES = {
   ion_storm: { name: 'Ion storm', par: 240, alert: 'yellow', weight: 3 },
@@ -87,12 +88,13 @@ function settings(ctx) {
 }
 const SETS = { shields: 'shields', slow: 'helm', sif: 'sif', scrub: 'scrub', reactor: 'reactor', alert: 'alert' };   // step -> the setting it asks for
 export class ShipEvents {
-  constructor({ seed = 1, enabled = true } = {}) {
-    this.r = rng((seed * 2654435761) >>> 0); this.enabled = enabled; this.active = null; this.log = []; this.record = []; this.seq = 0;
-    this.gap = 300 + this.r() * 180; this.lastType = null; this.queue = []; this.toClear = []; this.helped = null;
+  constructor({ seed = 1, enabled = true, pace = 1 } = {}) { this.pace = Math.max(1, pace);   // pace: a long, calm watch (js/pace.js T) has its events further apart
+    this.r = rng((seed * 2654435761) >>> 0); this.enabled = enabled; this.active = null; this.log = []; this.record = []; this.old = { handled: 0, commended: 0, total: 0 }; this.seq = 0;
+    this.gap = (300 + this.r() * 180) * this.pace; this.lastType = null; this.queue = []; this.toClear = []; this.helped = null;
   }
   note(t, text) { this.log.push({ t: Math.round(t || 0), text }); if (this.log.length > 40) this.log.splice(0, this.log.length - 40); return text; }
-  trim() { if (this.record.length > 50) this.record.splice(0, this.record.length - 50); }
+  // the list keeps the last 50; what falls off it still counts (js/voyage.js pays merit by these totals)
+  trim() { if (this.record.length > 50) for (const x of this.record.splice(0, this.record.length - 50)) { this.old.total++; if (/^Commend|^Handled/.test(x.grade)) this.old.handled++; if (x.grade === 'Commendation') this.old.commended++; } }
   step() { const a = this.active; return a ? a.steps[a.i] || null : null; }
 
   // pick what comes next: weighted, not the same kind twice running
@@ -184,7 +186,7 @@ export class ShipEvents {
     if (!this.active) {
       this.drain(ctx, out); if (!this.enabled) return out;
       this.gap -= dt; if (this.gap > 0 || ctx.quiet) return out;
-      this.gap = 420 + this.r() * 360; const r = this.start(this.pickType(), ctx, t); if (r.ok) out.push({ what: 'start', text: r.text, type: r.event.type });
+      this.gap = (420 + this.r() * 360) * this.pace; const r = this.start(this.pickType(), ctx, t); if (r.ok) out.push({ what: 'start', text: r.text, type: r.event.type });
       return out;
     }
     const a = this.active, ship = ctx.ship || ctx.core?.state, T = EVENT_TYPES[a.type]; a.spent += dt;
@@ -240,7 +242,7 @@ export class ShipEvents {
     const a = this.active, ship = ctx.ship || ctx.core?.state, core = ctx.core; a.hitT += dt;
     if (a.hitT < 15) return; a.hitT = 0;
     let text = null;
-    if (a.type === 'ion_storm' && !core?.shields?.up) { const id = STORM_HITS[Math.floor(this.r() * STORM_HITS.length)]; ship?.damage(id, 0.12, { part: 'ion strike' }); a.harm++; text = `The storm hits us unshielded: ${id} damaged.`; }
+    if (a.type === 'ion_storm' && !core?.shields?.up) { const id = STORM_HITS[Math.floor(this.r() * STORM_HITS.length)]; ship?.damage(id, 0.12, { part: 'ion strike' }); a.harm++; text = `The storm hits us unshielded: damage to ${SYSTEMS.find(x => x.id === id)?.name || id}.`; }
     else if (a.type === 'hull_breach' && !((core?.fields?.sif ?? 0) >= 0.95 - 1e-6)) { a.hits++; if (a.hits % 2 === 0) { a.harm++; text = `The breach is widening. ${a.hits / 2 === 1 ? 'One crew member' : `${a.hits / 2} crew`} hurt.`; } }
     else if (a.type === 'fire' && a.i === 0) { a.hits++; if (a.hits % 2 === 0) { a.harm++; ship?.damage('lighting', 0.1, { part: 'scorched wiring' }); text = `The fire in the ${ROOM_NAME[a.x.room] || a.x.room} is spreading.`; } }
     else if (a.type === 'outbreak' && a.i < 2) { a.hits++; if (a.hits % 2 === 0) { a.harm++; text = `More crew are falling sick (${2 + a.hits} now).`; } }
@@ -278,14 +280,15 @@ export class ShipEvents {
     if (ctx?.alerts) for (const [id, eid] of this.toClear.splice(0)) { const al = ctx.alerts.get(id); if (al && al.fromEvent === eid) ctx.alerts.clear(id); }
     if (out !== undefined) out.push(...this.queue.splice(0)); return out;
   }
-  stats() { const ok = this.record.filter(r => /^Commend|^Handled/.test(r.grade)); return { handled: ok.length, commended: ok.filter(r => r.grade === 'Commendation').length, total: this.record.length }; }
+  stats() { const ok = this.record.filter(r => /^Commend|^Handled/.test(r.grade)); const o = this.old; return { handled: o.handled + ok.length, commended: o.commended + ok.filter(r => r.grade === 'Commendation').length, total: o.total + this.record.length }; }
 
-  toJSON() { return { seq: this.seq, gap: Math.round(this.gap), log: this.log.slice(-40), record: this.record.slice(-50) }; }
+  toJSON() { return { seq: this.seq, gap: Math.round(this.gap), log: this.log.slice(-40), record: this.record.slice(-50), old: { ...this.old } }; }
   load(o) {
     if (!o || typeof o !== 'object') return this;
     if (Number.isFinite(+o.seq)) this.seq = Math.max(0, Math.min(1e6, +o.seq | 0));
-    if (Number.isFinite(+o.gap)) this.gap = Math.max(120, Math.min(900, +o.gap));
+    if (Number.isFinite(+o.gap)) this.gap = Math.max(this.pace > 1 ? 540 : 120, Math.min(900 * this.pace, +o.gap));
     if (Array.isArray(o.log)) this.log = o.log.filter(e => e && typeof e.text === 'string').slice(-40).map(e => ({ t: +e.t || 0, text: e.text.slice(0, 160) }));
+    if (o.old && typeof o.old === 'object') for (const k of Object.keys(this.old)) this.old[k] = Math.max(0, Math.min(1e6, +o.old[k] | 0));
     if (Array.isArray(o.record)) this.record = o.record.filter(e => e && typeof e.title === 'string').slice(-50).map(e => ({ title: e.title.slice(0, 80), type: EVENT_TYPES[e.type] ? e.type : 'drill', grade: String(e.grade || '').slice(0, 20), mins: Math.max(0, +e.mins | 0), harm: Math.max(0, +e.harm | 0) }));
     return this;
   }
