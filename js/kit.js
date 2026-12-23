@@ -109,6 +109,6 @@ export class Kit {
     if (id !== this.vmId) { if (this.vm) C.vmScene.remove(this.vm); this.vm = null; this.vmId = id; if (id) { const m = makeItemMesh(id), g = new THREE.Group(); g.add(m); if (/^(phaser|rifle|zapper)/.test(id)) m.rotation.y = Math.PI;   /* a phaser points where you look */ else if (m.userData.lie) m.rotation.x = -Math.PI / 2; m.traverse(o => { if (o.isMesh) o.renderOrder = 10; }); ownRandom(() => gripHand(g, { sleeve: this.sleeve, pistol: /^(phaser|zapper)/.test(id) })); C.vmScene.add(g); this.vm = g; } }
     if (this.vm) { const b = Math.sin((P.bob || 0) * 1.1), s = this.swing; this.vm.position.set(0.2 - s * 0.12, -0.175 + Math.abs(b) * 0.008 + s * 0.06, -0.42 - s * 0.1); this.vm.rotation.set(-s * 1.2, 0.2 + s * 0.6, b * 0.02); this.vm.visible = G.phase === 'play' && !P.cart; }
   }
-  dispose() { if (this.vm) this.C.vmScene?.remove(this.vm); this.vm = null; this.vmId = null; }
+  dispose() { this.timers = [];   /* an overload left behind goes off on the deck it is on */ if (this.vm) this.C.vmScene?.remove(this.vm); this.vm = null; this.vmId = null; }
 }
 export { cycleSetting, HANDHELDS };
