@@ -466,3 +466,7 @@ html body.cdt .settings > a { display: block; width: max-content; padding: .45re
 html body.cdt:not(#lc-0) #credits p { max-width: min(48rem, 92vw); padding: 1.4rem 1.7rem; font: 600 1.0625rem/1.5 var(--f-d); text-align: left; }
 html body.cdt #title #best .sv-board { font: 600 1rem/1.35 var(--f-d); } html body.cdt #title #best .sv-board :is(h4, li, span, i, b, p, div) { font-size: 1rem; }
 html body.cdt #title .sv-board.empty { display: none; }
+/* station panels: what scrolls stops at the frame; the breakers' switches stand in one line; what a key does outside the panel is not shown under it */
+html body.cdt:not(#lc-0):not(#lc-1) #sn-panel { border-width: .8rem; padding: .6rem 1rem .7rem; } html body.cdt:not(#lc-0):not(#lc-1) #sn-panel .x { right: .8rem; top: .5rem; }
+html body.cdt #sn-panel .t-toggle .note { min-width: 5.4rem; text-align: right; } html body.cdt #sn-panel .grps:not(:has(> .grp ~ .grp)) { columns: 1 !important; } html body.cdt:is(.ui-menu, .bd-menu-open):not(#lc-0) #bd-hint { display: none !important; }
+@media (orientation: landscape) and (max-height: 480px) { html body.cdt #sn-panel h2 { display: inline-block; margin-right: .7rem; font-size: 1.7rem; } html body.cdt #sn-panel .sub { display: inline; } }
