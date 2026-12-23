@@ -124,7 +124,7 @@ export class Melee {
     const e = this.front(CB.ACTIONS.grab.range + 0.15, 0.55); if (e) { this.grab(e); return true; }
     this.guarding = true; if (this.stance === 'relaxed') this.setStance('fists', true); return true;
   }
-  setStance(s, quiet = false) { this.stance = s; this.squared = s === 'fists' && !quiet; if (!quiet) this.C.G.say(s === 'fists' ? 'You square up. [LMB] strike · [RMB] grab / block' : s === 'handsup' ? 'Hands up — you back off. Most people calm down.' : 'You lower your hands.', ''); }
+  setStance(s, quiet = false) { if (s !== this.stance) this.stanceAt = this.C.G.time; this.stance = s; this.squared = s === 'fists' && !quiet; if (!quiet) this.C.G.say(s === 'fists' ? 'You square up. [LMB] strike · [RMB] grab / block' : s === 'handsup' ? 'Hands up — you back off. Most people calm down.' : 'You lower your hands.', ''); }
   grab(e) {
     const C = this.C, G = C.G; if (this.g) return false; if (G.carry || C.P.pushing) { G.say(G.carry ? `Hands full — [G] put the ${G.carry.name} down first.` : 'Let go of the cart first.', 'warn'); return false; }
     const c = this.takeOver(e); c.engT = G.time; const gs = CB.newGrapple(G.player.id, e.person.id); CB.gReach(gs); this.g = { e, gs, keep: true, t: 0 }; this.n++;   // each attempt rolls afresh (the grapple step seeds with runSeed + this.n: without the bump a missed grab missed again on every retry)
@@ -247,7 +247,7 @@ export class Melee {
   }
   noise(e, n) { for (const w of this.crew()) if (w !== e && !w.cb?.ai && Math.hypot(w.x - e.x, w.z - e.z) < n && !(w.cb && CB.incapacitated(w.cb.inj))) { const c = this.cb(w); c.heard = this.C.G.time; } }
   // the player did something to e: trust, log, alert, security (js/combat.js consequence). Escalation only: the same act twice is not counted twice.
-  assault(e, act, scale = 1) {
+  assault(e, act, scale = 1) { this.wronged = { e, t: this.C.G.time };
     const C = this.C, G = C.G, c = this.cb(e), sev = (CB.SEVERITY[act] ?? 0.5) * scale; if (sev <= c.sevDone + 0.05 && G.time - c.sevT < 20) return null;
     const first = c.sevDone === 0; c.sevDone = Math.max(c.sevDone, sev); c.sevT = G.time; const prov = this.provoked(e), wit = this.witnesses(e, CB.ACTIONS[act]?.noise ?? 6);
     const [tx, ty] = C.world.tile(e.x, e.z), room = C.world.d.room[ty]?.[tx] || 'corridor';
@@ -372,7 +372,7 @@ export class Melee {
       case 'fight': case 'hostile': {
         const foe = tgt || (c.ai === 'hostile' ? this.nearestFoe(e) : null), fx = foe ? foe.x : P.x, fz = foe ? foe.z : P.z, fd = Math.hypot(e.x - fx, e.z - fz);
         if (c.ai === 'fight' && (st === 'hurt' && c.inj.hp < 0.45)) { this.start(e, 'flee'); break; }
-        if (c.ai === 'fight' && this.stance === 'handsup' && !c.hostile && c.t > 1) { G.say(`${e.person.short}: "Fine. Stay away from me."`, 'npc'); this.calm(e); break; }
+        if (c.ai === 'fight' && !foe && !c.hostile && c.t > 1 && (this.stance === 'handsup' || (this.stance === 'relaxed' && !this.g && this.wronged?.e === e && G.time - this.wronged.t < 60 && G.time - this.lastAssault > 5 && G.time - (this.stanceAt ?? -9) > 2))) { G.say(`${e.person.short}: "Fine. Stay away from me."`, 'npc'); this.calm(e); break; }   // hands up, or you started it, put your fists down and did nothing more: it is over
         if (this.ko > 0 && !foe) { if (c.t > 2) { G.say(`${e.person.short}: "Stay down."`, 'npc'); this.calm(e); } break; }
         if ((c.ai === 'fight' && (c.t > 28 || fd > 14)) || (c.ai === 'hostile' && c.t > 90)) { this.calm(e); break; }
         if (!this.steer(e, fx, fz, fd > 3 ? 3.0 : 1.6, dt, 0.95) && fd > 1.5) break;   // close in (a prop or a door edge in the way: swing from where they are while still within a long reach; land() checks range + 0.35)

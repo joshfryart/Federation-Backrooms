@@ -207,6 +207,14 @@ const G = {
 const P = { x: 0, z: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, crouch: false, sprint: false, bob: 0, stepD: 0, torch: true, shake: 0, kbx: 0, kbz: 0 };
 resetMover(P);
 const keys = {}, pressed = { jump: false, crouch: false, grappleCancel: false };
+// Leaving the window (Alt-Tab) with a key down: its keyup goes to the other window, and she would walk on by herself on the way back. Let go of every real key here, for
+// everyone who listens (walking, piloting, a job, the wheel). Listens before the others, so a key that a menu swallows is counted too.
+const downKeys = new Set(); addEventListener('keydown', (e) => { if (e.isTrusted) downKeys.add(e.code); }, true); addEventListener('keyup', (e) => downKeys.delete(e.code), true);
+addEventListener('blur', () => {
+  const M = G.menus; if (M?.hold) { const open = M.hold.opened; M.cancelHold(); if (open && M.view.W?.held) M.pin(); }   // a held wheel stays, pinned: letting go here must not choose for her
+  for (const code of [...downKeys]) dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })); downKeys.clear();
+  dispatchEvent(new MouseEvent('mouseup', { button: 2 }));   // a grab or a guard on the right button too
+});
 let beamCone = null, world = null, ents = [], ship = null, mapOn = true, locked = false, invuln = 0;
 
 
@@ -345,11 +353,11 @@ function deadlyRoom(room) {
 }
 /** the deck that is open to space, or null (a whole deck: the lift panel says so before you ride there) */
 function airlessDeck() { const H = G.phases; if (!H || H.index < 3 || !H.breachDeck || H.patched || H.mode !== 'hull_fatigue') return null; return H.breachDeck - 1; }
-/** how much of a hull breach reaches you: most of it near the hole, less down the corridor, little with a breather in hand. Time enough to run in and patch it */
+/** how much of a hull breach reaches you: most of it near the hole, less down the corridor, little with a breather in hand. Time enough to run in and patch it. (Toxic air is on every deck, so nobody can walk out of it: about a minute, time to reach the junction from anywhere) */
 function breachShare() { const B = G.breach, near = B && Math.hypot(B.x - P.x, B.z - P.z) < 9; return (near ? 0.5 : 0.35) * (G.carry?.item === 'breather' ? 0.4 : 1); }
 function hazardTell(cause) {
   const air = cause === 'toxic atmosphere'; if (G.time - (G.hazT ?? -1e9) < (air ? 45 : 15)) return; G.hazT = G.time;
-  if (air) { G.co2Said = G.time; G.say(`Toxic air on every deck. Mend life support${lifeFaultAt()}.`, 'warn'); } else G.say(cause === 'decompression' ? 'Warning: this deck is losing air. Patch the breach or get out!' : `Warning: ${cause}. Get out!`, 'warn');
+  if (air) { G.co2Said = G.time; G.say(`Toxic air on every deck: you can last about a minute. Mend life support${lifeFaultAt()}.`, 'warn'); } else G.say(cause === 'decompression' ? 'Warning: this deck is losing air. Patch the breach or get out!' : `Warning: ${cause}. Get out!`, 'warn');
 }
 function evacuationStep(dt) {
   if (!G.phases || G.phases.index < 4 || !G.sim) return; G.evacT = (G.evacT || 0) - dt; if (G.evacT > 0) return; G.evacT = 1.2;
@@ -858,7 +866,7 @@ function nomTick(dt) {
   const D = G.duty; if (!D) return;
   const d = !G.away && world?.d; if (d) { const tx = Math.floor(P.x / TS), ty = Math.floor(P.z / TS); D.setPlace(G.shipDeck + 1, d.room?.[ty]?.[tx] || 'corridor'); }
   if (D.roam) D.phaseIndex = G.phases?.index || 0; if (!G.away || D.roam) D.tick(dt);   /* the watch clock waits for the away team, so its rounds wait too */ G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); if (G.hands?.bench) G.hands.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
-  if (G.phases && !G.away) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * (hz.cause === 'decompression' ? breachShare() : 1) * dt; $('danger').style.opacity = 0.5; hazardTell(hz.cause); if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
+  if (G.phases && !G.away) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * (hz.cause === 'decompression' ? breachShare() : hz.cause === 'toxic atmosphere' && G.carry?.item === 'breather' ? 0.4 : 1) * dt; $('danger').style.opacity = 0.5; hazardTell(hz.cause); if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
   if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? (G.sites.wants() ? '' : G.sites.hint()) : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo && conduitOn() && G.nav?.pin?.kind === 'job' ? ''   /* the route card says it */ : G.jobGo ? `✦ ${G.jobGo.label}: go to ${theRoom(G.jobGo.where)}. It starts when you get there · [G] guide` : D.roam ? roamHint() : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : dutyHint()); }
 }
 // the whole world pauses while any menu / wheel / panel / map / terminal / conversation is open (G.menuPause is set by the menus agent)
@@ -1030,7 +1038,7 @@ function talkMenu(e) {
   const w = G.sim?.where(pr), t = D.trust(pr), mood = t > 0.7 ? 'warm' : t < 0.3 ? 'cold' : 'neutral';
   const opts = [
     { label: 'Greet them', run: () => say(pickOf(pool, voiceBark(pr, 'idle'))) },
-    { label: 'Ask what they are doing', run: () => say(`${doingLine(w?.activity, w?.room)} ${mood === 'cold' ? 'Anything else, sir?' : mood === 'warm' ? 'Good to see you.' : ''}`.trim()) },
+    { label: 'Ask what they are doing', run: () => say(`${doingLine(w?.activity, w?.room)} ${mood === 'cold' ? `Anything else${rank > 0 ? ', sir' : ''}?` : mood === 'warm' ? 'Good to see you.' : ''}`.trim()) },
     { label: 'Ask about their duty', run: () => { const l = DUTIES.billets?.[pr.billet]?.loops?.[0]; say(l ? `My regular round: ${l.label.charAt(0).toLowerCase() + l.label.slice(1)}.` : 'Keeping the ship running.'); } },
     { label: 'Ask how they feel about you', run: () => say(mood === 'warm' ? 'You pull your weight. That counts for a lot here.' : mood === 'cold' ? 'I hear things. Make sure they are not true.' : 'Fine, I suppose. Ask me again later.') },
     { label: 'Ask who they hang out with', run: () => say(G.social ? G.social.talkLine(pr, me) : 'Whoever is on my watch, I suppose.') },   // js/social.js
@@ -1047,7 +1055,7 @@ function terminalMenu() {
   const rows = (title, list, hint) => H.openMenu(title, list.length ? list.map(l => ({ label: l, off: true })) : [{ label: 'Nothing to show.', off: true }], hint);
   H.openMenu('Ship terminal', [
     { label: 'Ship status', keepOpen: true, run: () => rows('Ship status', SYSTEMS.filter(s => S.status(s.id) !== 'nominal').map(s => `${s.name}: ${S.status(s.id)}`).concat(S.faulted().length ? [] : ['All systems nominal.']), `phase: ${G.phases?.phase || 'nominal'} · Backspace back`) },
-    { label: 'Mission progress', keepOpen: true, run: () => { const mp = D.missionProgress(G.phases?.index || 0); rows(`Mission: ${G.mission.replace(/_/g, ' ')}`, [`Crew tasks on track: ${mp.pct}% (${mp.done}/${mp.due} due)`, ...(D.roam ? D.crew.tasks : D.tasks).map(t => `${t.state === 'done' ? '✓' : t.state === 'missed' ? '✗' : '·'} ${t.task} (${roomLabel(t.room)})`)]); } },
+    { label: 'Mission progress', keepOpen: true, run: () => { const mp = D.missionProgress(G.phases?.index || 0); rows(`Mission: ${G.mission.replace(/_/g, ' ')}`, [mp.due ? `The crew: ${mp.done} of ${mp.due} jobs due so far are done` : 'The crew: nothing due yet', ...(D.roam ? D.crew.tasks : D.tasks).map(t => `${D.roam ? '' : 'You: '}${t.task}, ${roomLabel(t.room)}${t.state === 'done' ? ', done' : t.state === 'missed' ? ', missed' : t.state === 'active' ? ', due now' : ''}`)]); } },
     { label: 'Locate crew', keepOpen: true, run: () => { const who = [...D.subs().slice(0, 4), ...G.roster.people.filter(p => ['co', 'xo', 'ce', 'cmo', 'cso', 'cos'].includes(p.billet) && !p.isPlayer)].slice(0, 9); H.openMenu('Locate whom?', who.map(p => ({ label: `${p.short} — ${p.title}`, keepOpen: true, run: () => { const w = G.sim?.where(p); rows(p.short, [w ? (w.transit ? `In transit${w.deckNo ? ' on deck ' + w.deckNo : ' (tubelift)'}` : `Deck ${w.deckNo}, ${roomLabel(w.room)}`) + `: ${doingShort(w.activity)}` : 'Not on the roster board.']); } }))); } },
     { label: 'Alert log', keepOpen: true, run: () => rows('Active alerts', (G.comms?.alerts?.active() || []).map(a => `${a.def.label}: ${a.def.meaning.slice(0, 70)}`).concat(G.comms?.alerts?.active().length ? [] : ['Condition green.'])) },
   ], 'digit to choose · Esc to leave');
@@ -1107,7 +1115,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
     const was = G.voyage?.player ? G.roster.people[G.voyage.player.id] : null;   // on a voyage you stay the same person, watch after watch
     G.player = own || (G.mode === 'roam' && G.roam?.id != null ? G.roster.people[G.roam.id] : null) || (was && was.billet === G.voyage.player.billet && was.billet !== 'player' ? was : pickBillet(G.roster, G.runSeed, inRoster ? want : null));
     if (G.voyage) { G.voyage.begin(G.player); G.voyage.dress(G.player); }
-    G.player.isPlayer = true; G.mission = readMission(location.search) ?? pickMission(G.runSeed); G.role = { choice: G.roleChoice, billet: G.player.billet, mission: G.mission, miss: G.roleChoice !== 'random' && !inRoster }; }   // Systems Nominal: you are dealt (or pick) a billet; the old mode keeps a stable crew member whose voice speaks for you
+    G.player.isPlayer = true; { const last = G.mission; let m = pickMission(G.runSeed); for (let k = 1; k < 9 && m === last && G.forceSeed == null; k++) m = pickMission(G.runSeed + k); G.mission = readMission(location.search) ?? m; }   /* not the same mission twice running */ G.role = { choice: G.roleChoice, billet: G.player.billet, mission: G.mission, miss: G.roleChoice !== 'random' && !inRoster }; }   // Systems Nominal: you are dealt (or pick) a billet; the old mode keeps a stable crew member whose voice speaks for you
   G.liftRnd = mulberry32((G.runSeed ^ 0x11f7a3) >>> 0);
   G.raidRed = false; G.dousing = G.cleared = null; G.shieldsCut = false; G.faultSaid = G.powerSaid = G.co2Said = G.lurchSaid = G.hazT = G.neglect = G.saidAt = null; if (G.smoke) G.smoke.sayT = -99; if (G.sayLog) G.sayLog.length = 0; /* the clock starts again at 0: a time kept from the last watch would mute its warning */ G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = new ShipCore({ shipState: G.shipState, mission: G.mission }); if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.traffic = new Traffic({ seed: G.runSeed, raids: !navigator.webdriver || new URLSearchParams(location.search).get('raids') === '1', shipName: G.ship.name.replace(/^USF /, '') }); G.shipCore.traffic.sync(G.shipCore.space); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
   G.director = null;   // no pacing pressure in Systems Nominal
@@ -2071,7 +2079,7 @@ function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power br
     const a = Math.random() * 6.28, k = 3.2 * ev.k * (G.fx.knockMul || 2.1); if (!G.seat) { P.kbx += Math.cos(a) * k; P.kbz += Math.sin(a) * k; } P.shake = Math.max(P.shake, 0.3 * ev.k * 2); sound.thud(0.3 * ev.k + 0.1);
     if (ev.k >= 1 && !G.seat) { G.hp -= 3; flash('#c00', 0.2); } G.say(ev.why === 'warp' ? 'The deck heaves: the dampers are down.' : 'The deck shoves under you: the dampers are down.', 'warn'); }
   else if (ev.type === 'dampers') G.say(ev.on ? 'Engineering: inertial dampers on.' : 'Engineering: inertial dampers off. Brace for any change of speed.', ev.on ? 'comp' : 'warn');
-  else if (ev.type === 'air') G.say(ev.level === 'clear' ? 'Computer: air quality back to normal.' : ev.level === 'stale' ? `Computer: CO2 at ${ev.co2} ppm. The scrubbers are falling behind.` : `Computer: CO2 at ${ev.co2} ppm. Air not safe to breathe for long.`, ev.level === 'clear' ? 'good' : 'warn');
+  else if (ev.type === 'air') G.say(ev.level === 'clear' ? 'Computer: air quality back to normal.' : ev.level === 'stale' ? `Computer: CO2 at ${(Math.round(ev.co2 / 100) * 100).toLocaleString('en-US')} ppm. The scrubbers are falling behind.` : `Computer: CO2 at ${(Math.round(ev.co2 / 100) * 100).toLocaleString('en-US')} ppm. Air not safe to breathe for long.`, ev.level === 'clear' ? 'good' : 'warn');
   else if (ev.type === 'fix') G.say(FIX_SAY[ev.key]?.[ev.on ? 1 : 0] || `Computer: ${ev.key} ${ev.on ? 'on' : 'off'}.`, ev.exposed ? 'warn' : 'comp');
   else if (ev.type === 'holo') G.say(ev.program === 'off' ? 'Computer: holo-playroom program ended.' : `Computer: holo-playroom running "${ev.program}".`, 'comp');
   else if (ev.type === 'airlock') G.say(ev.state === 'outer' ? 'Computer: airlock chamber open to space.' : ev.state === 'inner' ? 'Computer: airlock inner door open.' : 'Computer: airlock sealed.', ev.state === 'outer' ? 'warn' : 'comp');
@@ -2113,7 +2121,7 @@ const panelCtx = {
   plan: () => G.ship?.plan || null,
   orderCrew(r) {   // js/research.js order: { dept, room, text }
     const pick = missionCrew(r.dept, r.room, 300, 'mission'), who = pick[0];
-    G.say(`You: ${DEPT_SAY[r.dept] || r.dept}, ${r.text.replace(/^[A-Z][a-z]+ to /, '')}.`, 'comp');
+    G.say(`You: ${DEPT_SAY[r.dept] || r.dept}, ${r.text.replace(/^[A-Z][a-z]+ to (the |sickbay)?/, (m, place) => place ? `to ${place}` : '')}.`, 'comp');
     if (who) later(() => { G.say(`${who.short}: Aye. On my way${pick.length > 1 ? ` with ${pick[1].short}` : ''}.`, 'npc'); try { speak(who, 'Aye. On my way.', { gain: 0.6 }); } catch (er) { } }, 900);
     else G.say(`Computer: no one from ${DEPT_SAY[r.dept] || r.dept} free. Logged as ordered.`, 'warn');
   },
@@ -2359,7 +2367,7 @@ function onShipEvent(ev) {
     if (ev.id === 'emh' && ev.status === 'offline') for (const e of ents) if (e.kind === 'emh') e.mesh.visible = false;
   } else if (ev.type === 'repair') {
     const F = (G.faultSaid ||= {})[ev.id] ||= {}; if (!ev.npc) { G.faultSaid[ev.id] = {}; G.say(`${ev.name} restored.`, 'good'); }
-    else if (G.time - (F.patch ?? -1e9) > FAULT_QUIET) { F.patch = G.time; G.say(`The crew patched the ${ev.name}. ${be(ev.name) === 'are' ? 'They want' : 'It wants'} a proper repair.`, 'good'); }
+    else if (G.time - (F.patch ?? -1e9) > FAULT_QUIET) { F.patch = G.time; G.say(`The crew have patched up ${ev.name}. ${be(ev.name) === 'are' ? 'They still want' : 'It still wants'} a proper repair.`, 'good'); }
     if (ev.id === 'reactor' || ev.id === 'eps') sound.powerUp(); else sound.ding();
     if (ev.id === 'emh') for (const e of ents) if (e.kind === 'emh') e.mesh.visible = true;
   }

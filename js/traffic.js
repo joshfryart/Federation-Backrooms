@@ -124,7 +124,7 @@ export class Traffic {
     if (s.state === 'closing') {
       if (warp && d > 2e7) { this.stats.escaped++; this.say(core, 'escaped', 'Science: the unknown vessel has fallen behind. We outran it.', 'good'); this.remove(S, p.id); return; }
       moveTo(DEMAND_KM * 0.95, RAIDER_KMS);
-      if (d <= DEMAND_KM) { s.state = 'demand'; s.t = 0; p.dark = false; this.incoming = p.id; this.say(core, 'demand', `Comms: the ${p.name} hails us. "Lower your shields and hand over your cargo, Federation. Or we take it."`, 'warn', { id: p.id }); }
+      if (d <= DEMAND_KM) { s.state = 'demand'; s.t = 0; p.dark = false; this.incoming = p.id; this.say(core, 'demand', `Comms: the ${p.name} hails us. "Lower your shields and hand over your cargo, Federation. Or we take it."`, 'warn', { id: p.id }); this.talk = { id: p.id, ...this.talkFor(core, p) }; this.reply = null; }   // they opened the channel: the answers are on the comms panel at once
       return;
     }
     if (s.state === 'demand') { moveTo(DEMAND_KM * 0.95, RAIDER_KMS); if (s.t > DEMAND_SECS) this.attack(core, S, p, 'They tire of waiting.'); return; }
@@ -212,7 +212,7 @@ export class Traffic {
     const worst = core.state ? SYSTEMS.filter(x => core.state.hp(x.id) < 0.75).sort((a, b) => core.state.hp(a.id) - core.state.hp(b.id))[0] : null;
     if (worst) { core.state.repair(worst.id, { hp: 1, by: 'trader' }); const text = `Trade: the ${give.name} for parts. Their engineers fix the ${worst.name}.`; this.say(core, 'trade', text, 'good'); return { ok: true, text, fixed: worst.id }; }
     const r = rng(hash(`${this.seed}|${p.id}|${p.ship.trades}|${S.sector.seed}`)), got = GOODS[Math.floor(r() * GOODS.length)];
-    S.hold.push({ name: got, from: p.name }); const text = `Trade: the ${give.name} for ${an(got.toLowerCase())}. It is on the transporter pad.`; this.say(core, 'trade', text, 'good'); return { ok: true, text, got };
+    S.hold.push({ name: got, from: p.name }); const text = `Trade: the ${give.name} for ${an(got[0].toLowerCase() + got.slice(1))}. It is on the transporter pad.`; this.say(core, 'trade', text, 'good'); return { ok: true, text, got };
   }
   // a stranded ship: beam engineers over
   canHelp(core) {
@@ -231,7 +231,7 @@ export class Traffic {
   hail(core) {
     const S = core.space; if (!S) return { ok: false, why: 'No sensor data.' };
     if (core.sat('computer') < 0.6) return { ok: false, why: 'Comm array has no power.' };
-    let p = this.target(S) || this.ship(S, this.incoming) || this.ships(S).filter(q => S.dist(q) < COMM_KM).sort((a, b) => S.dist(a) - S.dist(b))[0];
+    const calling = this.ship(S, this.incoming); let p = (calling?.ship.type === 'raider' && calling) || this.target(S) || calling || this.ships(S).filter(q => S.dist(q) < COMM_KM).sort((a, b) => S.dist(a) - S.dist(b))[0];
     if (!p) return { ok: false, why: 'Hailing frequencies open. No reply: no ships in range.' };
     if (S.dist(p) > COMM_KM) return { ok: false, why: `The ${S.label(p)} is out of comm range.` };
     if (this.incoming === p.id) this.incoming = null;

@@ -176,7 +176,7 @@ export class Haul {
     const P = C.P, G = C.G;
     if (P.cart) { this.release(); return true; }
     const it = this.droppedInFront(); if (it && (it.inst || !G.carry)) { if (it.inst && !G.kit?.add(it.inst)) { G.say('Your belt is full.', 'warn'); return true; } C.scene.remove(it.mesh); this.dropped.splice(this.dropped.indexOf(it), 1); if (!it.inst) G.carry = it.carry; C.sound?.pickup?.(); G.say(`You pick up: ${it.inst ? it.name : it.carry.name}.`, 'good'); return true; }
-    const c = this.cartInFront(); if (c) { if (G.carry && ITEMS[G.carry.item]?.two) { G.say('Your hands are full. [G] put it on the cart first.', 'warn'); return true; } c.pusher = 'player'; P.cart = c; P.pushing = true; G.say(`You take the handle of the ${c.mesh.userData.name}. [E] let go`, 'good'); return true; }
+    const c = this.cartInFront(); if (c) { if (G.carry && ITEMS[G.carry.item]?.two) { G.say('Your hands are full. [G] put it on the cart first.', 'warn'); return true; } c.pusher = 'player'; c.jam = 0; P.cart = c; P.pushing = true; G.say(`You take the handle of the ${c.mesh.userData.name}. [E] let go`, 'good'); return true; }
     return false;
   }
   release(msg) { const P = C.P, c = P.cart; if (!c) return; c.pusher = null; P.cart = null; P.pushing = false; C.G.say(msg || 'You let go of the cart.', msg ? 'warn' : ''); }
@@ -208,7 +208,7 @@ export class Haul {
     if (G.phase !== 'play' || P.mode === 'ladder' || P.mode === 'grapple' || (P.y || 0) > 0.6) { this.release('You lose your grip on the cart.'); return; }
     const before = [c.x, c.z], [bx, bz] = cartFollow(c, P.x, P.z, P.yaw + Math.PI, dt, 4), blocked = Math.hypot(bx, bz);
     if (blocked > 0.04) { P.x -= bx; P.z -= bz; const q = { x: P.x, z: P.z, y: P.y || 0 }; this.W.resolve(q, 0.3); P.x = q.x; P.z = q.z; }   // the cart stops you at walls
-    if (blocked > 0.7) this.release('The cart jams against the bulkhead.');
+    c.jam = blocked > 0.7 ? (c.jam || 0) + dt : 0; if (c.jam > 0.8) this.release('The cart jams against the bulkhead.');   // a moment to swing it off the wall it was parked at, or round a corner
     c.vel = Math.hypot(c.x - before[0], c.z - before[1]) / (dt || 1);
   }
   // the carried item in first person (its own pass, like the zapper), bobbing with your stride

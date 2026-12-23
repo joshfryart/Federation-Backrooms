@@ -17,7 +17,7 @@ export const PACES = {
     bark: { range: 2.2, dwell: 2.0, person: 420, global: 120, grace: 180, nodPerson: 45, nodGlobal: 8 },
   },
   standard: {
-    id: 'standard', label: 'Standard', T: 1, minutes: 20, blurb: 'a normal shift with something always due',
+    id: 'standard', label: 'Standard', T: 1, minutes: 20, blurb: 'a normal shift, with quiet spells between rounds',
     phaseAt: [0, 150, 330, 540, 780], firstDue: 30, dueGap: 20, dueJitter: 30, firstTask: 96, performMul: 1,
     pulseMin: 9, debtPerPhase: 5, hazardMul: 1, hazardWarn: 0, lethalDelay: 0, weakFor: 120,
     notice: [6, 14], setup: [3, 5], workPer: 6, npcHp: 0.85, escalate: [90, 150], walkMul: 1,

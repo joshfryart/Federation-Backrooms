@@ -59,6 +59,10 @@ export async function researchTests(fail) {
     const core = fresh(7), R = core.research; R.accept(R.offers(core.space)[0].id, core.space); core.space.newSector(8); const ev = R.tick(1, core);
     ck(ev[0]?.what === 'off' && !R.active && R.record.at(-1).grade === 'Called off', 'a new sector calls the mission off');
     R.accept(R.offers(core.space)[0].id, core.space); ck(R.abandon(5).ok && R.record.at(-1).grade === 'Abandoned' && !R.abandon().ok, 'abandon logs and ends'); }
+  { // every kind of contact can be scanned in every mode from where the helm stops there (a nebula's middle was out of range from its own edge)
+    const core = fresh(7), S = core.space, seen = new Set();
+    for (const p of S.sector.pois) { if (seen.has(p.kind)) continue; seen.add(p.kind); place(S, p, SP.arriveAt(p)); for (const m of Object.keys(SP.SCAN_MODES)) { core.sensors.mode = m; const c = S.canScan(p.id, core); ck(c.ok, `${m} scan of a ${p.kind} on arrival: ${c.why}`); } }
+    ck(seen.size >= 9, `kinds of contact tried (${seen.size})`); }
   { // save: round trip, hostile data, cleanShip keeps it, wrong sector drops the active mission
     const core = fresh(7), R = core.research; R.accept(R.offers(core.space)[0].id, core.space); doStep(core, 0); R.tick(1, core);
     const j = JSON.parse(JSON.stringify(R)), again = new Research().load(j, core.space);

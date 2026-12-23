@@ -7,7 +7,7 @@
 // the right seen from behind, with +Y up), pitch -90..90 tips toward +Y. Speed comes from the ship core (core.flight.kms): full impulse is a quarter of light speed, so a hop
 // between a planet and its moons takes impulse, and a hop between planets takes warp (warp 6 crosses an AU in ~2 s).
 //
-// A scan needs the sensors powered and the contact in range of the sensor mode:
+// A scan needs the sensors powered and the contact's edge in range of the sensor mode (a nebula is wider than any sensor reaches: inside it counts as there):
 //   passive  identifies the contact, out to 1 AU          active  finds what is there, out to 30 million km
 //   survey   finds everything, out to 5 million km
 // Beaming a find aboard needs the ship out of warp within 50 000 km of the contact, the shields down and the
@@ -106,7 +106,7 @@ function themeExtras(theme, { r, pick, add, ring, near, planets, star, orbit, ho
 }
 
 // how close the ship stops when it arrives at a contact (distance from its centre)
-export function arriveAt(p) { return p.kind === 'ship' ? p.r + 3000 : p.kind === 'star' ? p.r + 1e7 : p.kind === 'nebula' ? p.r * 0.9 : p.kind === 'asteroids' ? p.r * 0.5 : p.r + Math.max(2e4, p.r * 0.3); }
+export function arriveAt(p) { return p.kind === 'ship' ? p.r + 3000 : p.kind === 'star' ? p.r + 4e6 : p.kind === 'nebula' ? p.r * 0.9 : p.kind === 'asteroids' ? p.r * 0.5 : p.r + Math.max(2e4, p.r * 0.3); }
 
 export class Space {
   constructor({ seed = 1 } = {}) {
@@ -206,7 +206,7 @@ export class Space {
     const s = this.scanning;
     if (s) {
       const q = this.poi(s.id), m = SCAN_MODES[s.mode];
-      if (core.sensors.mode !== s.mode || core.sat('sensors') < 0.6 || this.dist(q) > m.range) { this.scanning = null; core.emit?.({ type: 'space', what: 'scanlost', id: s.id, name: this.label(q) }); }
+      if (core.sensors.mode !== s.mode || core.sat('sensors') < 0.6 || this.surface(q) > m.range) { this.scanning = null; core.emit?.({ type: 'space', what: 'scanlost', id: s.id, name: this.label(q) }); }
       else if ((s.t += dt) >= m.secs) this.finishScan(core);
     }
   }
@@ -216,7 +216,7 @@ export class Space {
     const p = this.poi(id); if (!p) return { ok: false, why: 'No contact selected.' };
     const mode = core.sensors.mode, m = SCAN_MODES[mode];
     if (core.sat('sensors') < 0.6) return { ok: false, why: 'Not enough power to the sensors.' };
-    if (this.dist(p) > m.range) return { ok: false, why: `Out of ${mode} sensor range (${fmtKm(m.range)}). ${mode === 'survey' ? 'Close in or use active.' : 'Close in.'}` };
+    if (this.surface(p) > m.range) return { ok: false, why: `Out of ${mode} sensor range (${fmtKm(m.range)}). ${mode === 'survey' ? 'Close in or use active.' : 'Close in.'}` };
     return { ok: true, mode, secs: m.secs };
   }
   startScan(id, core) { const c = this.canScan(id, core); if (!c.ok) return c; this.scanning = { id, mode: c.mode, t: 0 }; return c; }

@@ -118,10 +118,10 @@ export class JobGameUI {
     this.el.style.setProperty('--kc', col); this.el.dataset.dept = dept || 'ops'; this.el.classList.toggle('calm', !!this.CFG?.calm);
     const rail = (rows) => rows.map(([k, v, cls = '', c = '']) => `<div class="jg-r ${cls}"${c ? ` style="--c:${c}"` : ''}${cls.includes('dyn') ? ` data-r="${k.toLowerCase()}"` : ''}><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
     const top = `<div class="jg-el t">${esc(DEPT_NAME[dept] || 'Ops')}</div><div class="jg-top"><div class="jg-bars"><b></b><i></i><i class="l"></i><i class="p"></i></div>
-      <div class="jg-hd"><span class="pill">${esc(j.station || t.name)}</span><span class="jg-ttl">${esc(intro ? 'New tool · ' + K.title : K.title)}</span>${time ? `<span class="jg-sd">SHIP TIME ${esc(time)}</span>` : ''}</div></div>`;
+      <div class="jg-hd"><span class="pill">${esc(intro ? 'New tool' : j.station || t.name)}</span><span class="jg-ttl">${esc(K.title)}</span>${time ? `<span class="jg-sd">SHIP TIME ${esc(time)}</span>` : ''}</div></div>`;
     const bot = (inner) => `<div class="jg-el b">${intro ? 'Brief' : 'Input'}</div><div class="jg-bot"><div class="jg-bars"><b></b><i></i><i class="p"></i></div>${inner}</div>`;
     if (intro) {
-      this.el.innerHTML = `<div class="jg-fr">${top}<div class="jg-rail">${rail([['Tool', 'New', '', 'var(--k-gold,#f4c25b)'], ['Keys', String(t.keys.length), '', 'var(--k-lav,#b99be6)'], ['Faults', K.strikes ? `${K.strikes} max` : 'none'], ['Time', `${Math.round(K.limit * (this.CFG?.calm ? 1.5 : 1))} s`, 'grow', '#f7c9a2']])}</div>
+      this.el.innerHTML = `<div class="jg-fr">${top}<div class="jg-rail">${rail([['Keys', String(t.keys.length), '', 'var(--k-lav,#b99be6)'], ['Faults', K.strikes ? `${K.strikes} max` : 'none'], ['Time', `${Math.round(K.limit * (this.CFG?.calm ? 1.5 : 1))} s`, 'grow', '#f7c9a2']])}</div>
         <div class="jg-main"><div class="jg-lbl">${esc(j.label || t.name)}</div><div class="jg-tool">${esc(t.name)}</div>
         <div class="jg-how">${esc(t.how)}</div><div class="jg-how">${esc(K.rule)}</div><div class="jg-how k">Keys: ${t.keys.map(kb).join(' ')} · ${kb('Esc')} cancel (the job stays due)</div>
         <div class="jg-how d">A clean job is faster; a fumbled one still gets done, logged as rushed.</div></div>
@@ -134,7 +134,7 @@ export class JobGameUI {
       <div class="jg-main"><div class="jg-lbl">${esc(j.label || t.name)}${g?.sub ? ` · ${esc(g.sub)}` : ''}</div><canvas width="400" height="170"></canvas><div class="jg-seg"></div></div>
       ${bot(this.phase === 'done' ? `<div class="jg-res">${esc(this.result?.label || '')}</div>` : `<div class="jg-btns${(btns.match(/<button/g) || []).length > 6 ? ' tight' : ''}">${btns}<button class="no" data-k="Escape">Esc</button></div>`)}</div>`;
     const ex = this.el.querySelector('.jg-btns [data-k="Escape"]'); if (ex) ex.onmousedown = (e) => { e.stopPropagation(); this.G.ui?.close('jobgame'); if (this.active) this.cancel(); };
-    this.cv = this.el.querySelector('canvas'); this.draw();
+    this.cv = this.el.querySelector('canvas'); this.res = Math.max(1, Math.min(3, Math.ceil((this.cv.clientWidth || 400) * (devicePixelRatio || 1) / 400))); this.cv.width = 400 * this.res; this.cv.height = 170 * this.res; this.draw();   // drawn at the screen's own sharpness: the picture is laid out on 400 x 170
   }
   // on-screen buttons (a free cursor can play too): data-k is the key code each one sends (down on press, up on release)
   buttons(kind, kb) {
@@ -184,7 +184,7 @@ export class JobGameUI {
     }
   }
   draw() {
-    const cv = this.cv, g = this.game; if (!cv || !g || !cv.getContext) return; const c = cv.getContext('2d'); if (!c) return; const W = cv.width, H = cv.height, P = this.palette;
+    const cv = this.cv, g = this.game; if (!cv || !g || !cv.getContext) return; const c = cv.getContext('2d'); if (!c) return; const W = 400, H = 170, P = this.palette; c.setTransform(this.res, 0, 0, this.res, 0, 0);
     c.fillStyle = '#05060b'; c.fillRect(0, 0, W, H);
     c.strokeStyle = 'rgba(125,151,232,.10)'; c.lineWidth = 1; for (let x = 10; x < W; x += 20) { c.beginPath(); c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, H); c.stroke(); } for (let y = 10; y < H; y += 20) { c.beginPath(); c.moveTo(0, y + 0.5); c.lineTo(W, y + 0.5); c.stroke(); }   // thin panel grid
     c.strokeStyle = 'rgba(185,155,230,.55)'; c.lineWidth = 2; for (const [x, y, sx, sy] of [[3, 3, 1, 1], [W - 3, 3, -1, 1], [3, H - 3, 1, -1], [W - 3, H - 3, -1, -1]]) { c.beginPath(); c.moveTo(x, y + sy * 12); c.lineTo(x, y); c.lineTo(x + sx * 12, y); c.stroke(); }   // corner brackets

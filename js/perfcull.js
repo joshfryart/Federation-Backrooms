@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { lodStats, lodLevel } from './meshlod.js';
 import { ownMatrixOnly } from './roomcull.js';
-export const FACE_FAR = 13, SHADOW_FAR = 14, DRAW_FAR = 45, RADIUS = 1.35, LOD_FOV = 75, OCC_NEAR = 6, OCC_EVERY = 3;   // OCC_*: a person farther than OCC_NEAR m with walls between them and the camera is not drawn (sight re-tested every OCC_EVERY frames)   // LOD distances: js/meshlod.js LOD_NEAR / LOD_FAR / LOD_HYST
+export const FACE_FAR = 13, SHADOW_FAR = 14, DRAW_FAR = 45, RADIUS = 1.35, LOD_FOV = 75, OCC_NEAR = 6, OCC_EVERY = 3, INSIDE = 0.45;   // OCC_*: a person farther than OCC_NEAR m with walls between them and the camera is not drawn (sight re-tested every OCC_EVERY frames); INSIDE: nor is anybody whose middle is this near, except in a talk   // LOD distances: js/meshlod.js LOD_NEAR / LOD_FAR / LOD_HYST
 const FACE_PARTS = new Set(['teeth', 'tongue', 'eyelashes', 'ink', 'specs']);   // 'ink': the cel look's outline hulls (js/ink.js), gone by then anyway
 const fr = new THREE.Frustum(), pv = new THREE.Matrix4(), sph = new THREE.Sphere(), _c = new THREE.Vector3();
 const hidden = [], swapped = [];
@@ -48,7 +48,8 @@ export function cullCrowd(ents, cam, px, pz, full = false, world = null) {
       }
       occ = u._occ;
     } else u._occF = undefined;
-    if (out || occ) { g.visible = false; g.updateMatrixWorld = ownMatrixOnly; u._culled = true; hidden.push(g); hid++; continue; }
+    const inside = !full && d2 < INSIDE * INSIDE;   // you are standing in them (walked through, or both stepped to one spot): the inside of their hair would fill the whole screen
+    if (out || occ || inside) { g.visible = false; g.updateMatrixWorld = ownMatrixOnly; u._culled = true; hidden.push(g); hid++; continue; }
     shown++;
     const farFace = d2 > FACE_FAR * FACE_FAR, fm = faceMeshes(g); for (const m of fm) { if (farFace && m.visible) { m.visible = false; m.userData._faceHid = true; } else if (!farFace && m.userData._faceHid) { m.visible = true; m.userData._faceHid = false; } } if (farFace) face += fm.length;
     const farShadow = d2 > SHADOW_FAR * SHADOW_FAR; if (u._farShadow !== farShadow) { u._farShadow = farShadow; for (const m of casters(g)) m.castShadow = !farShadow; }
