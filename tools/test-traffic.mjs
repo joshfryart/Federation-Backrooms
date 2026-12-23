@@ -42,6 +42,8 @@ export async function trafficTests(fail) {
     ctx.S.hold.push({ name: 'Ore sample', from: 'x' }); const t2 = ctx.T.trade(ctx.core); ck(t2.ok && t2.got && ctx.S.hold[0]?.name === t2.got, 'trade for goods onto the pad');
     ctx.core.setImpulse(0.3); run(ctx, 2); ck(!ctx.T.dock && ctx.ev.some(e => e.what === 'undocked'), 'thrust undocks');
   }
+  // a ship she is under way to goes to warp: the helm stops instead of flying on out of the system
+  { const ctx = fresh(), p = of(ctx, 'trader'), sec = ctx.S.sector; ctx.S.courseTo(p.id, ctx.core); ctx.S.engage(ctx.core); run(ctx, 1); p.ship.state = 'leaving'; p.ship.t = 20; run(ctx, 60); ck(!ctx.S.poi(p.id) && !ctx.S.auto && ctx.core.flight.kms === 0 && ctx.S.sector === sec, 'all stop when the ship ahead is gone'); }
   { // the science ship shares surveys of two contacts
     const ctx = fresh(), p = of(ctx, 'science'); park(ctx, p, 1e6); ctx.T.hail(ctx.core);
     const r = ctx.T.answer(ctx.core, 'share'); ck(r.ok && Object.values(ctx.S.scans).filter(v => v === 2).length === 2, 'science ship shares two surveys');

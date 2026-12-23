@@ -77,7 +77,7 @@ export class Traffic {
       ship: { type, short: name, hull: 1, sh: T.shields, state: type === 'distress' ? 'stranded' : type === 'raider' ? 'closing' : 'idle', t: 0, trades: 0, shared: false, news: false, accepted: false, help: 0, called: false, fireT: SHOT_SECS, ...extra } };
     space.sector.pois.push(p); return p;
   }
-  remove(space, id) { const a = space.sector.pois, i = a.findIndex(p => p.id === id); if (i >= 0) a.splice(i, 1); if (space.target === id) space.cancel(); if (space.focus === id) space.focus = space.sector.home; if (this.dock?.id === id) this.dock = null; if (this.talk?.id === id) this.talk = null; if (this.incoming === id) this.incoming = null; }
+  remove(space, id) { const a = space.sector.pois, i = a.findIndex(p => p.id === id); if (i >= 0) a.splice(i, 1); if (space.target === id && !space.auto) space.cancel(); if (space.focus === id) space.focus = space.sector.home; if (this.dock?.id === id) this.dock = null; if (this.talk?.id === id) this.talk = null; if (this.incoming === id) this.incoming = null; }
   raider(space) { return this.ships(space).find(p => p.ship.type === 'raider') || null; }
   hostile(space) { const r = this.raider(space); return r && ['demand', 'attack'].includes(r.ship.state) ? r : null; }
   say(core, what, text, tone = 'comp', extra = {}) { this.log.push(text); if (this.log.length > 40) this.log.shift(); core?.emit?.({ type: 'traffic', what, text, tone, ...extra }); }

@@ -175,6 +175,7 @@ export class Space {
       core.emit?.({ type: 'space', what: 'system', name: this.sector.name, desc: this.galaxy.describe(J.to) });
       return;
     }
+    if (this.auto && !this.poi(this.target)) { this.cancel(); core.allStop(); core.emit?.({ type: 'space', what: 'targetgone' }); }   // the ship she was heading for went to warp: she used to fly on past the edge of the system
     const f = core.flight, h = core.helm, p = this.auto ? this.poi(this.target) : null;
     // somebody turned the helm by hand: the autopilot lets go
     if (this.auto && this._set && (Math.abs(h.heading - this._set.h) > 0.01 || Math.abs(h.pitch - this._set.p) > 0.01)) { this.cancel(); core.emit?.({ type: 'space', what: 'manual' }); }
