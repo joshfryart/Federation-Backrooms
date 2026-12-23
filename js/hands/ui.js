@@ -26,7 +26,7 @@ body.hands-on>:not(#view):not(#hands):not(#tc):not(.screen):not(#fade):not(#dang
 #hands .hw-w{position:absolute;inset:0;background:#0b0d14;opacity:0;pointer-events:none;transition:opacity .16s}#hands .hw-w.on{opacity:1;transition:none}
 @media (max-height:480px){#hands .hw-top{left:calc(.7rem + env(safe-area-inset-left));transform:none;width:15.5rem;text-align:left}#hands .hw-n{justify-content:flex-start;flex-wrap:wrap}#hands .hw-s{font-size:1.15rem}}
 #hands.tch .hw-x{display:none}@media (max-height:480px){body.hands-on #tc-back{right:auto!important;left:calc(.7rem + env(safe-area-inset-left))!important}}`;
-const KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1] }, GRIP = ['KeyE', 'Space', 'Enter'];
+const KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1] }, GRIP = ['KeyE', 'Space', 'Enter'], SLOW = ['ShiftLeft', 'ShiftRight'];
 
 export class Hands {
   constructor(o) { Object.assign(this, o); this.run = null; this.K = null; this.q = { x: 0, y: -0.3, down: false }; this.keys = new Set(); this.acc = 0; this.log = []; }
@@ -44,8 +44,8 @@ export class Hands {
     addEventListener('keyup', (e) => this.keys.delete(e.code), true); addEventListener('blur', () => { this.keys.clear(); this.want = false; this.pid = null; });
   }
   start(run, site, o = {}) {
-    if (this.run) this.close(true); this.mount(); this.K ||= new Stage(); this.run = run; this.site = site; this.o = o; this.keys.clear(); this.want = false; this.pid = null; this.target = null; this.byKeys = false; this.faultT = 0;
-    this.G.menus?.UI.open('hands', { live: true, close: () => this.close(), key: (e) => { if (KEYS[e.code] || GRIP.includes(e.code)) { this.keys.add(e.code); this.byKeys = true; } } });
+    if (this.run) this.close(true); this.mount(); this.K ||= new Stage(); this.run = run; this.site = site; this.o = o; this.keys.clear(); this.kt = 0; this.want = false; this.pid = null; this.target = null; this.byKeys = false; this.faultT = 0;
+    this.G.menus?.UI.open('hands', { live: true, close: () => this.close(), key: (e) => { if (SLOW.includes(e.code)) this.keys.add(e.code); else if (KEYS[e.code] || GRIP.includes(e.code)) { this.keys.add(e.code); this.byKeys = true; } } });
     document.body.classList.add('hands-on'); this.el.classList.add('on'); this.el.classList.toggle('tch', !!document.querySelector('#tc[data-mode=play],#tc[data-mode=menu]')); this.next(); return true;
   }
   // a desk or console job: no sites to walk between, the close-up opens where the station is and the job ends when its steps are done
@@ -70,7 +70,8 @@ export class Hands {
     if (this.okT > 0) { this.okT -= dt; this.draw(dt); if (this.okT <= 0) { const i = this.site, r = this.run; if (r.stepDone(i)) { const o = this.o; this.close(true); o.done?.(); } else this.next(); } return; }
     // the hand: finger / mouse, or the keys
     const q = this.q; const J = this.stick; let mx = J?.x || 0, my = J?.y || 0, grip = !!J?.down; if (mx || my || grip) this.byKeys = true; for (const k of this.keys) { if (KEYS[k]) { mx += KEYS[k][0]; my += KEYS[k][1]; } if (GRIP.includes(k)) grip = true; }
-    let tx = this.target?.x ?? q.x, ty = this.target?.y ?? q.y, down = !!this.want; if (this.byKeys) { const v = this.keys.has('ShiftLeft') ? 0.35 : 0.85; tx = q.x + mx * v * dt; ty = q.y + my * v * dt; const w = a.w / 2 + 0.06, h = a.h / 2 + 0.06; tx = Math.max(-w, Math.min(w, tx)); ty = Math.max(-h, Math.min(h, ty)); this.target = { x: tx, y: ty }; down = grip; }
+    let tx = this.target?.x ?? q.x, ty = this.target?.y ?? q.y, down = !!this.want; if (this.byKeys) { this.kt = mx || my ? this.kt + dt : 0; const v = SLOW.some(k => this.keys.has(k)) ? 0.35 : Math.min(a.kv && grip ? a.kv : 0.85, 0.3 + this.kt * 2.4);   // a tap nudges the hand, a held key moves it
+      tx = q.x + mx * v * dt; ty = q.y + my * v * dt; const w = a.w / 2 + 0.06, h = a.h / 2 + 0.06; tx = Math.max(-w, Math.min(w, tx)); ty = Math.max(-h, Math.min(h, ty)); this.target = { x: tx, y: ty }; down = grip; }
     const d = Math.hypot(tx - q.x, ty - q.y), n = Math.max(1, Math.min(12, Math.ceil(d / 0.035))), x0 = q.x, y0 = q.y, f0 = a.faults;
     for (let i = 1; i <= n && !a.done; i++) { q.x = x0 + (tx - x0) * i / n; q.y = y0 + (ty - y0) * i / n; q.down = down; a.tick(dt / n, q); }
     this.run.sync(this.site); if (down) { this.idle = 0; if (a.prog > this.prog0 + 0.04) this.showGhost = false; } else this.idle += dt; if (this.idle > 7) { this.showGhost = true; this.prog0 = a.prog; this.idle = 0; }
