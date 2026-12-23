@@ -180,11 +180,12 @@ export class Haul {
     return false;
   }
   release(msg) { const P = C.P, c = P.cart; if (!c) return; c.pusher = null; P.cart = null; P.pushing = false; C.G.say(msg || 'You let go of the cart.', msg ? 'warn' : ''); }
-  putDown() {   // G: onto the cart in front (or the one you push), else on the floor / a prop top in front of you. true = handled
+  putDown() {   // G: onto the cart in front (or the one you push), else on the floor / a prop top in front of you (nearer your feet when a wall or a tall prop is in the way). true = handled
     const G = C.G, P = C.P, cr = G.carry; if (!cr) return false; const c = P.cart || this.cartInFront();
     if (c) { if (cartLoad(c.mesh, cr.item || 'smallbox')) { c.mesh.userData.names = [...(c.mesh.userData.names || []), cr]; G.carry = null; G.say(`You put ${cr.name} on the cart.`, 'good'); return true; } G.say('The cart is full.', 'warn'); return true; }
-    const W = this.W, x = P.x - Math.sin(P.yaw) * 0.85, z = P.z - Math.cos(P.yaw) * 0.85, [tx, ty] = W.tile(x, z); if (W.grid[ty]?.[tx] === 1) return false;
-    const top = W.grid[ty]?.[tx] === 2 ? (isFinite(W.topAt(tx, ty)) ? W.topAt(tx, ty) : null) : 0; if (top === null) return false;
+    const W = this.W; let x, z, top = null;
+    for (const r of [0.85, 0.6, 0.35, 0.1]) { x = P.x - Math.sin(P.yaw) * r; z = P.z - Math.cos(P.yaw) * r; const [tx, ty] = W.tile(x, z), g = W.grid[ty]?.[tx]; top = g === 2 ? (isFinite(W.topAt(tx, ty)) ? W.topAt(tx, ty) : null) : g === 0 ? 0 : null; if (top !== null) break; }
+    top ??= 0;
     const mesh = makeItemMesh(cr.item || 'default'); mesh.position.set(x, top + (mesh.userData.rest || 0.04), z); mesh.rotation.y = P.yaw; if (mesh.userData.lie) mesh.rotation.z = Math.PI / 2; C.scene.add(mesh);
     this.dropped.push({ mesh, x, z, carry: cr }); G.carry = null; G.say(top ? `You set ${cr.name} down on the ${'surface'}.` : `You put ${cr.name} down.`); return true;
   }
