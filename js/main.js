@@ -1389,7 +1389,7 @@ function setGameMode(m, keep = true) {
 document.getElementById('modesel').addEventListener('click', (e) => { const m = e.target.closest('button')?.dataset.mode; if (m) setGameMode(m); });
 G.who = mountWho({ renderer, storage: (() => { try { return localStorage; } catch { return null; } })(), brief: (p, r) => makeBriefing(p, r, pickMission(1), DUTIES, MISSIONS), onBack: () => showScreen('title'), onBegin: (r) => { G.roam = r; startRun(); },
   roster: () => { const seed = G.forceSeed ?? Math.floor(Math.random() * 1e6); return { seed, roster: makeComplement(G.forceShip == null ? nominalShip(G.shipChoice) : SHIPS[G.forceShip], seed) }; } });
-function begin() { if (runLoading || G.phase === 'loading') return; if (G.mode === 'roam') { showScreen('who'); G.who.open(); } else startRun(); }
+function begin() { if ($('begin').disabled || runLoading || G.phase === 'loading') return; if (G.mode === 'roam') { showScreen('who'); G.who.open(); } else startRun(); }
 $('leavebtn').onclick = (e) => { e.stopPropagation(); document.exitPointerLock?.(); G.sites?.cancel('left'); toMenu(); };
 G.setMode = setGameMode; { const q = new URLSearchParams(location.search).get('mode'); let sv = null; try { sv = localStorage.getItem('fb_mode'); } catch { /* private window */ } setGameMode(q || sv, false); }
 G.pace = readPace(location.search, localStorage, navigator.webdriver); mountPaceControl(document, G.pace, (p) => { G.pace = p; savePace(p.id, localStorage); });

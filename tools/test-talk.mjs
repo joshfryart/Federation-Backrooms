@@ -92,6 +92,11 @@ export async function talkTests(fail) {
     ck(/Chen/.test(T.lineFor('social.gossip.7', { ...c, trust: 0.8, gossip: { family: 'Chen', type: 'rival', valence: -0.5, reason: 'the poker debt' } }, r).text), 'warm: gossip names the third party');
     ck(/40%/.test(T.lineFor('duty.fixing', { ...c, repair: { name: 'EPS grid', pct: 40, state: 'working' } }, r).text), 'repair: progress in the line');
     for (const id of ['greet', 'duty.ask', 'duty.status', 'mood', 'small', 'social.hangs']) { const l = T.lineFor(id, c, Math.random); ck(l.text && l.text.length < 170 && (l.text.match(/[.!?](\s|$)/g) || []).length <= 3 && l.gesture, id + ': a short line with a gesture'); }
+    { const said = (activity, room, loop) => T.lineFor('duty.ask', { ...c, activity, room, loop }, r).text;
+      ck(said('eat_wind_down', 'mess', 'Rounds') === 'Nothing now. I am winding down.', 'off duty: no timetable words, no job added: ' + said('eat_wind_down', 'mess', 'Rounds'));
+      ck(said('coil_maintenance', 'transporter', 'Coil checks') === 'I am on coil maintenance in the transporter room. Mostly coil checks, every so often.', 'on duty: the job, the room, what they do most: ' + said('coil_maintenance', 'transporter', 'Coil checks'));
+      ck(said('getting clear', 'mess', 'Rounds') === 'Keeping out of there until it is safe.', 'clear of a fire: they say so');
+      ck(!/_/.test(said('deck_patrol_1', 'nowhere')) && said('', '') === 'My usual work.', 'never a raw id'); }
     ck(T.resultLine('order', { ok: true }, c, r).gesture === 'nod' && T.resultLine('order', { refused: true }, c, r).gesture === 'shake_head' && /report/.test(T.resultLine('order', { ok: false, why: 'Kaur does not report to you' }, c, r).text), 'result lines: ok / refused / why');
     ck(T.youLine('social.gossip.7', 'Chen') === 'Heard anything about Chen?' && T.youLine('help.fix.eps').length > 3, 'your own lines'); }
 }
