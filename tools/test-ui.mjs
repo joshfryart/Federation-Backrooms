@@ -96,9 +96,9 @@ export async function uiBrowser(page, fail) {
     const key = (code) => { kd(code); ku(code); }, wait = (ms) => new Promise(r => setTimeout(r, ms)), UI = g.ui;
     tick(30);
     // tap J = duty board layer; the world pauses; Esc closes it and never the pause screen
-    const t0 = G.duty.t; key('KeyJ'); out.board = { open: document.getElementById('bd-panel').classList.contains('show'), frozen: UI.frozen, pause: G.menuPause, lanes: document.querySelectorAll('#bd-panel .lanes .ln:not(.grp)').length, blocks: document.querySelectorAll('#bd-panel .blk').length };
+    const t0 = G.duty.t; key('KeyJ'); out.board = { open: document.getElementById('bd-panel').classList.contains('show'), frozen: UI.frozen, pause: G.menuPause, lanes: G.hud2.timeline().lanes.length, blocks: document.querySelectorAll('#bd-panel .dpl').length, tall: [...document.querySelectorAll('#bd-panel .dpl')].every(b => b.offsetHeight >= 40) };
     tick(30); out.board.dutyHeld = G.duty.t === t0;
-    const blk = document.querySelector('#bd-panel .blk'); if (blk) { blk.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); out.board.pop = !!document.querySelector('#bd-panel .dp-pop'); key('Escape'); out.board.popEsc = !document.querySelector('#bd-panel .dp-pop') && UI.frozen; }
+    const blk = document.querySelector('#bd-panel .dpl'); if (blk) { blk.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); out.board.pop = !!document.querySelector('#bd-panel .dp-pop'); key('Escape'); out.board.popEsc = !document.querySelector('#bd-panel .dp-pop') && UI.frozen; }
     key('Escape'); out.esc = { closed: !document.getElementById('bd-panel').classList.contains('show'), phase: G.phase, frozen: UI.frozen, pauseShown: document.getElementById('pause').classList.contains('show') };
     tick(3); out.esc.runs = G.duty.t > t0;
     // talk menu (legacy list) is a layer: Esc pops one level, then closes; terminal too
@@ -169,8 +169,8 @@ export async function uiBrowser(page, fail) {
   });
   console.log('ui browser:', JSON.stringify(r));
   const ck = (c, m) => { if (!c) fail('ui browser: ' + m); };
-  ck(r.board.open && r.board.frozen && r.board.pause && r.board.lanes >= 2 && r.board.blocks > 2 && r.board.dutyHeld, 'J opens the duty board and pauses the world ' + JSON.stringify(r.board));
-  ck(r.board.pop === undefined || (r.board.pop && r.board.popEsc), 'block popover + Esc closes only the popover');
+  ck(r.board.open && r.board.frozen && r.board.pause && r.board.lanes >= 2 && r.board.blocks > 2 && r.board.tall && r.board.dutyHeld, 'J opens the duty board and pauses the world ' + JSON.stringify(r.board));
+  ck(r.board.pop && r.board.popEsc, 'block popover + Esc closes only the popover');
   ck(r.esc.closed && r.esc.phase === 'play' && !r.esc.frozen && !r.esc.pauseShown && r.esc.runs, 'Esc closes the layer without pausing ' + JSON.stringify(r.esc));
   ck(!r.talk || (r.talk.open && r.talk.layer && r.talk.closed), 'talk menu layer');
   { const p = r.panel || {}; ck(p.sat && p.shown && p.frozen && !p.pause && p.seat, 'E at a station opens its live panel ' + JSON.stringify(p));

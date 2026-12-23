@@ -209,9 +209,15 @@ export class DutyHUD {
   /** the duty rounds as boxes bolted to the left pipe; hudMode 1 (key B) = times only */
   renderStops(D) {
     const done = D.tasks.filter(t => t.state === 'done').length, bad = D.tasks.some(t => t.state === 'missed'), reps = this.repairs(), alert = UIHUB.menus?.alertTop?.();
-    const trip = UIHUB.menus?.G?.away?.trip, h = (trip ? awayStops(D, trip) : D.roam ? roamStops(D) : dutyStops(D)).map(r => `<div class="cds s-${r.st}${r.next ? ' nx' : ''}${r.roam ? ' rm' : ''}"><i></i><div class="bx">${ico(r.icon)}<span><b>${esc(r.label)}</b><em>${esc(r.txt)}</em>${r.where ? `<small>${esc(r.where)}</small>` : ''}</span></div></div>`).join('')
+    const trip = UIHUB.menus?.G?.away?.trip, h = (trip ? awayStops(D, trip) : D.roam ? roamStops(D) : dutyStops(D)).map(r => `<div class="cds s-${r.st}${r.next ? ' nx' : ''}${r.roam ? ' rm' : ''}"><i></i><div class="bx">${ico(r.icon)}<span><b>${esc(r.label)}</b><em>${esc(r.txt)}</em>${r.where ? `<small>${esc(r.where)}</small>` : ''}</span></div></div>`).toSpliced(1, 0, trip ? '' : this.faultRow(D)).join('')
       + (D.tasks.length || reps.length || alert ? `<div class="cds tk${bad ? ' bad' : ''}"><i></i><div class="bx">${D.tasks.length ? `${ico('mission')}<span>Tasks ${done} of ${D.tasks.length}</span>` : ''}${reps.map(r => `<span class="rp ${r.status}" title="${esc(r.label)} · ${r.status}">${ico(r.status === 'needs' ? 'box' : 'repair')}</span>`).join('')}${alert ? `<span style="color:${alert.colour || '#ffb347'}">${ico('alert')}</span>` : ''}</div></div>` : '');
     if (h === this._stops && this.boardEl.firstChild) return; this._stops = h; this.boardEl.innerHTML = `<div class="cdu${this.big ? ' small' : ''}">${h}</div>`;
+  }
+  /** phones have no fault list in the corner, so what is broken gets a row under the first round */
+  faultRow(D) {
+    const F = D.broken?.() || [], f = F[0]; if (!f || !document.body.classList.contains('touch')) return '';
+    const N = UIHUB.menus?.G?.nav, m = N?.pin?.sys === f.id && N.route ? Math.round(N.route.len * N.TS) : f.d;   // on the way there: the same metres as the compass
+    return `<div class="cds s-fault"><i></i><div class="bx"><span><b>${esc(f.name)} ${f.offline ? 'is out' : 'is failing'}</b><em>${m} m${F.length > 1 ? `, ${F.length - 1} more` : ''}</em></span></div></div>`;
   }
   setHint(t, icon = null) { if (!this.hintEl) return; this.hintEl.innerHTML = t ? (icon ? ico(icon) : '') + `<span>${conduitOn() ? esc(t).replace(/\[([^\]]{1,10})\]/g, (all, k) => `<kbd>${(document.body.classList.contains('touch') && touchName(k)) || k}</kbd>`) : esc(t)}</span>` : ''; this.hintEl.style.display = t ? 'flex' : 'none'; }
 
@@ -245,8 +251,8 @@ export class DutyHUD {
   }
   renderPanel() {
     const D = this.duty; if (!D || !this.panelEl) return;
+    if (conduitOn()) { this.renderList(); return; }   // a round is a sliver on a time axis, too small to read or hit: the board is a plain list, the axis stays in the classic look
     const TL = this.timeline(), span = TL.t1 - TL.t0, pct = (t) => ((t - TL.t0) / span * 100), me = D.player, PT = this.PT, sm = D.summary();
-    const boss = me.reportsTo != null ? D.roster.people[me.reportsTo] : null;
     const ax = Array.from({ length: Math.floor(span / 120) + 1 }, (_, k) => `<span style="left:${pct(k * 120)}%">${k * 2}m</span>`).join('');
     const band = (h) => TL.band ? `<div class="dp-band" style="left:${pct(TL.band.a)}%;width:${Math.max(0.4, pct(TL.band.b) - pct(TL.band.a))}%;border-color:${TL.band.colour || '#ffb347'}">${h ? `<span>${ico('alert')}${esc(TL.band.label)}</span>` : ''}</div>` : '';
     const blk = (b) => { const a = Math.max(TL.t0, b.a), w = pct(Math.min(TL.t1, b.b)) - pct(a), l = pct(a); return `<button class="blk s-${b.st}${w < 6 ? ' nar' : ''}${this.pop === b.k ? ' sel' : ''}" data-k="${esc(b.k)}" style="left:${l.toFixed(2)}%;width:${Math.max(w, 2.4).toFixed(2)}%" title="${esc(b.label + ' · ' + b.st)}">${ico(ST_ICON[b.st] || 'clock')}<span>${esc(b.label)}</span></button>`; };
@@ -257,19 +263,26 @@ export class DutyHUD {
       const pick = L.blocks.find(b => ['overdue', 'due', 'active', 'needs'].includes(b.st)) || L.blocks.find(b => b.st === 'pending') || L.blocks[0];
       rows.push(`<div class="lh"${pick ? ` data-lk="${esc(pick.k)}" style="cursor:pointer" title="Click to act on this"` : ''}>${head}<span>${esc(L.label)}<small>${esc(L.sub || '')}</small></span></div><div class="ln">${band(0)}${L.blocks.filter(b => b.b > TL.t0 && b.a < TL.t1).map(blk).join('')}</div>`);
     }
-    const phone = document.body.classList.contains('touch') && conduitOn();   // a finger can't hit a sliver on a time axis: phones get a plain list instead
     const legend = Object.entries({ pending: 'Later', due: 'Due now', overdue: 'Overdue', doing: 'Working', done: 'Done properly', rushed: 'Rushed', faked: 'Log faked', skipped: 'Skipped', delegated: 'Delegated' }).map(([s, t]) => `<span style="--c:${STC[s]}"><i></i>${ico(ST_ICON[s])}${t}</span>`).join('');
-    this.panelEl.innerHTML = `<div class="ph">${ico('duty')}<h3>Duty board</h3><button class="x" data-x>${document.body.classList.contains('touch') ? 'Close' : 'J / Esc'}</button></div><div class="pb">
-      <div class="dp-hd">${PT ? PT.img(me, 46, 'mep') : ''}<div><b>${esc(me.short)} · ${esc(me.title)}</b><small>${boss ? 'reports to ' + esc(boss.short) : /commanding|captain/i.test(me.title) ? 'in command of the ship' : 'reports to the captain'} · ${D.subs().length} under your command</small></div>
-      <div class="dp-sc"><div><b>${sm.score}%</b>duty</div><div><b>${Math.round(sm.trust * 100)}%</b>crew trust</div><div><b>${mmss(D.t)}</b>of ${mmss(TL.end)}</div></div></div>
+    this.panelEl.innerHTML = `<div class="ph">${ico('duty')}<h3>Duty board</h3><button class="x" data-x>J / Esc</button></div><div class="pb">
+      ${this.headHTML(me, sm, D, TL)}
       <div style="font:600 11px var(--f-d,Arial);letter-spacing:.08em;color:#ffd9a0;margin:2px 0 6px">CLICK A ROW OR BLOCK → pick "Do it properly", Rush, Fake or Skip. Due rounds glow orange.</div><div class="lanes"><div></div><div class="axis">${ax}</div>${rows.join('')}<div class="dp-area" style="position:absolute;left:150px;right:0;top:18px;bottom:0;pointer-events:none"><div class="dp-now" style="left:${pct(TL.now)}%"></div><div class="dp-now" style="left:${pct(TL.end)}%;border-color:#8fa0b6;opacity:.6"></div></div></div>
       <div class="dp-legend">${legend}</div><div class="dp-popwrap"></div></div>`;
-    if (phone) { const pb = this.panelEl.querySelector('.pb'), hd = pb.querySelector('.dp-hd'); pb.innerHTML = ''; pb.append(hd); pb.insertAdjacentHTML('beforeend', this.phoneList(TL)); }
     this._tl = TL; if (this.pop) this.showPop(this.pop);
   }
-  /** the duty board as rows to tap, soonest first: what to do now, what is coming, what is logged */
-  phoneList(TL) {
-    const D = this.duty, now = [], next = [], done = [], crew = [];
+  renderList() {
+    const D = this.duty, TL = this.timeline(), me = D.player, sm = D.summary(), touch = document.body.classList.contains('touch'), sc = this.panelEl.querySelector('.pb')?.scrollTop || 0;
+    this.panelEl.innerHTML = `<div class="ph">${ico('duty')}<h3>Duty board</h3><button class="x" data-x>${touch ? 'Close' : 'J / Esc'}</button></div><div class="pb">${this.headHTML(me, sm, D, TL)}${this.rowList(TL)}</div>`;
+    this.panelEl.querySelector('.pb').scrollTop = sc; this._tl = TL; if (this.pop) this.showPop(this.pop);
+  }
+  headHTML(me, sm, D, TL) {
+    const boss = me.reportsTo != null ? D.roster.people[me.reportsTo] : null, n = D.subs().length;
+    return `<div class="dp-hd">${this.PT ? this.PT.img(me, 46, 'mep') : ''}<div><b>${esc(me.short)} · ${esc(me.title)}</b><small>${boss ? 'reports to ' + esc(boss.short) : /commanding|captain/i.test(me.title) ? 'in command of the ship' : 'reports to the captain'} · ${n} under your command</small></div>
+      <div class="dp-sc"><div><b>${sm.score}%</b>duty</div><div><b>${Math.round(sm.trust * 100)}%</b>crew trust</div><div><b>${mmss(D.t)}</b>of ${mmss(TL.end)}</div></div></div>`;
+  }
+  /** the duty board as rows to press, soonest first: what to do now, what is coming, what is logged */
+  rowList(TL) {
+    const D = this.duty, now = [], next = [], done = [], crew = [], touch = document.body.classList.contains('touch');
     const line = (b, L, room, when) => `<button class="dpl s-${b.st}${this.pop === b.k ? ' sel' : ''}" data-k="${esc(b.k)}">${ico(L.kind === 'tasks' ? 'mission' : L.icon || ST_ICON[b.st] || 'clock')}<span><b>${esc(b.title || b.label)}</b><small>${esc(room)}</small></span><em>${esc(when)}</em></button>`;
     for (const L of TL.lanes) for (const b of L.blocks) {
       const t = b.ref.task ? D.tasks.find(x => x.id === b.ref.task) : null, l = b.ref.loop ? D.loop(b.ref.loop) : null, rm = t?.room || l?.room || '', room = D.placeOf?.(rm) || (rm === 'any' ? 'Anywhere' : rm);
@@ -278,8 +291,9 @@ export class DutyHUD {
       else if (b.st === 'pending') { if (!l || b.ref.future === 0) next.push([b.a, line(b, L, room, 'in ' + fmtLeft(b.a - D.t))]); }
       else done.push([-b.b, line(l ? { ...b, title: l.label } : b, L, b.ref.entry != null ? 'Tap to report it' : room, { done: 'Done', rushed: 'Rushed', faked: 'Faked', skipped: 'Skipped', missed: 'Missed' }[b.st] || b.st)]);
     }
-    const sec = (h, a, n = 20) => a.length ? `<h4>${h}</h4>` + a.sort((x, y) => x[0] - y[0]).slice(0, n).map(x => x[1]).join('') : '';
-    return `<div class="dp-list">${sec('Do now', now) || '<h4>Nothing due yet</h4>'}${sec('Coming up', next)}${sec('Crew at work', crew)}${sec('Logged', done, 8)}</div><div class="dp-popwrap"></div>`;
+    const F = D.broken?.() || [], broke = F.length ? '<h4>Broken on this deck</h4>' + F.map(f => `<button class="dpl s-fault" data-do="fix" data-k="${esc(f.id)}">${ico('repair')}<span><b>${esc(f.name)}</b><small>${esc((f.where[0].toUpperCase() + f.where.slice(1)) + (f.note ? ' · ' + f.note : ''))}</small></span><em>${f.offline ? 'Offline' : 'Failing'}, ${f.d} m</em></button>`).join('') : '';
+    const sec = (h, a, n = 20) => a.length ? `<h4>${h}</h4>` + a.sort((x, y) => x[0] - y[0]).slice(0, n).map(x => x[1]).join('') : '', part = (h) => h ? `<section>${h}</section>` : '';
+    return `<div class="dp-list">${part((sec('Do now', now) || '<h4>Nothing due yet</h4>') + broke + (touch ? '' : sec('Crew at work', crew) + sec('Logged', done, 8)))}${part(sec('Coming up', next))}${touch ? part(sec('Crew at work', crew) + sec('Logged', done, 8)) : ''}</div><div class="dp-popwrap"></div>`;
   }
   findBlock(k) { if (!this._tl && this.duty) this._tl = this.timeline(); for (const L of this._tl?.lanes || []) for (const b of L.blocks) if (b.k === k) return { L, b }; return null; }
   showPop(k) {
@@ -303,7 +317,7 @@ export class DutyHUD {
     } else if (b.ref.person != null) { const p = D.roster.people.find(x => x.id === b.ref.person); title = b.ref.repair ? b.label : p?.short || title; body = `<div class="row">${b.ref.repair ? '' : q('order:' + b.ref.person, 'order', 'Order duty', '')}${q('hailp:' + b.ref.person, 'hail', 'Hail', p?.short || '')}</div>`; }
     const pop = document.createElement('div'); pop.className = 'dp-pop'; pop.innerHTML = `<h4>${esc(title)}</h4><small>${esc(small)} <button class="x" data-popx>close</button></small>${body}`;
     wrap.innerHTML = '';
-    if (el?.classList.contains('dpl')) { el.after(pop); pop.scrollIntoView({ block: 'nearest' }); if (el.getBoundingClientRect().top < this.panelEl.querySelector('.pb').getBoundingClientRect().top) el.scrollIntoView({ block: 'start' }); return; }   // phones: the choices open under the row
+    if (el?.classList.contains('dpl')) { el.after(pop); pop.scrollIntoView({ block: 'nearest' }); if (el.getBoundingClientRect().top < this.panelEl.querySelector('.pb').getBoundingClientRect().top) el.scrollIntoView({ block: 'start' }); return; }   // the choices open under the row
     wrap.appendChild(pop);
     const pb = this.panelEl.querySelector('.pb'), rr = pb.getBoundingClientRect(), br = el ? el.getBoundingClientRect() : rr, pw = Math.min(340, rr.width * 0.92);
     const left = Math.max(6, Math.min(rr.width - pw - 6, br.left - rr.left + br.width / 2 - pw / 2)); let top = br.top - rr.top + pb.scrollTop + br.height + 6;
@@ -320,6 +334,7 @@ export class DutyHUD {
   /** run one popover verb; public so the wheel / tests can drive it */
   act(d, k) {
     const D = this.duty, f = this.findBlock(k), say = (t, c = 'warn') => UIHUB.menus?.say?.(t, c); if (!D) return;
+    if (d === 'fix') { UIHUB.menus?.G?.nav?.pinFault?.(k); this.closeBoard(); return; }   // a row of what is broken: show the way there
     const lid = f?.b.ref.loop, tid = f?.b.ref.task, who = (id) => D.roster.people.find(x => x.id === id);
     const go = UIHUB.menus?.G?.goJob;   // "properly": start the job here, or pin the route to it and start it on arrival (js/main.js goJob: console game / work sites)
     if ((d === 'q:proper' && lid) || (d === 't:proper' && tid)) { const it = lid ? D.loop(lid) : D.tasks.find(t => t.id === tid); if (go && it) { const r = go(it); if (!r.ok) { say(r.why); return; } this.closeBoard(); return; } }

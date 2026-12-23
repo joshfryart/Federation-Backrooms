@@ -654,6 +654,7 @@ function setupRepair() {
     if (d < 6) { try { speak(p, text, { gain: Math.max(0.25, Math.min(1, 1.2 - 0.15 * d)) }); } catch (er) { } }
   };
   G.repair = new RepairCrew({ roster: G.roster, sim: G.sim, shipState: G.shipState, clock: G.comms.clock, duties: DUTIES, decks: G.shipDecks.map(s => s.data), ship: G.ship, seed: G.runSeed, pace: runPace(), phases: G.phases, duty: G.duty, social: G.social, say, bodyState: repairBodyState, player: G.player });
+  G.duty.broken = () => broken();
   G.duty.repairRows = () => G.repair ? G.repair.rows() : [];
 }
 // the tile a repairer works from on this deck (helpers one tile over), facing the hardware / junction; null when the job is elsewhere
@@ -2137,7 +2138,7 @@ function onShipEvent(ev) {
   const r = repairPts.find(r => r.sys === ev.id);
   if (ev.type === 'fault') {
     const dist = r ? Math.round(Math.hypot(r.x - P.x, r.z - P.z)) : null;
-    if (G.fx.comms < 2 || ev.id === 'comms') G.say(garble(`Computer: ${ev.name} ${ev.status === 'offline' ? 'OFFLINE' : 'failing'} — ${ev.part}.`) + (r ? ` Repair at ${r.where}${dist != null ? ` (${dist} m)` : ''}.` : ''), 'warn');
+    if (G.fx.comms < 2 || ev.id === 'comms') G.say(`${ev.name} ${ev.status === 'offline' ? 'is offline' : 'is failing'}.` + (r ? ` Mend it at ${r.where}, ${dist} m away.` : ''), 'warn');   // what broke and where to mend it stay readable even when the comms are the thing that broke
     sound.zap(); sound.chirp(); P.shake = Math.max(P.shake, 0.15);
     if (r) for (let i = 0; i < 30; i++) sparks.add(r.x, r.y, r.z, (Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3, SPARK, 0.6);
     if (ev.id === 'eps' || ev.id === 'reactor') { G.blackT = Math.min(G.blackT, 0.5); sound.powerDown(); }
@@ -2183,6 +2184,11 @@ function updateShipSystems(dt) {
   if (G.fx.lurchEvery) { G.lurchT -= dt; if (G.lurchT <= 0) { G.lurchT = G.fx.lurchEvery * (0.6 + Math.random() * 0.8); const a = Math.random() * 6.28, k = 3.2 * G.fx.lurchMul; P.kbx += Math.cos(a) * k; P.kbz += Math.sin(a) * k; P.shake = Math.max(P.shake, 0.35 * G.fx.lurchMul); sound.clang(0.3); sound.thud(0.35); if (G.fx.lurchHurts) { G.hp -= 4; flash('#c00', 0.25); } G.say('The deck lurches violently.', 'warn'); } }
   statusT -= dt; if (statusOpen && statusT <= 0) { statusT = 0.5; renderStatus(); }
   G.faultHudT = (G.faultHudT || 0) - dt; if (G.faultHudT <= 0) { G.faultHudT = 0.5; updateFaultHud(); }
+}
+/** what is broken and can be mended on this deck, nearest first: the board, the row on a phone, the compass and the guide all read this */
+function broken() {
+  if (!G.shipState || !world || G.away) return [];
+  return G.shipState.faulted().map(s => { const r = repairPts.find(r => r.sys === s.id); if (!r) return null; const [tx, ty] = world.tile(r.x, r.z); return { id: s.id, name: s.name, offline: G.shipState.status(s.id) === 'offline', where: r.where, d: Math.round(Math.hypot(r.x - P.x, r.z - P.z)), tx, ty, deck: G.shipDeck, note: G.repair?.hudNote(s.id) || '' }; }).filter(Boolean).sort((a, b) => a.d - b.d);
 }
 function updateFaultHud() {
   if (!G.shipState || !world) return;
