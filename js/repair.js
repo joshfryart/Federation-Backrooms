@@ -12,7 +12,7 @@
 //     .bindJunction(sys, deckNo, stand, face, room)   the real junction tile once its deck is built (js/main.js placeRepairPoints)
 //   say(person, text, { priority, to }) -> comm bus;  bodyState(person) -> null (abstract) | 'walking' | 'arrived'  (js/main.js glue)
 //   events via .on(fn): notice | assign | arrive | progress | part | fail | escalate | done | abort
-import { SYSTEMS, SYS, DEPT, hardwareSites, homeDeck, HOST_LABEL, be } from './crew.js';
+import { SYSTEMS, SYS, DEPT, RANK_SPOKEN, hardwareSites, homeDeck, HOST_LABEL, be } from './crew.js';
 import { hash, hash01 } from './clock.js';
 import { mulberry32 } from './data.js';
 import { loadoutFor, HANDHELDS } from './handhelds.js';
@@ -233,16 +233,18 @@ export class RepairCrew {
   finish(j) { for (const a of this._crew(j)) { this._release(j, a); if (a.person.activity === 'repairing') a.person.activity = null; } this.jobs.delete(j.sys); }
 
   // ---- player agency
+  /** how `p` addresses the player: ', sir' or their rank when they outrank p, else nothing */
+  sir(p) { const r = this.player?.rank ?? 0; return r > p.rank ? `, ${r >= 4 ? 'sir' : RANK_SPOKEN[r]}` : ''; }
   assist(sys, dt = 0) {
     const j = this.jobs.get(sys); if (!j || j.state !== 'working') return false; j.assist += 1;
-    if (!j.assisted) { j.assisted = true; this.stats.assists++; this.say(j.lead.person, 'Hold that for me, sir.', { priority: 'routine', local: true }); this.duty?._bump?.(j.lead.person, 0.04); }
+    if (!j.assisted) { j.assisted = true; this.stats.assists++; this.say(j.lead.person, `Hold that for me${this.sir(j.lead.person)}.`, { priority: 'routine', local: true }); this.duty?._bump?.(j.lead.person, 0.04); }
     return true;
   }
   // order someone to a fault (talk menu / terminal): priority 2, the player's trust rules decide (subordinates always)
   order(person, sys) {
     if (this.shipState.status(sys) === 'nominal') return { ok: false, why: `${SYS[sys].name} is nominal.` };
     if (this.busy.has(person.id) && this.busy.get(person.id) !== sys) return { ok: false, why: `${person.short} is already on a repair.` };
-    if (this.duty && !this.duty.subs?.().includes(person)) { const w = this.duty.willObey(person); if (w.roll > w.p) return { ok: false, refused: true, why: `${person.short}: "Not my system, sir. Ask ${DEPT[SYS[sys].dept].name}."` }; }
+    if (this.duty && !this.duty.subs?.().includes(person)) { const w = this.duty.willObey(person); if (w.roll > w.p) return { ok: false, refused: true, why: `${person.short}: "Not my system${this.sir(person)}. Ask ${DEPT[SYS[sys].dept].name}."` }; }
     const j = this.jobs.get(sys) || this.open(sys, 'order'); if (!j) return { ok: false, why: 'no site' };
     this.assign(j, person, { byPlayer: true }); return { ok: true, job: j };
   }

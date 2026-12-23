@@ -34,7 +34,7 @@ import { Stowage, StowUI, isStowProp, stowName } from './stowage.js';
 import { fixtureFor } from './fixtures.js';
 import { Doing, actFor } from './doing.js';   // sit, lie, run, wash: what using a fitting looks like
 import { CrewResponse } from './crewresp.js';
-import { makeComplement, be, ShipState, SYSTEMS, SYS, DEPT, DEPARTMENTS, DIVISION, HOST_LABEL, DEPT_LINES, hardwareSites, renderOrgChart, renderLoadout, statusPill, STATUS_CSS } from './crew.js';
+import { makeComplement, be, RANK_SPOKEN, ShipState, SYSTEMS, SYS, DEPT, DEPARTMENTS, DIVISION, HOST_LABEL, DEPT_LINES, hardwareSites, renderOrgChart, renderLoadout, statusPill, STATUS_CSS } from './crew.js';
 import { makeJunction, setLamp, makeBeacon, setJunctionDoor } from './sysview.js';
 import { loadItems, examineProp } from './items.js';
 import { mulberry32 } from './data.js';
@@ -1241,7 +1241,7 @@ function ambientBarks(dt) {   // speech etiquette (js/etiquette.js): a tight shi
     if (tier === 'nod') { const t = D ? D.trust(e.person) : 0.5, rival = G.social?.relation?.(e.person, G.player)?.valence < -0.3; if (e.fid?.force(gestureFor({ rank: G.player.rank - e.person.rank, trust: t, rival }))) { a.nodAt = G.time; G.nodAt = G.time; a.nodded = true; } continue; }
     if (tier !== 'speak') continue;
     a.spokeAt = G.time; G.barkAt = G.time; a.dwell = 0; const pr = e.person, bk = commsData().billets?.[pr.billet]?.bark || {}, rank = G.player.rank - pr.rank, pool = (rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet;
-    const due = D?.loops.find(l => (l.state === 'due' || l.state === 'overdue') && l.room === pRoom), sir = rank > 0 ? (G.player.rank >= 4 ? 'sir' : 'Lieutenant') : '';
+    const due = D?.loops.find(l => (l.state === 'due' || l.state === 'overdue') && l.room === pRoom), sir = rank > 0 ? (G.player.rank >= 4 ? 'sir' : RANK_SPOKEN[G.player.rank]) : '';
     const text = e.repairing ? `Mind the panel${sir ? ', ' + sir : ''}. I am on it.` : due && T2ok(pr) ? `${due.label}: that one is due${sir ? ', ' + sir : ''}.` : pool?.length ? pool[Math.floor(Math.random() * pool.length)] : voiceBark(pr, 'idle');   // T2: something about your situation, else a T1 greeting
     if (d <= 2.5) G.say(`${pr.short}: ${text}`, 'npc'); try { speak(pr, text, { gain: Math.max(0.25, Math.min(1, 1.2 - 0.35 * d)) }); } catch (er) { } return;
   }

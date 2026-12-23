@@ -87,6 +87,7 @@ export async function repairTests(fail) {
     const ss = new C.ShipState(ship, 4); for (const s of C.SYSTEMS) ss.repair(s.id); const phF = new PH.Phases({ shipState: ss, roster, seed: 4, pace: P.first }); let collapseAt = null; for (let t = 0; t < 3000 && collapseAt == null; t += 1) { phF.tick(1); if (phF.index === 4) collapseAt = phF.t; }
     ck(collapseAt != null && Math.abs(collapseAt - 2400) <= 120, `First watch collapse at ~40:00 (${collapseAt})`); ck(phF.runLength === 3000, 'First watch run 50 min');
     const hz = phF.hazard(1, { zone: 'engineering' }); ck(!hz || hz.rate === 0, 'no lethal damage right at collapse in First watch'); }
+  { const sir = (you, them) => R.RepairCrew.prototype.sir.call({ player: { rank: you } }, { rank: them }); ck(sir(6, 1) === ', sir' && sir(1, 0) === ', Ensign' && sir(3, 2) === ', Lieutenant' && sir(0, 4) === '' && sir(2, 2) === '', 'they say sir or your rank only when you outrank them'); }
   // speech etiquette (js/etiquette.js): walking past never speaks; standing 2 s at 1.5 m speaks once; cooldowns; corridors allow only T0 / T3
   { const E = await imp('js/etiquette.js'), cfg = PC.PACES.standard.bark; const base = { t: 400, d: 1.5, speed: 0, facing: true, los: true, npcWalking: false, npcBusy: false, corridor: false, playerBusy: false, nodded: true };
     let spoke = 0, dwell = 0; for (let t = 0; t < 4; t += 0.2) { dwell = 0; if (E.barkGate({ ...base, t: 400 + t, speed: 1.4, dwell, nodAt: 400 }, cfg) === 'speak') spoke++; } ck(spoke === 0, 'walking past never triggers speech');
