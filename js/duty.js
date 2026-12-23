@@ -109,6 +109,7 @@ export class Duty {
     if (t) return t.state !== 'active' ? { ok: false, why: 'not active' } : t.room !== this.place.room ? { ok: false, why: `Go to ${theRoom(this.placeOf?.(t.room) || t.room)}` } : { ok: true };
     const l = this.loop(id); if (!l || l.state === 'doing') return { ok: false, why: 'busy' };
     if (l.state !== 'due' && l.state !== 'idle') return { ok: false, why: 'not due' };
+    if (this.busy) return { ok: false, why: 'Finish what you are doing first.' };   // a second round over the first would leave that one 'doing' for the rest of the watch
     if (l.room !== this.place.room) return { ok: false, why: `Do this in ${theRoom(this.placeOf?.(l.room) || l.room)}` };
     return { ok: true };
   }
