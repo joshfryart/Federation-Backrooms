@@ -1458,7 +1458,8 @@ G.climbCatwalkLadder = climbCatwalkLadder;
 /** the open breach within arm's reach: holding E there patches it, before anything else E could do */
 function breachHere() { const B = G.breach; return B && !B.sealed && !G.away && B.deck === G.deck && Math.hypot(B.x - P.x, B.z - P.z) < 3.2 ? B : null; }
 function interact() {
-  if (breachHere() || fireHere()) return;
+  { const x = wallExtinguisher(); if (x && !breachHere()) { takeExtinguisher(); return; } }   // before the fire itself: it is what puts it out
+  if (breachHere() || (fireHere() && !inCarTile())) return;
   if (G.doing) { G.doing.stop(); return; }   // [E] Get up
   if (G.eatE && G.carry?.own) { eatCarried(); return; }
   if (G.away) { awayInteract(); return; }   // on an away site E only boards the shuttle / beams up at the landing spot
@@ -1660,13 +1661,27 @@ let manT = 0; const timers = [];
 // emergency breather help. Calm mode halves the fog and drops the cough shake; captions say "you cough" / "smoke".
 function fireHere() { const f = G.phase === 'play' && !G.away && world && G.smoke?.srcs.find(s => s.id === 'fire' && s.room); if (!f) return null; const [tx, ty] = world.tile(P.x, P.z); return roomDist(f.room, tx, ty) * TS < 2.6 ? f : null; }
 const hasExtinguisher = () => G.carry?.item === 'extinguisher' || G.kit?.inst?.id === 'extinguisher';
+/** the extinguisher on the wall in front of you, while something burns on this deck and you have none */
+function wallExtinguisher() {
+  if (G.phase !== 'play' || G.away || hasExtinguisher() || !G.smoke?.srcs.some(s => s.id === 'fire' && s.room)) return null; const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+  return (world?.extinguishers || []).find(e => { const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); return d < 2.1 && (dx * fx + dz * fz) / (d || 1) > 0.35; }) || null;
+}
+function takeExtinguisher() {
+  if (G.carry) { G.say(`Your hands are full. Put the ${lowFirst(plainName(G.carry.name))} down first.`, 'warn'); return; }
+  G.carry = { name: 'Fire extinguisher', real: 'fire extinguisher', item: 'extinguisher' }; sound.pickup(); G.say('You take the extinguisher. Hold E at the fire.', 'good');
+}
+/** where the nearest one hangs, for the hint at the fire: ' in the cargo bay, 12 m away', or null when this deck has none */
+function extinguisherNear() {
+  const all = (world?.extinguishers || []).map(e => ({ e, d: Math.hypot(e.x - P.x, e.z - P.z) })).sort((a, b) => a.d - b.d)[0]; if (!all) return null;
+  return ` ${all.e.room === 'corridor' ? 'on the corridor wall' : inRoom(all.e.room)}, ${Math.max(1, Math.round(all.d))} m away`;
+}
 /** holding E at the fire: 5 s with an extinguisher, 14 s beating at it without one */
 function dousingStep(dt, lit) {
   if (!lit) { G.dousing = null; return; } const D = G.dousing ||= { k: 0, said: 0 }, near = fireHere();
   if (near && keys.KeyE) { D.k = Math.min(1, D.k + dt / (hasExtinguisher() ? 5 : 14)); if (Math.random() < dt * 9) sound.noise?.(0.13, 0.12, hasExtinguisher() ? 5200 : 900, 0.6, hasExtinguisher() ? 'highpass' : 'bandpass');
     if (D.k >= 1) { G.dousing = null; const ctx = { core: G.shipCore, alerts: G.comms?.alerts }; if (!G.shipCore?.events?.seal(ctx, G.time || 0, 'fire')) G.comms?.alerts?.clear('fire'); G.say('The fire is out. That was you.', 'good'); caption('the fire hisses out'); } }
   else D.k = Math.max(0, D.k - dt / 12);
-  if (near && !D.said) { D.said = 1; if (!hasExtinguisher()) G.say('Beat it out, or fetch an extinguisher: that is three times as quick.', ''); }
+  if (near && !D.said) { D.said = 1; if (!hasExtinguisher()) { const at = extinguisherNear(); G.say(at ? `Beat it out, or fetch the extinguisher${at}: three times as quick.` : 'Beat it out: there is no extinguisher on this deck.', ''); } }
 }
 function smokeStep(dt) {
   const S = G.smoke ||= { srcs: [], here: 0, fx: null, fog: 1, coughT: 0, sayT: -99 };
@@ -1734,7 +1749,7 @@ function step(dt, t) {
   const speedNow = Math.hypot(P.vx, P.vz);
 
   // stamina
-  if (P.sprint && P.grounded) G.stamina -= dt * 20 * (1 - P.flow * 0.35); else if (P.mode === 'wallrun' || P.mode === 'grapple' || P.mode === 'mantle') { } else G.stamina = Math.min(100, G.stamina + dt * 14 * (moving ? 0.6 : 1.2) * G.fx.staminaRegen);
+  if (P.sprint && P.grounded) G.stamina -= dt * 20 * (1 - P.flow * 0.35); else if (P.mode === 'wallrun' || P.mode === 'grapple' || P.mode === 'mantle') { } else G.stamina = Math.min(100, G.stamina + dt * 14 * (moving ? 0.6 : 1.2) * (G.away ? 1 : G.fx.staminaRegen));
   if (G.stamina < 0) G.stamina = 0;
 
   // footsteps / noise
@@ -1785,8 +1800,9 @@ function step(dt, t) {
   let prompt = '';
   if (G.doing) prompt = G.doing.prompt(); else if (G.away) prompt = awayPrompt(); else {
   const npc = personHere(), ladder = wellLadder(), zz = !npc && G.hud2 && sleeperHere();
-  const rp = nearestRepair(true), hole = breachHere(), blaze = !hole && fireHere();
-  if (blaze) prompt = G.dousing?.k > 0 ? `Putting it out… ${Math.floor(G.dousing.k * 100)}%` : `[Hold E] ${hasExtinguisher() ? 'Put out the fire' : 'Beat out the fire'}`;
+  const rp = nearestRepair(true), hole = breachHere(), blaze = !hole && !inCarTile() && fireHere(), wallX = !hole && wallExtinguisher();
+  if (wallX) prompt = '[E] Take the fire extinguisher';
+  else if (blaze) prompt = G.dousing?.k > 0 ? `Putting it out… ${Math.floor(G.dousing.k * 100)}%` : `[Hold E] ${hasExtinguisher() ? 'Put out the fire' : 'Beat out the fire'}`;
   else if (hole) prompt = hole.t > 0 ? `Patching the breach… ${Math.floor(hole.t / 8 * 100)}%` : '[Hold E] Patch the breach';
   else if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
   else if (ladder) prompt = ladderPrompt();
@@ -1800,12 +1816,12 @@ function step(dt, t) {
   else if (G.hud2 && stowTarget()) { const so = stowTarget(); prompt = `[E] Open ${stowName(so.kind)}${G.stow.map.has(so.key) ? ` (${G.stow.count(so.key)} items)` : ''}`; }
   else if (G.hud2 && fixtureAt()) prompt = `[E] ${fixtureAt().verb}`;
   else if (Math.hypot(P.x - world.liftPos.x, P.z - world.liftPos.z) < 2.8) prompt = G.fx.liftLocked ? 'The tubelift is out of order' : inCarTile() ? (G.nav?.rideTarget?.() != null ? `[E] Take the lift to deck ${G.nav.rideTarget() + 1}` : '[E] Choose a deck') : '';
-  if (G.sites?.wants()) prompt = G.sites.hint();   // at a work site: E works the site (js/worksite-ui.js), not the clutter beside it
+  if (!wallX && G.sites?.wants()) prompt = G.sites.hint();   // at a work site: E works the site (js/worksite-ui.js), not the clutter beside it
   if (!prompt && G.haul) prompt = G.haul.prompt();
   if (!prompt && G.combat) prompt = G.combat.prompt();
   if (!prompt && G.hud2) { const lp = lookedPropObj(); if (lp && lp.kind === 'ship_ladder' && lp.cw) prompt = P.y < 0.5 ? '[E] Climb the ladder to the catwalk' : ''; else if (G.carry) prompt = `Carrying: ${plainName(G.carry.name)}. [G] put it down`; }
   if (!prompt) { const c = nearestClutter(); if (c) prompt = plainName(c.name).replace(/^./, x => x.toUpperCase()); else { const lp = lookedProp(); if (lp) prompt = lookedPropObj()?.kind === 'viewscreen' ? 'Main viewscreen' : plainName(lp.name).replace(/^./, c => c.toUpperCase()); } }
-  if (G.phase === 'play' && !G.carry && !G.sites?.wants() && dutyHere()) prompt = '';   // the duty bar below names what E starts; no competing talk / take line
+  if (G.phase === 'play' && !wallX && !G.carry && !G.sites?.wants() && dutyHere()) prompt = '';   // the duty bar below names what E starts; no competing talk / take line
   }
   G.eatE = !!G.carry?.own && !G.doing && !G.away && !G.sites?.wants() && !/\[(Hold )?E\]/.test(prompt) && !dutyHere(); if (G.eatE) prompt = `[E] ${G.carry.own} the ${G.carry.name}`;   // your own meal or drink, when nothing else is in reach
   if (G.combat?.g || G.combat?.grabbedBy) prompt = '';   // hands full of somebody: no talk line, the fight has its own controls
@@ -2333,9 +2349,9 @@ function updateShipSystems(dt) {
     if (G.fx.steam > 1) for (const v of G.vents) if (Math.hypot(v.x - P.x, v.z - P.z) < 0.9 && G.phase === 'play') { G.hp -= 9 * dt; P.shake = Math.max(P.shake, 0.1); if (Math.random() < dt * 3) { flash('#fff', 0.15); G.say('Scalding steam!', 'warn'); } if (G.hp <= 0) return nomDie('scalding steam from a coolant leak'); }
   }
   // gravity
-  P.gMul = G.fx.gravity;
+  P.gMul = G.away ? 1 : G.fx.gravity;   // a planet keeps its own
   // life support: thin air, then suffocation
-  if (G.fx.suffocate && G.phase === 'play') { G.hp -= G.fx.suffocate * dt; G.co2T = (G.co2T || 0) - dt; if (G.co2T <= 0) { G.co2T = 9; sound.breath(0.16); if (G.time - (G.co2Said ?? -1e9) > 60) { G.co2Said = G.time; G.say(`${SHIP().status('life') === 'nominal' ? 'Bad air. Life support is running again, so it will clear' : 'Bad air: it hurts to breathe. Mend life support'}${SHIP().status('life') !== 'nominal' ? lifeFaultAt() : ''}.`, 'warn'); } } updateHUD(); if (G.hp <= 0) return nomDie('suffocation: the air ran out'); }
+  if (G.fx.suffocate && G.phase === 'play' && !G.away) { G.hp -= G.fx.suffocate * dt; G.co2T = (G.co2T || 0) - dt; if (G.co2T <= 0) { G.co2T = 9; sound.breath(0.16); if (G.time - (G.co2Said ?? -1e9) > 60) { G.co2Said = G.time; G.say(`${SHIP().status('life') === 'nominal' ? 'Bad air. Life support is running again, so it will clear' : 'Bad air: it hurts to breathe. Mend life support'}${SHIP().status('life') !== 'nominal' ? lifeFaultAt() : ''}.`, 'warn'); } } updateHUD(); if (G.hp <= 0) return nomDie('suffocation: the air ran out'); }
   // helm: the deck lurches; dampers decide how hard
   if (G.fx.lurchEvery && !G.away) { G.lurchT -= dt; if (G.lurchT <= 0) { G.lurchT = G.fx.lurchEvery * (0.6 + Math.random() * 0.8); const a = Math.random() * 6.28, k = 3.2 * G.fx.lurchMul; P.kbx += Math.cos(a) * k; P.kbz += Math.sin(a) * k; P.shake = Math.max(P.shake, 0.35 * G.fx.lurchMul); sound.clang(0.3); sound.thud(0.35); if (G.fx.lurchHurts) { G.hp -= 4; flash('#c00', 0.25); } if (G.time - (G.lurchSaid ?? -1e9) > 180) { G.lurchSaid = G.time; G.say('The deck lurches. It will keep doing that until the helm is mended.', 'warn'); } } }
   statusT -= dt; if (statusOpen && statusT <= 0) { statusT = 0.5; renderStatus(); }

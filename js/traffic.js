@@ -48,7 +48,7 @@ export class Traffic {
   constructor({ seed = 1, raids = true, shipName = 'Saint John' } = {}) {   // shipName: what other ships call you (the ship you boarded, without USF)
     this.seed = seed >>> 0; this.raids = raids; this.shipName = shipName; this.sectorRef = null; this.charge = 1; this.evade = 0; this.evadeCd = 0; this.shot = null;
     this.dock = null; this.talk = null; this.incoming = null; this.raidT = 0; this.n = 0; this.reply = null;
-    this.heard = [];   // whose distress call has been heard: the same ship does not call again two systems later
+    this.heard = [];   // whose distress call has been heard: the last two, so the same ship does not call again two systems later (there are only four names: remembering all of them would end the calls for good)
     this.crew = 0; this.idle = 0; this.wasShields = undefined;   // crew: seconds the watch waits for you in a fight before they do it themselves (0 = never; js/main.js)
     this.helped = []; this.log = []; this.stats = { traded: 0, helped: 0, beaten: 0, escaped: 0, robbed: 0, hits: 0 };
   }
@@ -107,7 +107,7 @@ export class Traffic {
   }
   tickDistress(dt, core, S, p) {
     const s = p.ship;
-    if (s.state === 'stranded' && !s.called && S.dist(p) < COMM_KM) { s.called = true; this.heard.push(s.short); this.incoming = p.id; this.say(core, 'distress', `Comms: distress call from the ${p.name}. Engines dead, life support failing, ${s.souls} aboard.`, 'warn', { id: p.id }); }
+    if (s.state === 'stranded' && !s.called && S.dist(p) < COMM_KM) { s.called = true; this.heard.push(s.short); if (this.heard.length > 2) this.heard.shift(); this.incoming = p.id; this.say(core, 'distress', `Comms: distress call from the ${p.name}. Engines dead, life support failing, ${s.souls} aboard.`, 'warn', { id: p.id }); }
     if (this.crew > 0 && s.state === 'stranded' && s.called && !s.accepted && (s.wait = (s.wait || 0) + dt) > 240) { if (this.incoming === p.id) this.incoming = null; this.say(core, 'towed', `Comms: a rescue tug has the ${p.name} in tow. Everyone aboard is safe.`, 'comp'); this.remove(S, p.id); return; }   // nobody here answered: somebody else does
     if (s.state === 'helping') { if (S.dist(p) > BEAM_KM * 3) { s.state = 'stranded'; s.help = 0; this.say(core, 'help_lost', `Transporter: lost the lock on our engineers aboard the ${p.name}. Come back in range.`, 'warn'); }
       else if ((s.help += dt) >= HELP_SECS) { s.state = 'saved'; s.t = 0; this.stats.helped++; this.helped.push(`${S.sector.seed}|${s.short}`); if (this.helped.length > 60) this.helped.shift(); this.say(core, 'saved', `Comms: the ${p.name} has engines again. Our engineers are back aboard. Her captain sends thanks to the ${this.shipName}.`, 'good'); } }

@@ -88,6 +88,11 @@ export async function trafficTests(fail) {
     const r = raid(ctx); ctx.core.flight.impulse = 0; ctx.core.setWarp(6); run(ctx, 40); ck(!of(ctx, 'raider') && ctx.T.stats.escaped === 1, 'warp outruns the raider');
     const ctx2 = fresh(), p = of(ctx2, 'science'); park(ctx2, p, 1e5); const f = ctx2.T.fire(ctx2.core); ck(f.ok && p.ship.state === 'leaving', 'firing on a friend sends it off');
   }
+  { // calls for help go on for as long as you travel, and the ship that just called does not call again in the next system
+    const ctx = fresh(3), S = ctx.S, calls = []; ctx.core.on(e => { if (e.type === 'traffic' && e.what === 'distress') calls.push(ctx.T.ship(S, e.id).ship.short); });
+    for (let i = 0; i < 40; i++) { S.newSector(9000 + i * 17); ctx.T.sync(S); ctx.T.raidT = 0; const p = of(ctx, 'distress'); if (p) { park(ctx, p, 5e6); run(ctx, 1); } }
+    ck(calls.length > 8, `distress calls do not run out (${calls.length} in 40 systems)`); ck(calls.every((c, i) => !i || c !== calls[i - 1]), 'never the same ship twice running');
+  }
   { // a jump to another system ends the attack out loud (the red alert it raised stands down on that event), and nobody shoots in the corridor
     const ctx = fresh(), S = ctx.S, r = raid(ctx); S.pos = [5e8, 0, 0]; r.pos = [5e8 + 5e4, 0, 0]; run(ctx, 1); ctx.T.hail(ctx.core); ctx.T.answer(ctx.core, 'refuse'); ck(r.ship.state === 'attack', `under attack (${r.ship.state})`);
     const j = S.jumpTo(S.galaxy.neighbours()[0].id, ctx.core); ck(j.ok, `jump under attack: ${j.why}`); run(ctx, 3); const hits = ctx.T.stats.hits; run(ctx, 40);

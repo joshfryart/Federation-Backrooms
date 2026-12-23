@@ -1679,6 +1679,11 @@ export class World {
       // every sickbay keeps one stretcher bracket (MED-3, the stretcher can be taken: see below) on a wall face the passes above left free, when it has one
       for (const r of d.rooms) { if (r.type !== 'sickbay' || (byKind.stretcher_rack || []).some(f => f.room === 'sickbay' && f.tx + f.dx >= r.x && f.tx + f.dx < r.x + r.w && f.ty + f.dy >= r.y && f.ty + f.dy < r.y + r.h)) continue;
         const f = faces.find(f => !f.deco && !f.win && !f.sign && f.room === 'sickbay' && ceilOf(f) >= WH - 0.01 && f.tx + f.dx >= r.x && f.tx + f.dx < r.x + r.w && f.ty + f.dy >= r.y && f.ty + f.dy < r.y + r.h); if (f) { f.deco = true; (byKind.stretcher_rack || (byKind.stretcher_rack = [])).push(f); } }
+      // every deck has at least two fire extinguishers on its corridor walls, far apart: at a fire you are told to fetch one. They take the
+      // place of a small fitting that hangs there already, so nothing else on the deck moves; a bare stretch of wall only when there is none
+      { const ex = byKind.extinguisher || (byKind.extinguisher = []), SWAP = ['ventgrille', 'comm', 'panelbox', 'camdome', 'breaker'], apart = (f) => Math.min(1e9, ...ex.map(e => Math.hypot(e.px - f.px, e.pz - f.pz))), far = (l) => l.reduce((a, b) => apart(b) > apart(a) ? b : a);
+        while (ex.length < 2) { const swap = SWAP.flatMap(k => (byKind[k] || []).filter(f => !f.room)), free = faces.filter(f => !f.deco && !f.win && !f.sign && !f.room), list = swap.length ? swap : free; if (!list.length) break;
+          const f = far(list); for (const k of SWAP) if (byKind[k]) byKind[k] = byKind[k].filter(x => x !== f); f.deco = true; ex.push(f); } }
       for (const [k, list] of Object.entries(byKind)) if (DECOR[k]) kit(k, DECOR[k], list);
         else if (PROP_ART_FIXTURES.has(k)) for (const f of list) { const p = buildPropArt(k, m); p.position.set(f.px, 0, f.pz); p.rotation.y = f.ry; p.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); g.add(p);
           if (p.userData.item === 'stretcher') {   // MED-3: the folded stretcher can be taken off its bracket ([E] Take, like loose clutter: js/main.js nearestClutter / takeClutter); its parts sit at z 0.13
@@ -1688,6 +1693,7 @@ export class World {
       for (const r of d.rooms) if (r.type === 'sickbay') { let n = 0; for (let ty = r.y; ty < r.y + r.h && n < 4; ty++) for (let tx = r.x; tx < r.x + r.w && n < 4; tx++) if (this.grid[ty][tx] === 0 && this.ceilAt(tx, ty) >= WH - 0.01 && (tx + ty) % 2 === 0) { const p = buildPropArt('holo_emitter', m), [cx, cz] = this.center(tx, ty); p.position.set(cx, WH - 3.2, cz); g.add(p); n++; } }
       // searchable fixtures (see js/items.js): a spot just in front of the wall face, facing back at it
       this.searchSites = []; for (const [k, list] of Object.entries(byKind)) if (SEARCHABLE.has(k)) for (const f of list) this.searchSites.push({ x: f.px + f.dx * 0.35, z: f.pz + f.dy * 0.35, nx: f.dx, nz: f.dy, kind: k, room: f.room || 'corridor', used: false });
+      this.extinguishers = (byKind.extinguisher || []).map(f => ({ x: f.px, z: f.pz, nx: f.dx, nz: f.dy, room: f.room || 'corridor' }));   // yours to take while something burns (js/main.js)
       this.decorCount = Object.values(byKind).reduce((a, l) => a + l.length, 0);
     }
     // --- ribbed bulkheads and conduit runs along corridor walls
