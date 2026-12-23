@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { iconSvg } from './icons.js';
 import { setMapPalette } from './minimap.js';
-import { setRoom } from './conduit.js';   // the console look: pipes in the room's paint colour
+import { setRoom, conduitOn } from './conduit.js';   // the console look: pipes in the room's paint colour
 import { roomPaint } from './roompaint.js';
 import { Loading, loadTip, paint } from './loading.js';
 import { SHIPS, ROOMS, pick } from './data.js';
@@ -1366,13 +1366,15 @@ function fire() {
 }
 
 // the duty round or mission task you can do right here (right room and, when it names a station, standing at it): E does it properly, J/the wheel offer rushed/fake/skip
-function dutyHint() { const k = dutyHere(); if (!k) return ''; return k.state === 'idle' ? `[E] ${k.label} (early)` : document.body.classList.contains('touch') ? `[E] ${k.label || k.task}` : `[E] ${k.label || k.task}   ·   [J] rush / skip…`; }
+function dutyHint() { const k = dutyHere() || (G.askE ? null : earlyHere()); if (!k) return ''; return k.state === 'idle' ? `[E] ${k.label} (early)` : document.body.classList.contains('touch') ? `[E] ${k.label || k.task}` : `[E] ${k.label || k.task}   ·   [J] rush / skip…`; }
 function dutyHere() {
   const D = G.duty; if (!D || !world) return null; const room = D.place.room;
   if (D.roam) return D.picked && !D.busy && D.picked.room === room && nearSpot(D.picked.spot, room) ? D.picked : null;
   const near = (spot) => nearSpot(spot, room);
-  return D.loops.find(l => l.state === 'due' && l.room === room && near(l.spot)) || D.tasks.find(t => t.state === 'active' && t.room === room && near(t.spot)) || D.loops.find(l => D.early(l) && l.room === room && !NO_STATION.includes(l.spot) && near(l.spot)) || null;
+  return D.loops.find(l => l.state === 'due' && l.room === room && near(l.spot)) || D.tasks.find(t => t.state === 'active' && t.room === room && near(t.spot)) || null;
 }
+// a round that is nearly due, at your own station: E starts it only when E has nothing else to do there (sit down, talk, take, open)
+function earlyHere() { const D = G.duty; if (!D || D.roam || !world) return null; const room = D.place.room; return D.loops.find(l => D.early(l) && l.room === room && !NO_STATION.includes(l.spot) && nearSpot(l.spot, room)) || null; }
 // service ladder well (Systems Nominal): E at the ship's ladder in a dead-end corridor climbs down to the next deck (Shift+E up); you arrive at that deck's own ladder well. Fades out and in over ~1.7 s.
 function climbWell(dir) {
   if (G.phase !== 'play' || !G.ship) return false; const D = G.ship.decks; let to = G.shipDeck + dir; if (to < 0 || to >= D) { to = G.shipDeck - dir; if (to < 0 || to >= D) return false; }
@@ -1424,7 +1426,7 @@ function interact() {
     updateHUD(); return;
   }
   { const du = dutyHere(); if (du) { const r = goJob(du); if (!r.ok) G.say(r.why, 'warn'); return; } }   // a duty due at this station wins over searching a locker
-  { const du = dutyHere(); if (du && !(world && Math.hypot(P.x - world.liftPos.x, P.z - world.liftPos.z) < 2.8)) { const r = goJob(du); if (!r.ok) G.say(r.why, 'warn'); return; } }
+  { const du = earlyHere(); if (du && !(world && Math.hypot(P.x - world.liftPos.x, P.z - world.liftPos.z) < 2.8)) { const r = goJob(du); if (!r.ok) G.say(r.why, 'warn'); return; } }
   // lift
   if (world && Math.hypot(P.x - world.liftPos.x, P.z - world.liftPos.z) < 2.8) {
     if (G.fx.liftLocked) { sound.denied(); G.say('Tubelift controller OFFLINE — repair it at the lift controls ([E])', 'warn'); }
@@ -1677,7 +1679,7 @@ function step(dt, t) {
   if (!prompt) { const c = nearestClutter(); if (c) prompt = (G.hud2 && !G.carry ? '[E] Take ' : '') + (same(c.name, c.real) || c.real.length > 40 ? c.name : `${c.name} (${c.real})`); else { const lp = lookedProp(); if (lp) prompt = same(lp.name, lp.real) || String(lp.real).length > 40 ? lp.name : `${lp.name} — ${lp.real}`; } }
   if (G.phase === 'play' && !G.carry && !G.sites?.wants() && dutyHere()) prompt = '';   // the duty bar below names what E starts; no competing talk / take line
   }
-  $('prompt').textContent = prompt;
+  $('prompt').textContent = prompt; G.askE = /\[(Hold )?E\]/.test(prompt);
 
   // room label + exploration
   const [tx, ty] = world.tile(P.x, P.z);
@@ -1687,7 +1689,7 @@ function step(dt, t) {
   sound.setRoom(rt || null); sound.roomTick(dt); music.set(musicMood()); music.tick();   // per-room ambience bed + events (js/audio.js ROOM_AMB)
   if (rt === 'jefferies' && !G.hints.tube) { G.hints.tube = 1; G.say('You squeeze into a Jiffy tube. The big ones cannot follow — the small ones can.', 'npc'); }
   mapT += dt; if (mapT > 0.12) { mapT = 0; world.reveal(P.x, P.z, 3); drawMap(); updateHUD(); }
-  if (!G.away) G.nav?.frame(dt);   // route tick 0.12 s inside; minimap / compass 30 Hz; floor chevrons + beacon
+  if (G.away) G.nav?.awayFrame(dt, ents); else G.nav?.frame(dt);   // route tick 0.12 s inside; minimap / compass 30 Hz; floor chevrons + beacon
 
   // environment flicker / lights
   // door locks: a blackout seals the doors (crew force them), a red alert locks them down (crew key through with their codes, js/world.js
@@ -2025,10 +2027,10 @@ function loadSite(trip) {
   P.torch = !trip.power; torch.visible = P.torch; if (beamCone) beamCone.visible = P.torch && CFG.quality === 'high';
   G.blackout = 0; G.blackT = 1e9; G.lurchT = 1e9; G.repairT = 0; G.hints = { tube: 1 };
   G.away = { trip, data: d, trail: [[P.x, P.z]], label: S.name };
-  $('decklbl').textContent = S.name.toUpperCase(); $('shipname').textContent = d.siteName;
+  $('decklbl').textContent = trip.name; $('shipname').textContent = d.siteName;
   G.phase = 'play'; fade(0, 600); deckPrograms(); updateHUD();
   const n = trip.finds.length;
-  G.say(`${trip.by === 'shuttle' ? 'Shuttle down' : 'You materialise'} on ${trip.name}. ${n ? `${n} find${n > 1 ? 's' : ''} to pick up.` : 'Nothing to find here.'} ${trip.by === 'shuttle' ? 'E at the shuttle to fly home.' : 'U beams you up.'}`, 'good');
+  G.say(`${trip.by === 'shuttle' ? 'Shuttle down' : 'You materialise'} on ${trip.name}. ${n ? `${n} find${n > 1 ? 's' : ''} to pick up.` : 'Nothing to find here.'} ${trip.by === 'shuttle' ? '[E] at the shuttle flies you home.' : '[U] beams you up.'}`, 'good');
 }
 function mateStep(e, dt, d, tr) {   // the team follows your trail, a few steps apart, and stops short of you
   const H = e.mesh.userData.human, tgt = tr[Math.max(0, tr.length - 1 - (e.k + 1) * 4)], dx = tgt[0] - e.x, dz = tgt[1] - e.z, dist = Math.hypot(dx, dz);
@@ -2064,12 +2066,13 @@ function awayExitNear() { const x = ents.find(e => e.kind === 'awayexit'); retur
 function awayPrompt() {
   const T = AWT()?.trip; if (!T) return ''; const got = T.finds.filter(f => f.got).length;
   if (awayExitNear()) return T.by === 'shuttle' ? `[E] Fly home (${got} of ${T.finds.length} finds)` : `[E] Beam up (${got} of ${T.finds.length} finds)`;
+  if (conduitOn()) return '';   // the plate on the left counts the finds; the line stays free for what the team says
   return `${got} of ${T.finds.length} finds${T.by === 'shuttle' ? ' · back to the shuttle to leave' : ' · [U] beam up'}`;
 }
 function awayInteract() {
   const T = AWT()?.trip; if (!T || G.phase !== 'play') return;
   if (awayExitNear()) { endAway(); return; }
-  const left = AWT().left(); G.say(`${left ? `${left} find${left > 1 ? 's' : ''} left here.` : 'Nothing left here.'} ${T.by === 'shuttle' ? 'Walk back to the shuttle to leave.' : 'U beams you up.'}`, 'comp');
+  const left = AWT().left(); G.say(`${left ? `${left} find${left > 1 ? 's' : ''} left here.` : 'Nothing left here.'} ${T.by === 'shuttle' ? 'Walk back to the shuttle to leave.' : '[U] beams you up.'}`, 'comp');
 }
 function endAway() {
   const W = AWT(), C = G.shipCore; if (!W?.trip || !G.away || G.phase !== 'play') return false;
