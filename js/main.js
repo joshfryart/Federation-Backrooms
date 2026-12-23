@@ -85,7 +85,7 @@ import { touchWanted } from './touch.js';   // auto-quality ladder (dynamic reso
 import { cullCrowd, uncullCrowd, cullStats as cullStatsRef, lodCfg } from './perfcull.js';
 import { lodStats, lodsSettled } from './meshlod.js';   // crowd LODs built in a worker (js/humans.js queues them)
 import { NavHUD } from './nav-hud.js';   // Systems Nominal navigation + visual HUD: pins, routes, minimap, compass, big map (M), schematic (js/nav.js, minimap.js)
-import { SMOKE_DEFS, smokeAlerts, smokeDeckOf, pickSourceRoom, densityAt, smokeEffects } from './smoke.js';   // per-deck / per-room alert smoke that hurts (js/smoke.js)
+import { SMOKE_DEFS, roomDist, smokeAlerts, smokeDeckOf, pickSourceRoom, densityAt, smokeEffects } from './smoke.js';   // per-deck / per-room alert smoke that hurts (js/smoke.js)
 import { BRIDGE_PARTY, ALL_PARTY } from './comms.js';   // NPC schedules (abstract everywhere, bodies only on the player's deck)   // bridge comms + ship-wide alerts (js/alerts.js, comms.js, bridge.js, hud-comms.js)
 
 const $ = (id) => document.getElementById(id);
@@ -811,6 +811,7 @@ function missionCrew(dept, room, secs, activity) {
 function eventsTick(dt) {
   const E = G.shipCore?.events; if (!E || G.phase !== 'play') return;
   const lead = !G.duty?.roam && (G.player?.dept === 'command' || ['bridge', 'readyroom'].includes(G.duty?.place?.room));   // yours to handle: the watch gives you time and you hear every step. Anyone else hears what is wrong and what is being done
+  G.lead = lead; if (G.shipCore.traffic) G.shipCore.traffic.crew = lead ? 25 : 6;
   const ctx = { core: G.shipCore, alerts: G.comms?.alerts, ship: G.shipState, plan: G.ship?.plan, crew: lead ? 75 : 20, quiet: (G.phases?.index || 0) >= 3 };   // in a crisis there is trouble enough: nothing new is sent, least of all a drill
   if (G.eventUrl && EVENT_TYPES[G.eventUrl] && !E.active) { const r = E.start(G.eventUrl, ctx, G.time || 0); G.eventUrl = null; if (r.ok) G.say(`${r.text}`, 'warn'); }   // ?event=ion_storm etc.: start one at once (testing)
   const evs = E.tick(dt, ctx, G.time || 0);
@@ -1079,7 +1080,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
     if (G.voyage) { G.voyage.begin(G.player); G.voyage.dress(G.player); }
     G.player.isPlayer = true; G.mission = readMission(location.search) ?? pickMission(G.runSeed); G.role = { choice: G.roleChoice, billet: G.player.billet, mission: G.mission, miss: G.roleChoice !== 'random' && !inRoster }; }   // Systems Nominal: you are dealt (or pick) a billet; the old mode keeps a stable crew member whose voice speaks for you
   G.liftRnd = mulberry32((G.runSeed ^ 0x11f7a3) >>> 0);
-  G.faultSaid = G.powerSaid = G.co2Said = G.lurchSaid = null; G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = new ShipCore({ shipState: G.shipState, mission: G.mission }); if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.traffic = new Traffic({ seed: G.runSeed, raids: !navigator.webdriver || new URLSearchParams(location.search).get('raids') === '1', shipName: G.ship.name.replace(/^USF /, '') }); G.shipCore.traffic.sync(G.shipCore.space); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
+  G.raidRed = false; G.dousing = null; G.faultSaid = G.powerSaid = G.co2Said = G.lurchSaid = null; G.shipState = new ShipState(G.ship, G.runSeed); G.shipState.auto = false; for (const sy of SYSTEMS) G.shipState.repair(sy.id); /* Systems Nominal: nothing is broken when you start */ G.fx = G.shipState.effects(); G.shipState.on(onShipEvent); G.shipCore = new ShipCore({ shipState: G.shipState, mission: G.mission }); if (G.shipCore) { G.shipCore.space = new Space({ seed: G.runSeed }); G.shipCore.research = new Research(); G.shipCore.away = new AwayTeam({ seed: G.runSeed }); G.shipCore.traffic = new Traffic({ seed: G.runSeed, raids: !navigator.webdriver || new URLSearchParams(location.search).get('raids') === '1', shipName: G.ship.name.replace(/^USF /, '') }); G.shipCore.traffic.sync(G.shipCore.space); G.shipCore.events = new ShipEvents({ seed: G.runSeed, enabled: !navigator.webdriver || new URLSearchParams(location.search).get('events') === '1' }); G.eventUrl = new URLSearchParams(location.search).get('event'); } G.shipCore?.on(onCoreEvent); shipCarryOver(); G.fx = shipFx();
   G.director = null;   // no pacing pressure in Systems Nominal
   G.comms?.destroy(); G.comms = createShipComms({ roster: G.roster, shipState: G.shipState, seed: VS, mission: G.mission, player: G.player, sound: { alertTone: (p) => { caption('alarm klaxon'); if (G.fx?.alert !== false) sound.alertTone(p); } }, G, onLighting: (on) => { if (world && (!on || G.fx?.alert !== false)) world.setAlert(on); }, urlAlert: new URLSearchParams(location.search).get('alert') });   // bridge comms + alerts: Systems Nominal only
   if (G.voyage && G.comms) G.comms.clock.start = { alpha: 0, beta: 8, gamma: 16 }[G.comms.clock.watchOf(G.player)] + 0.5;   // a voyage: you stand your own watch each ship day
@@ -1442,7 +1443,7 @@ G.climbCatwalkLadder = climbCatwalkLadder;
 /** the open breach within arm's reach: holding E there patches it, before anything else E could do */
 function breachHere() { const B = G.breach; return B && !B.sealed && !G.away && Math.hypot(B.x - P.x, B.z - P.z) < 3.2 ? B : null; }
 function interact() {
-  if (breachHere()) return;
+  if (breachHere() || fireHere()) return;
   if (G.doing) { G.doing.stop(); return; }   // [E] Get up
   if (G.eatE && G.carry?.own) { eatCarried(); return; }
   if (G.away) { awayInteract(); return; }   // on an away site E only boards the shuttle / beams up at the landing spot
@@ -1642,6 +1643,16 @@ let manT = 0; const timers = [];
 // when it was first seen) and creeps outward; abandon ship adds a thin harmless haze everywhere. Dense smoke (>= DENSE) makes
 // you cough, drains health (no regen), slows you and closes the fog in; crouching (smoke pools under the ceiling) and an
 // emergency breather help. Calm mode halves the fog and drops the cough shake; captions say "you cough" / "smoke".
+function fireHere() { const f = G.phase === 'play' && !G.away && world && G.smoke?.srcs.find(s => s.id === 'fire' && s.room); if (!f) return null; const [tx, ty] = world.tile(P.x, P.z); return roomDist(f.room, tx, ty) * TS < 2.6 ? f : null; }
+const hasExtinguisher = () => G.carry?.item === 'extinguisher' || G.kit?.inst?.id === 'extinguisher';
+/** holding E at the fire: 5 s with an extinguisher, 14 s beating at it without one */
+function dousingStep(dt, lit) {
+  if (!lit) { G.dousing = null; return; } const D = G.dousing ||= { k: 0, said: 0 }, near = fireHere();
+  if (near && keys.KeyE) { D.k = Math.min(1, D.k + dt / (hasExtinguisher() ? 5 : 14)); if (Math.random() < dt * 9) sound.noise?.(0.13, 0.12, hasExtinguisher() ? 5200 : 900, 0.6, hasExtinguisher() ? 'highpass' : 'bandpass');
+    if (D.k >= 1) { G.dousing = null; const ctx = { core: G.shipCore, alerts: G.comms?.alerts }; if (!G.shipCore?.events?.seal(ctx, G.time || 0, 'fire')) G.comms?.alerts?.clear('fire'); G.say('The fire is out. That was you.', 'good'); caption('the fire hisses out'); } }
+  else D.k = Math.max(0, D.k - dt / 12);
+  if (near && !D.said) { D.said = 1; if (!hasExtinguisher()) G.say('Beat it out, or fetch an extinguisher: that is three times as quick.', ''); }
+}
 function smokeStep(dt) {
   const S = G.smoke ||= { srcs: [], here: 0, fx: null, fog: 1, coughT: 0, sayT: -99 };
   const al = world ? smokeAlerts(G.comms?.alerts?.active?.()) : [], deckNo = G.shipDeck ?? 0;   // alert.deck is the 0-based ship deck index (the HUD / PA show deck + 1)
@@ -1650,12 +1661,12 @@ function smokeStep(dt) {
     const id = a.def.id, def = SMOKE_DEFS[id], age = G.comms.alerts.elapsed(a); if (def.haze) haze = Math.max(haze, def.haze * Math.min(1, age / 6));
     if (smokeDeckOf(a, deckNo) !== deckNo) continue;   // smoke stays on its own deck
     if (id === 'hull_breach' && G.breach?.deck === G.deck) { S.srcs.push({ id, kind: 'point', x: G.breach.x, z: G.breach.z, age, ts: TS }); continue; }
-    const key = `${G.runSeed}|${deckNo}|${id}|${a.seq}`; if (a.smokeKey !== key) { a.smokeKey = key; a.smokeRoom = pickSourceRoom(world.d.rooms, key); }
+    const key = `${G.runSeed}|${deckNo}|${id}|${a.seq}`; if (a.smokeKey !== key) { a.smokeKey = key; const named = a.roomType && world.d.rooms.filter(r => r.type === a.roomType); a.smokeRoom = pickSourceRoom(named?.length ? named : world.d.rooms, key); }
     if (!a.smokeRoom) continue; const R = a.smokeRoom, [cx, cz] = world.center(R.x + (R.w >> 1), R.y + (R.h >> 1));
     S.srcs.push({ id, kind: 'room', room: R, age, ts: TS, cx, cz });
     if (!a.smokeSeen) { a.smokeSeen = 1; caption('smoke', cx, cz); }
   }
-  const lit = S.srcs.find(s => s.id === 'fire' && s.room); burn(world, lit?.room || null, lit?.age); tickFlames(dt, CFG.calm);
+  const lit = S.srcs.find(s => s.id === 'fire' && s.room); burn(world, lit?.room || null, lit ? lit.age * (1 - (G.dousing?.k || 0)) - 6 * (G.dousing?.k || 0) : 0); dousingStep(dt, lit); tickFlames(dt, CFG.calm);
   const densAt = (x, z) => { const [tx, ty] = world.tile(x, z); let d = haze; for (const s of S.srcs) d = Math.max(d, densityAt(s, x, z, tx, ty)); return Math.min(1, d); };
   const play = G.phase === 'play' && world;
   S.here = play && (S.srcs.length || haze) ? densAt(P.x, P.z) * (P.crouch ? 0.7 : 1) : 0;
@@ -1664,7 +1675,7 @@ function smokeStep(dt) {
   P.smokeSlow = S.fx.slow;
   S.fog += (S.fx.fog - S.fog) * Math.min(1, dt * (CFG.calm ? 0.8 : 1.5)); if (scene.fog && G.fogBase) scene.fog.density = G.fogBase * S.fog;
   if (play && S.fx.dense) {
-    G.hp -= S.fx.drain * dt;
+    G.hp -= S.fx.drain * dt * (G.dousing?.k > 0 ? 0.6 : 1);   // busy putting it out: keep low, half the smoke
     if (G.time - S.sayT > 12) { S.sayT = G.time; G.say(G.carry?.item === 'breather' ? 'Thick smoke. The breather is keeping most of it out.' : 'Thick smoke. You can hardly breathe: get low and get out.', 'warn'); }
     if (S.fx.cough && (S.coughT -= dt) <= 0) { S.coughT = 1.6 + Math.random() * 2; sound.noise?.(0.13, 0.22, 650, 0.9, 'bandpass'); sound.noise?.(0.11, 0.18, 600, 0.9, 'bandpass', 0.2); caption('you cough'); if (!CFG.calm) P.shake = Math.max(P.shake, 0.12); }
     if (G.hp <= 0) { nomDie('smoke inhalation'); }
@@ -1759,8 +1770,9 @@ function step(dt, t) {
   let prompt = '';
   if (G.doing) prompt = G.doing.prompt(); else if (G.away) prompt = awayPrompt(); else {
   const npc = personHere(), ladder = wellLadder(), zz = !npc && G.hud2 && sleeperHere();
-  const rp = nearestRepair(true), hole = breachHere();
-  if (hole) prompt = hole.t > 0 ? `Patching the breach… ${Math.floor(hole.t / 8 * 100)}%` : '[Hold E] Patch the breach';
+  const rp = nearestRepair(true), hole = breachHere(), blaze = !hole && fireHere();
+  if (blaze) prompt = G.dousing?.k > 0 ? `Putting it out… ${Math.floor(G.dousing.k * 100)}%` : `[Hold E] ${hasExtinguisher() ? 'Put out the fire' : 'Beat out the fire'}`;
+  else if (hole) prompt = hole.t > 0 ? `Patching the breach… ${Math.floor(hole.t / 8 * 100)}%` : '[Hold E] Patch the breach';
   else if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
   else if (ladder) prompt = ladderPrompt();
   else if (G.haul?.atHand()) prompt = G.haul.prompt();
@@ -1985,10 +1997,11 @@ function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power br
     if (SAY) G.say(SAY[0], SAY[1]); if (ev.what !== 'manual' && ev.what !== 'dropout') saveShip();
   }
   else if (ev.type === 'traffic') {   // js/traffic.js: hails, docking, trades, distress calls, raiders and phaser fire
-    G.say(ev.text, ev.tone || 'comp');
+    if (G.lead || !['hit', 'miss', 'fire_hit', 'fire_miss'].includes(ev.what)) G.say(ev.text, ev.tone || 'comp');   // shot by shot only for whoever is on the bridge: the rest of the ship feels it
     if (['fire_hit', 'fire_miss', 'friendly_fire', 'miss'].includes(ev.what)) sound.phaser?.();
     if (ev.what === 'hit' || ev.what === 'hull') { sound.phaser?.(); sound.hit?.(); P.shake = Math.max(P.shake, ev.what === 'hull' ? 0.6 : 0.3); if (ev.what === 'hull') flash('#c00', 0.25); }
-    if (ev.what === 'attack' || ev.what === 'contact') { if (G.shipCore?.alert.level !== 'red' && ev.what === 'attack') { try { panelCtx.condition('red'); } catch (er) { G.shipCore?.setAlert('red'); } } else sound.klaxon?.(); }
+    if (ev.what === 'attack' || ev.what === 'contact') { if (G.shipCore?.alert.level !== 'red' && ev.what === 'attack') { G.raidRed = true; try { panelCtx.condition('red'); } catch (er) { G.shipCore?.setAlert('red'); } } else sound.klaxon?.(); }
+    if (G.raidRed && ['disabled', 'escaped', 'gone'].includes(ev.what)) { G.raidRed = false; G.shipCore?.setAlert(null); if ((G.phases?.index || 0) < 4) G.comms?.alerts?.clear('red'); }   // the fight is over: the red alert it raised comes down
     if (['saved', 'trade', 'disabled', 'escaped', 'comply', 'bluff_ok'].includes(ev.what)) saveShip();
   }
   else if (ev.type === 'heat') G.say('Computer: reactor core heat high. Open the coolant valve or lower the setting.', 'warn');

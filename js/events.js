@@ -27,9 +27,11 @@ export const EVENT_TYPES = {
   power_cascade: { name: 'Power cascade', par: 300, alert: 'power_failure', weight: 2 },
   first_contact: { name: 'First contact', par: 150, alert: null, weight: 2 },
   drill: { name: 'Drill', par: 120, alert: null, weight: 1 },
+  fire: { name: 'Fire', par: 180, alert: 'fire', weight: 2 },
 };
 export const EVENT_ORDER = Object.keys(EVENT_TYPES);
 export const HAIL_ANSWERS = [['greet', 'Greet them'], ['warn', 'Warn them off'], ['ignore', 'Do not answer']];
+const FIRE_ROOMS = ['mess', 'workshop', 'stores', 'cargo', 'lounge', 'gym', 'shuttlebay'];   // where a fire can start
 const BREACH_ROOMS = ['lounge', 'gym', 'mess', 'arboretum', 'holodeck', 'cargo', 'shuttlebay', 'stores', 'workshop'];
 const ROOM_NAME = { lounge: 'lounge', gym: 'gym', mess: 'galley', arboretum: 'arboretum', holodeck: 'holodeck', cargo: 'cargo bay', shuttlebay: 'shuttlebay', stores: 'stores', workshop: 'machine shop' };
 const STORM_HITS = ['sensors', 'comms', 'computer', 'helm', 'eps', 'lighting'];
@@ -67,6 +69,9 @@ function stepsFor(type, x) {
     case 'first_contact': return [
       { k: 'alert', level: 'yellow', text: 'Go to yellow alert' },
       { k: 'answer', text: `Answer the hail from the ${x.vessel} at the comms station` }];
+    case 'fire': return [
+      { k: 'order', dept: 'engineering', room: x.room, text: `Order damage control to the ${ROOM_NAME[x.room] || x.room}, deck ${x.deck + 1}` },
+      { k: 'hold', secs: 40, need: null, text: 'Keep the deck clear while they put it out' }];
     case 'drill': return [
       { k: 'alert', level: 'red', text: 'Sound general quarters: red alert' },
       { k: 'hold', secs: 45, need: 'red', text: 'Hold while the crew reach their stations' },
@@ -95,24 +100,26 @@ export class ShipEvents {
     if (this.active) return { ok: false, why: `Already dealing with: ${this.active.title}.` };
     const T = EVENT_TYPES[type]; if (!T) return { ok: false, why: 'No such event.' };
     const x = {}, ship = ctx.ship || ctx.core?.state, plan = ctx.plan;
-    if (type === 'hull_breach') {
-      const opts = []; (plan || [[], [], [], ['cargo']]).forEach((d, i) => d.forEach(rm => { if (BREACH_ROOMS.includes(rm)) opts.push([rm, i]); }));
+    if (type === 'hull_breach' || type === 'fire') {
+      const from = type === 'fire' ? FIRE_ROOMS : BREACH_ROOMS, opts = []; (plan || [[], [], [], ['cargo']]).forEach((d, i) => d.forEach(rm => { if (from.includes(rm)) opts.push([rm, i]); }));
       const [room, deck] = opts.length ? opts[Math.floor(this.r() * opts.length)] : ['cargo', 3]; x.room = room; x.deck = deck;
     }
     if (type === 'first_contact') { x.vessel = `${VESSELS[Math.floor(this.r() * VESSELS.length)]} ${HULLS[Math.floor(this.r() * HULLS.length)]}`; x.wary = this.r() < 0.4; }
-    const title = { ion_storm: 'Ion storm', hull_breach: `Hull breach, deck ${(x.deck ?? 0) + 1}`, outbreak: 'Outbreak aboard', power_cascade: 'EPS power cascade', first_contact: `Hail from ${an(x.vessel)}`, drill: 'General quarters drill' }[type];
+    const title = { ion_storm: 'Ion storm', hull_breach: `Hull breach, deck ${(x.deck ?? 0) + 1}`, outbreak: 'Outbreak aboard', power_cascade: 'EPS power cascade', first_contact: `Hail from ${an(x.vessel)}`, drill: 'General quarters drill', fire: `Fire in the ${ROOM_NAME[x.room] || x.room}, deck ${(x.deck ?? 0) + 1}` }[type];
     const brief = { ion_storm: 'An ion storm is sweeping over the ship. Sensors and comms are hit.',
       hull_breach: `Hull breach in the ${ROOM_NAME[x.room] || x.room}, deck ${(x.deck ?? 0) + 1}. Force fields are holding, just.`,
       outbreak: 'Sickbay reports a fast-spreading illness among the crew.',
       power_cascade: 'The EPS grid is overloading. Power is failing deck by deck.',
       first_contact: `An unknown ${x.vessel} has dropped out of warp nearby and is hailing us.`,
-      drill: 'The captain has called a general quarters drill. The crew is being timed.' }[type];
+      drill: 'The captain has called a general quarters drill. The crew is being timed.',
+      fire: `Fire in the ${ROOM_NAME[x.room] || x.room}, deck ${(x.deck ?? 0) + 1}. The room is filling with smoke.` }[type];
     this.active = { id: `${type}-${++this.seq}`, type, title, brief, x, steps: stepsFor(type, x).map(s => ({ ...s, done: false, held: 0 })), i: 0, spent: 0, idle: 0, was: {}, hits: 0, harm: 0, hitT: 0 };
     this.lastType = type;
-    if (T.alert && ctx.alerts) { const a = ctx.alerts.raise(T.alert, { source: 'event', reason: brief, deck: x.deck, scope: type === 'hull_breach' ? 'deck' : undefined }); if (a) a.fromEvent = this.active.id; }
+    if (T.alert && ctx.alerts) { const a = ctx.alerts.raise(T.alert, { source: 'event', reason: brief, deck: x.deck, scope: x.deck != null ? 'deck' : undefined }); if (a) { a.fromEvent = this.active.id; a.roomType = x.room; } }
     if (ship) {   // the first blow
       if (type === 'ion_storm') { ship.damage('sensors', 0.3, { part: 'ion discharge' }); ship.damage('comms', 0.25, { part: 'ion discharge' }); }
       else if (type === 'hull_breach') ship.damage('gravity', 0.2, { part: 'deck plating buckled' });
+      else if (type === 'fire') ship.damage('lighting', 0.15, { part: 'scorched wiring' });
       else if (type === 'outbreak') ship.damage('sickbay', 0.15, { part: 'biobeds full' });
       else if (type === 'power_cascade') ship.damage('eps', Math.max(0, ship.hp('eps') - 0.45), { part: 'conduit overload' });
     }
@@ -210,8 +217,8 @@ export class ShipEvents {
     if ('shields' in w) core.setShields(w.shields); if (w.helm && !(core.helm.warp > 0)) { if (w.helm.warp > 0) core.setWarp(w.helm.warp); else core.setImpulse(w.helm.impulse); }
     if ('sif' in w) core.setSif(w.sif); if ('scrub' in w) core.setScrubbers(w.scrub); if ('reactor' in w) core.setReactor(w.reactor); if ('alert' in w) core.setAlert(w.alert);
   }
-  /** someone patched the breach with their own hands: that ends it */
-  seal(ctx = {}, t = 0) { const a = this.active; if (a?.type !== 'hull_breach') return false; for (const s of a.steps) s.done = true; this.finish(t, ctx, null); return true; }
+  /** someone patched the breach, or put the fire out, with their own hands: that ends it */
+  seal(ctx = {}, t = 0, type = 'hull_breach') { const a = this.active; if (a?.type !== type) return false; for (const s of a.steps) s.done = true; this.finish(t, ctx, null); return true; }
 
   // what happens while it is not handled
   worsen(dt, ctx, out, t) {
@@ -220,6 +227,7 @@ export class ShipEvents {
     let text = null;
     if (a.type === 'ion_storm' && !core?.shields?.up) { const id = STORM_HITS[Math.floor(this.r() * STORM_HITS.length)]; ship?.damage(id, 0.12, { part: 'ion strike' }); a.harm++; text = `The storm hits us unshielded: ${id} damaged.`; }
     else if (a.type === 'hull_breach' && !((core?.fields?.sif ?? 0) >= 0.95 - 1e-6)) { a.hits++; if (a.hits % 2 === 0) { a.harm++; text = `The breach is widening. ${a.hits / 2 === 1 ? 'One crew member' : `${a.hits / 2} crew`} hurt.`; } }
+    else if (a.type === 'fire' && a.i === 0) { a.hits++; if (a.hits % 2 === 0) { a.harm++; ship?.damage('lighting', 0.1, { part: 'scorched wiring' }); text = `The fire in the ${ROOM_NAME[a.x.room] || a.x.room} is spreading.`; } }
     else if (a.type === 'outbreak' && a.i < 2) { a.hits++; if (a.hits % 2 === 0) { a.harm++; text = `More crew are falling sick (${2 + a.hits} now).`; } }
     else if (a.type === 'power_cascade' && a.i === 0) { ship?.damage('lighting', 0.08, { part: 'cascade' }); ship?.damage('eps', 0.04, { part: 'cascade' }); a.harm++; text = 'The cascade spreads: lights failing on another deck.'; }
     if (text) { this.note(t, text); this.queue.push({ what: 'worse', text }); }
@@ -236,7 +244,7 @@ export class ShipEvents {
     if (!forced && a.type === 'first_contact') grade = { friendly: 'Commendation', warned: 'Handled', tense: 'Handled late', ignored: 'Missed' }[a.result] || grade;
     if (T.alert) this.toClear.push([T.alert, a.id]);
     this.record.push({ title: a.title, type: a.type, grade, mins: Math.round(secs / 60), harm: a.harm }); this.trim();
-    const done = { ion_storm: 'The storm has passed.', hull_breach: 'The breach is sealed.', outbreak: 'The outbreak is contained.', power_cascade: 'The EPS grid is stable.', first_contact: 'Contact logged.', drill: 'Drill over.' }[a.type];
+    const done = { ion_storm: 'The storm has passed.', hull_breach: 'The breach is sealed.', outbreak: 'The outbreak is contained.', power_cascade: 'The EPS grid is stable.', first_contact: 'Contact logged.', drill: 'Drill over.', fire: 'The fire is out.' }[a.type];
     const text = forced ? `${a.title}: ${forced.toLowerCase()}. ${a.harm} harmed along the way.` : `${done} ${a.title}: ${grade}.`;
     this.note(t, text); this.active = null; this.putBack(a, this.helped); this.helped = null;
     const ev = { what: forced ? 'fail' : 'done', text, grade, type: a.type }; this.queue.push(ev); this.drain(ctx); return ev;
