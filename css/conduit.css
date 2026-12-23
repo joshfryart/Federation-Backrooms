@@ -470,3 +470,6 @@ html body.cdt #title .sv-board.empty { display: none; }
 html body.cdt:not(#lc-0):not(#lc-1) #sn-panel { border-width: .8rem; padding: .6rem 1rem .7rem; } html body.cdt:not(#lc-0):not(#lc-1) #sn-panel .x { right: .8rem; top: .5rem; }
 html body.cdt #sn-panel .t-toggle .note { min-width: 5.4rem; text-align: right; } html body.cdt #sn-panel .grps:not(:has(> .grp ~ .grp)) { columns: 1 !important; } html body.cdt:is(.ui-menu, .bd-menu-open):not(#lc-0) #bd-hint { display: none !important; }
 @media (orientation: landscape) and (max-height: 480px) { html body.cdt #sn-panel h2 { display: inline-block; margin-right: .7rem; font-size: 1.7rem; } html body.cdt #sn-panel .sub { display: inline; } }
+/* small print a PC could not read: the quick wheel's words, and the map key (its row of nameless room shapes said nothing) */
+@media (min-aspect-ratio: 4/3) { html body.cdt:not(.touch) #ui-wheel svg.wv { transform: scale(1.4); } }
+html body.cdt:not(#lc-0) #nv-legend { font-size: 1rem; gap: .2rem .75rem; } html body.cdt #nv-legend > span:last-child { display: none; }
