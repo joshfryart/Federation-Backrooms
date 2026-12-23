@@ -47,7 +47,7 @@ export async function padBrowser(page, fail) {
     out.menuMode = pad.mode; out.menuTargets = pad.targets().length; B(13, true); frames(2); B(13, false); frames(2); out.sel = document.querySelector('.padsel')?.textContent || ''; B(0, true); frames(2); B(0, false); frames(2); out.ran = ran.join(','); out.menuClosed = pad.mode === 'play';
     // the helm's outside view: the stick turns her, the trigger speeds her up, B goes back to the helm panel
     { G.seat = { pid: 'helm', kind: 'console', tx: 1, ty: 1 }; G.panels.show('helm'); [...document.querySelectorAll('#sn-panel button')].find(b => /Outside view/.test(b.textContent)).click(); const F = G.pilot, C = G.shipCore; C.allStop(); C.setImpulse(0.2); frames(2); const h0 = C.helm.heading, i0 = C.helm.impulse; A([1, 0, 0, 0]); B(7, 1); for (let i = 0; i < 15; i++) { frames(1); F.steer(1 / 30, C); }
-      out.fly = { on: F.active, mode: pad.mode, turn: C.helm.heading !== h0, faster: C.helm.impulse > i0 }; A([0, 0, 0, 0]); B(7, 0); frames(2); out.fly.freed = !F.keys.KeyD && !F.keys.KeyW; B(1, 1); frames(1); B(1, 0); frames(2); out.fly.back = !F.active && G.panels.open; G.panels.hide(); G.seat = null; frames(2); }
+      out.fly = { on: F.active, mode: pad.mode, turn: C.helm.heading !== h0, faster: C.helm.impulse > i0 }; A([0, 0, 0, 0]); B(7, 0); frames(2); out.fly.freed = !F.keys.KeyD && !F.keys.KeyW; A([1, 0, 0, 0]); frames(1); const was = F.keys.KeyD, pads = navigator.getGamepads; navigator.getGamepads = () => [null]; frames(1); out.fly.lost = was && !F.keys.KeyD; navigator.getGamepads = pads; A([0, 0, 0, 0]); frames(2); B(1, 1); frames(1); B(1, 0); frames(2); out.fly.back = !F.active && G.panels.open; G.panels.hide(); G.seat = null; frames(2); }
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ' })); out.afterKey = { active: pad.active, hint: document.getElementById('padhint').classList.contains('on') }; frames(1);
     st.connected = false; navigator.getGamepads = () => [null]; frames(2); out.gone = !pad.active && !pad.held.size;
     restore(); return out;
@@ -68,7 +68,7 @@ export async function padBrowser(page, fail) {
   chk(R.jobState === 'win' && R.sent > 0 && R.padKeys > 0 && R.jobClosed, 'the job game is won with pad buttons only');
   chk(R.cancelled, 'B cancels the job game');
   chk(R.menuMode === 'layer' && R.menuTargets >= 3 && /Second/.test(R.sel) && R.ran === 'second' && R.menuClosed, 'menu: d-pad moves the cursor, A chooses');
-  chk(R.fly.on && R.fly.mode === 'none' && R.fly.turn && R.fly.faster && R.fly.freed && R.fly.back, 'the pad flies the ship from the outside view ' + JSON.stringify(R.fly));
+  chk(R.fly.on && R.fly.mode === 'none' && R.fly.turn && R.fly.faster && R.fly.freed && R.fly.lost && R.fly.back, 'the pad flies the ship from the outside view ' + JSON.stringify(R.fly));
   chk(!R.afterKey.active && !R.afterKey.hint, 'a real key press hides the glyph strip');
   chk(R.gone, 'unplugging releases everything');
 }
