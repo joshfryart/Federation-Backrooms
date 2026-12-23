@@ -36,14 +36,19 @@ export class NameTags {
     if (typeof document === 'undefined') return;
     if (!ctx.show) { if (this.list.length || this.pool.some(e => e.style.display !== 'none')) this.hideAll(); return; }
     this.t -= dt; if (this.t <= 0) { this.t = 0.12; this.pick(ctx); }
-    const cam = ctx.camera, W = innerWidth, H = innerHeight; let i = 0;
+    const cam = ctx.camera, W = innerWidth, H = innerHeight, put = []; let i = 0;   // put: the boxes already placed, best first
     for (const c of this.list) {
       const e = c.e, h = (e.mesh.userData.human?.height || 1.75) * (e.mesh.userData.human?.standing === false ? 0.72 : 1) + 0.28;
       this.v.set(e.x, (e.y || 0) + h, e.z).project(cam); if (this.v.z > 1 || Math.abs(this.v.x) > 1.1 || Math.abs(this.v.y) > 1.1) continue;
-      const el = this.tag(i++), p = e.person;
-      if (el._pid !== p.id || el._look !== c.look) { el._pid = p.id; el._look = c.look; el.style.setProperty('--c', deptCol(p)); el.className = 'ntag' + (c.look ? ' look' : ''); el.innerHTML = `<b>${DEPT_LETTER[p.dept] || '·'}</b><i>${pipsHTML(p.rank)}</i>${(p.short || '').replace(/[<>&]/g, '')}${c.look && p.title ? ` <em>${p.title.replace(/[<>&]/g, '')}</em>` : ''}`; }
+      const title = c.look && !i, el = this.tag(i++), p = e.person; el.style.display = 'flex';   // the post only for the one you look at
+      if (el._pid !== p.id || el._look !== c.look || el._title !== title) { el._pid = p.id; el._look = c.look; el._title = title; el.style.setProperty('--c', deptCol(p)); el.className = 'ntag' + (c.look ? ' look' : ''); el.innerHTML = `<b>${DEPT_LETTER[p.dept] || '·'}</b><i>${pipsHTML(p.rank)}</i>${(p.short || '').replace(/[<>&]/g, '')}${title && p.title ? ` <em>${p.title.replace(/[<>&]/g, '')}</em>` : ''}`; el._w = el.offsetWidth; el._h = el.offsetHeight; }
       const sc = Math.max(0.75, Math.min(1.1, 3.2 / c.d));
-      el.style.transform = `translate(${((this.v.x + 1) / 2 * W).toFixed(1)}px,${((1 - this.v.y) / 2 * H).toFixed(1)}px) translate(-50%,-100%) scale(${sc.toFixed(2)})`; el.style.display = 'flex';
+      // a crowd: a tag that would cover a better one moves up above it; with no room within three rows it is left out. So is one the side of the screen would cut off (yours to look at stays, moved in)
+      const w = el._w * sc / 2 + 2, h2 = el._h * sc / 2 + 1, x0 = (this.v.x + 1) / 2 * W, x = Math.max(w + 2, Math.min(W - w - 2, x0)), y0 = (1 - this.v.y) / 2 * H - el._h / 2; let y = y0, n = 0;
+      for (let hit = true; hit && n < 8; n++) { hit = false; for (const q of put) if (Math.abs(q.x - x) < q.w + w && Math.abs(q.y - y) < q.h + h2 - 0.01) { y = q.y - q.h - h2; hit = true; } }
+      if (y0 - y > h2 * 6.5 || n > 7 || (x !== x0 && !c.look)) { el.style.display = 'none'; e._tagUp = 0; continue; }
+      put.push({ x, y, w, h: h2 }); e._tagUp = (e._tagUp || 0) + (y0 - y - (e._tagUp || 0)) * Math.min(1, dt * 14);
+      el.style.transform = `translate(${x.toFixed(1)}px,${(y0 - e._tagUp).toFixed(1)}px) translate(-50%,-50%) scale(${sc.toFixed(2)})`;
     }
     for (; i < this.pool.length; i++) this.pool[i].style.display = 'none';
   }
