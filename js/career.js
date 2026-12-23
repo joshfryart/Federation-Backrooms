@@ -211,7 +211,7 @@ export class CareerDuty extends RoamDuty {
     if (this.shift === 'report') { if ((this.wait -= dt) > 0) return; if (this.nudges++ < 1) { this.wait = this._reportTime() * 0.7; this._tell('nudge', this.line('nudge')); } else this._tell('tardy', this._begin(true)); return; }
     if (o) {
       if (o.state === 'asked') { if (this.working || this.busy) return; if ((o.asked += dt) >= ANSWER_IN) { this._take(); this._tell('silence', this.line('silence')); } return; }
-      if (!this._hold()) return; if (this.working || this.busy || (o.kind === 'place' && this.unsafe?.(o.room))) return;   // the clock stands still while your hands are on it
+      if (!this._hold()) return; if (this.working || this.busy || this.unsafe?.(o.room)) return;   // the clock stands still while your hands are on it, or while going there would kill you
       if ((o.left -= dt) > 0) return;
       if (!o.called) { o.called = true; o.left = Math.max(60, o.limit * 0.5); this._tell('call', this.line('call')); return; }
       const who = this._someone(o.room); this.drop(); if (o.offer) this.crew.covered?.(o.offer.src); this._close('lost', POINTS.lost, who); const b = this.boss; if (b) this._bump(b, -0.04); this._tell('lost', this.line('lost', { who: who?.short || 'someone else' })); this._maybeOff(); return;
