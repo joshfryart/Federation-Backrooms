@@ -93,6 +93,11 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
   const both = await ev(() => ({ ...__touch.state(), pitch: __game.P.pitch })); ck(both.stick && both.look && both.move?.x > 0.9, 'multi-touch: stick and look together ' + JSON.stringify(both));
   await td.up(2); await td.up(1); await ev(() => { __game.P.pitch = 0; });
 
+  // ---- 2b) the answer to what you just did is shown before the prompt, then the prompt comes back
+  { const r = await ev(async () => { const wait = (ms) => new Promise(r => setTimeout(r, ms)), vis = (id) => getComputedStyle(document.getElementById(id)).display !== 'none', p = document.getElementById('prompt'), o = p.textContent, G = __game.G;
+      const hold = setInterval(() => { p.textContent = '[E] Read the board'; }, 20); await wait(200); G.say('The reactor log is still due.', ''); await wait(350); const a = { toast: vis('toast'), ask: vis('cdt-ask') }; await wait(2900); const b = { ask: vis('cdt-ask') }; clearInterval(hold); p.textContent = o; return { a, b }; });
+    ck(r.a.toast && !r.a.ask && r.b.ask, 'a fresh message goes before the prompt, which then returns ' + JSON.stringify(r)); }
+
   // ---- 3) buttons fire their actions
   await ev(() => { const g = __game, a = __T.arena(); if (a) { g.P.x = a[0]; g.P.z = a[1]; } g.P.vx = g.P.vz = g.P.vy = 0; g.G.stamina = 100; }); await step(15);   // back on open floor, settled
   const y0j = await ev(() => __game.P.y); const jb = await btn('jump'); await td.down(3, jb[0], jb[1]);
@@ -103,8 +108,8 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
   const bd = await ev(() => ({ open: document.getElementById('bd-panel')?.classList.contains('show'), frozen: __game.ui.frozen, mode: __touch.mode, back: getComputedStyle(document.getElementById('tc-back')).display, act: getComputedStyle(document.getElementById('tc-act')).display }));
   ck(bd.open && bd.frozen && bd.mode === 'menu' && bd.back === 'block' && bd.act === 'none', 'Duty button opens the board; only Back shows ' + JSON.stringify(bd));
   // LCARS panel by touch: tap a block on the board -> its popover (the panel's own mousedown handler, via the tap's compatibility events)
-  const blk = await center(page, '#bd-panel .blk');
-  if (blk) { await td.tap(blk[0], blk[1]); const pop = await ev(() => !!document.querySelector('#bd-panel .dp-pop')); ck(pop, 'tapping a duty-board block opens its popover'); }
+  const blk = await center(page, '#bd-panel .dpl'); ck(!!blk, 'the duty board lists the duties as rows to tap');
+  if (blk) { await td.tap(blk[0], blk[1]); const pop = await ev(() => !!document.querySelector('#bd-panel .dp-pop')); ck(pop, 'tapping a duty opens its choices under the row'); }
   if (shots) await shot('touch-board.png');
   if (blk) await tapBtn('back');
   await tapBtn('back'); await step(1);

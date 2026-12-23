@@ -13,7 +13,7 @@ import { WheelView, newWheel, moveTo, pickItem, digitPick, stepSel, clampCursor,
 import { alertColour } from './alerts.js';
 import { Portraits } from './portraits.js';
 import { NameTags } from './nametags.js';
-import { toastOf, toastHTML, TOAST_CSS } from './toasts.js';
+import { toastOf, toastHTML, toastMs, TOAST_CSS } from './toasts.js';
 import { iconSvg, deptCol, ICONS } from './icons.js';
 import { HH_MAP } from './signart.js';   // U-1 handheld glyphs (regen, scalpel, torch, extinguisher, mop, hook, crowbar, rifle); installIcons() runs when js/world.js loads
 
@@ -41,11 +41,11 @@ export class Menus {
       addEventListener('keydown', (e) => this.keydown(e), true); addEventListener('keyup', (e) => this.keyup(e), true);
       document.addEventListener('pointerlockerror', () => this.UI.onLockError());
     }
-    // toasts: icon + 3-5 words
+    // toasts: icon + one short line
     const oldSay = G.say; G.sayLog = []; let timer = 0;
     G.say = (msg, cls = '', o) => {
        const t = toastOf(msg, cls, o), el = document.getElementById('toast'); G.sayLog.push({ t: G.time, msg: String(msg), cls }); if (G.sayLog.length > 80) G.sayLog.shift();
-      if (!el) return; el.innerHTML = toastHTML(t); el.className = 'hud ' + cls; el.style.opacity = 1; clearTimeout(timer); timer = setTimeout(() => el.style.opacity = 0, 3200);
+      if (!el) return; el.innerHTML = toastHTML(t); el.className = 'hud ' + cls; el.style.opacity = 1; clearTimeout(timer); timer = setTimeout(() => el.style.opacity = 0, toastMs(t.text));
     };
   }
   get G() { return this.c.G; }

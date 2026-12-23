@@ -117,9 +117,9 @@ export function wheelSVG(W, opts = {}) {
   }
   // hub: label + description
   const cur = W.sel >= 0 ? (P?.kids?.length && W.sub >= 0 && !W.direct ? P.kids[W.sub] : P) : null;
-  let t1 = W.title || '', t2 = W.pinned ? 'click an icon · Esc closes' : 'move to choose · release here = cancel';
+  let t1 = W.title || '', t2 = W.pinned ? (typeof document !== 'undefined' && document.body.classList.contains('touch') ? 'tap an icon · tap here to close' : 'click an icon · Esc closes') : 'move to choose · release here = cancel';
   if (cur) { t1 = String(cur.label || '').toUpperCase(); t2 = cur.desc || cur.sub || ''; }
-  if (P && P.kids?.length && W.sub < 0 && !W.direct) t2 = (P.sub ? P.sub + ' · ' : '') + (W.pinned ? 'click: ' : 'release = ') + String(defaultKid(P)?.label || '').toLowerCase();
+  if (P && P.kids?.length && W.sub < 0 && !W.direct) t2 = (P.sub ? P.sub + ' · ' : '') + (W.pinned ? (typeof document !== 'undefined' && document.body.classList.contains('touch') ? 'tap: ' : 'click: ') : 'release = ') + String(defaultKid(P)?.label || '').toLowerCase();
   if (cur?.off) t2 = cur.why || 'unavailable right now';
   s += `<circle class="whub" r="${R0 - 6}"/><text class="wt1" y="-3" style="font-size:${t1.length > 11 ? 10.5 : 13}px">${esc(t1.length > 16 ? t1.slice(0, 15) + '…' : t1)}</text>`;
   const words = String(t2).split(' '); let l1 = '', l2 = ''; for (const w of words) { if ((l1 + ' ' + w).length < 22 && !l2) l1 += (l1 ? ' ' : '') + w; else l2 += (l2 ? ' ' : '') + w; }

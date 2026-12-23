@@ -130,7 +130,7 @@ export class CommsHUD {
     const rows = act.length ? act.map(a => { const d = a.def; return `<div class="ad alertcard" style="--c:${alertColour(d)}"><h4>${iconSvg(d.severity >= 3 ? 'red' : d.severity >= 1 ? 'yellow' : 'green')}<b>${esc(d.label)}</b>${sev(d.severity)}</h4><small>${a.scope === 'deck' && a.deck != null ? 'Deck ' + (a.deck + 1) : a.scope === 'deck' ? 'This deck' : 'Ship-wide'} · ${fmtElapsed(this.alerts.elapsed(a))} · ${a.byPerson ? 'ordered by ' + esc(a.byPerson.short) : a.source === 'auto' ? 'automatic: ' + esc(a.reason) : a.source}${a.reason && a.source !== 'auto' ? ' · ' + esc(a.reason) : ''}</small><p>${esc(d.meaning)}</p><p class="do"><b style="color:#9fe3a8">What you should do:</b></p>${steps(d)}</div>`; }).join('')
       : `<div class="ad alertcard" style="--c:${alertColour(cond)}"><h4>${iconSvg('green')}<b>${esc(cond.label)}</b></h4><p>${esc(cond.meaning)}</p>${steps(cond)}</div>`;
     const legend = ALERT_ORDER.map(id => { const d = ALERTS[id]; return `<div style="--c:${alertColour(d)}" title="${esc(d.meaning)}"><i></i><span>${esc(d.label)} <em>${esc(d.short)}</em></span><em>${d.severity}</em></div>`; }).join('');
-    this.elDetails.innerHTML = `<h3>${iconSvg('alert')} Ship condition: ${esc(cond.label)}</h3>${rows}<details class="lgw"><summary>All alert types (severity 0-5)</summary><div class="lg">${legend}</div></details><div class="hint">K or Esc closes · L comm log · H radio</div>`;
+    this.elDetails.innerHTML = `<h3>${iconSvg('alert')} Ship condition: ${esc(cond.label)}</h3>${rows}<details class="lgw"><summary>All alert types</summary><div class="lg">${legend}</div></details><div class="hint">K or Esc closes · L comm log · H radio</div>`;
   }
   // ---- PA + comm lines
   onMsg(m) {

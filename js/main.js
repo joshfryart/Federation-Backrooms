@@ -57,7 +57,7 @@ import { Duty, pickBillet, pickMission, briefing as makeBriefing, Q_LABEL, QUALI
 import { DutyHUD, loopIcon, MISSION_NAME } from './hud-duty.js';
 import { applyA11y, textScale } from './a11y.js';   // text size, reduce motion (Options)
 import { Coach } from './coach.js';   // first-shift guided steps + controls card (Systems Nominal)
-import { Phases } from './phases.js';
+import { Phases, shipIs } from './phases.js';
 import { createSave } from './save.js';   // versioned local save: settings, meta, best deck, run stats, top-10 boards (js/save.js; UI in js/save-ui.js)
 import { renderBoard, mountSaveControls } from './save-ui.js';
 import { readRole, saveRole, resolveRole, readMission, mountRoleControl } from './role.js';   // role choice: ?role= / ?mission= / title-screen select
@@ -275,7 +275,7 @@ function loadDeck(n) {
   updateHUD();
   if (!G.navTour && !G.coach && !localStorage.getItem('fb_navtour')) { G.navTour = 1; const tips = document.body.classList.contains('touch') ? ['The map button at the top shows the deck, the lift and where you are going.', 'The strip at the top and the arrows on the floor lead to the place you picked.', 'In the lift, the yellow deck is the one you want.'] : ['Nav: M opens the big map, G cycles guide pins, Tab shows the ship schematic.', 'Nav: the compass strip and the floor chevrons lead to your pinned destination.', 'Nav: in the lift, Enter takes the deck your guide pin needs.'];
     tips.forEach((t, i) => later(() => { if (G.phase === 'play') { G.say(t, 'good'); { const kh = !document.body.classList.contains('touch') && $('keyhint'), keys = [['M', 'G', 'Tab'], [], ['Enter']][i] || []; if (kh) { kh.innerHTML = keys.map(k => `<kbd>${k}</kbd>`).join(''); kh.style.opacity = 1; setTimeout(() => { kh.style.opacity = 0; }, 9000); } } if (i === tips.length - 1) try { localStorage.setItem('fb_navtour', '1'); } catch (e) { /* private window */ } } }, 25000 + i * 14000)); }
-  G.say(`${ship.name} ${ship.reg} — Deck ${n}, ${deckName(ship, G.shipDeck)}. All systems nominal.`, 'good'); if (!G.hinted) { G.hinted = 1; later(() => { if (G.phase === 'play') G.say(document.body.classList.contains('touch') ? 'Step into any tubelift and pick a deck.' : 'Step into any tubelift and pick a deck ([E] opens the panel). [Tab] shows the ship status.', 'comp'); }, 5000); }
+  G.say(`${ship.name}, deck ${n}: ${deckName(ship, G.shipDeck)}`, 'good', { icon: 'lift' }); if (!G.hinted) { G.hinted = 1; later(() => { if (G.phase === 'play') G.say(document.body.classList.contains('touch') ? 'Step into any tubelift and pick a deck.' : 'Step into any tubelift and pick a deck ([E] opens the panel). [Tab] shows the ship status.', 'comp'); }, 5000); }
   
 }
 
@@ -894,7 +894,8 @@ function voyageEnd(ph) {   // the watch ended: merit, maybe a promotion, a log e
   const sm = G.duty.summary(), r = V.endWatch({ research: C?.research?.stats(), events: C?.events?.stats(), away: C?.away?.stats(), score: sm.score, avgTrust: G.duty.avgTrust, phase: ph.phase, person: G.player, trust: G.duty.trustMap });
   saveShip(); const esc = (x) => String(x).replace(/[&<>]/g, '');
   if (r.promoted) { music.sting('win'); G.say(`Promoted to ${G.player.rankTitle}.`, 'good'); }
-  return { r, html: `<h4>Captain's log, stardate ${r.stardate.toFixed(1)}</h4>${r.promoted ? `<div><b>Promoted: ${esc(G.player.full)}</b></div>` : ''}<div class="c">${esc(r.entry.text)}</div><div class="c">Voyage: ${V.watches} watch${V.watches === 1 ? '' : 'es'} · merit ${V.merit} of ${r.need} for the next promotion${G.player.rank >= 5 ? ' (top rank reached)' : ''}</div>` };
+  const top = G.player.rank >= 5, k = Math.max(0, Math.min(1, V.merit / (r.need || 1)));
+  return { r, html: `<h4>${r.promoted ? `Promoted: ${esc(G.player.full)}` : top ? 'Commander, the top rank' : 'Next promotion'}</h4>${top ? '' : `<div class="merit"><i style="width:${(k * 100).toFixed(0)}%"></i></div>`}<div>${r.merit != null ? `This watch earned ${r.merit} merit. ` : ''}${top ? '' : `${V.merit} of ${r.need} so far. `}Captain's log, stardate ${r.stardate.toFixed(1)}: watch ${V.watches} of your voyage is done.</div>` };
 }
 function voyageRows() {
   const V = G.voyage; if (!V) return []; const st = V.stats;
@@ -914,17 +915,28 @@ function eventsHTML() {   // ship events handled this watch and before (js/event
   const E = G.shipCore?.events; if (!E?.record.length) return ''; const st = E.stats(), esc = (x) => String(x).replace(/[&<>]/g, '');
   return `<div>${st.handled} ship event${st.handled === 1 ? '' : 's'} handled, ${st.commended} commended</div>${E.record.slice(-4).reverse().map(r => `<div class="c">${esc(r.title)}: ${esc(r.grade)}</div>`).join('')}`;
 }
-function summaryHTML(title, lead) {
-  const D = G.duty, sm = D.summary(), ph = G.phases?.status(), mp = D.missionProgress(ph?.index || 0), md = MISSIONS[G.mission] || G.mission;
-  const chain = [...D.chain]; if (ph?.label) chain.unshift(`${ph.label} reached ${ph.phase} (${Math.round(ph.severity * 100)}% severity)`);
-  return `<h2>${title}</h2><div>${lead}</div><h4>Mission</h4><div>${md} — crew tasks ${mp.pct}% on track, your duties ${sm.score}% (${sm.stats.proper} proper, ${sm.stats.rushed} rushed, ${sm.stats.faked} faked, ${sm.stats.skipped} skipped${sm.stats.missed ? `, ${sm.stats.missed} rounds missed` : ''})${sm.tasks?.total ? `, mission tasks ${sm.tasks.done}/${sm.tasks.total}` : ''}</div>
-    <h4>What happened</h4>${chain.length ? chain.map(c => `<div class="c">${c.replace(/[&<>]/g, '')}</div>`).join('') : '<div class="c">Nothing went wrong that you could be blamed for.</div>'}
+// the end of a watch or of a person: how it went in four numbers, what went wrong in plain words, everything else folded away
+const VERDICT = (score, bad) => score >= 85 ? 'An excellent watch.' : score >= 65 ? 'A good watch.' : score >= 40 ? 'A rough watch.' : bad ? 'A bad watch.' : 'A poor watch.';
+function wentWrong(c) {   // a line of the causal chain as a heading and what came of it
+  const t = String(c).replace(/[&<>]/g, ''), m = /^Unfinished at end of shift: (.+?)(?: \(never reached\))? — (.+)$/.exec(t) || /^(.+?) — (.+)$/.exec(t), up = (x) => x[0].toUpperCase() + x.slice(1);
+  return m ? `<div class="c"><b>${up(m[1])}</b>${/^Unfinished/.test(t) ? 'Not finished. ' : ''}${up(m[2])}</div>` : `<div class="c"><b>${up(t)}</b></div>`;
+}
+function summaryHTML(title, lead, log = '') {
+  const D = G.duty, sm = D.summary(), st = sm.stats, ph = G.phases?.status(), mp = D.missionProgress(ph?.index || 0), md = MISSIONS[G.mission] || G.mission, n = (k, a, b) => `${k} ${k === 1 ? a : b}`;
+  const tile = (v, l, bad) => `<div class="${bad ? 'bad' : ''}"><b>${v}</b>${l}</div>`, chain = D.chain.slice(-12).reverse(), done = st.proper + st.rushed;
+  const mission = md[0].toUpperCase() + md.slice(1);
+  return `<h2>${title}</h2><div class="lead">${lead}</div>
+    <div class="tiles">${tile(sm.score + '%', 'Your duty', sm.score < 65)}${tile(done, done === 1 ? 'Round done' : 'Rounds done')}${tile(st.missed + st.skipped, 'Missed', st.missed + st.skipped > 0)}${sm.tasks.total ? tile(`${sm.tasks.done} of ${sm.tasks.total}`, 'Mission tasks', sm.tasks.done < sm.tasks.total) : ''}${tile(Math.round(sm.trust * 100) + '%', 'Crew trust', sm.trust < 0.4)}</div>
+    ${log}
+    <h4>What went wrong</h4>${chain.length ? chain.slice(0, 4).map(wentWrong).join('') + (chain.length > 4 ? `<details><summary>${chain.length - 4} more</summary>${chain.slice(4).map(wentWrong).join('')}</details>` : '') : '<div class="c">Nothing you could be blamed for.</div>'}
+    <details class="rec"><summary>Full record</summary><h4>Mission</h4><div>${mission}. The crew kept ${mp.pct}% of its work on track.${ph && ph.phase !== 'nominal' && ph.label ? ` Cause of the trouble: ${ph.label.toLowerCase()}.` : ''}</div>
+    <h4>Your rounds</h4><div>${st.proper} done properly, ${st.rushed} rushed, ${st.faked} faked, ${st.skipped} skipped, ${st.missed} missed.</div>
     ${researchHTML()}
-    <h4>Crew opinion of you</h4><div>${Math.round(sm.trust * 100)}% trust · ${sm.stats.caught} times caught · ${sm.stats.orders} orders (${sm.stats.refused} refused) · ${sm.stats.delegated} delegated</div>`;
+    <h4>You and the crew</h4><div>Caught cheating ${n(st.caught, 'time', 'times')}. ${n(st.orders, 'order', 'orders')} given, ${st.refused} refused. ${n(st.delegated, 'round', 'rounds')} handed to others.</div></details>`;
 }
 function roamHTML(title, lead) {   // free roam: no score, just what happened while you were aboard
   const D = G.duty, st = D.crew.stats, pr = D.missionProgress(), ph = G.phases?.status(), n = (k, a, b) => `${k} ${k === 1 ? a : b}`;
-  return `<h2>${title}</h2><div>${lead}</div><h4>Mission</h4><div>${MISSION_NAME(D.mission)}: ${pr.done} of ${pr.total} jobs done${st.missions ? `, after ${n(st.missions, 'finished mission', 'finished missions')}` : ''}.</div><h4>The crew</h4><div>${n(st.rounds, 'round', 'rounds')} and ${n(st.tasks, 'mission job', 'mission jobs')} done, ${n(G.repair?.stats.done || 0, 'fault', 'faults')} repaired. You did ${n(st.mine, 'job', 'jobs')}. The ship is ${!ph || ph.phase === 'nominal' ? 'in good order' : ph.phase}.</div>`;
+  return `<h2>${title}</h2><div>${lead}</div><h4>Mission</h4><div>${MISSION_NAME(D.mission)}: ${pr.done} of ${pr.total} jobs done${st.missions ? `, after ${n(st.missions, 'finished mission', 'finished missions')}` : ''}.</div><h4>The crew</h4><div>${n(st.rounds, 'round', 'rounds')} and ${n(st.tasks, 'mission job', 'mission jobs')} done, ${n(G.repair?.stats.done || 0, 'fault', 'faults')} repaired. You did ${n(st.mine, 'job', 'jobs')}. The ship is ${shipIs(ph?.phase)}.</div>`;
 }
 function nomDie(cause) {
   if (G.phase === 'nomdead' || !G.duty) return; G.phase = 'nomdead'; document.exitPointerLock?.(); sound.death?.(); G.hp = 0; $('danger').style.opacity = 0;
@@ -935,12 +947,11 @@ function nomDie(cause) {
 }
 function nomEnd() {
   if (G.phase === 'nomend' || G.phase === 'nomdead' || !G.duty) return; G.phase = 'nomend'; document.exitPointerLock?.();
-  const left = G.duty.shiftEnd(), pc = paceFor(G.pace?.id), ph = G.phases.status();   // shift end: unfinished mission tasks count against the score (js/duty.js)
-  const tasksLine = G.duty.tasks.length ? ` Mission tasks: ${G.duty.tasks.length - left.length} of ${G.duty.tasks.length} done${left.length ? `, ${left.length} left unfinished` : ''}.` : '';
-  const rec = G.recorded ? { rank: G.lastRank } : (G.recorded = true, recordRun({ cause: `Watch ended, ship ${ph.phase === 'nominal' ? 'in good order' : ph.phase}`, won: true }));
+  G.duty.shiftEnd(); const pc = paceFor(G.pace?.id), ph = G.phases.status();   // shift end: unfinished mission tasks count against the score (js/duty.js)
+  const rec = G.recorded ? { rank: G.lastRank } : (G.recorded = true, recordRun({ cause: `Watch ended, ship ${shipIs(ph.phase)}`, won: true }));
   const vy = voyageEnd(ph);
-  G.hud2.showEnd(summaryHTML('Watch ended', `${pc.label} — ${pc.minutes} minutes on ${G.ship.name}. The ship is ${ph.phase === 'nominal' ? 'in good order' : ph.phase}.${tasksLine}${G.repair ? ` The crew patched ${G.repair.stats.done} fault${G.repair.stats.done === 1 ? '' : 's'}.` : ''}`) + vy.html, [{ label: G.voyage ? 'Next watch' : 'New watch', run: () => newRun() }, ...(G.voyage ? [{ label: 'Start a new voyage', run: () => H2menu() }] : []), { label: 'Back to the menu', run: () => toMenu() }]);
-  { const card = G.hud2.endEl?.querySelector('.card'); if (card) { const el = document.createElement('div'); card.insertBefore(el, card.querySelector('.acts')); renderBoard(el, SAVE, G.mode, rec.rank); } }
+  G.hud2.showEnd(summaryHTML('Watch ended', `<b>${VERDICT(G.duty.summary().score, ph.phase !== 'nominal')}</b> ${pc.minutes} minutes on ${G.ship.name}, and the ship is ${shipIs(ph.phase)}.${G.repair?.stats.done ? ` The crew repaired ${G.repair.stats.done} fault${G.repair.stats.done === 1 ? '' : 's'}.` : ''}`, vy.html), [{ label: G.voyage ? 'Next watch' : 'New watch', run: () => newRun() }, ...(G.voyage ? [{ label: 'Start a new voyage', run: () => H2menu() }] : []), { label: 'Back to the menu', run: () => toMenu() }]);
+  { const card = G.hud2.endEl?.querySelector('.rec'); if (card) { const el = document.createElement('div'); card.append(el); renderBoard(el, SAVE, G.mode, rec.rank); } }
 }
 function toMenu() { if (G.phase === 'nomdead' && G.duty && !G.recorded) { G.recorded = true; recordRun({ cause: G.lastCause || 'Died on watch' }); } G.hud2?.hideEnd(); G.hud2?.destroy(); G.hud2 = null; G.phase = 'title'; titleBoard(); showScreen('title'); }
 function switchPlayer(p) {
@@ -1320,7 +1331,7 @@ $('sharebtn').onclick = async () => { const m = $('sharemsg'), data = { title: '
   catch { m.textContent = 'Link: ' + SHARE_URL; } };
 { const cl = $('calm'); if (cl) { cl.checked = !!CFG.calm; cl.onchange = (e) => { CFG.calm = e.target.checked; post.setCalm?.(CFG.calm); saveCfg(); }; } }
 $('vsel').onchange = (e) => { setVoiceMode(e.target.value); if (G.player) speak(G.player, 'Crew voice check.'); };
-$('vsel').value = voiceMode(); $('sens').value = CFG.sens; $('vol').value = CFG.vol; $('qsel').value = CFG.quality;
+$('vsel').value = voiceMode(); if (touchWanted()) $('senslab').textContent = 'Look speed'; $('sens').value = CFG.sens; $('vol').value = CFG.vol; $('qsel').value = CFG.quality;
 if (CFG.quality === 'low') setQuality('low');
 else if (!TEST_MODE && touchWanted(new URLSearchParams(location.search).get('touch'), window.matchMedia?.('(pointer: coarse)').matches)) gov.startAt(2);   // phone / tablet: start at 70 % scale, climb if fast
 $('resume').onmousedown = (e) => e.stopPropagation();
@@ -1354,7 +1365,7 @@ function fire() {
 }
 
 // the duty round or mission task you can do right here (right room and, when it names a station, standing at it): E does it properly, J/the wheel offer rushed/fake/skip
-function dutyHint() { const k = dutyHere(); if (!k) return ''; return k.state === 'idle' ? `[E] ${k.label} (early)` : `[E] ${k.label || k.task}   ·   [J] rush / skip…`; }
+function dutyHint() { const k = dutyHere(); if (!k) return ''; return k.state === 'idle' ? `[E] ${k.label} (early)` : document.body.classList.contains('touch') ? `[E] ${k.label || k.task}` : `[E] ${k.label || k.task}   ·   [J] rush / skip…`; }
 function dutyHere() {
   const D = G.duty; if (!D || !world) return null; const room = D.place.room;
   if (D.roam) return D.picked && !D.busy && D.picked.room === room && nearSpot(D.picked.spot, room) ? D.picked : null;
