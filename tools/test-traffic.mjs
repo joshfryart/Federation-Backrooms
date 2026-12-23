@@ -81,6 +81,9 @@ export async function trafficTests(fail) {
   { // nobody at the board: the watch fights the raider off, then puts the shields back; without a watch it goes on
     const ctx = fresh(); ctx.T.crew = 6; raid(ctx); run(ctx, 200); ck(ctx.T.stats.beaten === 1, 'the watch beats the raider'); ck(ctx.core.shields.manual == null && ctx.T.stats.hits < 12, `shields back to automatic, ${ctx.T.stats.hits} hits taken`);
     const lone = fresh(); const r = raid(lone); run(lone, 120); ck(r.ship.state === 'attack' && lone.T.stats.beaten === 0, 'no watch: nobody shoots for you'); }
+  { // leaving the system while a ship calls for help: the call is passed on, once
+    let ctx = null; for (let sd = 1; sd < 40 && !ctx; sd++) { const c = fresh(sd); if (of(c, 'distress')) ctx = c; }
+    park(ctx, of(ctx, 'distress'), 5e6); run(ctx, 1); ctx.S.newSector(ctx.S.sector.seed + 1000); run(ctx, 3); ck(ctx.ev.filter(e => e.what === 'passed').length === 1, 'the distress call is passed on when we leave'); }
   { // a distress call nobody answers is answered by somebody else, once there is a watch
     let done = 0; for (let s = 1; s < 30 && !done; s++) { const ctx = fresh(s), p = of(ctx, 'distress'); if (!p) continue; done = 1; ctx.T.crew = 6; park(ctx, p, 1e5); run(ctx, 300); ck(ctx.ev.some(e => e.what === 'towed') && !of(ctx, 'distress'), 'a tug picks them up'); } ck(done, 'a distress call was tried'); }
   { // evasive pattern needs impulse; warp leaves a raider behind; firing on a friend drives it off

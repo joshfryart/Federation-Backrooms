@@ -84,7 +84,12 @@ export class Traffic {
 
   // ---- time
   tick(dt, core) {
-    const S = core?.space; if (!S || !(dt > 0)) return; this.sync(S);
+    const S = core?.space; if (!S || !(dt > 0)) return;
+    if (this.sectorRef && S.sector !== this.sectorRef) {   // we left the system with somebody still calling for help: the call is passed on, not dropped in silence
+      const q = this.sectorRef.pois.find(x => x.ship?.type === 'distress' && x.ship.called && ['stranded', 'helping'].includes(x.ship.state));
+      if (q) this.say(core, 'passed', q.ship.state === 'helping' ? `Comms: we have left the ${q.name} behind. A rescue tug is picking up her crew and our engineers.` : `Comms: we cannot reach the ${q.name} from here. A rescue tug has taken the call.`, 'comp');
+    }
+    this.sync(S);
     const f = core.flight, warp = f.warp > 0;
     if (!warp) this.charge = Math.min(1, this.charge + dt * 0.22 * clamp((core.power?.spare ?? 150) / 150, 0.3, 1));
     this.evade = Math.max(0, this.evade - dt); this.evadeCd = Math.max(0, this.evadeCd - dt); if (this.shot && (this.shot.t -= dt) <= 0) this.shot = null;
