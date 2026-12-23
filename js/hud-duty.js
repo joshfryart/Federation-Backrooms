@@ -219,7 +219,7 @@ export class DutyHUD {
     const N = UIHUB.menus?.G?.nav, m = N?.pin?.sys === f.id && N.route ? Math.round(N.route.len * N.TS) : f.d;   // on the way there: the same metres as the compass
     return `<div class="cds s-fault"><i></i><div class="bx"><span><b>${esc(f.name)} ${f.offline ? 'is out' : 'is failing'}</b><em>${m} m${F.length > 1 ? `, ${F.length - 1} more` : ''}</em></span></div></div>`;
   }
-  setHint(t, icon = null) { if (!this.hintEl) return; this.hintEl.innerHTML = t ? (icon ? ico(icon) : '') + `<span>${conduitOn() ? esc(t).replace(/\[([^\]]{1,10})\]/g, (all, k) => `<kbd>${(document.body.classList.contains('touch') && touchName(k)) || k}</kbd>`) : esc(t)}</span>` : ''; this.hintEl.style.display = t ? 'flex' : 'none'; }
+  setHint(t, icon = null) { if (!this.hintEl) return; this.hintEl.innerHTML = t ? (icon ? ico(icon) : '') + `<span>${conduitOn() ? esc(t).replace(/\[([^\]]{1,10})\]/g, (all, k) => `<kbd>${(document.body.classList.contains('touch') && touchName(k)) || { LMB: 'Left click', RMB: 'Right click' }[k] || k}</kbd>`) : esc(t)}</span>` : ''; this.hintEl.style.display = t ? 'flex' : 'none'; }
 
   // ---- full board panel (tap J): swim lanes
   openBoard() { if (!this.duty || !this.panelEl) return; if (this.duty.roam) { this.o.onMenu?.(); return; }   /* free roam has no board: the same key offers work to pick up (js/main.js roamMenu) */ this.pop = null; this.panelEl.classList.add('show'); this.renderPanel(); this.ui?.open('board', { close: () => this.closeBoard(true), back: () => { if (this.pop) { this.pop = null; this.renderPanel(); return true; } this.closeBoard(true); return false; }, key: (e) => this.boardKey(e), toggle: 'KeyJ' }); }
@@ -302,17 +302,17 @@ export class DutyHUD {
     const q = (id, icon, t, sub, off = false) => `<button class="act${off ? ' off' : ''}" data-do="${id}" data-k="${esc(k)}">${ico(icon)}${t}<em>${esc(sub)}</em></button>`;
     let title = b.label, small = b.st, body = '';
     if (b.ref.loop) {
-      const l = D.loop(b.ref.loop); title = l.label; small = `${l.room} · ${b.st}`;
+      const l = D.loop(b.ref.loop); title = l.label; small = `${D.placeOf?.(l.room) || l.room} · ${b.st}`;
       const st = b.st, here = l.room === room || l.room === 'any', secs = (qq) => Math.max(2.5, l.dur * SHIP_SEC_PER_MIN * (l.q?.[qq]?.[0] ?? 1) * 1.2 * (D.pace?.performMul ?? 1));
       if (['done', 'rushed', 'faked', 'skipped', 'missed'].includes(st) && b.ref.entry != null) body = `<div class="lbl">Report to the bridge</div><div class="row">${q('rep1', 'report', 'Honest', 'trust +')}${st !== 'done' ? q('rep0', 'fake', '"All fine"', 'risky') : ''}</div>`;
       else if (st === 'delegated') { const j = D.jobs.find(x => x.delegateOf === l.id); body = `<div class="lbl">${j ? esc(j.person.short) + ' has this' : 'Delegated'}</div><div class="row">${q('hail', 'hail', 'Check in', j ? j.person.short : '')}</div>`; }
       else if ((b.ref.live && st !== 'pending') || st === 'due' || st === 'overdue' || st === 'doing') {
-        body = `<div class="lbl">How will you do it?${here ? '' : ` <span style="color:#ff7a6b">· go to ${esc(l.room)}</span>`}</div><div class="row">${QUALITIES.map(qq => q('q:' + qq, { proper: 'proper', rushed: 'rush', faked: 'fake', skipped: 'skip' }[qq], { proper: 'Properly', rushed: 'Rush', faked: 'Fake log', skipped: 'Skip' }[qq], qq === 'skipped' ? '0 s' : qq === 'faked' ? 'risk' : qq === 'proper' && !here ? 'go there' : Math.round(secs(qq)) + ' s', (!here && qq !== 'proper') || st === 'doing')).join('')}</div>`;
+        body = `<div class="lbl">How will you do it?${here ? '' : ` <span style="color:#ff7a6b">· go to ${esc(D.placeOf?.(l.room) || l.room)}</span>`}</div><div class="row">${QUALITIES.map(qq => q('q:' + qq, { proper: 'proper', rushed: 'rush', faked: 'fake', skipped: 'skip' }[qq], { proper: 'Properly', rushed: 'Rush', faked: 'Fake log', skipped: 'Skip' }[qq], qq === 'skipped' ? '0 s' : qq === 'faked' ? 'risk' : qq === 'proper' && !here ? 'go there' : Math.round(secs(qq)) + ' s', (!here && qq !== 'proper') || st === 'doing')).join('')}</div>`;
         const subs = D.subs().slice(0, 6); if (subs.length && st !== 'doing') body += `<div class="lbl">Or delegate to</div><div class="row">${subs.map(p => `<button class="act" data-do="deleg:${p.id}" data-k="${esc(k)}">${PT ? PT.img(p, 26, 'ap') : ico('person')}${esc(p.family || p.short)}<em>${Math.round(D.trust(p) * 100)}%</em></button>`).join('')}</div>`;
       } else body = `<div class="lbl">Later · in ${fmtLeft(b.a - D.t)}</div><div class="row">${b.ref.live && D.early(l) ? q('q:proper', 'proper', 'Do it early', here ? '' : 'go there') : ''}${q('pin', 'pin', 'Show the way', D.placeOf?.(l.room) || l.room)}</div>`;
     } else if (b.ref.task) {
-      const t = D.tasks.find(x => x.id === b.ref.task); title = t.task; small = `${t.room} · ${b.st}`;
-      if (t.state === 'active') body = `<div class="lbl">Do the task${t.room === room ? '' : ` <span style="color:#ff7a6b">· go to ${esc(t.room)}</span>`}</div><div class="row">${['proper', 'rushed', 'faked'].map(qq => q('t:' + qq, { proper: 'proper', rushed: 'rush', faked: 'fake' }[qq], { proper: 'Properly', rushed: 'Rush', faked: 'Fake' }[qq], qq === 'proper' && t.room !== room ? 'go there' : '', t.room !== room && qq !== 'proper')).join('')}</div>`;
+      const t = D.tasks.find(x => x.id === b.ref.task); title = t.task; small = `${D.placeOf?.(t.room) || t.room} · ${b.st}`;
+      if (t.state === 'active') body = `<div class="lbl">Do the task${t.room === room ? '' : ` <span style="color:#ff7a6b">· go to ${esc(D.placeOf?.(t.room) || t.room)}</span>`}</div><div class="row">${['proper', 'rushed', 'faked'].map(qq => q('t:' + qq, { proper: 'proper', rushed: 'rush', faked: 'fake' }[qq], { proper: 'Properly', rushed: 'Rush', faked: 'Fake' }[qq], qq === 'proper' && t.room !== room ? 'go there' : '', t.room !== room && qq !== 'proper')).join('')}</div>`;
       else body = `<div class="lbl">${t.state === 'pending' ? 'Opens in ' + fmtLeft(t.at_s - D.t) : t.state}</div>`;
     } else if (b.ref.person != null) { const p = D.roster.people.find(x => x.id === b.ref.person); title = b.ref.repair ? b.label : p?.short || title; body = `<div class="row">${b.ref.repair ? '' : q('order:' + b.ref.person, 'order', 'Order duty', '')}${q('hailp:' + b.ref.person, 'hail', 'Hail', p?.short || '')}</div>`; }
     const pop = document.createElement('div'); pop.className = 'dp-pop'; pop.innerHTML = `<h4>${esc(title)}</h4><small>${esc(small)} <button class="x" data-popx>close</button></small>${body}`;
@@ -344,7 +344,7 @@ export class DutyHUD {
     else if ((d === 'rep1' || d === 'rep0') && lid) D.report(lid, d === 'rep1');
     else if (d.startsWith('order:')) { const p = who(+d.slice(6)); const r = p ? D.order(p, null) : null; if (r && !r.ok && !r.refused) say(r.why); }
     else if (d.startsWith('hailp:') || d === 'hail') { const p = who(d.startsWith('hailp:') ? +d.slice(6) : D.jobs.find(x => x.delegateOf === lid)?.person.id); if (p) UIHUB.menus?.hail?.(p); }
-    else if (d === 'pin' && lid) { const l = D.loop(lid), N = UIHUB.menus?.G?.nav; if (N?.setPin) N.setPin({ kind: 'room', id: 'room:' + l.room, type: l.room, room: l.room, label: l.label, icon: 'do' }); else say(`Do this in the ${l.room}.`, 'comp'); }
+    else if (d === 'pin' && lid) { const l = D.loop(lid), N = UIHUB.menus?.G?.nav; if (N?.setPin) N.setPin({ kind: 'room', id: 'room:' + l.room, type: l.room, room: l.room, label: l.label, icon: 'do' }); else say(`Go to ${D.placeOf?.(l.room) || l.room}.`, 'comp'); }
     this.pop = null; this._tl = null; if (this.boardOpen) this.renderPanel();
   }
   showEnd(html, actions, head = '') {

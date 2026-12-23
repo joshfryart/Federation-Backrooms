@@ -484,8 +484,8 @@ export class Melee {
     if (this.restrained > 0) hint = 'Restrained by security'; else if (this.ko > 0) hint = 'Knocked down — getting up…';
     else if (this.grabbedBy) hint = 'Grabbed! [LMB] to break free';
     else if (g?.gs.state === 'reach') hint = 'Reaching…';
-    else if (g?.gs.state === 'grabbed') hint = 'Holding — keep [RMB] held to restrain · [LMB] throw down · let go of [RMB] to release';
-    else if (g?.gs.state === 'held') hint = 'Restrained — walk to drag · [LMB] throw down · [C] subdue · let go of [RMB] to release';
+    else if (g?.gs.state === 'grabbed') hint = 'Keep [RMB] held to pin them · [LMB] shove · let go to release';
+    else if (g?.gs.state === 'held') hint = 'Walk to drag them · [LMB] throw · [C] subdue · let go to release';
     else if (inReach && (this.stance !== 'relaxed' || this.engaged() || inReach.cb?.ai)) hint = this.stance === 'handsup' ? 'Hands up · [LMB] fists' : '[LMB] strike · [RMB] grab';
     else if (this.guarding) hint = 'Blocking';
     this.hint = hint; const tc = tgt?.cb, ti = tc?.inj;

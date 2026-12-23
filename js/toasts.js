@@ -16,6 +16,7 @@ const cap = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 export const SAY_RULES = [
   [/^Duty: (.+?) \((.+?)\)/, 'duty', m => 'Due: ' + fit(m[1], 60)],
   [/^Task now: (.+?) \(/, 'mission', m => 'Task: ' + fit(m[1], 60)],
+  [/^Task open: (.+?) \(/, 'mission', m => 'New task: ' + fit(m[1], 60)],
   [/^Task (\w+): (.+)/, 'check', m => fit(m[2], 60) + ' ' + m[1]],
   [/^(.+?): done properly\.?$/, 'proper', m => fit(m[1], 60) + ' done'],
   [/^You never got to: (.+?)\.?$/, 'skip', m => 'Missed: ' + fit(m[1], 60)],

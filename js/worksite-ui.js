@@ -60,7 +60,7 @@ export class WorkSites {
 
   start(it, def, opts = {}) {
     if (this.active) return { ok: false, why: `Finish ${this.run.def.name.toLowerCase()} first (J: stop working)` };
-    const w = this.world, rect = this.roomRect(it.room); if (!w || !rect) return { ok: false, why: `Do this in the ${it.room}` };
+    const w = this.world, rect = this.roomRect(it.room); if (!w || !rect) return { ok: false, why: `Do this in the ${this.G.duty?.placeOf?.(it.room) || it.room}` };
     if (opts.mod) return this.startJob(it, opts.mod, opts, w, rect);
     const seed = opts.seed || 1, fetch = def.item.length > 0 && this.onBelt(def) < 0, d = w.d;
     const sites = resolveSites(def, { rect, props: d.props, free: (tx, ty) => d.grid[ty]?.[tx] === 0 }, seed, { fetch, variant: opts.variant });

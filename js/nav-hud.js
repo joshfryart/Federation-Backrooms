@@ -77,7 +77,7 @@ export class NavHUD {
     this.card = mk('div', 'nv-card'); this.legend = mk('div', 'nv-legend', legendHTML());
     this.cmpC = mk('canvas', 'nv-compass'); this.cmpC.width = conduitOn() && document.body.classList.contains('touch') ? 640 : 1040; this.cmpC.height = conduitOn() ? 172 : 124; this.compass = new Compass(this.cmpC);
     this.map = mk('div', 'nv-map', `<div class="col"><div class="h">DECKS</div><div class="decks"></div></div><div class="main"><canvas></canvas><div class="find"></div><div class="note"></div><div class="tip"></div><div class="vc"></div>
-      <div class="tools"><span class="nv-k">M</span>${ico('x', 13)}<span class="nv-k">G</span>${ico('guide', 13)}<span class="nv-k">L</span>${ico('lift', 13)}<span class="nv-k">1-9</span>${ico('ship', 13)}<span class="nv-k">F</span>${ico('eye', 13)}</div><div class="leg">${legendHTML()}</div></div>`);
+      <div class="tools">${conduitOn() ? [['M', 'close'], ['1-9', 'deck'], ['G', 'next guide'], ['L', 'nearest lift'], ['F', 'find']].map(([k, t]) => `<span class="nv-k">${k}</span>${t}`).join('') : `<span class="nv-k">M</span>${ico('x', 13)}<span class="nv-k">G</span>${ico('guide', 13)}<span class="nv-k">L</span>${ico('lift', 13)}<span class="nv-k">1-9</span>${ico('ship', 13)}<span class="nv-k">F</span>${ico('eye', 13)}`}</div><div class="leg">${legendHTML()}</div></div>`);
     this.mapC = this.map.querySelector('canvas'); this.mapG = this.mapC.getContext('2d');
     this.map.querySelector('.decks').onclick = (e) => { const b = e.target.closest('.dk'); if (b) this.selectDeck(+b.dataset.d); };
     this.map.querySelector('.find').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) this.find(b.dataset.t); };
@@ -265,8 +265,19 @@ export class NavHUD {
     g.save(); g.translate(0, top);
     const leg = this.plan?.legs.find(l => l.kind === 'walk' && l.deck === sel), markers = cur ? this.markers : (this.dest?.deck === sel && this.dest.room ? [{ x: this.dest.room.x + this.dest.room.w / 2, y: this.dest.room.y + this.dest.room.h / 2, type: this.dest.type, frac: 1, color: ROUTE, pinned: true, dest: true }] : []);
     const gp = drawPlan(g, { d, w: W, h: h2, layer: this.layerFor(d, ex, sc, !cur), explored: ex, dim: !cur, route: leg?.route, dashed: !cur, player: cur ? { x: f.x, y: f.y, yaw: this.P.yaw } : null, markers, hot: this.findType ? { [this.findType]: 1 } : null, t: this.t, pad, maxSc: 48 * dpr });
+    if (conduitOn()) this.nameRooms(g, d, gp, dpr);
     g.restore(); this.geo = { sc: gp.sc, ox: gp.ox, oy: gp.oy + top, dpr };
     this.map.querySelector('.note').innerHTML = cur ? '' : `${ico('log', 12)} D${sel + 1}`;
+  }
+  /** room names under their badges on the big map, wrapped to the room; a name that would run into the next room is left to the badge */
+  nameRooms(g, d, gp, dpr) {
+    const fs = Math.round(Math.max(12, Math.min(16, gp.sc / dpr * 0.42)) * dpr), lh = fs * 1.02; g.save(); g.font = `700 ${fs}px 'Saira Condensed', 'Arial Narrow', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top'; g.lineJoin = 'round'; g.lineWidth = fs * 0.32; g.strokeStyle = 'rgba(16,14,30,.92)'; g.fillStyle = '#fff';
+    for (const r of d.rooms) {
+      if (r.type === 'jefferies') continue; const w = r.w * gp.sc - 4 * dpr, lines = []; for (const word of label(r.type).split(' ')) { const last = lines[lines.length - 1]; if (last && g.measureText(last + ' ' + word).width <= w) lines[lines.length - 1] = last + ' ' + word; else lines.push(word); }
+      const y0 = gp.oy + (r.y + r.h / 2) * gp.sc + gp.sc * 0.34 + 5 * dpr; if (lines.some(l => g.measureText(l).width > w + 6 * dpr) || y0 + lines.length * lh > gp.oy + (r.y + r.h) * gp.sc + 6 * dpr) continue;
+      lines.forEach((l, i) => { const x = gp.ox + (r.x + r.w / 2) * gp.sc, y = y0 + i * lh; g.strokeText(l, x, y); g.fillText(l, x, y); });
+    }
+    g.restore();
   }
   roomAt(cx, cy) { const G = this.geo, d = this.decks()?.[this.selDeck]; if (!G || !d) return null; const x = (cx * G.dpr - G.ox) / G.sc, y = (cy * G.dpr - G.oy) / G.sc; return d.rooms.find(r => r.type !== 'jefferies' && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) || null; }
   hoverAt(cx, cy) {
