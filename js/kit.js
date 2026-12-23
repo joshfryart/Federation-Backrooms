@@ -34,7 +34,7 @@ export class Kit {
   equip(id) { const i = this.belt.findIndex(x => x.id === id); if (i < 0) return null; this.hand = i; return this.inst; }
   repairMul() { const it = this.inst, h = HANDHELDS[it?.id], carry = ITEMS[this.C.G.carry?.item]?.tool || 1; return Math.max(carry, h && !isBroken(it) ? (h.job.repairMul || 1) : 1); }
   front(list, range, dot = 0.75) { const P = this.C.P, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); let best = null, bd = range; for (const t of list) { const dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz); if (d < bd && (dx * fx + dz * fz) / (d || 1) > dot && this.C.world.los(P.x, P.z, t.x, t.z)) { bd = d; best = t; } } return best; }
-  crew() { return this.C.ents.filter(e => e.kind === 'crew' && e.person && e.mesh); }
+  crew() { return this.C.ents.filter(e => e.kind === 'crew' && e.person && e.mesh && e.person.status !== 'dead'); }   // the dead are no life sign, and stop no shot
   // ---- the job: what each item does when used (X)
   useJob() {
     const C = this.C, G = C.G, P = C.P, it = this.inst; if (!it) { G.say('Nothing in hand. [V] takes something off your belt.', 'warn'); return null; }
