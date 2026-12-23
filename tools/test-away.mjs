@@ -43,7 +43,8 @@ export async function awayTests(fail) {
     const want = S.findsAt(p.id).filter(x => x.beam).length + 2; ck(W.trip.finds.length === want, `finds: scanned beamables + 2 site extras (${W.trip.finds.length} vs ${want})`);
     W.placeFinds(A.findTiles(A.siteData(p), W.trip.finds.length)); ck(W.trip.finds.every(f => f.tile), 'every find has a tile');
     const lines = []; let healed = 0, power = false, mark = 0;
-    for (let t = 0; t < 120; t += 0.5) for (const o of W.help(0.5, { near: { dist: 14, dx: 5, dz: -9 }, hp: t > 60 ? 40 : 100, maxHp: 100 })) { lines.push(o.text); if (o.heal) healed++; if (o.power) power = true; if (o.mark) mark++; }
+    for (let t = 0; t < 120; t += 0.5) for (const o of W.help(0.5, { near: { dist: t < 30 ? 14 : 14 + t / 4, dx: 5, dz: -9 }, hp: t > 60 ? 40 : 100, maxHp: 100 })) { lines.push(o.text); if (o.heal) healed++; if (o.power) power = true; if (o.mark) mark++; }
+    { const T = W.trip, keep = [T.time, T.calls]; T.time = 0; T.calls = {}; let same = 0; for (let t = 0; t < 85; t += 0.5) same += W.help(0.5, { near: { dist: 14, dx: 5, dz: -9 }, hp: 100, maxHp: 100 }).filter(o => o.mark).length; [T.time, T.calls] = keep; ck(same === 1, `stand still and the same reading is not read out again and again (${same})`); }
     ck(power && W.trip.power, 'the engineer gets the lights on'); ck(mark >= 3, `science calls out finds (${mark})`); ck(healed === 1 || healed === 2, `the medic patches you up when hurt (${healed})`);
     ck(lines.some(l => /14 metres north/.test(l)), 'the call-out gives distance and direction');
     const f0 = W.collect(0, S), f1 = W.collect(1, S); ck(f0 && f1 && W.collect(0, S) === null && W.left() === W.trip.finds.length - 2, 'collect twice, not the same one again');

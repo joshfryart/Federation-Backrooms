@@ -837,7 +837,7 @@ function nomTick(dt) {
   G.sim.tick(dt); if (!G.away) { alertStations(dt); evacuationStep(dt); simBodies(dt); G.haul?.tick(dt); } G.repair?.tick(dt); if (!G.away) repairBodies(dt);   // on an away site the ship runs on without you: no crew bodies, no alerts here
   const D = G.duty; if (!D) return;
   const d = !G.away && world?.d; if (d) { const tx = Math.floor(P.x / TS), ty = Math.floor(P.z / TS); D.setPlace(G.shipDeck + 1, d.room?.[ty]?.[tx] || 'corridor'); }
-  if (D.roam) D.phaseIndex = G.phases?.index || 0; D.tick(dt); G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); if (G.hands?.bench) G.hands.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
+  if (D.roam) D.phaseIndex = G.phases?.index || 0; if (!G.away || D.roam) D.tick(dt);   /* the watch clock waits for the away team, so its rounds wait too */ G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); if (G.hands?.bench) G.hands.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
   if (G.phases && !G.away) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * dt; $('danger').style.opacity = 0.5; if (!G.hazT || G.hazT < G.time - 8) { G.hazT = G.time; G.say(`Warning: ${hz.cause}. Get out!`, 'warn'); } if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
   if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? (G.sites.wants() ? '' : G.sites.hint()) : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo && conduitOn() ? ''   /* the route card says it */ : G.jobGo ? `✦ ${G.jobGo.label}: go to ${theRoom(G.jobGo.where)}. It starts when you get there · [G] guide` : D.roam ? roamHint() : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : dutyHint()); }
 }
@@ -1816,7 +1816,7 @@ function step(dt, t) {
   // environment flicker / lights
   // door locks: a blackout seals the doors (crew force them), a red alert locks them down (crew key through with their codes, js/world.js
   // slideDoors); the player pries either with E. Not in the collapse (index >= 4): evacuation needs the doors
-  { const red = !!G.comms?.alerts?.has('red') && !(G.phases?.index >= 4), mode = world.powerTarget === 0 ? 'power' : red ? 'alert' : false;
+  if (!G.away) { const red = !!G.comms?.alerts?.has('red') && !(G.phases?.index >= 4), mode = world.powerTarget === 0 ? 'power' : red ? 'alert' : false;
     if (mode === 'alert' && world.doorLock !== 'alert') { sayEvery('lockdown', 240, 'Red alert lockdown: doors are sealed. Hold E at a door to pry it open.', 'warn'); G.sealMsgT = 6; }
     world.setDoorLock(mode); }
   { const sd = keys.KeyE && P.grounded ? world.pryDoor(P.x, P.z, dt) : -1;
@@ -1834,8 +1834,8 @@ function step(dt, t) {
   updatePanelLights(dt);
   // rolling blackouts: the hum stops, the lights something is still walking
   if (G.blackout > 0) { G.blackout -= dt; if (G.blackout <= 0) { world.setPower(true); sound.setPower(true); sound.powerUp(); } }
-  else { G.blackT -= dt; if (G.blackT <= 0 && G.deckTime > 25) { G.blackout = 5 + Math.random() * 5; G.blackT = (G.fx.blackoutEvery || 170) * (0.7 + Math.random() * 0.6); world.setPower(false); sound.setPower(false); sound.powerDown(); sayEvery('blackout', 240, 'Computer: Main power failure. Emergency lighting only.', 'comp'); } }
-  world.powerTarget = G.blackout > 0 ? 0 : G.fx.power; world.lightFault = G.fx.lightFlicker; world.shipState = G.shipState;
+  else if (!G.away) { G.blackT -= dt; if (G.blackT <= 0 && G.deckTime > 25) { G.blackout = 5 + Math.random() * 5; G.blackT = (G.fx.blackoutEvery || 170) * (0.7 + Math.random() * 0.6); world.setPower(false); sound.setPower(false); sound.powerDown(); sayEvery('blackout', 240, 'Computer: Main power failure. Emergency lighting only.', 'comp'); } }
+  world.powerTarget = G.away ? (G.away.trip.power ? 1 : 0) : G.blackout > 0 ? 0 : G.fx.power; world.lightFault = G.away ? 0 : G.fx.lightFlicker;   /* an away site has its own power, or none until the engineer gets it going */ world.shipState = G.shipState;
   for (const dr of world.drips) if (dr.fire) { dr.fire = false; if (Math.hypot(dr.x - P.x, dr.z - P.z) < 16) { for (let i = 0; i < 4; i++) water.add(dr.x, dr.y - 0.1, dr.z, (Math.random() - 0.5) * 0.3, 0, (Math.random() - 0.5) * 0.3, WATER, 1.2); sound.drip(); } }
   
   for (const sp of world.sparkers) {
@@ -1849,7 +1849,7 @@ function step(dt, t) {
   // hull breach: while the alert is up a breach opens at one spot on the deck (seeded per deck): air rushes toward it, pulling you in and hurting inside 3 m.
   // Holding an emergency breather halves the damage; getting out of line of sight / > 14 m ends the pull. Cleared when the alert clears.
   { const al = G.comms?.alerts?.get?.('hull_breach'); if (!al || (G.breach && G.breach.seq !== al.seq)) G.breach = null;   // one hole for as long as that alert lasts, also when another alert is on top of it
-    if (al && (al.deck == null || al.deck === G.shipDeck) && G.phase === 'play' && world) {
+    if (al && !G.away && (al.deck == null || al.deck === G.shipDeck) && G.phase === 'play' && world) {
       if (!G.breach || G.breach.deck !== G.deck) { const t = world.d.pickTile(([x, y]) => !world.d.room[y][x] && world.d.dist[x + y * world.W] > world.d.maxD * 0.3) || world.d.start; const [bx, bz] = world.center(t[0], t[1]); G.breach = { deck: G.deck, seq: al.seq, x: bx, z: bz }; G.say('Hull breach on this deck: air is venting. Get away from the roar, or patch it.', 'warn'); caption('air venting', bx, bz); }
       const B = G.breach, dx = B.x - P.x, dz = B.z - P.z, d = Math.hypot(dx, dz);
       if (breachHere() && keys.KeyE) { B.t = (B.t || 0) + dt * (G.carry?.item === 'patch_plate' ? 2 : 1); if (Math.random() < dt * 4) sound.clang?.(0.12); if (B.t >= 8) { B.sealed = true; G.say('Breach sealed. The roar dies away.', 'good'); if (!G.shipCore?.events?.seal({ core: G.shipCore, alerts: G.comms?.alerts }, G.time || 0)) G.phases?.patchBreach(); caption('air stops venting'); } else if (!B.hinted2) { B.hinted2 = 1; } }
@@ -1862,7 +1862,7 @@ function step(dt, t) {
     if (st.t <= 0 && Math.hypot(st.x - P.x, st.z - P.z) < 20) { st.t = 0.08; steam.add(st.x, 0.3, st.z, (Math.random() - 0.5) * 0.4, 1.2 + Math.random(), (Math.random() - 0.5) * 0.4, STEAM, 2.2); }
   }
   G.annT = (G.annT ?? 40) - dt;
-  if (G.annT <= 0) { G.annT = 80 + Math.random() * 60; const line = G.fx.comms < 2 && announcement(); if (line) { sound.chirp(); G.say('Computer: ' + garble(line), 'comp'); } }
+  if (G.annT <= 0) { G.annT = 80 + Math.random() * 60; const line = G.fx.comms < 2 && !G.away && announcement(); if (line) { sound.chirp(); G.say('Computer: ' + garble(line), 'comp'); } }
   if (G.stamina < 25) { G.breathT = (G.breathT || 0) - dt; if (G.breathT <= 0) { G.breathT = 0.7; sound.breath(0.1); } }
 
   { const pa = world ? world.powerAmt : 1, al = world ? world.alertAmt : 0; vmHemi.intensity = 0.05 + 0.5 * pa; vmKey.intensity = 0.1 + 1.3 * pa; vmKey.color.set(ship ? ship.light : 0xffffff).lerp(new THREE.Color(0xff2010), al * 0.6); vmRim.intensity = P.torch ? 1.2 : 0; }
@@ -2245,7 +2245,7 @@ function bridgeTick(dt) {
   setSpaceFlight(C.flight);
   world.setFixState?.(C.fix); world.liveTick?.(dt, G.time || 0, (tx, ty) => (G.fixCycles.get(`${G.shipDeck}:${tx}:${ty}`) || 0) > (G.time || 0));   // brig fields, holo program, airlock doors, laundry running (js/world.js)
   if (world.vsMode !== C.viewscreen) world.setViewscreen(C.viewscreen);
-  { const red = C.alert.level === 'red' ? 1 : 0; if (world.alertTarget !== red) world.setAlert(red); }   // red alert: the deck's lights go red (js/world.js)
+  { const red = C.alert.level === 'red' && !G.away ? 1 : 0; if (world.alertTarget !== red) world.setAlert(red); }   // red alert: the deck's lights go red (js/world.js)
   if (C.viewscreen === 'status' && (vsT -= dt) <= 0) { vsT = 0.5; drawViewStatus(viewscreenCanvas(), C); }
 }
 function drawViewStatus(V, C) {
@@ -2282,6 +2282,7 @@ function onShipEvent(ev) {
     const dist = r ? Math.round(Math.hypot(r.x - P.x, r.z - P.z)) : null;
     const said = (G.faultSaid ||= {}), sk = `${ev.id}:${ev.status === 'offline'}`, again = G.time - (said[sk] ?? -1e9) < 90; if (!again) said[sk] = G.time;   // hit again while it is already failing: not the same words twice
     if (!again && (G.fx.comms < 2 || ev.id === 'comms')) G.say(`${ev.name} ${be(ev.name)} ${ev.status === 'offline' ? 'offline' : 'failing'}.` + (r ? ` Mend ${be(ev.name) === "are" ? "them" : "it"} at ${/^junction/i.test(r.where) ? "" : "the "}${r.where.replace(/^the /i, "")}, ${dist < 2 ? 'right here' : `${dist} m away`}.` : ''), 'warn');   // what broke and where to mend it stay readable even when the comms are the thing that broke
+    if (G.away) { sound.chirp(); updateFaultHud(); return; }   // heard over the comms: no sparks and no dark on the planet
     sound.zap(); sound.chirp(); P.shake = Math.max(P.shake, 0.15);
     if (r) for (let i = 0; i < 30; i++) sparks.add(r.x, r.y, r.z, (Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3, SPARK, 0.6);
     if (ev.id === 'eps' || ev.id === 'reactor') { G.blackT = Math.min(G.blackT, 0.5); sound.powerDown(); }
@@ -2326,7 +2327,7 @@ function updateShipSystems(dt) {
   // life support: thin air, then suffocation
   if (G.fx.suffocate && G.phase === 'play') { G.hp -= G.fx.suffocate * dt; G.co2T = (G.co2T || 0) - dt; if (G.co2T <= 0) { G.co2T = 9; sound.breath(0.16); if (G.time - (G.co2Said ?? -1e9) > 60) { G.co2Said = G.time; const r = repairPts.find(r => r.sys === 'life'); G.say(`${SHIP().status('life') === 'nominal' ? 'Bad air. Life support is running again, so it will clear' : 'Bad air: it hurts to breathe. Mend life support'}${r && SHIP().status('life') !== 'nominal' ? ` at ${/^junction/i.test(r.where) ? '' : 'the '}${r.where.replace(/^the /i, '')}` : ''}.`, 'warn'); } } updateHUD(); if (G.hp <= 0) return nomDie('suffocation: the air ran out'); }
   // helm: the deck lurches; dampers decide how hard
-  if (G.fx.lurchEvery) { G.lurchT -= dt; if (G.lurchT <= 0) { G.lurchT = G.fx.lurchEvery * (0.6 + Math.random() * 0.8); const a = Math.random() * 6.28, k = 3.2 * G.fx.lurchMul; P.kbx += Math.cos(a) * k; P.kbz += Math.sin(a) * k; P.shake = Math.max(P.shake, 0.35 * G.fx.lurchMul); sound.clang(0.3); sound.thud(0.35); if (G.fx.lurchHurts) { G.hp -= 4; flash('#c00', 0.25); } if (G.time - (G.lurchSaid ?? -1e9) > 180) { G.lurchSaid = G.time; G.say('The deck lurches. It will keep doing that until the helm is mended.', 'warn'); } } }
+  if (G.fx.lurchEvery && !G.away) { G.lurchT -= dt; if (G.lurchT <= 0) { G.lurchT = G.fx.lurchEvery * (0.6 + Math.random() * 0.8); const a = Math.random() * 6.28, k = 3.2 * G.fx.lurchMul; P.kbx += Math.cos(a) * k; P.kbz += Math.sin(a) * k; P.shake = Math.max(P.shake, 0.35 * G.fx.lurchMul); sound.clang(0.3); sound.thud(0.35); if (G.fx.lurchHurts) { G.hp -= 4; flash('#c00', 0.25); } if (G.time - (G.lurchSaid ?? -1e9) > 180) { G.lurchSaid = G.time; G.say('The deck lurches. It will keep doing that until the helm is mended.', 'warn'); } } }
   statusT -= dt; if (statusOpen && statusT <= 0) { statusT = 0.5; renderStatus(); }
   G.faultHudT = (G.faultHudT || 0) - dt; if (G.faultHudT <= 0) { G.faultHudT = 0.5; updateFaultHud(); }
 }
