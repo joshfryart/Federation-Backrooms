@@ -1535,6 +1535,23 @@ console.log('nominal:', JSON.stringify(nom));
   if (!q.repair || !q.repair.faster || !q.repair.scan) fail('handhelds: tricorder repair ' + JSON.stringify(q.repair));
   if (!q.weapon || !(q.weapon.stunned && q.weapon.cower && q.weapon.broken && !q.weapon.jobAfter && q.weapon.hits <= 6 && q.weapon.recovered)) fail('handhelds: improvised weapon ' + JSON.stringify(q.weapon)); }
 });
+S('room-cull', 'nominal', async (page) => {   // js/roomcull.js: what the walls hide is not drawn, and the picture stays the same
+  const r = await page.evaluate(async () => {
+    const { seenTiles } = await import('./js/roomcull.js'), g = __game, { G, P } = g, out = { bad: [], hidden: 0, tiles: 0, missed: 0, views: 0 };
+    G.forceSeed = 11; G.forceShip = 0; g.newRun(); g.loadDeck(3); g.setQuality('low'); g.deckPrograms(); const w = g.world, fl = []; for (let y = 0; y < w.H; y++) for (let x = 0; x < w.W; x++) if (w.grid[y][x] === 0 && !w.isTube(x, y)) fl.push([x, y]);
+    // no tile with a clear sight line to it may be missed
+    for (let i = 0; i < 60; i++) { const [tx, ty] = fl[(i * 7919) % fl.length], x = tx + 0.1 + (i * 0.37) % 0.8, z = ty + 0.1 + (i * 0.61) % 0.8, T = seenTiles(w.W, w.H, x, z, (a, b) => w.grid[b][a] !== 1);
+      for (let k = 0; k < 360; k++) { const a = k * Math.PI / 180; let lx = tx, ly = ty; for (let d = 0; d < 40; d += 0.05) { const X = Math.floor(x + Math.cos(a) * d), Y = Math.floor(z + Math.sin(a) * d); if (X < 0 || Y < 0 || X >= w.W || Y >= w.H || (X !== lx && Y !== ly)) break;   /* a step across a corner may have skipped a wall */ lx = X; ly = Y; out.tiles++; if (T[X + Y * w.W] !== 0) out.missed++; if (w.grid[Y][X] === 1) break; } } }
+    // over a shut door only what is high enough: a 5-tile corridor with a door on the edge x = 2
+    const D = seenTiles(5, 1, 0.5, 0.5, () => true, (x, y, v) => v && x === 2); out.door = [D[1], D[2] > 2.3 && D[2] < 2.4, D[4] > D[3] && D[3] > D[2]]; out.wall = seenTiles(5, 1, 0.5, 0.5, (x) => x !== 2)[3];
+    // the same view drawn with and without
+    const cv = document.createElement('canvas'), W = cv.width = 256, H = cv.height = 144, c = cv.getContext('2d', { willReadFrequently: true }), shot = (on, doors) => { g.roomCull.on = on; g.roomCull.doors = doors; g.renderOnce(); if (on) out.hidden += g.roomCull.hidden; c.drawImage(g.renderer.domElement, 0, 0, W, H); return c.getImageData(0, 0, W, H).data; };
+    const diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 3) n++; return n; };
+    for (let i = 0; i < 8; i++) { const [tx, ty] = fl[(i * 7919 + 40) % fl.length]; P.x = (tx + 0.5) * 2.5; P.z = (ty + 0.5) * 2.5; P.yaw = i * 2.4; G.phase = 'play'; for (let k = 0; k < 3; k++) g.advance(1 / 60);
+      shot(false, false); const a = shot(false, false), b = shot(true, false), d = shot(true, true), a2 = shot(false, false), noise = diff(a, a2); out.views++; if (diff(a, b) > noise || diff(a, d) > noise + 60) out.bad.push([i, diff(a, b), diff(a, d), noise]); }
+    out.left = w.group.children.filter(o => Object.hasOwn(o, 'updateMatrixWorld')).length; g.roomCull.on = g.roomCull.doors = true; return out; });
+  console.log('room cull:', JSON.stringify(r)); if (r.bad.length || r.missed || !(r.hidden > 200) || r.left || r.door.join() !== '0,true,true' || r.wall !== null && r.wall !== Infinity) fail('room-cull ' + JSON.stringify(r));
+});
 S('shared-materials', 'nominal', async (page) => {   // drawing a crew portrait must not dispose a material the people on the deck use: it deletes their shader programs, and each portrait drawn in play then cost a recompile
   const r = await page.evaluate(() => {
     const g = __game, G = g.G, used = new Set(), hit = {}; if (!G.roster) { g.newRun(); G.phase = 'play'; } for (const e of g.ents) e.mesh?.traverse?.(o => { if (o.isMesh) for (const m of [].concat(o.material)) used.add(m); });

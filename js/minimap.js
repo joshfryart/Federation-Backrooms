@@ -17,12 +17,20 @@ export const catOf = (type) => CATS[ROOM_CAT[type]] || CATS.crew;
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 const SP = {}; const shapePath = (n) => SP[n] || (SP[n] = new Path2D(SHAPES[n]));
 
-export function drawBadge(g, type, x, y, s, o = {}) {
+function paintBadge(g, type, x, y, s, o = {}) {
   const k = catOf(type), sh = shapePath(k.s);
   g.save(); g.translate(x - s / 2, y - s / 2); g.scale(s / 24, s / 24);
   g.fillStyle = 'rgba(12,18,32,.9)'; g.fill(sh); g.globalAlpha = o.dim ? 0.35 : 0.3; g.fillStyle = k.c; g.fill(sh);
   g.globalAlpha = o.dim ? 0.5 : 1; g.strokeStyle = k.c; g.lineWidth = 1.8; g.stroke(sh); g.restore();
   drawIcon(g, ICONS[type] ? type : 'door', x, y + s * 0.02, s * 0.54, o.dim ? '#7f90a8' : '#fff', Math.max(1.2, 2.2));
+}
+// The minimap redraws ~20 badges 30 times a second, each a handful of path fills and strokes: they are painted once per look, at twice the size, and stamped.
+const stamps = new Map(), SS = 2;
+export function drawBadge(g, type, x, y, s, o = {}) {
+  if (typeof document === 'undefined') return paintBadge(g, type, x, y, s, o);
+  const q = Math.round(s * 2) / 2, k = type + '|' + q + (o.dim ? '|d' : ''); let c = stamps.get(k);
+  if (!c) { if (stamps.size > 300) stamps.clear(); c = document.createElement('canvas'); c.width = c.height = Math.ceil(q * 1.25 * SS); const h = c.getContext('2d'); h.scale(SS, SS); paintBadge(h, type, c.width / SS / 2, c.width / SS / 2, q, o); stamps.set(k, c); }
+  const w = c.width / SS * (s / q); g.drawImage(c, x - w / 2, y - w / 2, w, w);
 }
 // clock ring around a badge: m = {frac, color, pulse, pinned}
 export function drawRing(g, m, bs, t) {

@@ -10,6 +10,7 @@
 // uncullCrowd() puts the full geometry back, so raycasts, bind-pose probes and anything else outside the draw see the original mesh.
 import * as THREE from 'three';
 import { lodStats, lodLevel } from './meshlod.js';
+import { ownMatrixOnly } from './roomcull.js';
 export const FACE_FAR = 13, SHADOW_FAR = 14, DRAW_FAR = 45, RADIUS = 1.35, LOD_FOV = 75, OCC_NEAR = 6, OCC_EVERY = 3;   // OCC_*: a person farther than OCC_NEAR m with walls between them and the camera is not drawn (sight re-tested every OCC_EVERY frames)   // LOD distances: js/meshlod.js LOD_NEAR / LOD_FAR / LOD_HYST
 const FACE_PARTS = new Set(['teeth', 'tongue', 'eyelashes', 'ink', 'specs']);   // 'ink': the cel look's outline hulls (js/ink.js), gone by then anyway
 const fr = new THREE.Frustum(), pv = new THREE.Matrix4(), sph = new THREE.Sphere(), _c = new THREE.Vector3();
@@ -47,7 +48,7 @@ export function cullCrowd(ents, cam, px, pz, full = false, world = null) {
       }
       occ = u._occ;
     } else u._occF = undefined;
-    if (out || occ) { g.visible = false; u._culled = true; hidden.push(g); hid++; continue; }
+    if (out || occ) { g.visible = false; g.updateMatrixWorld = ownMatrixOnly; u._culled = true; hidden.push(g); hid++; continue; }
     shown++;
     const farFace = d2 > FACE_FAR * FACE_FAR, fm = faceMeshes(g); for (const m of fm) { if (farFace && m.visible) { m.visible = false; m.userData._faceHid = true; } else if (!farFace && m.userData._faceHid) { m.visible = true; m.userData._faceHid = false; } } if (farFace) face += fm.length;
     const farShadow = d2 > SHADOW_FAR * SHADOW_FAR; if (u._farShadow !== farShadow) { u._farShadow = farShadow; for (const m of casters(g)) m.castShadow = !farShadow; }
@@ -58,4 +59,4 @@ export function cullCrowd(ents, cam, px, pz, full = false, world = null) {
   cullStats.hidden = hid; cullStats.shown = shown; cullStats.face = face;
 }
 // call right after drawing: gameplay code that reads mesh.visible sees the groups as it left them
-export function uncullCrowd() { for (const g of hidden) { g.visible = true; g.userData._culled = false; } hidden.length = 0; for (let i = 0; i < swapped.length; i += 2) swapped[i].geometry = swapped[i + 1]; swapped.length = 0; }
+export function uncullCrowd() { for (const g of hidden) { g.visible = true; delete g.updateMatrixWorld; g.userData._culled = false; } hidden.length = 0; for (let i = 0; i < swapped.length; i += 2) swapped[i].geometry = swapped[i + 1]; swapped.length = 0; }
