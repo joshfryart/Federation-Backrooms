@@ -92,7 +92,7 @@ export class Hands {
   }
   demo(dt, down) {   // the ghost finger: the same motion played by a good worker, until you have the hang of it
     const g = this.$.g, on = this.showGhost && !down && !this.CFG?.noGhost; g.classList.toggle('on', on); if (!on) { this.ghost = null; return; }
-    let D = this.ghost; if (!D || D.t > 4.2 || D.a.done) { D = this.ghost = { a: this.run.fresh(this.site), h: { x: 0, y: -0.25, down: false }, t: 0 }; } D.t += dt; autoStep(D.a, D.h, dt); D.a.tick(dt, D.h); D.a.ev.length = 0; const [x, y] = this.K.toScreen(D.h.x, D.h.y); g.style.transform = `translate(${(x + 1) / 2 * innerWidth}px,${(1 - y) / 2 * innerHeight}px)`; g.classList.toggle('dn', D.h.down);
+    let D = this.ghost; if (!D || D.t > 4.2 || D.a.done) { D = this.ghost = { a: this.run.fresh(this.site), h: { x: 0, y: -0.25, down: false }, t: 0 }; } D.t += dt; autoStep(D.a, D.h, dt); D.a.tick(dt, D.h); D.a.ev.length = 0; const [x, y] = this.K.toScreen(D.h.x, D.h.y); g.style.translate = `${(x + 1) / 2 * innerWidth}px ${(1 - y) / 2 * innerHeight}px`;   /* its own property: 'scale' while it presses would pull a transform towards the corner */ g.classList.toggle('dn', D.h.down);
   }
   buzz(ms) { if (this.CFG?.calm) return; try { navigator.vibrate?.(ms); } catch { } }
   sounds(dt) {

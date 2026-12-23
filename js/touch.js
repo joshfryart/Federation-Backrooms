@@ -153,6 +153,7 @@ export function initTouch() {
   // so the release is also heard on the element itself (end() is idempotent per touch id)
   const hook = (el) => { el.addEventListener('touchend', (e) => end(e), { once: true }); el.addEventListener('touchcancel', (e) => end(e), { once: true }); };
   const isWorld = (el) => !el || el === document.body || el === document.documentElement || el.id === 'view' || el.id === 'tc' || el.closest?.('#tc-hint');
+  let tap = null;   // the last touch on the open view: let go again quickly without moving, it is a tap (the boxes on the left answer to it)
   addEventListener('touchstart', (e) => {
     for (const t of e.changedTouches) {
       const el = t.target, b = el.closest?.('#tc [data-tc]');
@@ -165,7 +166,7 @@ export function initTouch() {
       }
       if (T.mode !== 'play' && T.mode !== 'ride') continue;
       if (!isWorld(el)) continue;
-      e.preventDefault();
+      e.preventDefault(); tap = { id: t.identifier, x: t.clientX, y: t.clientY, at: performance.now() };
       const z = T.mode === 'ride' ? 'look' : zoneOf(t.clientX, t.clientY, innerWidth, innerHeight);
       if (z === 'stick' && !T.stick) { T.stick = { id: t.identifier, x0: t.clientX, y0: t.clientY }; const s = T.el.stick; s.style.left = t.clientX + 'px'; s.style.top = t.clientY + 'px'; s.classList.add('on'); T.el.knob.style.transform = ''; T.el.hint.classList.add('gone'); }
       else if (!T.look) T.look = { id: t.identifier, x: t.clientX, y: t.clientY };
@@ -182,6 +183,7 @@ export function initTouch() {
   }, { passive: false, capture: true });
   const end = (e) => {
     for (const t of e.changedTouches) {
+      if (tap?.id === t.identifier) { const k = tap; tap = null; if (e.type === 'touchend' && T.mode === 'play' && performance.now() - k.at < 350 && Math.hypot(t.clientX - k.x, t.clientY - k.y) < 10) G()?.hud2?.tapStop?.(k.x, k.y); }
       if (T.stick?.id === t.identifier) { endStick(); e.preventDefault(); }
       if (T.look?.id === t.identifier) { T.look = null; e.preventDefault(); }
       const h = T.held.get(t.identifier); if (!h) continue; T.held.delete(t.identifier); e.preventDefault(); h.b?.classList.remove('dn');

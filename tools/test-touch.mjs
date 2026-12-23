@@ -93,6 +93,12 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
   const both = await ev(() => ({ ...__touch.state(), pitch: __game.P.pitch })); ck(both.stick && both.look && both.move?.x > 0.9, 'multi-touch: stick and look together ' + JSON.stringify(both));
   await td.up(2); await td.up(1); await ev(() => { __game.P.pitch = 0; });
 
+  // ---- 2a) a quick tap on a round in the list on the left: the guide leads there; a thumb that rests or moves there is still the stick
+  { const at = await center(page, '#bd-board .cds[data-go]'); if (ck(at, 'the rounds are listed on the left')) {
+      const pin = () => ev(() => { const p = __game.G.nav.pin; return p && p.kind + ':' + p.id; }), clear = () => ev(() => { __game.G.nav.setPin(null, false); }), want = await ev(() => document.querySelector('#bd-board .cds[data-go]').dataset.go);
+      await clear(); await td.tap(at[0], at[1]); const a = await pin(); await clear(); await td.down(5, at[0], at[1]); await td.move(5, at[0] + 40, at[1]); const st = await ev(() => __touch.state().stick); await td.up(5); const b = await pin();
+      ck(a?.endsWith(':' + want) && b !== a, 'a tap on a round sets the guide, a drag does not ' + JSON.stringify({ want, a, b })); ck(at[0] >= W * 0.42 || at[1] <= H * 0.18 || st, 'the stick still starts over the list'); await clear(); } }
+
   // ---- 2b) the answer to what you just did is shown before the prompt, then the prompt comes back
   { const r = await ev(async () => { const wait = (ms) => new Promise(r => setTimeout(r, ms)), vis = (id) => getComputedStyle(document.getElementById(id)).display !== 'none', p = document.getElementById('prompt'), o = p.textContent, G = __game.G;
       const hold = setInterval(() => { p.textContent = '[E] Read the board'; }, 20); await wait(200); G.say('The reactor log is still due.', ''); await wait(350); const a = { toast: vis('toast'), ask: vis('cdt-ask') }; await wait(2900); const b = { ask: vis('cdt-ask') }; clearInterval(hold); p.textContent = o; return { a, b }; });
