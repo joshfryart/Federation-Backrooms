@@ -98,8 +98,8 @@ export class NavHUD {
   rideTarget() { const l = this.plan?.legs?.find(l => l.kind === 'ride'); return l ? l.to : null; }
 
   // ---- pins
-  setPin(p, sayIt = true) { this.pins.set(p); this.pins.cleared = !p; this.planKey = ''; this.tick(); if (sayIt) this.G.say?.(p ? `Guide: ${short(p.label || label(p.room || p.type), 4)}` : 'Guide off', 'comp'); return p; }
-  cycle() { this.items = dutyItems(this.G.duty); const p = this.pins.cycle(this.items); this.planKey = ''; this.tick(); this.G.say?.(p ? `Guide: ${short(p.label, 4)}` : 'Guide off', 'comp'); return p; }
+  setPin(p, sayIt = true) { this.pins.set(p); this.pins.cleared = !p; this.planKey = ''; this.tick(); if (sayIt) this.G.say?.(p ? `Guide: ${p.label || label(p.room || p.type)}` : 'Guide off', 'comp'); return p; }
+  cycle() { this.items = dutyItems(this.G.duty); const p = this.pins.cycle(this.items); this.planKey = ''; this.tick(); this.G.say?.(p ? `Guide: ${p.label}` : 'Guide off', 'comp'); return p; }
   targetOf(p) {
     if (!p) return null;
     if (p.kind === 'lift') return { lift: true };
@@ -113,7 +113,7 @@ export class NavHUD {
     const G = this.G, w = this.world; if (!w || !this.on()) return;
     this.siteT = G.sites?.active ? G.sites.target() : null;
     this.items = dutyItems(G.duty); const pin = this.pins.update(this.items, G.pin || null), decks = this.decks(), cur = G.shipDeck ?? 0, from = this.from();
-    { const pk = pinKey(pin); if (this._pk !== undefined && pk !== this._pk && pin && !pin.ext && G.phase === 'play') G.say?.(`Guide now: ${short(pin.label || label(pin.room || pin.type), 4)}`, 'comp'); this._pk = pk; }   // never re-pin silently
+    { const pk = pinKey(pin); if (this._pk !== undefined && pk !== this._pk && pin && !pin.ext && G.phase === 'play') G.say?.(`Guide now: ${pin.label || label(pin.room || pin.type)}`, 'comp'); this._pk = pk; }   // never re-pin silently
     if (pin?.kind === 'fault' && !this.faults().some(f => f.id === pin.sys)) { this.pins.set(null); this.pins.cleared = false; this.planKey = ''; this._pk = pinKey(null); return this.tick(); }   // mended, or a different deck: this junction is no longer the place
     const key = pinKey(pin) + '@' + cur;
     if (!pin || !decks) { this.plan = null; this.dest = null; this.planKey = key; }
@@ -121,7 +121,7 @@ export class NavHUD {
     else { const d = this.dest; this.plan = planRoute(G.plan, decks, cur, from, d.lift ? { lift: true, deck: d.deck } : { deck: d.deck, tx: d.tx, ty: d.ty, type: d.type }, { world: w, TS: this.TS }); }
     const leg = this.plan?.legs[0]; this.route = leg && leg.kind === 'walk' && leg.deck === cur ? leg.route : null;
     // arrived at a room / the lift: a plain "go there" pin is done
-    if (pin && (pin.kind === 'room' || pin.kind === 'lift') && this.plan && this.plan.legs.length === 1 && this.route && this.route.len * this.TS < 2.2) { this.pins.set(null); this.pins.cleared = true; G.say?.(`Arrived: ${short(pin.label || label(pin.room), 3)}`, 'good'); this.plan = this.route = this.dest = null; }
+    if (pin && (pin.kind === 'room' || pin.kind === 'lift') && this.plan && this.plan.legs.length === 1 && this.route && this.route.len * this.TS < 2.2) { this.pins.set(null); this.pins.cleared = true; G.say?.(`Arrived: ${pin.label || label(pin.room)}`, 'good'); this.plan = this.route = this.dest = null; }
     this.buildMarkers(); this.renderCard();
   }
   faults() { return this.G.duty?.broken?.() || []; }
