@@ -1776,7 +1776,7 @@ function stowTake(it, cont) {
     K.add(newInstance(it.tool, G.runSeed + K.belt.length * 7 + (G.stowN = (G.stowN || 0) + 1))); G.say(`You take the ${it.name}. On your belt, in hand.`, 'good'); return { ok: true }; }
   if (it.use === 'heal') { if (G.hp >= G.maxHp) return { ok: false, why: 'You are not hurt. Leave it for someone who is.' }; G.hp = Math.min(G.maxHp, G.hp + 15); sound.heal(); G.say(`You use the ${it.name}: +15 health.`, 'good'); updateHUD(); return { ok: true }; }
   if (G.carry) return { ok: false, why: `Your hands are full (${G.carry.name}). Stow it or put it down [G] first.` };
-  G.carry = { name: it.name, real: it.name, item: classifyItem(it.name, it.name), from: cont.name }; G.say(`You take: ${plainName(it.name)}. [G] put it down`, 'good'); return { ok: true };
+  G.carry = { name: it.name, real: it.name, item: classifyItem(it.name, it.name), from: cont.name, ...(it.own && { own: it.own }) }; G.say(`You take: ${plainName(it.name)}. [G] put it down`, 'good'); return { ok: true };
 }
 function stowables() {
   const out = []; if (G.carry) out.push({ id: 'carry', name: G.carry.name });
@@ -1784,7 +1784,7 @@ function stowables() {
   return out;
 }
 function stowPut(id) {
-  if (id === 'carry' && G.carry) { const c = G.carry; G.carry = null; return { name: c.name, use: 'thing' }; }
+  if (id === 'carry' && G.carry) { const c = G.carry; G.carry = null; return { name: c.name, use: 'thing', own: c.own }; }
   if (id === 'hand') { const it = G.kit?.takeOff(); if (it) return { name: HANDHELDS[it.id]?.name || it.id, use: 'tool', tool: it.id }; }
   return null;
 }

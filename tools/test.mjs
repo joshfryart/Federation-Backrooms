@@ -251,6 +251,7 @@ S('stowage', null, async () => {   // containers (js/stowage.js): fixed contents
   const n0 = a.count(k), first = { ...ca.lines[0] }, got = a.take(k, 0); ck(got && got.name === first.name && a.count(k) === n0 - 1, 'take one');
   ck(a.put(k, got) && a.count(k) === n0 && a.contents(k).lines.find(l => l.name === first.name).qty === first.qty, 'stow it back: same line again');
   ck(a.put(k, { name: 'mug of coffee' }) && a.contents(k).lines.some(l => l.name === 'mug of coffee'), 'stow something new');
+  ck(a.put(k, { name: 'meal tray, hot', use: 'thing', own: 'Eat' }) && a.take(k, a.contents(k).lines.findIndex(l => l.name === 'meal tray, hot')).own === 'Eat', 'a stowed meal can still be eaten');
   { const s2 = new ST.Stowage({ seed: 2, data }); s2.contents('y', 'corridor', 'locker'); for (let i = 0; i < 40; i++) s2.put('y', { name: 'thing ' + i }); let held = { id: 'carry', name: 'one too many' }; const said = [], U = new ST.StowUI({ stow: () => s2, stowables: () => held ? [held] : [], put: () => { const h = held; held = null; return h; }, say: (m) => said.push(m) }); U.cur = s2.contents('y'); U.putIn('carry');
     ck(held && /full/.test(said[0]), 'a full container turns a thing away and you keep it'); }
   const back = new ST.Stowage({ seed: 7, data }).load(JSON.parse(JSON.stringify(a))); ck(back.count(k) === a.count(k), 'contents survive a save round trip');
