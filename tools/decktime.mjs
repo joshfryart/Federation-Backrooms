@@ -77,10 +77,10 @@ for (let r = 0; r < RUNS; r++) {
   await page.addInitScript(firstDraws);
   await page.addInitScript(([seed, ship]) => { const t = setInterval(() => { if (window.__game?.G) { __game.G.forceSeed = seed; __game.G.forceShip = ship; clearInterval(t); } }, 5); }, [SEED, SHIP]);
   const t0 = Date.now();
-  await page.goto(`http://localhost:${port}/index.html?brief=0`);
+  await page.goto(`http://localhost:${port}/index.html?brief=0&mode=roam`);
   await page.waitForFunction(() => { const b = document.getElementById('begin'); return b && !b.disabled; }, null, { polling: 100 });
   await page.evaluate((q) => { if (__game.CFG.quality !== q) __game.setQuality(q); }, QUALITY);
-  await page.click('#begin');
+  await page.click('#begin'); await page.click('#whogo');   // free roam: the one mode that goes aboard without a saved file
   await page.waitForFunction(() => { const b = document.getElementById('boot-go'); return b && b.style.display !== 'none' && getComputedStyle(b).display !== 'none'; }, null, { polling: 100 });
   log('boarded'); await page.click('#boot-go');
   await page.evaluate(() => new Promise(r => setTimeout(r, 3000)));

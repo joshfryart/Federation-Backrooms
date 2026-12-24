@@ -21,7 +21,7 @@ for (let run = 0; run < RUNS; run++) {
   // seed + ship pinned so runs compare (G.forceSeed / forceShip are the test hooks newRun already reads)
   await page.addInitScript(firstDraws); if (argv.includes('--names')) await page.addInitScript(() => { window.__ltNames = 1; });
   await page.addInitScript(([seed, ship]) => { const t = setInterval(() => { if (window.__game?.G) { __game.G.forceSeed = seed; __game.G.forceShip = ship; clearInterval(t); } }, 5); }, [SEED, SHIP]);
-  await page.goto(`http://localhost:${port}/index.html?brief=0`);
+  await page.goto(`http://localhost:${port}/index.html?brief=0&mode=roam`);
   await page.waitForFunction(() => { const b = document.getElementById('begin'); return b && !b.disabled; }, null, { polling: 100 });
   const bootWall = (Date.now() - t0) / 1000;
   const boot = await page.evaluate(() => { const m = {}; for (const e of performance.getEntriesByType('mark')) m[e.name] = +(e.startTime / 1000).toFixed(2); return { marks: m, outfitJobs: __game.outfitStats.jobs, outfitCpuS: +(__game.outfitStats.ms / 1000).toFixed(2), framesDrawn: __game.renderStats.n, drawSubmitS: +(__game.renderStats.ms / 1000).toFixed(2), heapMB: +(performance.memory?.usedJSHeapSize / 1048576).toFixed(0), programs: __game.renderer.info.programs?.length }; });
@@ -29,7 +29,7 @@ for (let run = 0; run < RUNS; run++) {
   if (BOOT_ONLY) { const r = { run, bootWallS: bootWall, boot, bootReq }; console.log(JSON.stringify(r)); results.push(r); await browser.close(); continue; }
   // boarding
   const t1 = Date.now();
-  await page.click('#begin');
+  await page.click('#begin'); await page.click('#whogo');   // free roam: the one mode that goes aboard without a saved file
   await page.waitForFunction(() => { const b = document.getElementById('boot-go'); return b && b.style.display !== 'none' && getComputedStyle(b).display !== 'none'; }, null, { polling: 100 });
   const boardWall = (Date.now() - t1) / 1000;
   const board = await page.evaluate(() => { const m = {}; const ms = performance.getEntriesByType('mark'), s = ms.find(e => e.name === 'run:start')?.startTime ?? 0; let prev = s;
