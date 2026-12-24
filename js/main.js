@@ -68,7 +68,7 @@ import { readPace, savePace, mountPaceControl, paceFor } from './pace.js';   // 
 import { RepairCrew } from './repair.js';   // NPC repair response (Systems Nominal)
 import { barkGate, gestureFor, greetAt, GUNPOINT } from './etiquette.js';   // NPC speech etiquette (when crew may speak / nod)
 import { holdItem, dropItem, makeCart } from './carry.js'; import { ITEM_KINDS, buildItem } from './itemart.js'; import { CARTS } from './equipment.js';
-import { HANDHELDS, newInstance } from './handhelds.js';
+import { HANDHELDS, newInstance, isBroken } from './handhelds.js';
 import { makeGait, gaitNow, describeGait } from './gait.js';
 import { Fidgeter } from './movement.js';
 import { Haul, initHaul, opStart, opHook, opEnd, pushHook, toolBonus } from './haul.js';   // equipment motions, carrying, carts (js/equipment.js, js/carry.js)
@@ -1787,19 +1787,20 @@ function nearestFixture() {   // the wall fixture in reach that you face
 // what taking a thing from a container does (js/stowage.js): a tool to the belt, first-aid stock used, a cell charged, anything else carried
 function stowTake(it, cont) {
   if (it.use === 'tool') { const K = G.kit; if (!K || K.belt.length >= 5) return { ok: false, why: 'Your belt is full: five things. Stow one first.' };
-    K.add(newInstance(it.tool, G.runSeed + K.belt.length * 7 + (G.stowN = (G.stowN || 0) + 1))); G.say(`You take the ${it.name}. On your belt, in hand.`, 'good'); return { ok: true }; }
+    K.add(it.inst || newInstance(it.tool, G.runSeed + K.belt.length * 7 + (G.stowN = (G.stowN || 0) + 1))); G.say(`You take the ${it.name}. On your belt, in hand.`, 'good'); return { ok: true }; }
   if (it.use === 'heal') { if (G.hp >= G.maxHp) return { ok: false, why: 'You are not hurt. Leave it for someone who is.' }; G.hp = Math.min(G.maxHp, G.hp + 15); sound.heal(); G.say(`You use the ${it.name}: +15 health.`, 'good'); updateHUD(); return { ok: true }; }
   if (G.carry) return { ok: false, why: `Your hands are full (${G.carry.name}). Stow it or put it down [G] first.` };
   G.carry = { name: it.name, real: it.name, item: classifyItem(it.name, it.name), from: cont.name, ...(it.own && { own: it.own }) }; G.say(`You take: ${plainName(it.name)}. [G] put it down`, 'good'); return { ok: true };
 }
+const stowTool = (it) => (isBroken(it) ? 'broken ' : '') + (HANDHELDS[it.id]?.name || it.id);
 function stowables() {
   const out = []; if (G.carry) out.push({ id: 'carry', name: G.carry.name });
-  const it = G.kit?.inst; if (it && it.id !== 'commbadge') out.push({ id: 'hand', name: HANDHELDS[it.id]?.name || it.id });
+  const it = G.kit?.inst; if (it && it.id !== 'commbadge') out.push({ id: 'hand', name: stowTool(it) });
   return out;
 }
 function stowPut(id) {
   if (id === 'carry' && G.carry) { const c = G.carry; G.carry = null; return { name: c.name, use: 'thing', own: c.own }; }
-  if (id === 'hand') { const it = G.kit?.takeOff(); if (it) return { name: HANDHELDS[it.id]?.name || it.id, use: 'tool', tool: it.id }; }
+  if (id === 'hand') { const it = G.kit?.takeOff(); if (it) return { name: stowTool(it), use: 'tool', tool: it.id, inst: it }; }
   return null;
 }
 // true when the real-world equivalent adds nothing to the name

@@ -73,7 +73,8 @@ export class Stowage {
   take(key, i) {
     const c = this.map.get(key), l = c?.lines[i]; if (!l || l.qty <= 0) return null;
     l.qty--; if (l.qty <= 0) c.lines.splice(i, 1);
-    return { name: l.name, use: l.use, tool: l.tool, ...(l.own && { own: l.own }) };
+    const inst = l.insts?.pop();
+    return { name: l.name, use: l.use, tool: l.tool, ...(l.own && { own: l.own }), ...(inst && { inst }) };
   }
   // is there room for it? 24 lines at most, more of what is there already always fits
   room(key, name) { const c = this.map.get(key); return !!c && (c.lines.length < 24 || c.lines.some(l => l.name === name)); }
@@ -82,6 +83,7 @@ export class Stowage {
     const c = this.map.get(key); if (!c || !item?.name || !this.room(key, item.name)) return false;
     const l = c.lines.find(x => x.name === item.name); if (l) l.qty++; else c.lines.push({ name: item.name, qty: 1, use: item.use || classifyStock(item.name, c.room).use, tool: item.tool || null });
     if (item.own) (l || c.lines[c.lines.length - 1]).own = item.own;   // a meal or a drink of yours stays one ('Eat' / 'Drink')
+    if (item.inst) { const m = l || c.lines[c.lines.length - 1]; (m.insts ||= []).push(item.inst); }   // a tool of yours keeps its wear and charge
     return true;
   }
   count(key) { return (this.map.get(key)?.lines || []).reduce((s, l) => s + l.qty, 0); }
@@ -132,7 +134,7 @@ export class StowUI {
   }
   takeAt(i) {
     const c = this.cur, l = c?.lines[i]; if (!l) return null;
-    const r = this.o.take?.({ name: l.name, use: l.use, tool: l.tool, own: l.own }, c) || { ok: false, why: 'Nothing happens.' };
+    const r = this.o.take?.({ name: l.name, use: l.use, tool: l.tool, own: l.own, inst: l.insts?.at(-1) }, c) || { ok: false, why: 'Nothing happens.' };
     if (!r.ok) { this.o.say?.(r.why, 'warn'); this.render(); return r; }
     this.o.stow().take(c.key, i); this.render(); return r;
   }
