@@ -10,7 +10,7 @@
 //   save.ship(hull) / setShip(o, hull)  Systems Nominal: the ship's engineering settings kept between shifts { core: ShipCore.persist() } (js/panels.js); one slot per ship
 // Storage layout: one canonical key `fb_save` (schema SAVE_VERSION). The old keys fb_cfg / fb_meta / fb_best are still MIRRORED on every write, because
 // other modules (js/lcars-buttons.js) read them directly; fb_pace / fb_voicemode / fb_navtour stay owned by their modules and are only
-// snapshotted into the export and restored on import. First load with no fb_save migrates the old keys. Local only: no network, no personal data.
+// snapshotted into the export and restored on import. A save that cannot be read is copied to fb_save_backup before it is replaced. First load with no fb_save migrates the old keys. Local only: no network, no personal data.
 import { Research } from './research.js';
 import { ShipEvents } from './events.js';
 import { AwayTeam } from './away.js';   // the away team slot (trips, finds, what the tractor beam towed in)
@@ -18,7 +18,7 @@ import { Traffic } from './traffic.js';
 import { Voyage } from './voyage.js';   // the voyage slot (watches, career, captain's log)
 import { cleanCareer, SLOTS } from './career.js';   // the three career files
 import { textScale } from './a11y.js';   // text size steps
-export const SAVE_KEY = 'fb_save', SAVE_VERSION = 1, BOARD_SIZE = 10, RUN_HISTORY = 40, MODES = ['nominal'];
+export const SAVE_KEY = 'fb_save', BACKUP_KEY = 'fb_save_backup', SAVE_VERSION = 1, BOARD_SIZE = 10, RUN_HISTORY = 40, MODES = ['nominal'];
 const EXTRA_KEYS = ['fb_pace', 'fb_voicemode', 'fb_navtour', 'fb_ship'];
 const DEF_CFG = { sens: 1, vol: 0.8, mixSfx: 1, mixAmb: 1, mixMusic: 0.6, mixVoice: 1, quality: 'high', calm: false, caps: false, cb: false, ao: false, look: 'celtv', ts: 1, full: true, buzz: true };
 const DEF_META = { runs: 0, bestDeck: 0, kills: 0, wins: 0 };
@@ -118,7 +118,8 @@ export function createSave(storage) {
 
   const fromLegacy = () => clean({ cfg: json('fb_cfg'), meta: json('fb_meta'), best: +rd('fb_best') || 0 });
   let data;
-  { const raw = json(SAVE_KEY), m = raw ? migrate(raw) : null; data = m ? clean(m) : fromLegacy(); }
+  { const raw = json(SAVE_KEY), m = raw ? migrate(raw) : null; data = m ? clean(m) : fromLegacy();
+    if (!m) { const text = rd(SAVE_KEY); if (text && !rd(BACKUP_KEY)) wr(BACKUP_KEY, text); } }   // unreadable, or from a newer game: the flush below writes over it, so keep its text first (the oldest copy stays)
 
   function flush() { ok = !storage?.memory;   /* index.html's stand-in for blocked storage: gone with the page */ wr(SAVE_KEY, JSON.stringify(data)); wr('fb_cfg', JSON.stringify(data.cfg)); wr('fb_meta', JSON.stringify(data.meta)); wr('fb_best', String(data.best)); return ok; }
   function snapExtras() { for (const k of EXTRA_KEYS) { const v = rd(k); if (v != null) data.extra[k] = String(v).slice(0, 400); else delete data.extra[k]; } }
