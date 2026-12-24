@@ -148,6 +148,7 @@ export class NavHUD {
     }
     if (this.dest && this.dest.deck === cur && this.dest.room && !out.some(m => m.dest)) { const r = this.dest.room, at = this.dest.at; out.push({ x: at ? this.dest.tx + 0.5 : r.x + r.w / 2, y: at ? this.dest.ty + 0.5 : r.y + r.h / 2, type: r.type, icon: r.type, frac: 1, color: ROUTE, pinned: true, dest: true }); }
     for (const f of this.faults()) { const on = pin?.kind === 'fault' && pin.sys === f.id; out.push({ x: f.tx + 0.5, y: f.ty + 0.5, type: 'repair', icon: 'repair', frac: 1, color: f.offline ? LATE : DUE, pinned: on, dest: on }); }
+    { const B = this.G.breach; if (B && !B.sealed && !this.G.away && B.deck === this.G.deck) out.push({ x: B.x / this.TS, y: B.z / this.TS, type: 'breach', icon: 'breach', frac: 1, color: LATE, pulse: true, item: { due: true } }); }   // the hole to patch: also for whoever cannot hear the roar
     this.markers = out;
   }
   legDest() {   // where the current leg ends on this deck: {x, y, type, icon, tx, ty}

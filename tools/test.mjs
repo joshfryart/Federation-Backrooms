@@ -964,6 +964,7 @@ const br = await page.evaluate(async () => {
   G.comms.alerts.raise('hull_breach'); for (let i = 0; i < 5; i++) { G.phase = 'play'; g.step(0.05, i * 0.05); }
   const B = G.breach; if (!B) return { breach: null };
   const w = g.world; let spot = null; for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const x = B.x + a, z = B.z + b; if (!w.solidAt(x, z) && w.los(x, z, B.x, B.z)) { spot = [x, z]; break; } }
+  G.nav.buildMarkers(); const mark = G.nav.markers.find(m => m.icon === 'breach'), onMap = !!mark && Math.hypot(mark.x * G.nav.TS - B.x, mark.y * G.nav.TS - B.z) < 0.1;   // the map and the compass show where it is
   if (!spot) return { breach: true, spot: null };
   P.x = spot[0]; P.z = spot[1]; G.hp = G.maxHp = 1e6; const hp0 = G.hp, d0 = Math.hypot(B.x - P.x, B.z - P.z); for (let i = 0; i < 20; i++) { G.phase = 'play'; g.step(0.05, 1 + i * 0.05); } const hpLost = hp0 - G.hp, d1 = Math.hypot(B.x - P.x, B.z - P.z);
   dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); for (let i = 0; i < 220 && !B.sealed; i++) { G.phase = 'play'; G.hp = 1e6; g.step(0.05, 5 + i * 0.05); } dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' }));
@@ -975,10 +976,10 @@ const br = await page.evaluate(async () => {
   const C = G.shipCore, q = C.traffic.add(C.space, 'raider', 'Test', [1e5, 0, 0]), al = G.comms.alerts; q.ship.state = 'attack'; G.phase = 'play'; C.setAlert(null); al.clearAll(); C.updateAlert(null); C.emit({ type: 'traffic', what: 'attack', text: 'raid' }); const up = al.has('red'); C.traffic.remove(C.space, q.id); g.step(0.05, 90.05); const raid = { up, down: !al.has('red') };
   // an alert that moves to another deck: its banner says so
   const sc = () => document.querySelector('#ac-banner .sc')?.textContent; al.clearAll(); al.raise('fire', { deck: 0 }); g.step(0.05, 91); const s0 = sc(); al.raise('fire', { deck: 3 }); g.step(0.05, 91.05); const moved = s0 === 'Deck 1' && sc() === 'Deck 4'; al.clearAll();
-  return { breach: true, spot: true, raid, moved, fire, pulled: +(d0 - d1).toFixed(2), hpLost: +hpLost.toFixed(1), sealed: !!B.sealed };
+  return { breach: true, spot: true, onMap, raid, moved, fire, pulled: +(d0 - d1).toFixed(2), hpLost: +hpLost.toFixed(1), sealed: !!B.sealed };
 });
 console.log('breach:', JSON.stringify(br));
-if (!(br.breach && br.spot && br.pulled > 0.5 && br.hpLost > 1 && br.sealed && br.fire.room && br.fire.ask && br.fire.half && br.fire.out && br.raid.up && br.raid.down && br.moved)) fail('breach ' + JSON.stringify(br));
+if (!(br.breach && br.spot && br.onMap && br.pulled > 0.5 && br.hpLost > 1 && br.sealed && br.fire.room && br.fire.ask && br.fire.half && br.fire.out && br.raid.up && br.raid.down && br.moved)) fail('breach ' + JSON.stringify(br));
 });
 S('away', 'nominal', async (page) => {   // away teams (js/away.js): beam / shuttle to a site of each kind, the team follows and helps, finds picked up come back to the pad
 await installHelpers(page);
