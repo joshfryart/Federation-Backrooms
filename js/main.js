@@ -229,7 +229,7 @@ G.say = function (msg, cls = '') {
   const t = $('toast'); t.textContent = msg; t.className = 'hud ' + cls; t.style.opacity = 1;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = 0, 3800);
 };
-function showScreen(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id); }
+function showScreen(id) { if (id === 'pause') $('savemsg').textContent = '';   /* 'Saved' was about the last time */ for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id); }
 function hideScreens() { for (const s of document.querySelectorAll('.screen')) s.classList.remove('show'); }
 function flash(color = '#c00', op = 0.6) { if (CFG.calm) op *= 0.3; if (CFG.cb && /^#([4-9a-f])[0-3]?[0-3]?/i.test(color) && color !== '#fff') color = '#a60'; /* colour-blind palette: red damage flashes become amber */ const f = $('flash'); f.style.background = color; f.style.transition = 'none'; f.style.opacity = op; requestAnimationFrame(() => { f.style.transition = 'opacity .5s'; f.style.opacity = 0; }); }
 function fade(to, ms = 700) { const f = $('fade'); f.style.transition = `opacity ${ms}ms`; f.style.opacity = to; }
