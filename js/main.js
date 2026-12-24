@@ -269,7 +269,7 @@ function loadDeck(n) {
   G.shipDeck = shipDeckFor(ship, n, winDeck());
   const SD = G.shipDecks[G.shipDeck], data = SD.data;
   data.used.clear(); for (const k of SD.used0) data.used.add(k); data.flooded = false;   // the ship's data is kept for the whole run; only this deck gets a 3D build
-  G.visits = G.visits || {}; G.visits[n] = (G.visits[n] || 0) + 1; data.visit = 1; G.fieldCache = null; world = takePreDeck(data) || new World(data, ship); { const g0 = performance.now(); giUse(world, TS, renderer); try { performance.measure('deck:gi', { start: g0 }); } catch { } } scene.add(world.group); world.setFancy(CFG.quality === 'high'); world.nearFn = (x, z, r) => Math.hypot(P.x - x, P.z - z) < r || ents.some(e => e.mesh && Math.hypot(e.x - x, e.z - z) < r);   // anyone near a tube hatch opens it
+  G.visits = G.visits || {}; G.visits[n] = (G.visits[n] || 0) + 1; data.visit = 1; G.fieldCache = null; world = takePreDeck(data) || new World(data, ship); { const g0 = performance.now(); giUse(world, TS, renderer); try { performance.measure('deck:gi', { start: g0 }); } catch { } } scene.add(world.group); world.setFancy(CFG.quality === 'high'); world.nearFn = (x, z, r) => Math.hypot(P.x - x, P.z - z) < r || ents.some(e => e.mesh && Math.abs(e.x - x) < r && Math.abs(e.z - z) < r && Math.hypot(e.x - x, e.z - z) < r);   // anyone near a tube hatch opens it
   world.mountCar(); clearRider(); for (const s of world.searchSites || []) if (SD.st.sites.has(siteKey(s))) s.used = true; if (SD.st.explored && SD.st.explored.length === world.explored.length) world.explored.set(SD.st.explored);   /* a new run can inherit the previous run's save of a differently sized deck */ G.lift = { state: 'idle', armed: false, far: true, rider: null };
   scene.fog = new THREE.FogExp2(ship.fog, ship.fogD); G.fogBase = ship.fogD; scene.background = new THREE.Color(ship.fog);
   post?.setGradeFor(ship, null, { instant: true, mode: G.mode });   // js/fx.js grade: snap to the hull's grade, no blend across the lift doors
@@ -2447,7 +2447,7 @@ function loadSite(trip) {
   const S = SITES[trip.kind], site = { ...G.ship, ...(d.pal || S.pal), name: d.siteName };
   world = new World(d, site); giUse(world, TS, renderer); scene.add(world.group); world.setFancy(CFG.quality === 'high');
   if (trip.kind === 'caves' && LOOK.value > 0.5) caveSkin(world, d.pal || S.pal);   // rock in place of the ship's walls (js/caveskin.js)
-  world.nearFn = (x, z, r) => Math.hypot(P.x - x, P.z - z) < r || ents.some(e => e.mesh && Math.hypot(e.x - x, e.z - z) < r);
+  world.nearFn = (x, z, r) => Math.hypot(P.x - x, P.z - z) < r || ents.some(e => e.mesh && Math.abs(e.x - x) < r && Math.abs(e.z - z) < r && Math.hypot(e.x - x, e.z - z) < r);
   if (world.lift) world.lift.visible = false; if (world.liftLight) world.liftLight.visible = false;   // no tubelift on a planet
   scene.fog = new THREE.FogExp2(site.fog, site.fogD); G.fogBase = site.fogD; scene.background = new THREE.Color(site.fog);
   post?.setGradeFor(site, null, { instant: true, mode: G.mode }); hemi.color.set(site.light); hemi.groundColor.set(site.floor); lamp.color.set(site.light);
