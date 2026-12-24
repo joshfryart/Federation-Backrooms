@@ -1013,7 +1013,7 @@ function careerNews(ev) {
   if (ev.what === 'dip') { storyDip(); return; }
   if (ev.what === 'alarm') { storyAlert(true); storyDip(); G.say('The lights go down and stay down for a breath. Somewhere an alarm starts.', 'warn'); sound.chirp?.(); return; }
   if (ev.what === 'stage') { if (ev.stage === 'fix') storyAlert(true); if (ev.stage === 'close') { storyAlert(false); later(() => { if (G.duty === D && D.ep?.s.stage === 'close') pinRoom('mess', 'The galley: see who woke up', 'heart'); }, 1500); } return; }
-  if (ev.what === 'closed') { dropWork(ev.how); if (ev.how !== 'proper' && ev.how !== 'rushed' && ev.how !== 'faked') G.say(`${G.lastPoints} career point${G.lastPoints === -1 ? '' : 's'}.`, 'warn'); G.saveT = Math.min(G.saveT ?? 30, 1); return; }
+  if (ev.what === 'closed') { dropWork(ev.how); if (ev.order?.kind === 'place') unpin(); if (ev.how !== 'proper' && ev.how !== 'rushed' && ev.how !== 'faked') G.say(`${G.lastPoints} career point${G.lastPoints === -1 ? '' : 's'}.`, 'warn'); G.saveT = Math.min(G.saveT ?? 30, 1); return; }
   if (!ev.text || ev.inPerson) return; const pts = ev.what === 'done' ? ` (${ev.points > 0 ? '+' : ''}${ev.points} career points)` : '';
   if (['order', 'nudge', 'call', 'lost', 'tardy'].includes(ev.what)) sound.chirp?.(); bossSays(p, ev.text, pts, ['call', 'lost', 'tardy'].includes(ev.what) ? 'warn' : 'npc'); G.saveT = Math.min(G.saveT ?? 30, 2);
 }
@@ -1060,7 +1060,8 @@ const storyPrompt = () => G.duty.order?.kind === 'place' ? '[E] Open the contain
 function storyTouch() { const t = G.duty.ep.touch(); if (t) G.say(t, ''); else if (G.duty.ep.s.card) { clearJobGo(); unpin(); storyProps(); sound.pickup(); } }
 function storyTick() {
   const D = G.duty, E = D.ep, S = G.sim; if (!E) return; storyProps(); if (D.place?.room) E.enter(D.place.room);
-  for (const o of G.storyObjs) if (o.bot) { const dx = P.x - o.x, dz = P.z - o.z, d = Math.hypot(dx, dz); if (d < 0.6 && d > 0.001 && P.y < 0.9) { const nx = o.x + dx / d * 0.6, nz = o.z + dz / d * 0.6; if (!world.solidAt(nx, nz)) { P.x = nx; P.z = nz; } } }   // you do not walk through Button
+  if (E.s.stage === 'trouble' && !E.s.open && G.shipState.hp('life') > 0.7) storyAlert(true);   // no patch of the crew's holds while the container still drinks
+    for (const o of G.storyObjs) if (o.bot) { const dx = P.x - o.x, dz = P.z - o.z, d = Math.hypot(dx, dz); if (d < 0.6 && d > 0.001 && P.y < 0.9) { const nx = o.x + dx / d * 0.6, nz = o.z + dz / d * 0.6; if (!world.solidAt(nx, nz)) { P.x = nx; P.z = nz; } } }   // you do not walk through Button
   for (const x of E.people()) if (S && !S.overrideAt(x.p, 1.5)) S.redirect(x.p, x.room, 'door', 240, 'spending the evening', { prio: 1.5 });
   if (E.s.card && G.phase === 'play' && !handsBusy() && !D.busy) storyCard();
 }
@@ -2592,6 +2593,7 @@ function onShipEvent(ev) {
     if (ev.id === 'emh' && ev.status === 'offline') for (const e of ents) if (e.kind === 'emh') e.mesh.visible = false;
   } else if (ev.type === 'repair') {
     const F = (G.faultSaid ||= {})[ev.id] ||= {}; if (!ev.npc) { G.faultSaid[ev.id] = {}; G.say(`${ev.name} restored.`, 'good'); }
+    else if (ev.id === 'life' && G.duty?.ep?.s.stage === 'trouble') return;
     else if (G.time - (F.patch ?? -1e9) > FAULT_QUIET) { F.patch = G.time; G.say(`The crew have patched up ${ev.name}. ${be(ev.name) === 'are' ? 'They still want' : 'It still wants'} a proper repair.`, 'good'); }
     if (ev.id === 'reactor' || ev.id === 'eps') sound.powerUp(); else sound.ding();
     if (ev.id === 'emh') for (const e of ents) if (e.kind === 'emh') e.mesh.visible = true;

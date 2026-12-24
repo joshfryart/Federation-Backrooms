@@ -75,6 +75,14 @@ const TALK = {
   dark: ['All eleven lived. I had to sit down for a minute when I heard.', 'There is a little robot standing in the dark in the cargo bay. It only did its job, you know.', 'One of them asked me for the news. I did not know where to begin.'],
   loss: ['Not all of them lived, I hear. It is very quiet tonight.', 'One of them asked me where the others were. I said I would find somebody who knew.', 'Thirty-one years, and then a few minutes. I keep thinking about that.'],
 };
+// the captain, when somebody else is your boss: nobody on the bridge calls such a night uneventful
+const CAPTAIN = {
+  evening: 'All day I get reports of missing things, and every thief leaves a polite note. I would quite like to meet them.',
+  trouble: 'I want that container off our power, and soon. If that is your job, do not stop for me.',
+  fix: 'Eleven people. Every free bed and every free pair of hands goes to them now.',
+  close: 'There are eleven people alive aboard tonight who were not on any list this morning. I like nights like this.',
+  loss: 'I have letters to write tonight, and I do not know who is left to read them.',
+};
 const NEXT_DAY = {
   tell: ['You said what you saw, before you touched anything. I would like to think I would have.', 'They kept the power on because you called, I hear. My deck was the cold one. I did not mind.'],
   bridge: ['So you called the captain yourself. Half the ship is talking about it.', 'I would never dare to call the bridge like that. I am glad you did.'],
@@ -168,7 +176,7 @@ export class LostProperty {
   touch() {
     const s = this.s, o = this.D.order; if (s.card) return null;
     if (s.stage === 'trouble' && o?.kind === 'place') { if (o.state === 'asked') this.D._take(); s.open = true; s.card = 'inside'; return null; }
-    if (s.open) return s.stage === 'fix' ? 'The pods are going to sickbay, one after another.' : 'Empty now. It is still warm inside.';
+    if (s.open) return s.stage === 'fix' ? 'The pods are going to sickbay, one after another.' : s.choice === 'cut' || s.choice === 'other' ? 'Empty now, and cold. Button is still standing in front of it.' : 'Empty now. It is still warm inside.';
     return 'USF MARIGOLD, it says, in letters you can only just read under the dust. The metal is warm. Something inside hums, and stops when you listen.';
   }
 
@@ -189,7 +197,8 @@ export class LostProperty {
 
   /** what somebody says in passing about what is going on aboard. The card with the choice is yours alone: nobody talks as if they had seen it */
   talk(p) {
-    const s = this.s, dark = s.choice === 'cut' || s.choice === 'other'; if ((p === this.boss || p === this.captain) && s.stage !== 'work') return '';   // they have told you what they think
+    const s = this.s, dark = s.choice === 'cut' || s.choice === 'other'; if (p === this.boss && s.stage !== 'work') return '';   // they have told you what they think
+    if (p === this.captain && s.stage !== 'work') return CAPTAIN[['close', 'done'].includes(s.stage) ? s.saved < SLEEPERS ? 'loss' : 'close' : s.stage] || '';
     return some(p, s.stage, { work: TALK.work, evening: TALK.evening, trouble: TALK.trouble, fix: dark ? TALK.race : TALK.fix, close: s.saved < SLEEPERS ? TALK.loss : dark ? TALK.dark : TALK.close, done: s.saved < SLEEPERS ? TALK.loss : dark ? TALK.dark : TALK.close }[s.stage]);
   }
 
@@ -249,7 +258,7 @@ export class LostProperty {
   _told() { const l = this.D.file?.story?.done; if (!l) return; const m = this.memory(), i = l.findIndex(d => d.id === this.id); if (i < 0) l.push(m); else l[i] = m; }
   /** for the file: it happened, and how */
   memory() { const s = this.s; return { id: this.id, choice: s.choice, saved: s.saved, button: s.choice !== 'cut' && s.choice !== 'other', found: s.found, day: this.D.file?.day || 1 }; }
-  get note() { const s = this.s; return `Lost Property: ${s.saved} of ${SLEEPERS} sleepers live. ${{ cut: 'You followed the order.', tell: 'You told your boss.', bridge: 'You called the captain.', quiet: 'You kept it quiet.', other: 'You were too late to choose.' }[s.choice] || ''}`; }
+  get note() { const s = this.s; return `Lost Property: ${s.saved} of ${SLEEPERS} sleepers live. ${{ cut: 'You followed the order.', tell: 'You told your boss.', bridge: 'You called the captain.', quiet: 'You kept it quiet.', other: s.late ? 'You were too late to choose.' : 'You handed the order back.' }[s.choice] || ''}`; }
 }
 export const makeEpisode = (id, D, state = null) => id === 'lost_property' ? new LostProperty(D, state) : null;
 export const cleanStory = (o) => ({ done: (Array.isArray(o?.done) ? o.done : []).filter(d => d && EPISODES.includes(d.id)).slice(0, 20).map(d => ({ id: d.id, choice: CHOICES.includes(d.choice) ? d.choice : null, saved: int(d.saved, 0, SLEEPERS, SLEEPERS), button: !!d.button, found: !!d.found, day: int(d.day, 1, 99999, 1) })) });
