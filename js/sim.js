@@ -15,6 +15,8 @@
 //   Pace (js/pace.js): schedule blocks follow ShipClock.localHour, so the clock's pace rate stretches the schedule; transits stay real seconds.
 //   sim.setSocial(graph)    js/social.js: free-time blocks follow friends and groups (same room instance, same spot, group gatherings),
 //                           spouses share quarters. Deterministic; without a graph the sim behaves exactly as before.
+//   sim.setBeds(sites)      the cabins aboard, one entry of plan.quarters per bed: a bed has one sleeper at a time (watches take turns), the
+//                           rest are spread over the cabins and sleep behind another door: abed(p), left out of onDeck() and bodies() meanwhile
 import { hash, hash01 } from './clock.js';
 import { freeBlock } from './social.js';
 
@@ -59,13 +61,27 @@ export class CrewSim {
     if (b?.site && b.room === room) return list?.find(s => s.deckNo === b.site.deckNo && s.tx === b.site.tx && s.ty === b.site.ty) || b.site;   // a named instance / exact tile (gatherings, repair sites: corridors too)
     if (!list?.length) { const any = this.plan.stores || this.plan.cargo; return any?.[0] || { deckNo: 1, tx: 0, ty: 0 }; }
     const S = this.social;
-    if (room === 'quarters') return list[hash('quarters', this.seed, S ? S.quartersOf(p) : p.id) % list.length];   // spouses share quarters
+    if (room === 'quarters') return this.cabins?.get(S ? S.quartersOf(p) : p.id) || list[hash('quarters', this.seed, S ? S.quartersOf(p) : p.id) % list.length];   // spouses share quarters
     if (room === 'bridge' || room === 'readyroom') return list[0];
     let who = p.id, home = fromDeck ?? this._home(p);
     if (S && b?.free) { who = S.anchorOf(p); const q = this.plan.quarters; home = q?.length ? q[hash('quarters', this.seed, S.quartersOf(who)) % q.length].deckNo : home; }   // friends converge on one instance
     let best = null, bd = 1e9; for (const s of list) { const d = Math.abs(s.deckNo - home) + hash01('site', this.seed, who, s.deckNo, s.tx, s.ty) * 0.9; if (d < bd) { bd = d; best = s; } }
     return best;
   }
+  setBeds(sites) {
+    const key = (p) => this.social ? this.social.quartersOf(p) : p.id, load = new Map((this.plan.quarters || []).map(s => [s, 0])), beds = sites.map(site => ({ site, used: new Set() })); this.cabins = new Map(); this.bed = new Set();
+    const nights = {}, night0 = (p) => this._nights(p)[0] % 32, common = (p) => nights[night0(p)] || 0; for (const p of this.roster.people) nights[night0(p)] = common(p) + 1;
+    const people = this.roster.people.filter(p => p !== this.player).sort((a, b) => common(b) - common(a) || hash('bed', this.seed, a.id) - hash('bed', this.seed, b.id));   // the usual nights first: three of them fit one bed
+    for (const p of people) { const k = key(p), mine = this.cabins.get(k), night = this._nights(p), free = beds.filter(b => (!mine || b.site === mine) && !night.some(q => b.used.has(q))).sort((a, b) => load.get(a.site) - load.get(b.site) || a.used.size - b.used.size)[0];
+      const site = mine || free?.site || [...load.keys()].sort((a, b) => load.get(a) - load.get(b))[0]; if (!site) break; this.cabins.set(k, site); load.set(site, load.get(site) + 1); if (free) { night.forEach(q => free.used.add(q)); this.bed.add(p.id); } }
+    for (const s of [...this.st.values()]) if (!s.transit) this._init(s.person); return this;
+  }
+  /** the quarter hours of the ship's day this person sleeps */
+  _nights(p) { const off = this.clock.hour - this.clock.localHour(p), out = []; for (const b of this.data?.billets?.[p.billet]?.day || []) if (/^sleep/.test(b[4])) for (let h = b[0]; h < b[1]; h += 0.25) out.push(Math.round(((h + off) % 24 + 24) % 24 * 4) % 96); return out; }
+  /** asleep (or off to bed) in a cabin of their own that is not one you can walk into */
+  abed(p) { const s = this.st.get(p.id), a = s?.transit || s; return !!this.bed && !!a && a.room === 'quarters' && /^sleep/.test(a.activity || '') && !this.bed.has(p.id); }
+  /** put somebody where they belong at once (a loaded game), without the walk */
+  settle(p) { if (this.st.has(p.id)) this._init(p); }
   _home(p) { const s = this.st.get(p.id); return s?.deckNo ?? (this.plan.quarters?.[hash('quarters', this.seed, p.id) % (this.plan.quarters.length || 1)]?.deckNo ?? 1); }
 
   _init(p) {
@@ -77,11 +93,11 @@ export class CrewSim {
   // where to look for somebody: the room they are in, or the one they are walking to { deckNo, room, tx, ty }
   heading(p) { const s = this.st.get(p.id), t = s?.transit; return s ? t ? { deckNo: t.to.deckNo, room: t.room, tx: t.to.tx, ty: t.to.ty } : { deckNo: s.deckNo, room: s.room, tx: s.tx, ty: s.ty } : null; }
   onDeck(deckNo) {
-    const out = []; for (const s of this.st.values()) if (s.deckNo === deckNo && !s.transit && !DEAD.has(s.person.status)) out.push({ person: s.person, room: s.room, spot: s.spot, activity: s.activity, tx: s.tx, ty: s.ty });
+    const out = []; for (const s of this.st.values()) if (s.deckNo === deckNo && !s.transit && !DEAD.has(s.person.status) && !this.abed(s.person)) out.push({ person: s.person, room: s.room, spot: s.spot, activity: s.activity, tx: s.tx, ty: s.ty });
     return out;
   }
-  bodies(deckNo) {
-    const out = new Map(); for (const s of this.st.values()) { const t = s.transit; if (s.deckNo !== deckNo || t?.lift || DEAD.has(s.person.status)) continue; const a = t ? { ...t, tx: t.to.tx, ty: t.to.ty } : s; out.set(s.person.id, { person: s.person, room: a.room, spot: a.spot, activity: a.activity, tx: a.tx, ty: a.ty, free: !!a.free, walking: !!t }); }
+  bodies(deckNo, all = false) {   // all: with those asleep in a cabin you cannot see into
+    const out = new Map(); for (const s of this.st.values()) { const t = s.transit; if (s.deckNo !== deckNo || t?.lift || DEAD.has(s.person.status) || (!all && this.abed(s.person))) continue; const a = t ? { ...t, tx: t.to.tx, ty: t.to.ty } : s; out.set(s.person.id, { person: s.person, room: a.room, spot: a.spot, activity: a.activity, tx: a.tx, ty: a.ty, free: !!a.free, walking: !!t }); }
     return out;
   }
   // seconds this person needs to get to `room` from where they are now (the same walk / lift estimate tick() uses; 0 = already there,
