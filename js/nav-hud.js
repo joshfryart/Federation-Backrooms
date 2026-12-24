@@ -101,7 +101,8 @@ export class NavHUD {
   // ---- pins
   /** a new run: the place you were guided to belongs to the last one */
   forget() { this.pins = new Pins(); this.planKey = ''; this._pk = undefined; this.plan = this.route = this.dest = null; }
-  setPin(p, sayIt = true) { this.pins.set(p); this.pins.cleared = !p; this.planKey = ''; this.tick(); if (sayIt) this.G.say?.(p ? `Guide: ${p.label || label(p.room || p.type)}` : 'Guide off', 'comp'); return p; }
+  setPin(p, sayIt = true) { if (p?.kind === 'person' && this.G.sim?.abed?.(p.person)) { this.G.say?.(`${p.person.short} is in bed. Try again later.`, 'comp'); return null; }   // asleep behind another door: there is no way to them
+    this.pins.set(p); this.pins.cleared = !p; this.planKey = ''; this.tick(); if (sayIt) this.G.say?.(p ? `Guide: ${p.label || label(p.room || p.type)}` : 'Guide off', 'comp'); return p; }
   cycle() {
     const G = this.G, j = G.jobGo; if (G.away) { G.say?.('The strip at the top points to the finds and the way home.', 'comp'); return null; }   // the ship's lifts and rooms are not here
     this.items = dutyItems(G.duty); const p = this.pins.cycle(this.items, j ? { kind: 'job', id: 'job:' + j.id, label: j.label, icon: 'do', type: j.room } : null); this.planKey = '';
