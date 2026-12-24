@@ -2381,7 +2381,7 @@ const AWT = () => G.shipCore?.away || null;
 function awayDeck(type) { const ds = G.shipDecks || [], i = ds.findIndex(s => s.data.rooms?.some(r => r.type === type)); return i >= 0 ? i : G.shipDeck; }   // the deck with the transporter room / shuttle bay
 function standBeside(kind, type) {   // after loadDeck: step off a prop (the pad is solid) to a free tile beside it, else into its room, else the ladder well / lift
   const d = world.d, pr = d.props.find(p => p.kind === kind), w = d.ladderWell;
-  const free = pr && [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [0, 2], [2, 0], [0, -2], [-2, 0]].map(([a, b]) => [pr.tx + a, pr.ty + b]).find(([x, y]) => !world.solid(x, y));
+  const free = pr && [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [0, 2], [2, 0], [0, -2], [-2, 0]].map(([a, b]) => [pr.tx + a, pr.ty + b]).find(([x, y]) => { const [cx, cz] = world.center(x, y); return !world.solid(x, y) && !ents.some(e => e.kind === 'crew' && Math.hypot(e.x - cx, e.z - cz) < 0.8); });
   const inRoom = !free && type && d.openTiles.find(([x, y]) => d.room[y]?.[x] === type && !world.solid(x, y));
   if (free) { const [cx, cz] = world.center(free[0], free[1]); P.x = cx; P.z = cz; P.yaw = Math.atan2(-(pr.tx - free[0]), -(pr.ty - free[1])) + Math.PI; }
   else if (inRoom) { const [cx, cz] = world.center(inRoom[0], inRoom[1]); P.x = cx; P.z = cz; }
