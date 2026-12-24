@@ -2137,7 +2137,7 @@ function step(dt, t) {
     if (st.t <= 0 && Math.hypot(st.x - P.x, st.z - P.z) < 20) { st.t = 0.08; steam.add(st.x, 0.3, st.z, (Math.random() - 0.5) * 0.4, 1.2 + Math.random(), (Math.random() - 0.5) * 0.4, STEAM, 2.2); }
   }
   G.annT = (G.annT ?? 40) - dt;
-  if (G.annT <= 0) { G.annT = 80 + Math.random() * 60; const line = G.fx.comms < 2 && !G.away && !['trouble', 'fix'].includes(G.duty?.ep?.s.stage) && announcement(); if (line) { sound.chirp(); G.say('Computer: ' + garble(line), 'comp'); } }
+  if (G.annT <= 0) { G.annT = 80 + Math.random() * 60; const line = G.fx.comms < 2 && !G.away && !G.comms?.alerts?.top?.() && announcement(); if (line) { sound.chirp(); G.say('Computer: ' + garble(line), 'comp'); } }
   if (G.stamina < 25) { G.breathT = (G.breathT || 0) - dt; if (G.breathT <= 0) { G.breathT = 0.7; sound.breath(0.1); } }
 
   { const pa = world ? world.powerAmt : 1, al = world ? world.alertAmt : 0; vmHemi.intensity = 0.05 + 0.5 * pa; vmKey.intensity = 0.1 + 1.3 * pa; vmKey.color.set(ship ? ship.light : 0xffffff).lerp(new THREE.Color(0xff2010), al * 0.6); vmRim.intensity = P.torch ? 1.2 : 0; }
