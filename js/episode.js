@@ -27,9 +27,9 @@ export const PARTS = {
   deck: { work: ['preflight_walkaround', 'Clear the bay floor for the container', 'It comes in through the shuttlebay. I want nothing loose on that floor.'],
     fix: [['cargo_sled', 'Load the first pods onto sleds', 'You know the sleds better than anyone. Get those pods moving, and keep them level.'], ['bay_door_check', 'Keep the bay warm and sealed', 'The spare pods wait in the bay. It has to hold its air and its heat.']] },
   ttech: { work: ['pad_diagnostic', 'Get the pads ready to shift the container', 'It is too heavy to drag. We shift it to the cargo bay by transporter, so the pads must be perfect.'],
-    fix: [['pattern_buffer_flush', 'Clear the buffers for eleven people', 'Some of them are too weak to carry. We beam those, one at a time, through clean buffers.'], ['power_draw_check', 'Hold the pad power steady', 'If the power dips with somebody in the beam, we lose them. Watch the feed.']] },
+    fix: [['pattern_buffer_flush', 'Clear the buffers for eleven people', 'Some of them are too weak to be carried. We beam those, one at a time, through clean buffers.'], ['power_draw_check', 'Hold the pad power steady', 'If the power dips with somebody in the beam, we lose them. Watch the feed.']] },
   comp: { work: ['core_sweep', 'Look the container up in the core', 'There is a registry number under all that dust. See if the core knows it.'],
-    fix: [['relay_check', 'Patch the pods into sickbay’s screens', 'The pods speak a language thirty years old. Make sickbay’s screens understand it.'], ['core_sweep', 'Free up the core for the pods', 'The doctor needs all the computer she can get. Clear out whatever is not keeping someone alive.']] },
+    fix: [['relay_check', 'Patch the pods into sickbay’s screens', 'The pods speak a language thirty years old. Make sickbay’s screens understand it.'], ['core_sweep', 'Free up the core for the pods', 'Sickbay needs all the computer it can get. Clear out whatever is not keeping someone alive.']] },
   eps: { here: true, work: ['load_balance', 'Give the container a power feed', 'It has a warm core and a dead cell. Give it a trickle so we can read it, and balance the rest.'],
     fix: [['swap_worn_tap', 'Build a tap that fits the old pods', 'Their plugs are thirty years out of date. Make one that fits.'], ['junction_round', 'Keep sickbay’s junction up', 'Eleven pods on one junction. Stay on it and do not let it trip.']] },
   dc: { work: ['seal_rounds', 'Check the cargo bay seals', 'I do not trust anything that has been outside for thirty years. Check the bay seals before it comes in.'],
@@ -46,7 +46,7 @@ export const PARTS = {
     fix: [['industrial_queue', 'Print couplings for the old pods', 'Nobody has made these couplings for twenty years. Print them.'], ['feedstock_count', 'Find enough stock for blankets', 'Eleven blankets, eleven sets of clothes. See that we have the stock for it.']] },
   cargo: { here: true, work: ['secure_load', 'Strap the container down', 'It is in the cargo bay and it is not strapped down. You know how I feel about that.'],
     fix: [['stage_transfer', 'Move the pods, one at a time', 'Glass, wire and people. You have never moved anything that mattered more.'], ['restock_stores', 'Bring blankets and water', 'Everything warm in stores goes to sickbay. All of it.']] },
-  holo: { work: ['archive_audit', 'Find an old map of the Marigold', 'The markings look like the USF Marigold. See if the archive still has her plans.'],
+  holo: { work: ['archive_audit', 'Find the plans of the Marigold', 'The markings look like the USF Marigold. See if the archive still has her plans.'],
     fix: [['session_reset', 'Turn the holo-playroom into a ward', 'Sickbay is full. Give me a warm, quiet room with places to lie down.'], ['interlock_check', 'Make the holo-ward safe', 'Sick people will be lying in there. Every safety on, and I want to see the log.']] },
 };
 // who knows something, where they spend the evening, and what they know
