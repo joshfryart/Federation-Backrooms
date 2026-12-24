@@ -16,7 +16,7 @@ import { RoamDuty } from './roam.js';
 import { MISSION_ORDER } from './duty.js';
 import { BILLETS } from './crew.js';
 import { cleanCharacter } from './looks.js';
-import { theRoom } from './data.js';
+import { inThe } from './data.js';
 
 export const SLOTS = 3;
 export const START_POSTS = BILLETS.filter(b => b.key !== 'player' && b.rank === 0).map(b => b.key);
@@ -152,7 +152,7 @@ export class CareerDuty extends RoamDuty {
   /** you have worked a day here: someone who joined a voyage under way has not */
   get known() { return !!this.file?.record?.some(r => /jobs done/.test(r.text)); }
   _reportTime() { return this.walk(this.meetRoom) * 2 + 90; }
-  _where(room) { return `in ${theRoom(this.placeOf?.(room) || room)}`; }
+  _where(room) { return inThe(this.placeOf?.(room) || room); }
   line(key, x = {}) {
     const L = LINES[key], st = styleOf(this.boss), list = L[st] || L.p, o = this.order_, time = x.time ?? (o ? sayTime(Math.max(0, o.state === 'asked' ? o.limit : o.left)) : ''), where = x.where ?? (o ? this._where(o.room) : ''), up = (s) => s.charAt(0).toUpperCase() + s.slice(1);
     let i = hash('line', key, this.file?.crewSeed || 1) + (this.file?.day || 1); if (key in this.said) i = this.said[key] + 1 + hash('line', key, this.seed, this.n0++) % Math.max(1, list.length - 1); this.said[key] = i %= list.length;   // the first of a day follows on from yesterday's, and nothing is said twice running

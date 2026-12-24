@@ -4,7 +4,7 @@ import { setMapPalette } from './minimap.js';
 import { setRoom, conduitOn } from './conduit.js';   // the console look: pipes in the room's paint colour
 import { roomPaint } from './roompaint.js';
 import { Loading, loadTip, paint } from './loading.js';
-import { SHIPS, ROOMS, pick, theRoom, inRoom, roomLabel } from './data.js';
+import { SHIPS, ROOMS, pick, theRoom, inThe, inRoom, roomLabel } from './data.js';
 import { World, TS, genShip, shipPlan, setSpaceFlight, viewscreenCanvas } from './world.js';
 import { tubeStep } from './tube.js';
 import { Sound, primeVerbs } from './audio.js';
@@ -995,7 +995,7 @@ function careerEnter(resumed) {
   const D = G.duty, b = D.boss, f = G.file; G.saveT = 30; G.careerGo = false; const play = () => { G.phase = 'play'; requestLock(); if (D.shift === 'report') pinBoss(); if (D.order?.state === 'active') G.careerGo = true; };
   if (resumed) { play(); later(() => G.say(resumed.woke ? 'You wake up in sickbay. The doctor got to you in time.' : `Day ${f.day}. You are where you left off.`, 'comp'), 1200); return; }
   saveCareer(); G.phase = 'briefing'; document.exitPointerLock?.(); const e = (x) => String(x).replace(/[&<>]/g, ''), first = f.day === 1 || !f.record.some(r => /jobs done/.test(r.text));
-  G.hud2.showEnd(`<h2>Day ${f.day}</h2><div class="lead">${first ? `You are ${e(G.player.full)}, ${e(G.player.title.toLowerCase())} on ${e(G.ship.name)}. Everyone on board outranks you or started where you did.` : `Good morning, ${e(G.player.short)}.`}</div><h4>First thing</h4><div class="c">Find ${e(b?.full || 'your boss')}, ${e((b?.title || '').toLowerCase())}, in ${e(theRoom(D.placeOf?.(D.meetRoom) || D.meetRoom))}. They tell you what the day needs. The guide shows the way.</div>${first ? '<h4>Good to know</h4><div class="c">There is always time to walk. The clock on a job stops while you work, talk or look at a menu. You can say no, ask for help, or ask for more time.</div>' : ''}`, [{ label: 'Start the day', run: play }]);
+  G.hud2.showEnd(`<h2>Day ${f.day}</h2><div class="lead">${first ? `You are ${e(G.player.full)}, ${e(G.player.title.toLowerCase())} on ${e(G.ship.name)}. Everyone on board outranks you or started where you did.` : `Good morning, ${e(G.player.short)}.`}</div><h4>First thing</h4><div class="c">Find ${e(b?.full || 'your boss')}, ${e((b?.title || '').toLowerCase())}, ${e(inThe(D.placeOf?.(D.meetRoom) || D.meetRoom))}. They tell you what the day needs. The guide shows the way.</div>${first ? '<h4>Good to know</h4><div class="c">There is always time to walk. The clock on a job stops while you work, talk or look at a menu. You can say no, ask for help, or ask for more time.</div>' : ''}`, [{ label: 'Start the day', run: play }]);
 }
 const pinBoss = () => { const D = G.duty, r = D.meetRoom; G.pinnedBoss = D.boss; G.nav?.setPin?.({ kind: 'room', id: 'room:' + r, type: r, room: r, label: `${D.boss?.short || 'Your boss'}, ${ROOMS[r]?.label || r}`, icon: 'person' }, false); };
 const unpin = () => { const N = G.nav; if (N?.pin && N.pin.kind !== 'job') { N.setPin(null, false); N.pins.cleared = false; } };
@@ -1072,7 +1072,7 @@ function careerTick(dt) {
 function careerHint() {
   const D = G.duty, n = D.boss?.short || 'your boss', k = dutyHere(); if (D.order?.state === 'asked') return `[J] Answer ${n}`; if (D.order?.kind === 'place') return storyHere() ? '' : `Go to ${theRoom(D.placeOf?.(D.order.room) || D.order.room)} and open the container`; if (k) return `[E] ${k.tale || k.label || k.task}`; if (D.picked) return `${D.picked.tale || D.picked.label || D.picked.task}: go to the ${stationName(D.picked)}`;
   const ep = D.ep?.s.stage; if (ep === 'evening') return '[J] Your evening: who might know something'; if (ep === 'close') return `Go to ${theRoom(D.placeOf?.('mess') || 'mess')}: someone woke up`;
-  return D.shift === 'report' ? `Find ${n} in ${theRoom(D.placeOf?.(D.meetRoom) || D.meetRoom)}` : D.shift === 'off' ? '[J] Your evening: people, extra work, turn in' : '';
+  return D.shift === 'report' ? `Find ${n} ${inThe(D.placeOf?.(D.meetRoom) || D.meetRoom)}` : D.shift === 'off' ? '[J] Your evening: people, extra work, turn in' : '';
 }
 function careerMenu() {
   const D = G.duty, H = G.hud2, W = workMenus(), b = D.boss, o = D.order, say = G.say, name = b?.short || 'your boss', at = (c) => ({ label: c.label, note: c.desc, icon: c.icon, run: () => overBadge(c.id) }), call = { label: `Call ${name}`, person: b, note: 'over your badge', keepOpen: true, run: () => H.openMenu(name, D.choices().map(at), 'You say it over your badge.', { person: b }) };
