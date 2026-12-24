@@ -102,7 +102,7 @@ export class Melee {
   // left mouse. false = not ours (a phaser with charge in hand: js/kit.js fires it)
   primary() {
     if (!this.on()) return false; const C = this.C, G = C.G, K = G.kit, it = K?.inst, h = it && HANDHELDS[it.id];
-    if (h?.weapon.ranged && !isBroken(it) && it.charge > 0 && !this.g) return false;
+    if (h?.weapon.ranged && !isBroken(it) && it.charge > 0 && !this.g && !this.grabbedBy && !(this.restrained > 0 || this.ko > 0)) return false;
     if (this.restrained > 0 || this.ko > 0) { G.say(this.restrained > 0 ? 'You are restrained.' : 'You are still on the deck.', 'warn'); return true; }
     if (this.grabbedBy) { this.grabbedBy.gs.struggle = Math.min(1, this.grabbedBy.gs.struggle + 0.16); C.sound?.thud?.(0.15); this.vmPose = { k: 'elbow', t: 0.25 }; return true; }
     if (this.g) { if (this.g.gs.state === 'held') this.throwDown(); else if (this.g.gs.state === 'grabbed') this.shoveOff(); return true; }
