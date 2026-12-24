@@ -170,7 +170,7 @@ export class RoamDuty extends Duty {
 
   tick(dt) {
     this.t += dt; this._work(dt); this.crew.tick(dt, this.phaseIndex);
-    for (const sys in this.ledger) if (this.ledger[sys] >= 3) {   // worn out: a fault, and the crew that repairs it have one more thing to do
+    for (const sys in this.ledger) if (this.ledger[sys] >= 3 && !this.crew.quiet) {   // not in the thick of a story; worn out: a fault, and the crew that repairs it have one more thing to do
       this.ledger[sys] = 0.6; if (!this.shipState?.sys[sys]) continue; const ev = this.shipState.damage(sys, 0.35);
       this.emit({ type: 'consequence', sys, status: ev.status, name: ev.name });
     }
