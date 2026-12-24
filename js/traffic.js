@@ -105,7 +105,7 @@ export class Traffic {
     }
     this.tickWatch(dt, core, S);
     // a raider turns up some minutes into the sector, never at warp or while docked
-    if (this.raidT > 0 && !this.raider(S) && !warp && !this.dock && (this.raidT -= dt) <= 0) {
+    if (this.raidT > 0 && !this.quiet && !this.raider(S) && !warp && !this.dock && (this.raidT -= dt) <= 0) {
       const r = rng(hash(`${this.seed}|raid|${S.sector.seed}`)), d = norm([r() - 0.5, (r() - 0.5) * 0.3, r() - 0.5]);
       const p = this.add(S, 'raider', this.raidName, S.pos.map((x, i) => x + d[i] * 2.4e6));
       this.say(core, 'contact', `Science: unknown vessel at ${fmtKm(2.4e6)}, closing at high impulse. No transponder.`, 'warn', { id: p.id });
@@ -113,7 +113,7 @@ export class Traffic {
   }
   tickDistress(dt, core, S, p) {
     const s = p.ship;
-    if (s.state === 'stranded' && !s.called && S.dist(p) < COMM_KM) { s.called = true; this.heard.push(s.short); if (this.heard.length > 2) this.heard.shift(); this.incoming = p.id; this.say(core, 'distress', `Comms: distress call from the ${p.name}. Engines dead, life support failing, ${s.souls} aboard.`, 'warn', { id: p.id }); }
+    if (s.state === 'stranded' && !s.called && !this.quiet && S.dist(p) < COMM_KM) { s.called = true; this.heard.push(s.short); if (this.heard.length > 2) this.heard.shift(); this.incoming = p.id; this.say(core, 'distress', `Comms: distress call from the ${p.name}. Engines dead, life support failing, ${s.souls} aboard.`, 'warn', { id: p.id }); }
     if (this.crew > 0 && s.state === 'stranded' && s.called && !s.accepted && (s.wait = (s.wait || 0) + dt) > 240) { if (this.incoming === p.id) this.incoming = null; this.say(core, 'towed', `Comms: a rescue tug has the ${p.name} in tow. Everyone aboard is safe.`, 'comp'); this.remove(S, p.id); return; }   // nobody here answered: somebody else does
     if (s.state === 'helping') { if (S.dist(p) > BEAM_KM * 3) { s.state = 'stranded'; s.help = 0; this.say(core, 'help_lost', `Transporter: lost the lock on our engineers aboard the ${p.name}. Come back in range.`, 'warn'); }
       else if ((s.help += dt) >= HELP_SECS) { s.state = 'saved'; s.t = 0; this.stats.helped++; this.helped.push(`${S.sector.seed}|${s.short}`); if (this.helped.length > 60) this.helped.shift(); this.say(core, 'saved', `Comms: the ${p.name} has engines again. Our engineers are back aboard. Her captain sends thanks to the ${this.shipName}.`, 'good'); } }

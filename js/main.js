@@ -877,7 +877,7 @@ function eventsTick(dt) {
   const E = G.shipCore?.events; if (!E || G.phase !== 'play') return;
   const lead = !G.duty?.roam && (G.player?.dept === 'command' || ['bridge', 'readyroom'].includes(G.duty?.place?.room));   // yours to handle: the watch gives you time and you hear every step. Anyone else hears what is wrong and what is being done
   G.lead = lead; if (G.shipCore.traffic) G.shipCore.traffic.crew = lead ? 25 : 6;
-  const ctx = { core: G.shipCore, alerts: G.comms?.alerts, ship: G.shipState, plan: G.ship?.plan, crew: lead ? 75 : 20, quiet: (G.phases?.index || 0) >= 3 };   // in a crisis there is trouble enough: nothing new is sent, least of all a drill
+  const ctx = { core: G.shipCore, alerts: G.comms?.alerts, ship: G.shipState, plan: G.ship?.plan, crew: lead ? 75 : 20, quiet: (G.phases?.index || 0) >= 3 || !!G.duty?.ep?.tense }; if (G.shipCore.traffic) G.shipCore.traffic.quiet = !!G.duty?.ep?.tense;   // in a crisis there is trouble enough: nothing new is sent, least of all a drill
   if (G.eventUrl && EVENT_TYPES[G.eventUrl] && !E.active) { const r = E.start(G.eventUrl, ctx, G.time || 0); G.eventUrl = null; if (r.ok) G.say(`${r.text}`, 'warn'); }   // ?event=ion_storm etc.: start one at once (testing)
   const evs = E.tick(dt, ctx, G.time || 0);
   for (const e of evs) {
