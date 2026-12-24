@@ -171,6 +171,9 @@ export async function uiBrowser(page, fail) {
   });
   console.log('ui browser:', JSON.stringify(r));
   const ck = (c, m) => { if (!c) fail('ui browser: ' + m); };
+  { const was = page.viewportSize(); await page.setViewportSize({ width: 900, height: 506 }); await page.waitForTimeout(150);   // a small PC window: the message line stays clear of the radio lines
+    const w = await page.evaluate(() => { const s = document.getElementById('cm-stack'), l = document.createElement('div'); l.className = 'cm-line'; l.textContent = 'On my way. I am bringing the big toolbox, so give me a minute or two.'; s.append(l); const o = [s.getBoundingClientRect().right, document.getElementById('toast').getBoundingClientRect().left]; l.remove(); return o; });
+    ck(w[0] <= w[1], 'radio lines do not cover the message line in a 900 px window ' + w); if (was) await page.setViewportSize(was); }
   ck(r.board.open && r.board.frozen && r.board.pause && r.board.lanes >= 2 && r.board.blocks > 2 && r.board.tall && r.board.dutyHeld, 'J opens the duty board and pauses the world ' + JSON.stringify(r.board));
   ck(r.board.pop && r.board.popEsc, 'block popover + Esc closes only the popover');
   ck(r.esc.closed && r.esc.phase === 'play' && !r.esc.frozen && !r.esc.pauseShown && r.esc.runs, 'Esc closes the layer without pausing ' + JSON.stringify(r.esc));
