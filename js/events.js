@@ -235,7 +235,7 @@ export class ShipEvents {
     if (mine('alert', core.alert.manual)) core.setAlert(w.alert);
   }
   /** someone patched the breach, or put the fire out, with their own hands: that ends it */
-  seal(ctx = {}, t = 0, type = 'hull_breach') { const a = this.active; if (a?.type !== type) return false; for (const s of a.steps) s.done = true; a.yours = true; this.finish(t, ctx, null); return true; }
+  seal(ctx = {}, t = 0, type = 'hull_breach') { const a = this.active; if (a?.type !== type) return false; for (const s of a.steps) s.done = true; a.yours = a.byHand = true; this.finish(t, ctx, null); return true; }
 
   // what happens while it is not handled
   worsen(dt, ctx, out, t) {
@@ -263,7 +263,7 @@ export class ShipEvents {
     if (T.alert) this.toClear.push([T.alert, a.id]);
     this.record.push({ title: a.title, type: a.type, grade, mins: Math.round(secs / 60), harm: a.harm }); this.trim();
     const done = { ion_storm: 'The storm has passed.', hull_breach: 'The breach is sealed.', outbreak: 'The outbreak is contained.', power_cascade: 'The EPS grid is stable.', first_contact: 'Contact logged.', drill: 'Drill over.', fire: 'The fire is out.' }[a.type];
-    const text = forced ? `${a.title}: ${forced.toLowerCase()}. ${a.harm} harmed along the way.` : watch ? `${done} The watch dealt with it.` : `${done} ${a.title}: ${grade}.`;
+    const text = forced ? `${a.title}: ${forced.toLowerCase()}. ${a.harm} harmed along the way.` : watch ? `${done} The watch dealt with it.` : `${a.byHand ? '' : `${done} `}${a.title}: ${grade}.`;   // by hand: you were told that it is out / sealed as you did it
     this.note(t, text); this.active = null; this.putBack(a, this.helped); this.helped = null;
     const ev = { what: forced ? 'fail' : 'done', text, grade, type: a.type }; this.queue.push(ev); this.drain(ctx); return ev;
   }
