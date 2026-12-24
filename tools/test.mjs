@@ -376,6 +376,8 @@ S('cel-materials', 'nominal', async (page) => {   // the cel look is in the mate
       ck(sh.uniforms.uWash === G.CEL_WASH && sh.fragmentShader.indexOf(G.WASH_FRAG) >= 0 && sh.fragmentShader.indexOf(G.WASH_FRAG) < sh.fragmentShader.indexOf('#include <opaque_fragment>'), `${id}: TV set wash for Low, before the output`);
       const n = sh.fragmentShader.length; G.giPatch(sh); ck(sh.fragmentShader.length === n, `${id}: patching twice adds nothing`);
     }
+    { const { holoGrid } = await import('./js/roompaint.js'), v = LOOK.value; LOOK.value = 1; const get = () => Object.getOwnPropertyDescriptor(holoGrid([], [[0, 0]], 2, 3, () => 3).material, 'visible').get;   // three.js keeps every ShaderMaterial for good: a getter of its own would keep the whole old deck in memory
+      ck(get() === get(), 'holoGrid: the visible getter holds no deck'); LOOK.value = v; }
     { const b = T.ShaderLib.basic, sh = { uniforms: {}, vertexShader: b.vertexShader, fragmentShader: b.fragmentShader }; G.giPatch(sh); ck(!sh.uniforms.uCel, 'unlit materials are left alone'); }
     // compile and draw: a lit sphere, banded (look on) and smooth (classic) differ, and the toggle needs no new program
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const R = new T.WebGLRenderer({ canvas: cv, preserveDrawingBuffer: true });
