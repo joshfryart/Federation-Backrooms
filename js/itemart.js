@@ -363,6 +363,10 @@ export function buildItem(kind, opts = {}) {
   return out;
 }
 
+// The instanced copies draw with a twin of the item's material.  With one material on both a single mesh and an instanced one, three looks its program up
+// again (a long key built from the whole material) at every change between the two, 20 to 50 times a frame.
+const twins = new WeakMap();
+const twinFor = (m) => { let t = twins.get(m); if (!t) { twins.set(m, t = m.clone()); t.onBeforeCompile = m.onBeforeCompile; t.customProgramCacheKey = m.customProgramCacheKey; } return t; };
 // one InstancedMesh per (kind, material): [{x, y, z, ry, s}] -> { group, hide(i), count }. Items are in the 'base' frame (y = the surface they sit on).
 export function buildInstanced(kind, placements, opts = {}) {
   const group = new THREE.Group(); group.name = 'items:' + kind; const proto = buildItem(kind, { ...opts, frame: 'base' }); if (!proto || !placements.length) return { group, hide() {}, count: 0 };
@@ -371,7 +375,7 @@ export function buildInstanced(kind, placements, opts = {}) {
   const ims = [], A = new THREE.Matrix4(), B = new THREE.Matrix4(), O = new THREE.Object3D();
   for (const [material, list] of byMat) {
     if (list.some(gg => !gg.attributes.uv)) for (const gg of list) gg.deleteAttribute('uv');   // batch parts built without uvs (canvas-free) share a material with uv'd ones: merge without
-    const merged = list.length > 1 ? mergeGeometries(list, false) : list[0]; const im = new THREE.InstancedMesh(merged, material, placements.length); im.castShadow = im.receiveShadow = true; im.frustumCulled = false;
+    const merged = list.length > 1 ? mergeGeometries(list, false) : list[0]; const im = new THREE.InstancedMesh(merged, twinFor(material), placements.length); im.castShadow = im.receiveShadow = true; im.frustumCulled = false;
     placements.forEach((p, i) => { O.position.set(p.x, p.y, p.z); O.rotation.set(0, p.ry || 0, 0); O.scale.setScalar(p.s || 1); O.updateMatrix(); im.setMatrixAt(i, O.matrix); }); im.instanceMatrix.needsUpdate = true; ims.push(im); group.add(im);
   }
   const Z = new THREE.Matrix4().makeScale(0, 0, 0);
