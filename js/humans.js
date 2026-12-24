@@ -723,6 +723,9 @@ export function makeHuman(opts = {}) {
   if (opts.shadow !== false) { const bs = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), blobMat()); bs.rotation.x = -Math.PI / 2; bs.position.y = 0.02; bs.renderOrder = -1; g.add(bs); g.userData.blob = bs; }
   const mixer = new THREE.AnimationMixer(inner); const acts = {}; let cur = null, curKey = '';
   const bones = {}; for (const n of ['Head', 'neck_01', 'spine_02', 'spine_03', 'hand_r', 'hand_l', 'lowerarm_r', 'lowerarm_l', 'upperarm_r', 'upperarm_l', 'clavicle_l', 'clavicle_r', 'thigh_l', 'thigh_r', 'foot_l', 'foot_r', 'pelvis']) bones[n] = inner.getObjectByName(n);
+  // the mixer only writes a bone whose clip value changed, so what update() turns on top of a still track (a seated pelvis) must be taken off again first, or it adds up
+  const turned = [], was = new Map(), hold = (b) => { if (turned.includes(b)) return; let q = was.get(b); if (!q) was.set(b, q = new THREE.Quaternion()); q.copy(b.quaternion); turned.push(b); };
+  const unturn = () => { for (const b of turned) b.quaternion.copy(was.get(b)); turned.length = 0; };
   const H = {
     kind, inner, mixer, bones, mats, height, faceW: {}, lookYaw: 0, lookPitch: 0, shape: H_shape, eyes: H_eyes,
     has: (k) => !!inf.clips[k],
@@ -734,14 +737,14 @@ export function makeHuman(opts = {}) {
       if (cur && cur !== a) { a.crossFadeFrom(cur, fade, false); } a.play(); cur = a; curKey = key;
     },
     get current() { return curKey; },
-    pose(key, at = 1) { mixer.stopAllAction(); cur = null; curKey = ''; H.play(key, { loop: false, fade: 0 }); const d = inf.clips[key].duration; mixer.setTime(d * at - 0.001); },
+    pose(key, at = 1) { unturn(); mixer.stopAllAction(); cur = null; curKey = ''; H.play(key, { loop: false, fade: 0 }); const d = inf.clips[key].duration; mixer.setTime(d * at - 0.001); },
     face(w) { Object.assign(H.faceW, w); for (const m of faces) for (const k in H.faceW) { const i = m.morphTargetDictionary[k]; if (i !== undefined) m.morphTargetInfluences[i] = H.faceW[k]; } H.drawFace(); },
     drawFace() { TH?.userData.face(H.faceW, H_eyes?.yaw, H_eyes?.pitch); },   // the drawn face (js/toonface.js) follows the same weights and gaze
     update(dt) {
-      mixer.update(dt); holoTime.value = performance.now() / 1000;
+      unturn(); mixer.update(dt); holoTime.value = performance.now() / 1000;
       if (H.eyes) { H.eyes.step(dt, H.faceW); H.drawFace(); }   // C3 eyes: saccades, lid edge
-      if (H.add) for (const n in H.add) { const b = bones[n]; if (b) { const r = H.add[n]; if (r[0]) b.rotateX(r[0]); if (r[1]) b.rotateY(r[1]); if (r[2]) b.rotateZ(r[2]); } }   // additive gesture layer from js/movement.js
-      if (H.lookYaw || H.lookPitch) { const b = bones.Head; if (b) { b.rotateY(H.lookYaw * 0.6); b.rotateX(H.lookPitch); } const n = bones.neck_01; if (n) n.rotateY(H.lookYaw * 0.4); }
+      if (H.add) for (const n in H.add) { const b = bones[n]; if (b) { const r = H.add[n]; hold(b); if (r[0]) b.rotateX(r[0]); if (r[1]) b.rotateY(r[1]); if (r[2]) b.rotateZ(r[2]); } }   // additive gesture layer from js/movement.js
+      if (H.lookYaw || H.lookPitch) { const b = bones.Head; if (b) { hold(b); b.rotateY(H.lookYaw * 0.6); b.rotateX(H.lookPitch); } const n = bones.neck_01; if (n) { hold(n); n.rotateY(H.lookYaw * 0.4); } }
     },
   };
   g.userData.human = H; H.play('idle', { fade: 0 }); mixer.update(rnd() * 3);
