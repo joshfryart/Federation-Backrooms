@@ -1280,7 +1280,8 @@ function ambientBarks(dt) {   // speech etiquette (js/etiquette.js): a tight shi
     if (tier !== 'speak' || e.cb?.sevDone > 0) continue;   // no friendly word from somebody you hit or grabbed
     a.spokeAt = G.time; G.barkAt = G.time; a.dwell = 0; const pr = e.person, bk = commsData().billets?.[pr.billet]?.bark || {}, rank = G.player.rank - pr.rank, pool = sev >= 4 && bk.alert?.length ? bk.alert : (rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet;
     const due = D?.loops.find(l => (l.state === 'due' || l.state === 'overdue') && l.room === pRoom), sir = rank > 0 ? (G.player.rank >= 4 ? 'sir' : RANK_SPOKEN[G.player.rank]) : '';
-    const text = e.repairing ? `Mind the panel${sir ? ', ' + sir : ''}. I am on it.` : due && T2ok(pr) ? `${due.label}: that one is due${sir ? ', ' + sir : ''}.` : pool?.length ? greetAt(pool[Math.floor(Math.random() * pool.length)], G.comms.clock.localHour(pr)) : voiceBark(pr, 'idle');   // T2: something about your situation, else a T1 greeting
+    const alarm = ['trouble', 'fix'].includes(D?.ep?.s.stage) && D.ep.talk(pr);   // a story's alarm: nobody says 'come in, take a seat' or 'atmosphere is nominal' in the middle of it
+    const text = e.repairing ? `Mind the panel${sir ? ', ' + sir : ''}. I am on it.` : alarm ? alarm : due && T2ok(pr) ? `${due.label}: that one is due${sir ? ', ' + sir : ''}.` : pool?.length ? greetAt(pool[Math.floor(Math.random() * pool.length)], G.comms.clock.localHour(pr)) : voiceBark(pr, 'idle');   // T2: something about your situation, else a T1 greeting
     if (d <= 2.5) G.say(`${pr.short}: ${text}`, 'npc'); try { speak(pr, text, { gain: Math.max(0.25, Math.min(1, 1.2 - 0.35 * d)) }); } catch (er) { } return;
   }
 }
