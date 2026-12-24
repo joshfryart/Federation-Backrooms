@@ -70,15 +70,15 @@ const int = (v, lo, hi, d = 0) => { v = +v; return Number.isFinite(v) ? Math.max
 export class LostProperty {
   constructor(D, state = null) {
     this.D = D; this.id = 'lost_property'; this.title = 'Lost Property'; this.s = state || { id: this.id, stage: 'work', n: 0, t: 0, card: 'open', heard: [], kind: [], mug: false, proof: false, named: false, fresh: !D.file?.met?.includes(D.boss?.id), here: false, late: false, faked: false, said: null, choice: null, fast: false, saved: SLEEPERS, found: false, open: false };
-    this.cast = this._cast();
+    const ids = this.s.cast; this.cast = ids ? Object.fromEntries(KEYS.map(k => [k, this.people_[ids[k]]]).filter(x => x[1])) : this._cast(); this.s.cast = Object.fromEntries(Object.entries(this.cast).map(([k, p]) => [k, p.id]));   // the same three after a load, even if one of them has died
   }
   static clean(o) {
     if (!o || typeof o !== 'object' || !EPISODES.includes(o.id)) return null; const keys = (a) => KEYS.filter(k => Array.isArray(a) && a.includes(k));
-    const s = { id: o.id, stage: STAGES.includes(o.stage) ? o.stage : 'work', n: int(o.n, 0, 9), t: int(o.t, 0, 1e5), card: CARDS.includes(o.card) ? o.card : null, heard: keys(o.heard), kind: keys(o.kind), mug: !!o.mug, proof: !!o.proof, named: !!o.named, fresh: !!o.fresh, here: !!o.here, late: !!o.late, faked: !!o.faked, said: ['truth', 'gentle', 'sit'].includes(o.said) ? o.said : null, choice: CHOICES.includes(o.choice) ? o.choice : null, fast: !!o.fast, saved: int(o.saved, 0, SLEEPERS, SLEEPERS), found: !!o.found, open: !!o.open };
+    const s = { id: o.id, stage: STAGES.includes(o.stage) ? o.stage : 'work', n: int(o.n, 0, 9), t: int(o.t, 0, 1e5), card: CARDS.includes(o.card) ? o.card : null, heard: keys(o.heard), kind: keys(o.kind), mug: !!o.mug, proof: !!o.proof, named: !!o.named, fresh: !!o.fresh, here: !!o.here, late: !!o.late, faked: !!o.faked, said: ['truth', 'gentle', 'sit'].includes(o.said) ? o.said : null, choice: CHOICES.includes(o.choice) ? o.choice : null, fast: !!o.fast, saved: int(o.saved, 0, SLEEPERS, SLEEPERS), found: !!o.found, open: !!o.open, cast: o.cast && typeof o.cast === 'object' ? Object.fromEntries(KEYS.filter(k => Number.isInteger(o.cast[k])).map(k => [k, o.cast[k]])) : null };
     if (!s.choice && (['fix', 'close', 'done'].includes(s.stage) || ['result', 'wake', 'end'].includes(s.card))) { s.stage = 'trouble'; s.card = null; }   // a story cannot be past a choice nobody made
     return s;
   }
-  toJSON() { return { ...this.s, heard: this.s.heard.slice(), kind: this.s.kind.slice() }; }
+  toJSON() { return { ...this.s, heard: this.s.heard.slice(), kind: this.s.kind.slice(), cast: { ...this.s.cast } }; }
 
   // ---- who is in it
   get people_() { return this.D.roster.people; }
