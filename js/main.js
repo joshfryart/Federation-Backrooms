@@ -830,7 +830,7 @@ function setupDuty() {
     else if (ev.type === 'witness' || ev.type === 'audit') g(`${ev.who}: ${ev.text}`, 'warn');
     else if (ev.type === 'consequence') { if (!roam) G.neglect = ev; }   // said with the round that caused it, or by neglectTell(). Free roam: the fault itself was just announced
     else if (ev.type === 'mission') { G.mission = ev.mission; g(`New mission: ${MISSIONS[ev.mission] || ev.mission.replace(/_/g, ' ')}.`, 'comp', { icon: 'mission', short: `New mission: ${ev.mission.replace(/_/g, ' ')}` }); }
-    else if (ev.type === 'half') g(`The crew are halfway through the mission: ${ev.done} of ${ev.total} jobs done.`, 'comp', { icon: 'mission', short: 'Mission half done' });
+    else if (ev.type === 'half') G.duty.ep?.tense || g(`The crew are halfway through the mission: ${ev.done} of ${ev.total} jobs done.`, 'comp', { icon: 'mission', short: 'Mission half done' });
     else if (ev.type === 'missiondone') { g(`Mission complete. All ${ev.total} jobs are done.`, 'good', { icon: 'mission', short: 'Mission complete' }); music.sting('win'); }
     else if (ev.type === 'missed' && !ev.shiftEnd) g(`Missed: ${ev.task}. ${ev.neglect}`, 'warn');
     else if (ev.type === 'jobdone') { g(`${ev.who} finished ${ev.label} (${ev.quality}).`, 'good'); if (ev.job) orderEnd(ev.job); }
@@ -2312,7 +2312,7 @@ function onCoreEvent(ev) {   // js/shipcore.js: warp engaged / dropped, power br
       jump: [`Helm: warp jump to ${ev.name}, ${(+ev.ly).toFixed(1)} light years. About ${ev.secs} seconds.`, 'comp'], jumplost: [`Helm: out of warp. The jump to ${ev.name} is lost.`, 'warn'],
       system: [`Helm: arriving in the ${ev.name}. ${ev.desc ? ev.desc[0].toUpperCase() + ev.desc.slice(1) + '.' : ''} All stop.`, 'good'] }[ev.what];
     if (ev.what === 'system') sound.warp?.(false);
-    if (SAY) G.say(SAY[0], SAY[1]); if (ev.what !== 'manual' && ev.what !== 'dropout') saveShip();
+    if (SAY && !(ev.what === 'sector' && G.duty?.ep?.tense)) G.say(SAY[0], SAY[1]); if (ev.what !== 'manual' && ev.what !== 'dropout') saveShip();   // the view ahead can wait while a story holds its breath
   }
   else if (ev.type === 'traffic') {   // js/traffic.js: hails, docking, trades, distress calls, raiders and phaser fire
     if (['hit', 'miss'].includes(ev.what)) { if (G.lead) sayEvery('shots', 12, ev.text, ev.tone || 'comp'); }   // every shot is heard and felt; how the shields stand is said now and then

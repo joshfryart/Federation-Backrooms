@@ -18,7 +18,7 @@ const LINES = {
   bay: ['The bay is open to space! Out, out!', 'Field\'s down in the bay. Clear it!'],
   holo: ['Safeties off? I\'m not staying in there.', 'Nope. Not without the safeties.'],
   airlock: ['Outer door\'s open. Nobody go in the airlock.'],
-  yellow: ['Yellow alert? What is it this time?', 'Hold on. Did they say yellow?', 'That is us on yellow. Stay close to your badge.', 'Yellow alert. I hope it is a drill.', 'Listen. Yellow alert.'],
+  yellow: ['Yellow alert? What is it this time?', 'Hold on. Did they say yellow?', 'That is us on yellow. Stay close to your badge.', 'Yellow alert. I hope it is a drill.', 'Did you hear that? Yellow alert.'],
   clear: ['Green again. Good.', 'And we are back to green.', 'Stand down, then. Good.'],
 };
 const ENG_ROOMS = new Set(['engineering', 'plant', 'workshop']);
