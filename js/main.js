@@ -1221,7 +1221,7 @@ function roamHTML(title, lead) {   // free roam: no score, just what happened wh
   return `<h2>${title}</h2><div>${lead}</div><h4>Mission</h4><div>${MISSION_NAME(D.mission)}: ${pr.done} of ${pr.total} jobs done${st.missions ? `, after ${n(st.missions, 'finished mission', 'finished missions')}` : ''}.</div><h4>The crew</h4><div>${n(st.rounds, 'round', 'rounds')} and ${n(st.tasks, 'mission job', 'mission jobs')} done, ${n(G.repair?.stats.done || 0, 'fault', 'faults')} repaired. You did ${n(st.mine, 'job', 'jobs')}. The ship is ${shipIs(ph?.phase)}.</div>`;
 }
 /** you are gone or the watch is over: whatever was in hand stops, and its checklist, markers and guide pin go with it */
-function dropWork(why) { clearJobGo(); if (G.sites?.active) { G.sites.job.opts.cancelled = null; G.sites.cancel(why); } G.jobNow = null; }
+function dropWork(why) { clearJobGo(); if (G.sites?.active) { G.sites.job.opts.cancelled = null; G.sites.cancel(why); } if (/died|over/.test(why) && G.hands?.bench) { G.hands.okT = 0; G.hands.close(); } G.jobNow = null; }   // a desk job or a repair in the close-up has no site: left open, it hides the death card for good
 function nomDie(cause) {
   if (G.phase === 'nomdead' || !G.duty) return; if (G.duty.career) { careerDie(cause); return; } dropWork('died'); G.phase = 'nomdead'; document.exitPointerLock?.(); sound.death?.(); G.hp = 0; $('danger').style.opacity = 0;
   G.nomDeaths = (G.nomDeaths || 0) + 1; G.lastCause = cause; const old = G.player; old.status = 'dead';
