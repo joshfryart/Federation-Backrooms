@@ -67,6 +67,7 @@ export class Kit {
     if (r.consumed) { this.arm(r, it); return true; }
     if (mode === 'ranged') C.sound?.phaser?.(); else C.sound?.hit?.();
     const t = this.target(r.range); if (mode === 'ranged') this.shotFx(t, r.range); if (t) this.apply(t, r); else if (mode === 'melee') G.say('You swing at nothing.');
+    if (mode === 'ranged' && it.charge <= 0) G.say(`The ${h.name} is empty.${G.plan?.armory ? ' The arms locker in the armory has fresh ones.' : ''}`, 'warn');
     if (r.broke) { G.say(`The ${h.name} cracks. It will not ${h.job.verbs[0]} any more.`, 'warn'); } return true;
   }
   shotFx(t, range) {   // the drawn bolt (js/zap.js): from the hand to whoever it hits, or along the view to the first wall
