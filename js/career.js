@@ -100,15 +100,15 @@ export function startAgain(file, rnd = Math.random) { const f = newCareer({ char
 // ---------------------------------------------------------------- what a boss says. T: terse people, W: warm ones, the rest get the plain line
 const LINES = {
   welcome: { p: ['Good, there you are. We work one job at a time here. I tell you what I need, you tell me if there is a problem.', 'Welcome aboard. Do the job properly, and tell me early if you cannot. That is all I ask.'], T: ['You are here. Good. One job at a time.'], W: ['Welcome! Glad to have you. One job at a time, and ask me anything.'] },
-  morning: { p: ['Right on time. Let us get started.', 'Good. You are here, so the day can begin.'], T: ['Good. Start.'], W: ['Good to see you again. Ready for another one?'] },
-  waited: { p: ['There you are. Let us get started.'], T: ['Good. Start.'] },
+  morning: { p: ['Right on time. Let us get started.', 'Good. You are here, so the day can begin.', 'Good morning. There is enough to do, so let us get to it.', 'Morning. Did you sleep? Good. Here we go.'], T: ['Good. Start.', 'Morning. Work is waiting.', 'You are here. Then we begin.'], W: ['Good to see you again. Ready for another one?', 'Good morning! I was hoping it would be you.', 'There you are! Had some breakfast? Then let us begin.', 'Morning! It is always a better day with you on it.'] },
+  waited: { p: ['There you are. Let us get started.', 'You made it. Let us not lose any more time.'], T: ['Good. Start.', 'Finally. Start.'] },
   tardy: { p: ['I was waiting for you. We will do this over the badge, then.', 'You did not report in. Next time, find me first.'] },
-  nudge: { p: ['Your shift has started. Come and find me, please.', 'I am waiting for you. Are you on your way?'], T: ['You are due. Come here.'] },
-  order: { p: ['I have a job for you. {job}, {where}. You have {time}.', 'Next one: {job}, {where}. Take {time}.', '{job}, {where}. That should take you {time}.'], T: ['{job}. {Where}. {Time}.'], W: ['Could you take this one? {job}, {where}. You have {time}.'] },
-  urgent: { p: ['This one cannot wait. {job}, {where}. {Time}, please.'] },
+  nudge: { p: ['Your shift has started. Come and find me, please.', 'I am waiting for you. Are you on your way?'], T: ['You are due. Come here.', 'Your shift has started. Where are you?'] },
+  order: { p: ['I have a job for you. {job}, {where}. You have {time}.', 'Next one: {job}, {where}. Take {time}.', '{job}, {where}. That should take you {time}.'], T: ['{job}. {Where}. {Time}.', 'This one: {job}. {Where}. {Time}.'], W: ['Could you take this one? {job}, {where}. You have {time}.', 'I have one for you: {job}, {where}. Take {time}, and shout if you need me.', 'This one has your name on it. {job}, {where}. You have {time}.'] },
+  urgent: { p: ['This one cannot wait. {job}, {where}. {Time}, please.', 'This one comes first. {job}, {where}. You have {time}.'] },
   story: { p: ['It is {where}. You have {time}.', '{Where}. Take {time}.'], T: ['{Where}. {Time}.'] },
-  ack: { p: ['Good. Call me if anything changes.', 'Thank you. Off you go.'], T: ['Good.'], W: ['Thank you! I knew I could ask you.'] },
-  silence: { p: ['I will take that as a yes.'] },
+  ack: { p: ['Good. Call me if anything changes.', 'Thank you. Off you go.'], T: ['Good.', 'Good. Go.'], W: ['Thank you! I knew I could ask you.', 'Lovely. Call me if you get stuck.', 'You are a great help. Off you go!'] },
+  silence: { p: ['I will take that as a yes.', 'You are quiet, so I am counting on you for this one.'] },
   what: { p: ['{job}. It is {where}, and you are shown what to do when you get there. {why}You have {time} from when you say yes.'] },
   ownSwap: { p: ['All right, someone else can take it. I have another for you.', 'Fine. I will find you something else.'], W: ['That is all right. Let me find you something else.'] },
   unsafe: { p: ['You are right, nobody should go in there now. Wait for the next one.'] },
@@ -121,24 +121,24 @@ const LINES = {
   noMore: { p: ['I gave you more time already. Do what you can.'] },
   left: { p: ['You have {time} left.', '{Time} to go. You will be fine.'] },
   over: { p: ['You are over time, but I would rather have it done. Go on.'] },
-  gaveUp: { p: ['Better to hear it now. I will give it to someone else.'] },
+  gaveUp: { p: ['Better to hear it now. I will give it to someone else.', 'All right. Someone else will finish it. Thank you for telling me.'] },
   call: { p: ['I am still waiting on this one: {job}. Do you need a hand?', 'Time is up on this one: {job}. Finish it if you are close.'] },
-  lost: { p: ['I had to give that one to {who}. Talk to me before it gets that far.'] },
-  proper: { p: ['That was done properly. Thank you.', 'Good work. I can see you took your time over it.'], T: ['Good work.'], W: ['Lovely work. Thank you!'] },
-  rushed: { p: ['It is done, but it was rushed. Take the time you need.', 'That will hold for now. Slower next time.'] },
-  late: { p: ['Done, and a little late. Call me sooner next time.'] },
-  next: { p: ['Give me a moment, I am looking at what is left.'] },
-  off: { p: ['That is everything for today. Go and eat something, and see some people.', 'You are off duty. The evening is yours.'], T: ['Done for today. Go.'], W: ['That is all for today, and well done. Go and enjoy the evening!'] },
-  good: { p: ['You do what you say you will. Keep that up and people notice.'], W: ['Honestly? I am glad they sent you to me.'] },
-  fair: { p: ['You are doing all right. Fewer rushed jobs and I have no complaints.'] },
-  poor: { p: ['I need to be able to rely on you. Right now I cannot. That can change.'] },
+  lost: { p: ['I had to give that one to {who}. Talk to me before it gets that far.', 'It could not wait any longer, so it went to {who}. Call me sooner next time.'] },
+  proper: { p: ['That was done properly. Thank you.', 'Good work. I can see you took your time over it.', 'That is just how it should be. Thank you.'], T: ['Good work.', 'Done right. Good.', 'No complaints.'], W: ['Lovely work. Thank you!', 'Oh, that is good. Thank you!', 'Look at that. Nobody will have to do that one again!'] },
+  rushed: { p: ['It is done, but it was rushed. Take the time you need.', 'That will hold for now. Slower next time.', 'It works. It could be neater, and I think you know where.'], T: ['Rushed. Slower next time.', 'It will do. Only just.'], W: ['Thank you! A little slower next time, though. Nobody is chasing you.', 'That will do for today. Take your time with the next one, all right?'] },
+  late: { p: ['Done, and a little late. Call me sooner next time.', 'You got there in the end. Next time, tell me when it takes longer.'] },
+  next: { p: ['Give me a moment, I am looking at what is left.', 'Nothing just now. I will call you when there is something.'] },
+  off: { p: ['That is everything for today. Go and eat something, and see some people.', 'You are off duty. The evening is yours.', 'We are finished for today. The rest can wait until morning.', 'That was the last one. Put your feet up.'], T: ['Done for today. Go.', 'That was the last one. Get some rest.', 'Enough for one day. Off you go.'], W: ['That is all for today, and well done. Go and enjoy the evening!', 'And that was the last one! Go and find somebody to have supper with.', 'All done! Off with you, before I think of something else.'] },
+  good: { p: ['You do what you say you will. Keep that up and people notice.', 'I do not have to check your work. That is the best thing I can say about anybody.', 'Good. I would tell you if it were not.'], W: ['Honestly? I am glad they sent you to me.', 'You make my day easier. I mean that.', 'Very well. I have been telling people about you.'] },
+  fair: { p: ['You are doing all right. Fewer rushed jobs and I have no complaints.', 'Not bad. You can do better, and I think you know it.', 'Some of it was good. I would like all of it to be.'] },
+  poor: { p: ['I need to be able to rely on you. Right now I cannot. That can change.', 'I have had to check your work, and I do not like doing that. Show me I can stop.'] },
 };
 const styleOf = (p) => { const t = p?.tags || []; return t.some(x => /terse|gruff|deadpan/.test(x)) ? 'T' : t.some(x => /cheerful|warm|casual|rambling/.test(x)) ? 'W' : 'p'; };
 
 
 export class CareerDuty extends RoamDuty {
   constructor(o) {
-    super(o); this.career = true; this.file = o.file; this.walk = o.walk || (() => 60); this.shift = 'report'; this.order_ = null; this.wait = 0; this.nudges = 0; this.given = 0; this.swaps = 0; this.extra = 0; this.points = 0; this.did = []; this.met = []; this.refused = ''; this.working = false; this.n0 = 0; const ep = nextEpisode(o.file); this.ep = ep ? makeEpisode(ep, this) : null;
+    super(o); this.career = true; this.file = o.file; this.walk = o.walk || (() => 60); this.shift = 'report'; this.order_ = null; this.wait = 0; this.nudges = 0; this.given = 0; this.swaps = 0; this.extra = 0; this.points = 0; this.did = []; this.met = []; this.refused = ''; this.working = false; this.n0 = 0; this.said = {}; const ep = nextEpisode(o.file); this.ep = ep ? makeEpisode(ep, this) : null;
     for (const [k, v] of Object.entries(o.file?.trust || {})) this.trustMap.set(+k, v);
     this.on((ev) => { if (ev.type === 'witness') { if (this.seen_ === ev.loop) return; this.seen_ = ev.loop; }   // once a job, however many saw it
       if (ev.type === 'audit' || ev.type === 'witness') this._mark(POINTS.caught, ev.label || ev.text, 'caught'); });
@@ -155,7 +155,8 @@ export class CareerDuty extends RoamDuty {
   _where(room) { return `in ${theRoom(this.placeOf?.(room) || room)}`; }
   line(key, x = {}) {
     const L = LINES[key], st = styleOf(this.boss), list = L[st] || L.p, o = this.order_, time = x.time ?? (o ? sayTime(Math.max(0, o.state === 'asked' ? o.limit : o.left)) : ''), where = x.where ?? (o ? this._where(o.room) : ''), up = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-    return list[hash('line', key, this.seed, this.n0++) % list.length].replace(/\{(\w+)\}/g, (_, k) => ({ job: x.job ?? o?.label ?? '', where, Where: up(where), time, Time: up(time), who: x.who || '', why: x.why || '' })[k] ?? '');
+    let i = hash('line', key, this.file?.crewSeed || 1) + (this.file?.day || 1); if (key in this.said) i = this.said[key] + 1 + hash('line', key, this.seed, this.n0++) % Math.max(1, list.length - 1); this.said[key] = i %= list.length;   // the first of a day follows on from yesterday's, and nothing is said twice running
+    return list[i].replace(/\{(\w+)\}/g, (_, k) => ({ job: x.job ?? o?.label ?? '', where, Where: up(where), time, Time: up(time), who: x.who || '', why: x.why || '' })[k] ?? '');
   }
   _tell(what, text, o = {}) { this.emit({ type: 'career', what, text, person: this.boss, ...o }); return text; }
   _mark(points, label, how, room = null) { this.points += points; this.did.push({ label, room, how, points }); if (this.did.length > 40) this.did.shift(); this.emit({ type: 'career', what: 'points', points, label, how }); }
