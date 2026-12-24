@@ -541,6 +541,7 @@ function walkStep(e, dt, d) {   // true while still walking. Natural gait: eased
 // (real path, js/sim.js lists a person at their destination as soon as they set off), to the lift car when the sim sends them to another
 // deck (the doors close on them, carStep), and out of the car when they arrive. Bodies only appear in place on a deck load (force).
 const liftKeepClear = (x, y) => { const c = world.car; return !!c && ((x === c.tx && y === c.ty) || (x === c.tx + c.dx && y === c.ty + c.dy)); };   // the car (its tile can belong to the room it opens into) and the tile at its doors: nobody sits / stands there
+const SPOT_ELSE = { sofa: ['table', 'bench', 'bar'], table: ['sofa', 'bench', 'bar'], bar: ['sofa', 'table', 'bench'], weightbench: ['exercise_bike', 'dumbbell_rack', 'treadmill'] };   // where to be instead when the room has none of that furniture
 function simTileFor(person, e) {   // a tile in the person's room: beside the furniture of their spot (facing it) when there is some, else spread by id
   if (e.activity === 'repairing') { const t = repairStand(person); if (t) return t; }   // crew repair (js/repair.js): the tile beside the hardware / junction
   const d = world.d, S = G.social, sx = e.tx ?? e.stx, sy = e.ty ?? e.sty, kinds = propsFor(e.spot);   // spot -> prop kinds (js/equipment.js: bar -> table, locker -> shelving …)
@@ -550,6 +551,8 @@ function simTileFor(person, e) {   // a tile in the person's room: beside the fu
   // free time (js/social.js): sit down with whoever of your people is already there, else at your circle's table (anchorOf)
   let h = (person.id * 2654435761 + 7) >>> 0, pal = null;
   if (S && e.free) { for (const t of S.seekTargets(person).slice(0, 5)) { pal = ents.find(o => o.simmed && o.person?.id === t.id && o.room === e.room && !o.board && !o.walk?.vanish && inR(...(o.walk && !o.walk.opts.point ? [o.walk.tx, o.walk.ty] : world.tile(o.x, o.z)))); if (pal) break; } h = (S.anchorOf(person) * 2654435761 + 7) >>> 0; }
+  // that furniture is missing or full: a free place at the next best (card night at the table or the bar when there is no sofa), rather than standing about
+  if (!e.alt && SPOT_ELSE[e.spot]) for (const s of [e.spot, ...SPOT_ELSE[e.spot]]) { const t = simTileFor(person, { ...e, spot: s, alt: true }); if (t?.prop) { t.spot = s; return t; } }
   for (let pass = 0; pass < 2; pass++) {
     const props = d.props.filter(p => kinds.includes(p.kind) && d.room[p.ty]?.[p.tx] === e.room && inR(p.tx, p.ty)), k0 = pal?.simProp ? Math.max(0, props.indexOf(pal.simProp)) : h % (props.length || 1);
     for (let k = 0; k < props.length; k++) { const p = props[(k0 + k) % props.length]; for (const [dx, dy] of WALK_DIRS) { const x = p.tx + dx, y = p.ty + dy; if (ok(x, y) && !taken(x, y)) { const t = [x, y]; t.face = world.center(p.tx, p.ty); t.prop = p; return t; } } }
@@ -577,7 +580,7 @@ const dropBody = (e) => { scene.remove(e.mesh); releaseHuman(e.mesh); const i = 
 function simBodies(dt, force = false) {
   G.simT = (G.simT || 0) - dt; if (!force && G.simT > 0) return; G.simT = 1.5; if (!world || !G.sim || G.phase === 'ride' || G.phase === 'select') { if (!force) return; }
   const here = G.sim.bodies(G.shipDeck + 1), L = G.lift, car = world.car, have = new Set(ents.filter(e => e.person).map(e => e.person)), busy = (e) => e.cower || e.haul || e.repairing || e.cb?.ai || e.stunT > 0;
-  const place = (e, o, t) => { e.room = o.room; e.spot = o.spot; e.stx = o.tx; e.sty = o.ty; e.free = o.free; e.faceAt = t.face || null; e.simProp = t.prop || null; };
+  const place = (e, o, t) => { e.room = o.room; e.spot = t.spot || o.spot; e.stx = o.tx; e.sty = o.ty; e.free = o.free; e.faceAt = t.face || null; e.simProp = t.prop || null; };
   for (const e of ents.slice()) {   // leave / move
     if (e.kind !== 'crew' || !e.simmed) continue; const o = here.get(e.person.id), k = o ? `${o.room}|${o.spot}|${o.tx},${o.ty}` : 'lift';
     if (force) { if (!o || o.room !== e.room || e.board || e.walk?.vanish) { dropBody(e); have.delete(e.person); } continue; }
