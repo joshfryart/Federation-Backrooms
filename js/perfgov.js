@@ -38,12 +38,15 @@ export class Governor {
     this.ema += (ms - this.ema) * o.EMA; this.dev += (Math.abs(ms - this.ema) - this.dev) * o.EMA; this.cool = Math.max(0, this.cool - dt); this.sinceUp += dt;
     const last = this.level === LEVELS.length - 2, low = this.level === LEVELS.length - 1;
     const steady = this.ema <= o.CAP_MS && this.dev < this.ema * 0.1, same = this.capFrom && steady && Math.abs(this.ema - this.capFrom.ms) < this.ema * 0.03;
-    if (this.capFrom && this.cool <= 0 && !same) this.capFrom = null;   // it did get faster (or slower): no cap
-    if (last && same && this.cool <= 0) { this.over += dt; if (this.over < o.DOWN_S) return -1; this.cap = this.capFrom.ms; this.capTries++; const n = this.capFrom.level; this.capFrom = null; return this._go(n, true); }
+    if (this.capFrom && this.cool <= 0 && (this.capFrom.known ? this.ema < this.capFrom.ms * 0.85 : !same)) this.capFrom = null;   // it did get faster (or slower): no cap
+    if (same && this.cool <= 0 && (last || this.capFrom.known)) {   // known: the cap was there before a busy scene took frames below it, so back up, waiting longer each time
+      const { level, ms: cap, known } = this.capFrom; this.over += dt; if (this.over < (known ? o.UP_S * this.upMul : o.DOWN_S)) return -1;
+      if (known) this.upMul = Math.min(32, this.upMul * 2); else this.capTries++; this.cap = cap; this.capFrom = null; return this._go(level, true);
+    }
     if (this.cap && this.ema < this.cap * 0.85) this.cap = 0;   // the cap was lifted
     const downMs = last ? o.DOWN_LAST_MS : Math.max(o.DOWN_MS, this.cap * 1.12);
     if (!low) {
-      if (this.ema > downMs && this.cool <= 0) { this.over += dt; this.under = 0; if (this.over >= o.DOWN_S) { if (!this.capFrom && !this.cap && steady && this.capTries < o.CAP_TRIES) this.capFrom = { level: this.level, ms: this.ema }; this.cap = 0; return this._go(this.ema > o.SEVERE_MS ? LEVELS.length - 1 : this.level + 1); } } else this.over = Math.max(0, this.over - dt * 2);
+      if (this.ema > downMs && this.cool <= 0) { this.over += dt; this.under = 0; if (this.over >= o.DOWN_S) { if (!this.capFrom && !this.cap && steady && this.capTries < o.CAP_TRIES) this.capFrom = { level: this.level, ms: this.ema }; if (this.cap) this.capFrom = { level: this.level, ms: this.cap, known: true }; this.cap = 0; return this._go(this.ema > o.SEVERE_MS ? LEVELS.length - 1 : this.level + 1); } } else this.over = Math.max(0, this.over - dt * 2);
     }
     if (this.level > 0 && !(low && this.lowRecoveries >= o.MAX_LOW_RECOVERIES)) {
       const upMs = low ? o.UP_LOW_MS : o.UP_MS, upS = (low ? o.UP_LOW_S : o.UP_S) * this.upMul;
