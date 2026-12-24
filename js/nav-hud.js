@@ -214,8 +214,8 @@ export class NavHUD {
     this.drawT -= dt;
     if (this.drawT <= 0) {
       this.drawT = 1 / 30; const mm = document.getElementById('minimap');
-      if (this.t - (this._miniAt ?? -9) > 1) { this._miniAt = this.t; this._miniOn = !!mm && getComputedStyle(mm.parentElement).display !== 'none'; }   // a phone has no deck plan in the corner: drawing it anyway took a quarter of the game's own work per frame
-      if (mm && this._miniOn) { if (mm.width !== 416) { mm.width = mm.height = 416; } this.drawMini(mm, f, ld); }
+      if (this.t - (this._miniAt ?? -9) > 1) { this._miniAt = this.t; this._miniOn = !!mm && getComputedStyle(mm.parentElement).display !== 'none'; this._miniK = null; }   // a phone has no deck plan in the corner: drawing it anyway took a quarter of the game's own work per frame
+      if (mm && this._miniOn) { if (mm.width !== 416) { mm.width = mm.height = 416; this._miniK = null; } this.drawMini(mm, f, ld); }
       const car = w.car || { tx: w.d.exit[0], ty: w.d.exit[1] };
       const cm = [{ x: car.tx + 0.5, y: car.ty + 0.5, icon: 'lift', color: '#cfe1f3' }, ...this.markers.filter(m => !m.dest && m.item?.due).map(m => ({ x: m.x, y: m.y, icon: m.icon, color: m.color, frac: m.frac }))];
       // the big marker points at the next stretch of the ROUTE (~2 tiles ahead), not straight at the destination through the walls; the metres are the path length
@@ -236,7 +236,7 @@ export class NavHUD {
   }
   drawMini(mm, f, ld) {
     const w = this.world, sc = mm.width / 26, G = this.G, car = w.car || { tx: w.d.exit[0], ty: w.d.exit[1] };
-    const layer = this.layerFor(w.d, w.explored, sc), M = this.markers, still = !this.route && !ld && !M.some(m => m.pulse);   // nothing on it moves by itself: draw it again only when you or something on it has changed
+    const layer = this.layerFor(w.d, w.explored, sc), M = this.markers, still = !this.route && !ld && !M.some(m => m.pulse);   // nothing on it moves by itself: draw it again only when you or something on it has changed (and once a second: a browser may empty a canvas, after the screen was off for one)
     const k = still ? `${w.d.deck}|${this.bakes}|${f.x}|${f.y}|${this.P.yaw}|${car.tx}|${car.ty}|${!G.fx?.liftLocked}|` + M.map(m => `${m.x},${m.y},${m.type},${m.frac},${m.color},${m.pinned}`).join(';') : null;
     if (k && k === this._miniK && mm === this._miniC && w === this._miniW) return; this._miniK = k; this._miniC = mm; this._miniW = w;
     drawLocal(mm.getContext('2d'), { d: w.d, layer, explored: w.explored, sc, px: f.x, py: f.y, yaw: this.P.yaw, rot: this.P.yaw, route: this.route, dest: ld, markers: this.markers, t: this.t, lift: { x: car.tx + 0.5, y: car.ty + 0.5 }, liftOk: !G.fx?.liftLocked });
