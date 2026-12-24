@@ -173,7 +173,7 @@ export function makeHologram() {
   const g = makeCrew(0x2aa0d8, false, null, { species: 'human' });
   const scan = canvasTex(8, 64, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(0, 0, w, h / 3); }, false);
   scan.wrapS = scan.wrapT = THREE.RepeatWrapping; scan.repeat.set(1, 30);
-  const hm = new THREE.MeshBasicMaterial({ color: 0x6ad8ff, transparent: true, opacity: 0.6, alphaMap: scan, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const hm = new THREE.MeshBasicMaterial({ color: 0x6ad8ff, transparent: true, opacity: 0.6, alphaMap: scan, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true });
   g.traverse(o => { if (o.isMesh) { o.material = hm; o.castShadow = false; } });
   g.userData.holo = true; g.userData.holoMat = hm; g.userData.scan = scan;
   return g;
