@@ -106,7 +106,7 @@ const OWN = {
 };
 const HOLD = { fix: 'I knew somebody on the Marigold. I have not dared to look at the faces yet.', close: 'My friend from the Marigold is awake. Thirty-one years, and we went straight back to talking about bread.', loss: 'My friend from the Marigold is alive. I do not know what to say to the others.' };
 // your bunkmate and the blue mug: it is back on the shelf the morning after
-const ASLEEP = { trouble: ['Is that the alert? Give me a moment. I was asleep.', 'I was asleep. Is it bad?'], fix: ['People? In that box? Am I still dreaming?', 'I was asleep. Did you say eleven people?'] };
+const ASLEEP = { trouble: ['Is that the alert? Give me a moment. I was asleep.', 'I was asleep. Is it bad?'], fix: ['People? In that box? Am I still dreaming?', 'I was asleep. Did you say eleven people?'], close: ['All eleven? Good. Now I can sleep.', 'They told me before I lay down. All eleven. Good night.'] };
 const ANYWHERE = ['xo', 'ace', 'cos', 'sec', 'guard', 'cargo'];   // what the others say in the thick of it is about work: somebody who is off duty then talks like everybody else
 const BUNK = { work: 'Still no mug. I am drinking out of a jar. If you see it, blue, with a chip in it.', evening: 'I have looked everywhere for that mug. I even looked in your boots.', after: 'My mug? On the shelf. It was there all along. I do not know what all the fuss was about.' };
 // the captain, when somebody else is your boss: nobody on the bridge calls such a night uneventful
@@ -258,7 +258,7 @@ export class LostProperty {
     const s = this.s, dark = s.choice === 'cut' || s.choice === 'other', at = ['close', 'done'].includes(s.stage) ? s.saved < SLEEPERS ? 'loss' : dark ? 'dark' : 'close' : s.stage === 'fix' && dark ? 'race' : s.stage, plain = { dark: 'close', race: 'fix' }[at];
     const own = (o) => o?.[at] || o?.[plain], one = (l) => Array.isArray(l) ? l[this.people_.filter(x => x.billet === p.billet).indexOf(p) % l.length] : l, busy = ['trouble', 'fix'].includes(s.stage), doing = this.D.sim?.where?.(p)?.activity || '';
     if (p === this.captain && own(CAPTAIN)) return own(CAPTAIN); if (p === this.boss && s.stage !== 'work') return own(BOSS) || '';
-    if (busy && /^sleep/.test(doing)) return ASLEEP[s.stage][p.id % 2];
+    if (/^sleep/.test(doing)) { const l = own(ASLEEP); if (l) return l[p.id % 2]; }
     const mine = (p === this.cast.hold && own(HOLD)) || (p === this.bunk && own(BUNK)) || ((!busy || ANYWHERE.includes(p.billet) || /^story_/.test(doing) || workDoing(doing)) && own(OWN[p.billet])); if (mine) return one(mine);
     return some(p, s.stage, TALK[at]);
   }
