@@ -369,7 +369,9 @@ function hazardTell(cause) {
   if (air) { G.co2Said = G.time; G.say(`Toxic air on every deck: you can last about a minute. Mend life support${lifeFaultAt()}.`, 'warn'); } else G.say(cause === 'decompression' ? 'Warning: this deck is losing air. Patch the breach or get out!' : `Warning: ${cause}. Get out!`, 'warn');
 }
 function evacuationStep(dt) {
-  if (!G.phases || G.phases.index < 4 || !G.sim) return; G.evacT = (G.evacT || 0) - dt; if (G.evacT > 0) return; G.evacT = 1.2;
+  if (!G.phases || !G.sim) return;
+  if (G.phases.index < 4) { if (G.evacOn) { G.evacOn = false; for (const p of G.roster.people) { const o = G.sim.overrideAt(p, 3); if (o?.activity === 'evacuating' && o.until === undefined) G.sim.release(p, 3); } } return; }   // the ship pulled through: back to their day
+  G.evacOn = true; G.evacT = (G.evacT || 0) - dt; if (G.evacT > 0) return; G.evacT = 1.2;
   const room = G.plan?.shuttlebay ? 'shuttlebay' : 'transporter';
   for (const p of G.roster.people) if (!p.isPlayer && !['dead', 'evacuated'].includes(p.status) && !G.sim.overridden(p) && ['mess', 'quarters', 'lounge', 'gym', 'holodeck', 'cargo', 'stores', 'laundry', 'arboretum'].includes(G.sim.where(p)?.room)) { if (hash01('evac', G.runSeed, p.id) < 0.6) G.sim.redirect(p, room, 'door', undefined, 'evacuating'); }
 }
