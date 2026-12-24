@@ -2,7 +2,7 @@
 // pause rules, jaw envelope, mood, intent availability + lock reasons, trust effects, lines).   node tools/test-talk.mjs
 // The browser half (E on a crew member -> phase 'talk', camera close + FOV down, world frozen but the speaker animates,
 // an intent moves trust, Esc / E end without the pause screen, camera restored exactly, robustness) is talkBrowser(page, fail).
-import { greetAt } from '../js/etiquette.js';
+import { greetAt, GUNPOINT } from '../js/etiquette.js';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -91,6 +91,7 @@ export async function talkTests(fail) {
     for (const id of ['greet', 'mood', 'small']) { const said = [], C = { ...c, bark: ['Morning, sir.', 'Sir.'], said }; for (let i = 0; i < 2; i++) said.push(T.lineFor(id, C, r).text); ck(new Set(said).size === 2, `${id}: asked twice, two different answers: ${said.join(' | ')}`); }
     ck(/We lost Ens\. Reyes/.test(T.lineFor('mood', { ...c, lost: 'Ens. Reyes', said: [] }, r).text), 'how are you, after a death aboard: they say who is gone');
     ck(greetAt('Morning, sir. All sealed.', 12) === 'Evening, sir. All sealed.' && greetAt('Evening. Keep to your station.', 1) === 'Morning. Keep to your station.' && greetAt('Good morning.', 5) === 'Good afternoon.' && greetAt('Hello.', 5) === 'Hello.', 'a greeting fits the hour of the one who says it');
+    ck(GUNPOINT.length > 3 && GUNPOINT.every(l => l.split('{sir}').length === 2), 'at gunpoint: every line has one place for how they address you');
     ck(/green/.test(T.lineFor('duty.status', c, r).text), 'status: all green from their department');
     ck(/EPS grid damaged/.test(T.lineFor('duty.status', { ...c, board: [{ name: 'EPS grid', status: 'damaged' }] }, r).text), 'status: names a damaged system');
     ck(T.lineFor('small', c, r).text === 'The coffee is warm. That is the highlight.', 'small talk from a speech tag');

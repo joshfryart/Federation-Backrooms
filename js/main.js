@@ -66,7 +66,7 @@ import { renderBoard, mountSaveControls } from './save-ui.js';
 import { readRole, saveRole, resolveRole, readMission, mountRoleControl } from './role.js';   // role choice: ?role= / ?mission= / title-screen select
 import { readPace, savePace, mountPaceControl, paceFor } from './pace.js';   // shift length / pace presets (title screen, ?pace=)
 import { RepairCrew } from './repair.js';   // NPC repair response (Systems Nominal)
-import { barkGate, gestureFor, greetAt } from './etiquette.js';   // NPC speech etiquette (when crew may speak / nod)
+import { barkGate, gestureFor, greetAt, GUNPOINT } from './etiquette.js';   // NPC speech etiquette (when crew may speak / nod)
 import { holdItem, dropItem, makeCart } from './carry.js'; import { ITEM_KINDS, buildItem } from './itemart.js'; import { CARTS } from './equipment.js';
 import { HANDHELDS, newInstance } from './handhelds.js';
 import { makeGait, gaitNow, describeGait } from './gait.js';
@@ -1250,6 +1250,7 @@ function terminalMenu() {
 function ambientBarks(dt) {   // speech etiquette (js/etiquette.js): a tight ship is not a chatty one. T0 nods / smiles, rare spoken T1/T2, never in corridors
   if (G.phase !== 'play' || !world) return; G.attnT = (G.attnT || 0) - dt; if (G.attnT > 0) return; const step = 0.2 - G.attnT; G.attnT = 0.2;
   const cfg = G.pace?.bark, sp = Math.hypot(P.vx || 0, P.vz || 0), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), A = G.attn || (G.attn = {}), D = G.duty;
+  const sev = G.comms?.alerts?.top?.()?.def?.severity || 0, armed = !G.carry && /^(phaser|rifle)/.test(G.kit?.inst?.id || '') && sev < 3;
   const busy = !!(G.hud2?.menuOpen || worldPaused() || P.cart || P.pushing || D?.busy || P.sprint), pRoom = D?.place.room || 'corridor';
   for (const e of ents) {
     if (!e.simmed || !e.person || e.kind !== 'crew' || asleep(e)) continue; const a = A[e.person.id] || (A[e.person.id] = { dwell: 0 });
@@ -1257,10 +1258,16 @@ function ambientBarks(dt) {   // speech etiquette (js/etiquette.js): a tight shi
     const los = world.los(P.x, P.z, e.x, e.z), facing = (dx * fx + dz * fz) / (d || 1) > 0.82, [tx, ty] = world.tile(e.x, e.z), eRoom = world.d.room[ty]?.[tx];
     const st = { t: G.time, d, speed: sp, facing, los, npcWalking: !!e.walk || !!e.climbing, npcBusy: !!(e.pushing || e.carrying || e.haul || e.cower), corridor: pRoom === 'corridor' || !eRoom || world.isTube(tx, ty), playerBusy: busy, spokeAt: a.spokeAt, globalAt: G.barkAt, nodAt: a.nodAt, nodGlobalAt: G.nodAt, nodded: !!a.nodded };
     a.dwell = d < (cfg?.range ?? 2.4) && sp < 0.6 && facing && los ? a.dwell + step : 0; st.dwell = a.dwell;
+    if (armed && los && d < 3.5 && (dx * fx + dz * fz) / (d || 1) > 0.95 && !e.cower && !e.cb?.hostile) {   // looking down your phaser at them
+      if ((a.gunT = (a.gunT || 0) + step) >= 0.8 && G.time - (a.gunAt ?? -1e9) > 90 && G.time - (G.gunAt ?? -1e9) > 10) {
+        a.gunAt = G.gunAt = a.spokeAt = G.barkAt = G.time; e.fid?.force('frown'); const r = G.player.rank, text = GUNPOINT[G.gunN = ((G.gunN ?? e.person.id) + 1) % GUNPOINT.length].replace('{sir}', r > e.person.rank ? `, ${r >= 4 ? 'sir' : RANK_SPOKEN[r]}` : '');
+        G.say(`${e.person.short}: ${text}`, 'npc'); try { speak(e.person, text); } catch (er) { } return;
+      } continue;
+    } a.gunT = 0;
     const tier = barkGate(st, cfg);
     if (tier === 'nod') { const t = D ? D.trust(e.person) : 0.5, rival = G.social?.relation?.(e.person, G.player)?.valence < -0.3; if (e.fid?.force(gestureFor({ rank: G.player.rank - e.person.rank, trust: t, rival }))) { a.nodAt = G.time; G.nodAt = G.time; a.nodded = true; } continue; }
     if (tier !== 'speak') continue;
-    a.spokeAt = G.time; G.barkAt = G.time; a.dwell = 0; const pr = e.person, bk = commsData().billets?.[pr.billet]?.bark || {}, rank = G.player.rank - pr.rank, pool = (rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet;
+    a.spokeAt = G.time; G.barkAt = G.time; a.dwell = 0; const pr = e.person, bk = commsData().billets?.[pr.billet]?.bark || {}, rank = G.player.rank - pr.rank, pool = sev >= 4 && bk.alert?.length ? bk.alert : (rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet;
     const due = D?.loops.find(l => (l.state === 'due' || l.state === 'overdue') && l.room === pRoom), sir = rank > 0 ? (G.player.rank >= 4 ? 'sir' : RANK_SPOKEN[G.player.rank]) : '';
     const text = e.repairing ? `Mind the panel${sir ? ', ' + sir : ''}. I am on it.` : due && T2ok(pr) ? `${due.label}: that one is due${sir ? ', ' + sir : ''}.` : pool?.length ? greetAt(pool[Math.floor(Math.random() * pool.length)], G.comms.clock.localHour(pr)) : voiceBark(pr, 'idle');   // T2: something about your situation, else a T1 greeting
     if (d <= 2.5) G.say(`${pr.short}: ${text}`, 'npc'); try { speak(pr, text, { gain: Math.max(0.25, Math.min(1, 1.2 - 0.35 * d)) }); } catch (er) { } return;
