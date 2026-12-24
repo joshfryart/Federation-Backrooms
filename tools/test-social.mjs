@@ -142,6 +142,9 @@ export async function socialTests(fail) {
     ck(fr.every(f => D.trust(f) > plain.trust(f)), 'friends of the player do not start warmer');
     ck(foes.length && foes.every(f => D.trust(f) < plain.trust(f)), 'rivals of the player do not start cooler');
   }
+  // someone who has died is out of the small talk: no meals with them, no gossip about them
+  { const { roster, g } = make(ship, 12, plan), p = roster.people.find(q => g.friendsOf(q).length > 1), f = g.friendsOf(p)[0].id;
+    g.gone = (id) => id === f; ck(!g.ties(p).some(r => r.b === f) && !g.talkLine(p).includes(roster.people[f].family) && !roster.people.some(q => g.rumours(q, { n: 99 }).some(h => h.people.slice(0, 3).includes(f))), 'the crew talk about the dead as if they were alive'); }
   // socialui: briefing lines + rumours (gated by trust, never repeated, never about the speaker)
   {
     const U = await imp('js/socialui.js'), { roster, g } = make(ship, 12, plan), me = roster.people[2];

@@ -1294,7 +1294,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
   document.body.classList.toggle('nominal', true); P.torch = false; torch.visible = P.torch; if (beamCone) beamCone.visible = P.torch && CFG.quality === 'high';
   { const decks = genShip(G.ship, VS); G.plan = shipPlan(G.ship, VS, decks); G.shipDecks = decks.map((data, i) => ({ idx: i, data, used0: new Set(data.used), st: { sites: new Set(), explored: null } })); }
   G.sim = new CrewSim({ roster: G.roster, clock: G.comms.clock, plan: G.plan, data: commsData(), seed: G.runSeed, decks: G.ship.decks, lifts: G.shipDecks?.map(x => x.data.exit) }); if (G.sim) { G.sim.setPlayer(G.player); G.sim.holdBody = simHold; G.sim.on('depart', simDepart); for (const id of F?.gone || []) if (G.roster.people[id] !== G.player) G.sim.drop(G.roster.people[id]); }
-  G.social = G.sim ? generateSocial(G.roster, { seed: VS, plan: G.plan, data: commsData(), clock: G.comms.clock, ship: G.ship }) : null; if (G.social) G.sim.setSocial(G.social);   // js/social.js: groups, friendships, rivalries (before setupDuty: seeds trust)
+  G.social = G.sim ? generateSocial(G.roster, { seed: VS, plan: G.plan, data: commsData(), clock: G.comms.clock, ship: G.ship }) : null; if (G.social) { const rs = G.roster.people; G.social.gone = (id) => ['dead', 'corpse'].includes(rs[id]?.status); G.sim.setSocial(G.social); }   // js/social.js: groups, friendships, rivalries (before setupDuty: seeds trust)
   setupDuty(); voyageStart(); if (SN) careerRestore(SN);
   hideScreens(); fade(0);
   loadDeck(SN ? Math.min(G.ship.decks, SN.deck + 1) : 1); if (SN) careerPlace(SN);

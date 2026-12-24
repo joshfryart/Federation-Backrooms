@@ -525,7 +525,8 @@ export class SocialGraph {
   }
   name(x) { return this.people[idOf(x)]?.short || '?'; }
   relation(a, b) { return this.out[idOf(a)]?.get(idOf(b)) || null; }
-  ties(p) { return [...(this.out[idOf(p)]?.values() || [])]; }
+  gone(id) { return false; }   // js/main.js: true once that person has died; nobody eats with, or gossips about, the dead
+  ties(p) { return [...(this.out[idOf(p)]?.values() || [])].filter(r => !this.gone(r.b)); }
   friendsOf(p) { return this.ties(p).filter(r => STRONG.has(r.type)).sort((x, y) => y.strength - x.strength || x.b - y.b).map(r => ({ id: r.b, type: r.type, strength: r.strength, valence: r.valence, visible: r.visible })); }
   groupsOf(p) { return this._groupsOf[idOf(p)] || []; }
   affinity(a, b) { const i = idOf(a), j = idOf(b); if (this.aff) return this.aff[i * this.n + j]; const r = this.relation(i, j); return r ? r3(Math.max(0, r.valence) * r.strength) : 0; }
@@ -633,7 +634,7 @@ export class SocialGraph {
   rumours(p, { n = 2, asker = null } = {}) {
     const id = idOf(p), you = asker == null ? -1 : idOf(asker), gossip = !!this.profiles[id]?.gossip;
     const near = (h) => h.people.slice(0, 3).some(x => this.relation(id, x)), close = (h) => h.people.slice(0, 3).some(x => { const r = this.relation(id, x); return r && STRONG.has(r.type) && r.valence > 0; });
-    return this.hooks.map((h, i) => [h, i]).filter(([h]) => !h.people.includes(id) && !h.people.slice(0, 3).includes(you) && (h.secret ? gossip || close(h) : gossip || near(h)))
+    return this.hooks.map((h, i) => [h, i]).filter(([h]) => !h.people.includes(id) && !h.people.slice(0, 3).some(x => this.gone(x)) && !h.people.slice(0, 3).includes(you) && (h.secret ? gossip || close(h) : gossip || near(h)))
       .sort((x, y) => hash01('rumour', this.seed, id, x[1]) - hash01('rumour', this.seed, id, y[1]) || x[1] - y[1]).slice(0, n).map(([h]) => h);
   }
   // who the player's dealt character already knows: [{ kind, id, text }] for a briefing card / log, strongest first (kind: partner, friend,
