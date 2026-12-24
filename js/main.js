@@ -979,7 +979,7 @@ function careerEnter(resumed) {
   saveCareer(); G.phase = 'briefing'; document.exitPointerLock?.(); const e = (x) => String(x).replace(/[&<>]/g, ''), first = f.day === 1 || !f.record.some(r => /jobs done/.test(r.text));
   G.hud2.showEnd(`<h2>Day ${f.day}</h2><div class="lead">${first ? `You are ${e(G.player.full)}, ${e(G.player.title.toLowerCase())} on ${e(G.ship.name)}. Everyone on board outranks you or started where you did.` : `Good morning, ${e(G.player.short)}.`}</div><h4>First thing</h4><div class="c">Find ${e(b?.full || 'your boss')}, ${e((b?.title || '').toLowerCase())}, in ${e(theRoom(D.placeOf?.(D.meetRoom) || D.meetRoom))}. They tell you what the day needs. The guide shows the way.</div>${first ? '<h4>Good to know</h4><div class="c">There is always time to walk. The clock on a job stops while you work, talk or look at a menu. You can say no, ask for help, or ask for more time.</div>' : ''}`, [{ label: 'Start the day', run: play }]);
 }
-const pinBoss = () => { const D = G.duty, r = D.meetRoom; G.nav?.setPin?.({ kind: 'room', id: 'room:' + r, type: r, room: r, label: `${D.boss?.short || 'Your boss'}, ${ROOMS[r]?.label || r}`, icon: 'person' }, false); };
+const pinBoss = () => { const D = G.duty, r = D.meetRoom; G.pinnedBoss = D.boss; G.nav?.setPin?.({ kind: 'room', id: 'room:' + r, type: r, room: r, label: `${D.boss?.short || 'Your boss'}, ${ROOMS[r]?.label || r}`, icon: 'person' }, false); };
 const unpin = () => { const N = G.nav; if (N?.pin && N.pin.kind !== 'job') { N.setPin(null, false); N.pins.cleared = false; } };
 /** something your boss said or did, in the world: a call on the badge, unless you are standing in front of them */
 function careerNews(ev) {
@@ -1045,6 +1045,7 @@ function storyTick() {
 function careerTick(dt) {
   const D = G.duty, S = G.sim, b = D.boss; D.working = handsBusy(); D.health = G.hp / G.maxHp * 100; G.file.played += dt;
   if (D.shift === 'report' && b && S && !S.overrideAt(b, 1.5)) S.redirect(b, D.meetRoom, 'door', 240, 'waiting for you', { prio: 1.5 });
+  if (D.shift === 'report' && b && G.pinnedBoss && b !== G.pinnedBoss && G.nav?.pin?.label?.startsWith(`${G.pinnedBoss.short}, `)) pinBoss();   // whoever waited for you cannot any more: the guide names the one who does now
   if (G.careerGo && G.phase === 'play') { G.careerGo = false; if (D.order?.kind === 'place') pinRoom(D.order.room, D.order.label, 'mission'); else if (D.picked && D.order) { const r = goJob(D.picked); if (!r.ok) G.say(r.why, 'warn'); } }
   if ((G.saveT = (G.saveT ?? 30) - dt) <= 0) { G.saveT = 30; saveCareer(); }
   storyTick();
