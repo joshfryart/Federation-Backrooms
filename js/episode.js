@@ -90,8 +90,9 @@ export class LostProperty {
   get wrong() { const mine = this.me.family || ''; const l = this.people_.map(p => p.family).filter(f => f && f !== mine && f !== this.boss?.family); return l.find(f => f[0] === mine[0]) || l[Math.floor(hash01('wrong', this.D.file?.crewSeed || 1) * l.length)] || 'Smith'; }
   _cast() { const used = new Set([this.me, this.boss, this.bunk]), out = {}; for (const k of KEYS) { const p = CAST[k].who.map(b => this.people_.find(x => x.billet === b && LIVE(x) && !used.has(x))).find(Boolean) || this.people_.find(x => LIVE(x) && !used.has(x)); if (p) { used.add(p); out[k] = p; } } return out; }
   get part() { return PARTS[this.me.billet] || PARTS.cargo; }
-  get friend() { return this.s.kind.map(k => this.cast[k]).find(LIVE) || null; }
-  _go(stage) { Object.assign(this.s, { stage, n: 0, t: 0 }); this.D.emit({ type: 'career', what: 'stage', stage }); }
+  get friend() { return this.cast[this._friendKey] || null; }
+  get _friendKey() { return this.s.kind.find(k => LIVE(this.cast[k])); }
+  _go(stage) { Object.assign(this.s, { stage, n: 0, t: 0 }); if (stage === 'close') this._told(); this.D.emit({ type: 'career', what: 'stage', stage }); }
   _mark(points, label, how = 'story') { if (points) this.D._mark(points, label, how); }
 
   // ---- your orders
@@ -178,7 +179,7 @@ export class LostProperty {
     if (s.choice === 'cut') return ['The hum stops. All over the ship the lights come up bright and steady.', 'Button looks at its hands. “Oh,” it says. “I see. Please hurry, then.” And it goes dark, still standing at its post.', `${boss}, on your badge: “Good work, that did it. Wait. What do you mean, people?”`, 'The pods are on battery now. If you are late, not all of them will live.'];
     if (s.choice === 'other') return [`${s.late ? 'You did not get there in time' : 'You handed it back'}, so ${boss} sent somebody else. They pulled the handle, as ordered. Then they looked inside.`, 'Eleven people, asleep in pods, with the power gone. A small robot stands in front of them, dark, with a blue mug at its feet.', 'The pods are on battery now. If you are late, not all of them will live.'];
     if (s.choice === 'bridge') return [`“This is the captain. Who is this?” You say your name. You say: eleven people. It is quiet for about one breath.`, `“Leave that power on. All sections, this is ${cap}. We have survivors.”`, `A moment later ${boss} is on your badge. “I heard it from the bridge,” they say. “I would have liked to hear it from you.”`];
-    if (s.choice === 'quiet') return [`${f?.short || 'Your friend'} ${CAST[s.kind[0]]?.favour || CAST.power.favour}`, 'You report that the drain is dealt with. It is nearly true. Then you report that you have found eleven people, which is completely true.', s.found ? 'Only later does somebody compare the logs. Your name is on the wrong line.' : 'Nobody ever asks where the power came from.'];
+    if (s.choice === 'quiet') return [`${f?.short || 'Your friend'} ${CAST[this._friendKey]?.favour || CAST.power.favour}`, 'You report that the drain is dealt with. It is nearly true. Then you report that you have found eleven people, which is completely true.', s.found ? 'Only later does somebody compare the logs. Your name is on the wrong line.' : 'Nobody ever asks where the power came from.'];
     if (this.direct) return [`“Say that again,” says ${cap}. You do${s.proof ? ', and you read out the tag' : ''}. It is quiet for about one breath.`, '“Leave that power on. All sections, this is the captain. We have survivors. We will turn off something else.”', 'One deck goes cold and dark for an hour. Nobody complains when they hear why.'];
     return s.fast ? [`“Say that again,” says ${boss}. You do${s.proof ? ', and you read out the tag' : ''}. “Do not touch that handle. I am calling this in now.”`, 'It goes up the chain in under a minute, and an answer comes back down: leave it on. We will turn off something else.', 'One deck goes cold and dark for an hour. Nobody complains when they hear why.']
       : [`“People?” says ${boss}. “In a box?” They want to believe you. They ask you twice more. Then they call it in.`, 'It takes a long time to go up the chain, and a long time for the answer to come down. Leave it on. By then one deck is cold and dark, and the pods have had a bad few minutes.', 'There is no time to lose now.'];
@@ -208,6 +209,8 @@ export class LostProperty {
     else if (was === 'end') { this._go('done'); }
     D.emit({ type: 'career', what: 'scene', was, id }); return true;
   }
+  /** the last of the story is written into the file now, not at the end of the day: whoever comes aboard after a death tonight is not told it again */
+  _told() { const l = this.D.file?.story?.done; if (!l) return; const m = this.memory(), i = l.findIndex(d => d.id === this.id); if (i < 0) l.push(m); else l[i] = m; }
   /** for the file: it happened, and how */
   memory() { const s = this.s; return { id: this.id, choice: s.choice, saved: s.saved, button: s.choice !== 'cut' && s.choice !== 'other', found: s.found, day: this.D.file?.day || 1 }; }
   get note() { const s = this.s; return `Lost Property: ${s.saved} of ${SLEEPERS} sleepers live. ${{ cut: 'You followed the order.', tell: 'You told your boss.', bridge: 'You called the captain.', quiet: 'You kept it quiet.', other: 'You were too late to choose.' }[s.choice] || ''}`; }

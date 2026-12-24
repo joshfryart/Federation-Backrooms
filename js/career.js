@@ -264,7 +264,7 @@ export class CareerDuty extends RoamDuty {
   /** into the file: points, the record, who you know. The next day starts fresh */
   turnIn(rnd = Math.random) {
     const f = this.file, r = this.review(), was = f.points; f.points = Math.max(0, f.points + r.points); this.keep(); const n = (k) => r.jobs.filter(d => d.how === k).length;
-    note(f, `${n('proper') + n('faked')} of ${r.jobs.length} jobs done well${n('lost') ? `, ${n('lost')} given away` : ''}${r.met.length ? `, met ${r.met.length}` : ''}.`, f.points - was); if (this.ep?.s.stage === 'done') { note(f, this.ep.note); f.story.done.push(this.ep.memory()); } f.day++; f.runSeed = newSeed(rnd); f.snap = null; return { ...r, total: f.points, change: f.points - was };
+    note(f, `${n('proper') + n('faked')} of ${r.jobs.length} jobs done well${n('lost') ? `, ${n('lost')} given away` : ''}${r.met.length ? `, met ${r.met.length}` : ''}.`, f.points - was); if (this.ep?.s.stage === 'done') { note(f, this.ep.note); this.ep._told(); } f.day++; f.runSeed = newSeed(rnd); f.snap = null; return { ...r, total: f.points, change: f.points - was };
   }
   /** what lasts longer than a day */
   keep() { const f = this.file; f.trust = Object.fromEntries([...this.trustMap].map(([k, v]) => [k, Math.round(v * 1000) / 1000])); f.met = [...new Set([...f.met, ...this.met])]; f.gone = this.roster.people.filter(p => !LIVE(p) && p !== this.player).map(p => p.id); return f; }
