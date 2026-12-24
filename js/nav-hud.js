@@ -232,11 +232,14 @@ export class NavHUD {
     let n = 0; if (explored) for (let i = 0; i < explored.length; i++) n += explored[i];
     const k = `${d.deck}:${sc.toFixed(2)}:${dim ? 1 : 0}`, c = this.layers.get(k);
     if (c && (c.n === n || this.t - c.at < 0.5)) return c.cv;
-    const cv = bakeDeck(d, explored, sc, { dim, canvas: c?.cv }); this.layers.set(k, { cv, n, at: this.t }); return cv;
+    const cv = bakeDeck(d, explored, sc, { dim, canvas: c?.cv }); this.bakes = (this.bakes || 0) + 1; this.layers.set(k, { cv, n, at: this.t }); return cv;
   }
   drawMini(mm, f, ld) {
     const w = this.world, sc = mm.width / 26, G = this.G, car = w.car || { tx: w.d.exit[0], ty: w.d.exit[1] };
-    drawLocal(mm.getContext('2d'), { d: w.d, layer: this.layerFor(w.d, w.explored, sc), explored: w.explored, sc, px: f.x, py: f.y, yaw: this.P.yaw, rot: this.P.yaw, route: this.route, dest: ld, markers: this.markers, t: this.t, lift: { x: car.tx + 0.5, y: car.ty + 0.5 }, liftOk: !G.fx?.liftLocked });
+    const layer = this.layerFor(w.d, w.explored, sc), M = this.markers, still = !this.route && !ld && !M.some(m => m.pulse);   // nothing on it moves by itself: draw it again only when you or something on it has changed
+    const k = still ? `${w.d.deck}|${this.bakes}|${f.x}|${f.y}|${this.P.yaw}|${car.tx}|${car.ty}|${!G.fx?.liftLocked}|` + M.map(m => `${m.x},${m.y},${m.type},${m.frac},${m.color},${m.pinned}`).join(';') : null;
+    if (k && k === this._miniK && mm === this._miniC && w === this._miniW) return; this._miniK = k; this._miniC = mm; this._miniW = w;
+    drawLocal(mm.getContext('2d'), { d: w.d, layer, explored: w.explored, sc, px: f.x, py: f.y, yaw: this.P.yaw, rot: this.P.yaw, route: this.route, dest: ld, markers: this.markers, t: this.t, lift: { x: car.tx + 0.5, y: car.ty + 0.5 }, liftOk: !G.fx?.liftLocked });
   }
   beacon(icon) {
     if (this.beacons[icon]) return this.beacons[icon];
