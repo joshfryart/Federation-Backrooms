@@ -15,6 +15,7 @@ export async function conduitTests(fail) {
   ck(C.touchText('Hold E at a door to pry it open.') === 'Hold Use at a door to pry it open.', 'a key named in plain words becomes the button too');
   ck(C.touchText('[LMB] strike · [RMB] grab') === 'Strike · Grab', `a button name is said once: ${C.touchText('[LMB] strike · [RMB] grab')}`);
   { const p = C.keyParts('[E] Open locker (2 items)'); ck(p.length === 2 && p[0].key === 'E' && p[1].text === 'Open locker (2 items)', 'prompt splits into key and words'); }
+  ck(C.padName('E') === 'X' && C.padName('Hold E') === 'Hold X' && C.padName('LMB') === 'RT' && C.padName('U') === null, 'with a gamepad the prompt names the pad button');
   const D = { t: 100, entries: [], jobs: [], busy: null, loops: [{ id: 'a', label: 'Later', state: 'idle', next: 300, period: 200 }, { id: 'b', label: 'Soon', state: 'idle', next: 130, period: 200 }, { id: 'c', label: 'Due', state: 'due', dueAt: 90, period: 200 }] };
   const st = H.dutyStops(D); ck(st.map(s => s.id).join() === 'c,b,a' && st[0].next && !st[1].next && st[1].txt === 'in 0:30' && st[0].txt === '2:50 left', 'duty stops: due first, then the soonest ' + JSON.stringify(st.map(s => [s.id, s.txt])));
   { D.tasks = [{ id: 't0', task: 'Deliver the coil', room: 'lab', state: 'active' }]; D.placeOf = (r) => 'place ' + r; const q = H.dutyStops(D); ck(q.map(s => s.id).join() === 'c,t0,b,a' && q[0].where === 'place undefined' && !q[1].where, 'an open mission task is listed after what is due, and the first line says where: ' + JSON.stringify(q)); }

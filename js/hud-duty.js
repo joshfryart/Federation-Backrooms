@@ -8,7 +8,7 @@
 import { Q_LABEL, QUALITIES, SHIP_SEC_PER_MIN } from './duty.js';
 import { iconSvg, hasIcon } from './icons.js';
 import { UIHUB } from './ui-mode.js';
-import { conduitOn, touchName, touchText } from './conduit.js';
+import { conduitOn, padName, touchName, touchText } from './conduit.js';
 
 const CSS = `
 #bd-brief{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(3,6,12,.9);font:14px/1.45 'Helvetica Neue',Arial,sans-serif;color:#e6eef7}
@@ -240,7 +240,7 @@ export class DutyHUD {
     const N = UIHUB.menus?.G?.nav, m = N?.pin?.sys === f.id && N.route ? Math.round(N.route.len * N.TS) : f.d;   // on the way there: the same metres as the compass
     return `<div class="cds s-fault" data-fault="${esc(f.id)}"><i></i><div class="bx"><span><b>${esc(f.name)} ${f.offline ? 'is out' : 'is failing'}</b><em>${m < 2 ? 'Here' : `${m} m`}${F.length > 1 ? `, ${F.length - 1} more` : ''}</em></span></div></div>`;
   }
-  setHint(t, icon = null) { if (!this.hintEl) return; this.hintEl.innerHTML = t ? (icon ? ico(icon) : '') + `<span>${conduitOn() ? esc(t).replace(/\[([^\]]{1,10})\]/g, (all, k) => `<kbd>${(document.body.classList.contains('touch') && touchName(k)) || { LMB: 'Left click', RMB: 'Right click' }[k] || k}</kbd>`) : esc(t)}</span>` : ''; this.hintEl.style.display = t ? 'flex' : 'none'; }
+  setHint(t, icon = null) { if (!this.hintEl) return; this.hintEl.innerHTML = t ? (icon ? ico(icon) : '') + `<span>${conduitOn() ? esc(t).replace(/\[([^\]]{1,10})\]/g, (all, k) => `<kbd>${(document.body.classList.contains('pad-on') ? padName(k) : document.body.classList.contains('touch') && touchName(k)) || { LMB: 'Left click', RMB: 'Right click' }[k] || k}</kbd>`) : esc(t)}</span>` : ''; this.hintEl.style.display = t ? 'flex' : 'none'; }
 
   // ---- full board panel (tap J): swim lanes
   openBoard() { if (!this.duty || !this.panelEl) return; if (this.duty.roam) { this.o.onMenu?.(); return; }   /* free roam has no board: the same key offers work to pick up (js/main.js roamMenu) */ this.pop = null; this.panelEl.classList.add('show'); this.renderPanel(); this.ui?.open('board', { close: () => this.closeBoard(true), back: () => { if (this.pop) { this.pop = null; this.renderPanel(); return true; } this.closeBoard(true); return false; }, key: (e) => this.boardKey(e), toggle: 'KeyJ' }); }

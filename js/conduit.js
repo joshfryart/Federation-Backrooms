@@ -36,6 +36,9 @@ export const signArt = (fill, edge = INK) => uri(`<path d="${oct(2.2, 2.2, 59.6,
 export const TOUCH_NAME = { E: 'Use', 'Hold E': 'Hold Use', C: 'Crouch', SPACE: 'Jump', SHIFT: 'Run', LMB: 'Strike', RMB: 'Grab', G: 'Put down', V: 'Tool', X: 'More, Use tool', T: 'More, Throw', R: 'More, Cart', J: 'More, Duty', H: 'More, Radio', M: 'Map', Q: 'More, Quick menu', TAB: 'More, Ship', P: 'Pause', ESC: 'Back', K: 'More, Alert', L: 'More, Log', U: 'Beam home', Y: 'Skip training', B: 'More, HUD', F: 'More, Torch' };
 /** the on-screen button for a key name, or null */
 export const touchName = (k) => { const h = /^hold (.+)$/i.exec(k); if (h) { const n = touchName(h[1]); return n && `Hold ${n}`; } return TOUCH_NAME[String(k).trim().toUpperCase()] || null; };
+// with a gamepad in hand: the pad button that does the key's job (js/gamepad.js), or null
+const PAD_NAME = { E: 'X', C: 'B', SPACE: 'A', SHIFT: 'L3', LMB: 'RT', RMB: 'LT', G: '→', F: '←', M: '↓', H: '↑', X: 'R3', V: 'RB', J: 'Y', Q: 'LB', TAB: 'Back', P: 'Start', ESC: 'B' };
+export const padName = (k) => { const h = /^hold (.+)$/i.exec(k); if (h) { const n = padName(h[1]); return n && `Hold ${n}`; } return PAD_NAME[String(k).trim().toUpperCase()] || null; };
 /** split 'text [E] text' into [{ key }, { text }] parts */
 export function keyParts(s) { return String(s).split(/(\[[^\]]{1,12}\])/).filter(t => t.trim()).map(t => /^\[[^\]]+\]$/.test(t) ? { key: t.slice(1, -1) } : { text: t.trim() }); }
 /** the same line for a phone: '[E] Talk to Fraser' -> 'Use: Talk to Fraser' */
@@ -79,15 +82,15 @@ function mount() {
 
   // corner panels move into the columns. The game rebuilds some of them on a new run, so this is checked again on the slow tick
   const adopt = () => { for (const [col, ids] of [[L, ['topleft', 'bd-board']], [R, ['mapframe', 'nv-card', 'faults', 'ac-pa', 'nv-legend']]]) for (const id of ids) { const e = $(id); if (e && e.parentNode !== col) { e.remove(); col.appendChild(e); } } };
-  const touch = () => document.body.classList.contains('touch');
+  const touch = () => document.body.classList.contains('touch'), pad = () => document.body.classList.contains('pad-on');
 
   // the prompt line: the game writes '[E] Talk to ...' into #prompt every frame; this shows it as a sign with a key cap
   let asked = null;
   const askTick = () => {
-    const t = $('prompt')?.textContent || '', k = (touch() ? 't' : 'k') + t; if (k === asked) return; asked = k;
+    const t = $('prompt')?.textContent || '', k = (pad() ? 'p' : touch() ? 't' : 'k') + t; if (k === asked) return; asked = k;
     ask.textContent = ''; ask.classList.toggle('on', !!t.trim()); if (!t.trim()) return;
     let first = true;   // 'take the broom' beside a button reads 'Take the broom'
-    for (const p of keyParts(t)) { if (p.text && first) { p.text = p.text[0].toUpperCase() + p.text.slice(1); first = false; } const n = p.key && (touch() ? touchName(p.key) : p.key.replace(/^RMB$/, 'Right click').replace(/^LMB$/, 'Click')), e = document.createElement(p.key ? 'b' : 'span'); e.textContent = p.key ? n || p.key : p.text; ask.appendChild(e); }
+    for (const p of keyParts(t)) { if (p.text && first) { p.text = p.text[0].toUpperCase() + p.text.slice(1); first = false; } const n = p.key && (pad() ? padName(p.key) : touch() ? touchName(p.key) : p.key.replace(/^RMB$/, 'Right click').replace(/^LMB$/, 'Click')), e = document.createElement(p.key ? 'b' : 'span'); e.textContent = p.key ? n || p.key : p.text; ask.appendChild(e); }
   };
   // hints, tips and messages on a phone: button names instead of keys
   const words = (el) => {
