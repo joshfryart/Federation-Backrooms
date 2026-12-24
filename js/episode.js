@@ -135,14 +135,17 @@ const NEXT_DAY = {
   other: ['They pulled the handle first and looked inside after. I keep thinking about that.', 'You helped to get them to sickbay, I hear. That was good work.'],
   guests: ['One of the Marigold people asked me for the news. I said, which year?', 'Somebody is teaching the Marigold people how the lifts work. It is taking a while.'],
   loss: ['Not all of the Marigold people woke up. We stood still for a minute this morning, in the cargo bay.', 'They have been reading out the names of the ones who did not wake up. I stopped to listen.'],
-  button: ['That little robot said good morning to me this morning. By name.'],
-  dark: ['They are trying to wake that little robot. Nothing yet.'],
+  button: ['That little robot has moved into a cabin with its people. It said good morning to me on the way there. By name.'],
+  dark: ['They have carried that little robot off to wake it up, and nobody may disturb them. Nothing yet.'],
+  box: ['The container is gone from the cargo bay. It is locked away until somebody finds out who sent it.'],
+  hold: 'My friend from the Marigold was afraid to go to sleep last night. I sat there until it worked.',
+  holdLoss: 'My friend from the Marigold asked me about the others this morning. I said their names, one by one.',
 };
 const some = (p, key, l) => l?.length ? l[Math.floor(hash01('talk', key, p.id) * l.length)].replaceAll('{it}', LOST[p.id % LOST.length]) : '';
 /** the morning after a story: what this person says about it, or ''. close: your boss and the captain, who have had their say. A new face is not told what somebody else did */
 export function dayAfter(file, p, close = false, bunk = false) {
-  const d = file?.story?.done?.find(x => x.id === 'lost_property' && x.day === file.day - 1); if (!d) return ''; const you = !close && file.record?.some(r => /^Lost Property/.test(r.text)), lost = d.saved < SLEEPERS, said = NEXT_DAY[d.found ? 'found' : d.choice] || []; if (bunk && you) return BUNK.after;
-  return some(p, d.id, [...(you ? lost && !d.button ? said.slice(0, 1) : said : []), ...(lost ? NEXT_DAY.loss : []), ...NEXT_DAY.guests, ...NEXT_DAY[d.button ? 'button' : 'dark']]);
+  const d = file?.story?.done?.find(x => x.id === 'lost_property' && x.day === file.day - 1); if (!d) return ''; const you = !close && file.record?.some(r => /^Lost Property/.test(r.text)), lost = d.saved < SLEEPERS, said = NEXT_DAY[d.found ? 'found' : d.choice] || []; if (bunk && you) return BUNK.after; if (p.id === d.hold) return NEXT_DAY[lost ? 'holdLoss' : 'hold'];
+  return some(p, d.id, [...(you ? lost && !d.button ? said.slice(0, 1) : said : []), ...(lost ? NEXT_DAY.loss : []), ...NEXT_DAY.guests, ...NEXT_DAY.box, ...NEXT_DAY[d.button ? 'button' : 'dark']]);
 }
 /** who shares your cabin: D = the CareerDuty */
 export function bunkOf(D) { const seed = D.file?.crewSeed || 1, l = D.roster.people.filter(p => LIVE(p) && p !== D.player && p !== D.boss && p.rank === 0); return l.sort((a, b) => hash01('bunk', seed, a.id) - hash01('bunk', seed, b.id))[0] || D.boss; }
@@ -320,8 +323,8 @@ export class LostProperty {
   /** the last of the story is written into the file now, not at the end of the day: whoever comes aboard after a death tonight is not told it again */
   _told() { const l = this.D.file?.story?.done; if (!l) return; const m = this.memory(), i = l.findIndex(d => d.id === this.id); if (i < 0) l.push(m); else l[i] = m; }
   /** for the file: it happened, and how */
-  memory() { const s = this.s; return { id: this.id, choice: s.choice, saved: s.saved, button: s.choice !== 'cut' && s.choice !== 'other', found: s.found, day: this.D.file?.day || 1 }; }
+  memory() { const s = this.s; return { id: this.id, choice: s.choice, saved: s.saved, button: s.choice !== 'cut' && s.choice !== 'other', found: s.found, hold: LIVE(this.cast.hold) ? this.cast.hold.id : null, day: this.D.file?.day || 1 }; }
   get note() { const s = this.s; return `Lost Property: ${s.saved} of ${SLEEPERS} sleepers live. ${{ cut: 'You followed the order.', tell: 'You told your boss.', bridge: 'You called the captain.', quiet: 'You kept it quiet.', other: s.late ? 'You were too late to choose.' : 'You handed the order back.' }[s.choice] || ''}`; }
 }
 export const makeEpisode = (id, D, state = null) => id === 'lost_property' ? new LostProperty(D, state) : null;
-export const cleanStory = (o) => ({ done: (Array.isArray(o?.done) ? o.done : []).filter(d => d && EPISODES.includes(d.id)).slice(0, 20).map(d => ({ id: d.id, choice: CHOICES.includes(d.choice) ? d.choice : null, saved: int(d.saved, 0, SLEEPERS, SLEEPERS), button: !!d.button, found: !!d.found, day: int(d.day, 1, 99999, 1) })) });
+export const cleanStory = (o) => ({ done: (Array.isArray(o?.done) ? o.done : []).filter(d => d && EPISODES.includes(d.id)).slice(0, 20).map(d => ({ id: d.id, choice: CHOICES.includes(d.choice) ? d.choice : null, saved: int(d.saved, 0, SLEEPERS, SLEEPERS), button: !!d.button, found: !!d.found, hold: Number.isInteger(d.hold) ? d.hold : null, day: int(d.day, 1, 99999, 1) })) });
