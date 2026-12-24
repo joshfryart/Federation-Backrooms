@@ -22,7 +22,7 @@ export const nextEpisode = (file) => EPISODES.find(id => !file?.story?.done?.som
 //   work: bringing the container in.   fix: eleven sleepers have to reach sickbay
 //   here: it is in the cargo bay already when your day begins (the others see it after their first job)
 export const PARTS = {
-  yeoman: { work: ['relay_messages', 'Tell every section about the container', 'The captain wants every section told that we are taking a container aboard.'],
+  yeoman: { work: ['relay_messages', 'Tell every section about the container', 'I want every section told that we are taking a container aboard.'],
     fix: [['log_and_roster', 'Find eleven people to carry pods', 'Go through the roster and find me people who can carry. All of them.'], ['relay_messages', 'Keep sickbay and the bridge talking', 'Sickbay and the bridge need to hear from each other every minute. That is you.']] },
   deck: { work: ['preflight_walkaround', 'Clear the bay floor for the container', 'It comes in through the shuttlebay. I want nothing loose on that floor.'],
     fix: [['cargo_sled', 'Load the first pods onto sleds', 'You know the sleds better than anyone. Get those pods moving, and keep them level.'], ['bay_door_check', 'Keep the bay warm and sealed', 'The spare pods wait in the bay. It has to hold its air and its heat.']] },
@@ -34,13 +34,13 @@ export const PARTS = {
     fix: [['swap_worn_tap', 'Build a tap that fits the old pods', 'Their plugs are thirty years out of date. Make one that fits.'], ['junction_round', 'Keep sickbay’s junction up', 'Eleven pods on one junction. Stay on it and do not let it trip.']] },
   dc: { work: ['seal_rounds', 'Check the cargo bay seals', 'I do not trust anything that has been outside for thirty years. Check the bay seals before it comes in.'],
     fix: [['locker_audit', 'Bring breathers for eleven', 'They will wake up gasping. Breathers, eleven of them, and check every gauge.'], ['suppression_test', 'Make the coolant lines safe', 'Those pods leak old coolant. Make sure it goes nowhere near a hot pipe.']] },
-  guard: { work: ['door_watch', 'Stand watch while it comes aboard', 'Something strange is coming aboard. I want a pair of eyes on who comes and goes.'],
-    fix: [['corridor_round', 'Clear the way to sickbay', 'Eleven pods are coming through. Clear the corridors and keep them clear.'], ['armory_check', 'Lock the weapons away', 'Eleven frightened strangers are about to wake up. I want every weapon counted and locked away.']] },
-  lab: { here: true, work: ['contamination_check', 'Swab the container', 'Swab it before anybody touches it. Thirty years is a long time for something to grow.'],
+  guard: { work: ['door_watch', 'Get the brig ready, just in case', 'Something strange is coming aboard, and nobody knows what is in it. I want the brig manned and its force field checked.'],
+    fix: [['corridor_round', 'Keep the crew out of the way', 'Half the crew wants to see those pods. Walk the crew quarters, and keep people there until the last one is through.'], ['armory_check', 'Lock the weapons away', 'Eleven frightened strangers are about to wake up. I want every weapon counted and locked away.']] },
+  lab: { here: true, work: ['contamination_check', 'Test the swabs from the container', 'We swabbed the container before anybody touched it. Thirty years is a long time for something to grow. See if anything did.'],
     fix: [['process_samples', 'Test the sleepers’ blood', 'The doctor needs to know what has kept them asleep. Run their blood, and run it right.'], ['calibrate_bench', 'Set the bench for thirty-year-old medicine', 'Their drugs are older than you are. Set the bench so we can copy them.']] },
   medtech: { here: true, work: ['sample_run', 'Test the air inside the container', 'Before anybody opens that thing, I want its air in a bottle and the bottle in the lab.'],
     fix: [['sterile_sweep', 'Make eleven beds ready', 'We do not have eleven beds. Make eleven beds.'], ['vitals_round', 'Watch the sleepers wake', 'Go from one to the next and do not stop. If a number moves, shout.']] },
-  cook: { here: true, work: ['meal_service', 'Feed the late shift in the cargo bay', 'Cargo is working through its break to bring this thing in. Nobody lifts on an empty stomach.'],
+  cook: { here: true, work: ['meal_service', 'Cook for the cargo crew', 'Cargo is working through its break to tie this thing down. Nobody lifts on an empty stomach.'],
     fix: [['replicator_stock', 'Make soup for eleven', 'They have not eaten for thirty-one years. Thin soup, and a great deal of it.'], ['galley_clean', 'Turn the galley into a waiting room', 'Sickbay is full. The ones who can sit up come here, so I want it spotless.']] },
   rep: { work: ['pattern_diagnostics', 'Find out why the replicators run slow', 'Ever since that container came near us the food units have been slow. Find out why.'],
     fix: [['industrial_queue', 'Print couplings for the old pods', 'Nobody has made these couplings for twenty years. Print them.'], ['feedstock_count', 'Find enough stock for blankets', 'Eleven blankets, eleven sets of clothes. See that we have the stock for it.']] },
