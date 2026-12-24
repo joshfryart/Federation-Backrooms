@@ -145,7 +145,7 @@ const some = (p, key, l) => l?.length ? l[Math.floor(hash01('talk', key, p.id) *
 /** the morning after a story: what this person says about it, or ''. close: your boss and the captain, who have had their say. A new face is not told what somebody else did */
 export function dayAfter(file, p, close = false, bunk = false) {
   const d = file?.story?.done?.find(x => x.id === 'lost_property' && x.day === file.day - 1); if (!d) return ''; const you = !close && file.record?.some(r => /^Lost Property/.test(r.text)), lost = d.saved < SLEEPERS, said = NEXT_DAY[d.found ? 'found' : d.choice] || []; if (bunk && you) return BUNK.after; if (p.id === d.hold) return NEXT_DAY[lost ? 'holdLoss' : 'hold'];
-  return some(p, d.id, [...(you ? lost && !d.button ? said.slice(0, 1) : said : []), ...(lost ? NEXT_DAY.loss : []), ...NEXT_DAY.guests, ...NEXT_DAY.box, ...NEXT_DAY[d.button ? 'button' : 'dark']]);
+  return some(p, d.id, [...(you ? lost ? said.slice(0, 1) : said : []), ...(lost ? NEXT_DAY.loss : []), ...NEXT_DAY.guests, ...NEXT_DAY.box, ...NEXT_DAY[d.button ? 'button' : 'dark']]);
 }
 /** who shares your cabin: D = the CareerDuty */
 export function bunkOf(D) { const seed = D.file?.crewSeed || 1, l = D.roster.people.filter(p => LIVE(p) && p !== D.player && p !== D.boss && p.rank === 0); return l.sort((a, b) => hash01('bunk', seed, a.id) - hash01('bunk', seed, b.id))[0] || D.boss; }
