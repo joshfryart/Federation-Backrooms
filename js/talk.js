@@ -252,6 +252,7 @@ export function lineFor(id, c, rnd = Math.random) {
   if (id === 'open') return { text: mood === 'edge' ? `Yes${sir}?` : c.hello && (c.alertSev || 0) < 2 ? c.hello : pickR(c.bark?.length ? [c.bark[0]] : c.alertSev > 0 && !c.sir ? OPEN_ALERT : [`${c.sir ? cap(c.sir) + '?' : 'Hm?'}`], rnd), gesture: 'nod' };
   if (id === 'greet') return { text: c.bark?.length ? pickR(fresh(c.bark, c.said), rnd) : mood === 'warm' ? `Good to see you${sir}.` : mood === 'edge' ? `${c.sir ? cap(c.sir) + '.' : 'Hello.'} What is it?` : `Hello${sir}. What can I do for you?`, gesture: mood === 'warm' ? 'small_smile' : 'nod' };
   if (id === 'duty.fixing' && c.repair) { const R = c.repair; return { text: R.state === 'working' ? `Patching the ${R.name}. About ${R.pct}% there.` : R.state === 'part' ? `The ${R.name}. I need a part before I can finish.` : `The ${R.name} ${be(R.name)} ${R.status || 'down'}. On my way to it.`, gesture: 'talk_emphasis' }; }
+  if (id === 'duty.ask' && c.goTo) return { text: `On my way ${inRoom(c.goTo).replace(/^(in|on|at) /, 'to ')}. I am needed there.`, gesture: 'nod' };   // called: their timetable still says they are asleep or at dinner
   if (id === 'duty.ask' || id === 'duty.fixing') {
     const loop = c.loop && workDoing(c.activity) ? ` My regular round: ${c.loop.charAt(0).toLowerCase() + c.loop.slice(1)}.` : '';
     return { text: `${doingLine(c.activity, c.room)}${loop}`.slice(0, 160), gesture: 'talk_emphasis' };
@@ -434,11 +435,11 @@ export class Talk {
   }
   lineCtx(extra = {}) {
     const G = this.G, e = this.e, pr = e.person, me = G.player, rank = (me?.rank ?? 0) - pr.rank, bk = this.c.commsData?.()?.billets?.[pr.billet]?.bark || {};
-    const w = G.sim?.where?.(pr), duties = this.c.duties?.() || {}, S = G.shipState, cx = this.cx;
+    const w = G.sim?.where?.(pr), ov = w?.transit ? G.sim.overrideOf?.(pr) : null, called = ov && /^(story_|stations|responding|answering)/.test(ov.activity) ? ov : null, duties = this.c.duties?.() || {}, S = G.shipState, cx = this.cx;
     const board = S ? SYSTEMS.filter(s => s.dept === pr.dept).map(s => ({ name: s.name, status: S.status(s.id) })) : [];
     return {
       sir: rank > 0 ? (me.rank >= 4 ? 'sir' : RANK_SPOKEN[me.rank]) : '', mood: this.mood, trust: cx.trust, tags: pr.tags || [],
-      bark: ['trouble', 'fix'].includes(G.duty?.ep?.s.stage) ? [] : (((G.comms?.alerts?.top?.()?.def?.severity || 0) >= 4 && bk.alert?.length ? bk.alert : rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet || []).slice(0, 6).map(l => greetAt(l, G.comms?.clock?.localHour(pr) ?? 0)), activity: e.repairing ? 'repairing' : w?.activity, room: w?.room,
+      bark: ['trouble', 'fix'].includes(G.duty?.ep?.s.stage) ? [] : (((G.comms?.alerts?.top?.()?.def?.severity || 0) >= 4 && bk.alert?.length ? bk.alert : rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet || []).slice(0, 6).map(l => greetAt(l, G.comms?.clock?.localHour(pr) ?? 0)), activity: e.repairing ? 'repairing' : called?.activity || w?.activity, room: w?.room, goTo: e.repairing ? '' : called?.room || '',
       loop: duties.billets?.[pr.billet]?.loops?.[0]?.label, repair: cx.repair, board, deptName: DEPT[pr.dept]?.name, shipBad: S ? SYSTEMS.filter(s => S.status(s.id) !== 'nominal' && s.dept !== pr.dept).length : 0,
       alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, news: G.duty?.newsFrom?.(pr) || '', starved: G.duty?.ep?.s.stage === 'trouble', after: ['close', 'done'].includes(G.duty?.ep?.s.stage), said: this.lines || [], lost: (() => { const d = (G.roster?.people || []).filter(p => p.status === 'dead' && !p.past && p !== me); return (d.find(p => p.dept === pr.dept) || d[0])?.short || ''; })(), ...extra,
     };
