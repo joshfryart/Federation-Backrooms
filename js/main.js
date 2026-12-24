@@ -634,8 +634,8 @@ function beginJob(it, opts = {}) {
   if (G.hands?.open) return { ok: false, why: 'Finish what you are doing first' };
   if (job?.type === 'job' && !opts.console && G.ui) {   // the job's own mechanic (js/jobs/<billet>__<slug>.js): in the room (work-site host) or on the console overlay
     const mod = job.mod, seed = hash('job', G.runSeed || 1, it.id, G.jobSeq++);
-    const apply = (res) => { resultCard(res, label); const rr = run(res.quality, { timeMul: res.timeMul, game: res }); if (!rr.ok) { G.say(rr.why, 'warn'); return; } cleanSaid(it, res, rr); G.say(`${res.label}: ${label}${rr.secs > 4 ? ` — logging it, ~${Math.round(rr.secs)} s` : ''}`, res.quality === 'proper' ? 'good' : 'warn'); };
-    const cancelled = () => G.say(stillThere(label));
+    const apply = (res) => { resultCard(res, label); const rr = run(res.quality, { timeMul: res.timeMul, game: res }); if (!rr.ok) { G.say(rr.why, 'warn'); return; } cleanSaid(it, res, rr); G.say(`${res.label}: ${it.tale || label}${rr.secs > 4 ? ` — logging it, ~${Math.round(rr.secs)} s` : ''}`, res.quality === 'proper' ? 'good' : 'warn'); };
+    const cancelled = () => G.say(stillThere(it.tale || label));
     if (mod.host === 'room' && world) { const r = G.sites.start(it, null, { seed, mod, apply, cancelled }); return r.ok ? { ok: true, sites: true, job: mod.id } : r; }
     const steps = !opts.classic && stepsFor(mod.id, it.room || mod.job?.room);   // done by hand in the close-up (docs/hands.md); opts.classic: the job's older console game (tests)
     if (mod.host === 'console' && steps && G.hands) { G.hands.desk(mod, steps, { seed, label, apply, cancelled, paint: roomPaint(it.room), fault: (why) => G.sites?.note?.('fault ' + why) }); return { ok: true, hands: true, job: mod.id }; }
@@ -645,8 +645,8 @@ function beginJob(it, opts = {}) {
     const seed = hash('worksite', G.runSeed || 1, it.id, G.jobSeq++);
     const r = G.sites.start(it, job.def, { seed, variant: job.variant, apply: (res) => {
       resultCard(res, label); const rr = run(res.quality, { timeMul: res.timeMul, game: res }); if (!rr.ok) { G.say(rr.why, 'warn'); return; }
-      cleanSaid(it, res, rr); G.say(`${res.label}: ${label}`, res.quality === 'proper' ? 'good' : 'warn'); },
-      cancelled: () => G.say(stillThere(label)) });
+      cleanSaid(it, res, rr); G.say(`${res.label}: ${it.tale || label}`, res.quality === 'proper' ? 'good' : 'warn'); },
+      cancelled: () => G.say(stillThere(it.tale || label)) });
     return r.ok ? { ok: true, sites: true } : r;
   }
   const tool = job?.type === 'game' ? job.tool : gameFor({ ...it, label });
@@ -654,8 +654,8 @@ function beginJob(it, opts = {}) {
   const seed = hash('jobgame', G.runSeed || 1, it.id, G.jobSeq++);
   G.jobgame.start({ tool, seed, label, station: stationName(it), apply: (res) => {
     resultCard(res, label); const r = run(res.quality, { timeMul: res.timeMul, game: res }); if (!r.ok) { G.say(r.why, 'warn'); return; }
-    cleanSaid(it, res, r); G.say(`${res.label}: ${label}${res.quality === 'proper' ? ` (${res.perfect ? 'half' : '40 % less'} time)` : ''}`, res.quality === 'proper' ? 'good' : 'warn'); },
-    cancelled: () => G.say(stillThere(label)) });
+    cleanSaid(it, res, r); G.say(`${res.label}: ${it.tale || label}${res.quality === 'proper' ? ` (${res.perfect ? 'half' : '40 % less'} time)` : ''}`, res.quality === 'proper' ? 'good' : 'warn'); },
+    cancelled: () => G.say(stillThere(it.tale || label)) });
   return { ok: true, game: true };
 }
 const SPOT_NAME = { console: 'console', desk: 'desk terminal', captain_chair: 'command chair', 'command chair': 'command chair', holocube: 'holo-emitter', pad: 'transporter pad', lift: 'lift panel', junction: 'junction box', door: 'door panel', corridor: 'relay box', warpcore: 'core', replicator: 'replicator', stove: 'range', sink: 'sink', workbench: 'workbench', biobed: 'biobeds', locker: 'stores locker', tree: 'grow beds', table: 'tables', counter: 'counter' };
@@ -675,8 +675,8 @@ function goJob(it, quiet = false) {
   if (G.sites?.active) return { ok: false, why: `Finish ${G.sites.run.def.name.toLowerCase()} first ([J] stop working)` };
   if (c.ok && atJob(it)) { clearJobGo(); return startJob(it); }
   const j = jobFor({ ...it, label }), where = j?.type === 'sites' || j?.host === 'room' ? (ROOMS[it.room]?.label || it.room) : stationName(it);
-  G.jobGo = { id: it.id, task: !!it.task, label, room: it.room, spot: it.spot, where, at: G.time };
-  G.nav?.setPin?.({ kind: 'job', id: 'job:' + it.id, label, icon: 'do', type: it.room }, false);
+  G.jobGo = { id: it.id, task: !!it.task, label: it.tale || label, room: it.room, spot: it.spot, where, at: G.time };
+  G.nav?.setPin?.({ kind: 'job', id: 'job:' + it.id, label: it.tale || label, icon: 'do', type: it.room }, false);
   if (!quiet) G.say(`Follow the guide to ${theRoom(where.split(' · ')[0])}. The job starts when you get there.`, 'comp'); sound.tone?.(520, 0.07, 'sine', 0.05);
   return { ok: true, routed: true };
 }
@@ -892,7 +892,7 @@ function nomTick(dt) {
   const d = !G.away && world?.d; if (d) { const tx = Math.floor(P.x / TS), ty = Math.floor(P.z / TS); D.setPlace(G.shipDeck + 1, d.room?.[ty]?.[tx] || 'corridor'); }
   if (D.roam) D.phaseIndex = G.phases?.index || 0; if (D.career) careerTick(dt); if (!G.away || D.roam) D.tick(dt);   /* the watch clock waits for the away team, so its rounds wait too */ G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); if (G.hands?.bench) G.hands.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
   if (G.phases && !G.away) { G.phases.tick(dt); const hz = G.phase === 'play' ? G.phases.hazard(G.shipDeck + 1, { zone: D.place.room === 'engineering' ? 'engineering' : '' }) : null; if (hz) { G.hp -= hz.rate * (hz.cause === 'decompression' ? breachShare() : hz.cause === 'toxic atmosphere' && G.carry?.item === 'breather' ? 0.4 : 1) * dt; $('danger').style.opacity = 0.5; hazardTell(hz.cause); if (G.hp <= 0) nomDie(hz.cause); } else if (G.phase === 'play' && G.hp < G.maxHp && !G.smoke?.fx?.dense) G.hp = Math.min(G.maxHp, G.hp + dt * 2); }   // no regen in dense smoke
-  if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? (G.sites.wants() ? '' : G.sites.hint()) : D.busy ? `Working: ${D.busy.loop.label}…` : G.jobGo && conduitOn() && G.nav?.pin?.kind === 'job' ? ''   /* the route card says it */ : G.jobGo ? `✦ ${G.jobGo.label}: go to ${theRoom(G.jobGo.where)}. It starts when you get there · [G] guide` : D.career ? careerHint() : D.roam ? roamHint() : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : dutyHint()); }
+  if (G.hud2 && G.phase === 'play' && !G.away) { const room = D.place.room, due = D.loops.find(l => l.state === 'due' && l.room === room) || D.tasks.find(t => t.state === 'active' && t.room === room); G.hud2.setHint(G.sites?.active ? (G.sites.wants() ? '' : G.sites.hint()) : D.busy ? `Working: ${D.busy.loop.tale || D.busy.loop.label}…` : G.jobGo && conduitOn() && G.nav?.pin?.kind === 'job' ? ''   /* the route card says it */ : G.jobGo ? `✦ ${G.jobGo.label}: go to ${theRoom(G.jobGo.where)}. It starts when you get there · [G] guide` : D.career ? careerHint() : D.roam ? roamHint() : (G.intro && (!due || due.task === G.intro.task)) ? introHint(dt) : dutyHint()); }
 }
 // the whole world pauses while any menu / wheel / panel / map / terminal / conversation is open (G.menuPause is set by the menus agent)
 function worldPaused() { return !!(G.menuPause || G.paused); }
@@ -1066,7 +1066,7 @@ function careerTick(dt) {
   storyTick();
 }
 function careerHint() {
-  const D = G.duty, n = D.boss?.short || 'your boss', k = dutyHere(); if (D.order?.state === 'asked') return `[J] Answer ${n}`; if (D.order?.kind === 'place') return storyHere() ? '' : `Go to ${theRoom(D.placeOf?.(D.order.room) || D.order.room)} and open the container`; if (k) return `[E] ${k.label || k.task}`; if (D.picked) return `${D.picked.label || D.picked.task}: go to the ${stationName(D.picked)}`;
+  const D = G.duty, n = D.boss?.short || 'your boss', k = dutyHere(); if (D.order?.state === 'asked') return `[J] Answer ${n}`; if (D.order?.kind === 'place') return storyHere() ? '' : `Go to ${theRoom(D.placeOf?.(D.order.room) || D.order.room)} and open the container`; if (k) return `[E] ${k.tale || k.label || k.task}`; if (D.picked) return `${D.picked.tale || D.picked.label || D.picked.task}: go to the ${stationName(D.picked)}`;
   const ep = D.ep?.s.stage; if (ep === 'evening') return '[J] Your evening: who might know something'; if (ep === 'close') return `Go to ${theRoom(D.placeOf?.('mess') || 'mess')}: someone woke up`;
   return D.shift === 'report' ? `Find ${n} in ${theRoom(D.placeOf?.(D.meetRoom) || D.meetRoom)}` : D.shift === 'off' ? '[J] Your evening: people, extra work, turn in' : '';
 }
