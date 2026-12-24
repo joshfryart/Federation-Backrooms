@@ -51,7 +51,7 @@ function cleanSnap(s) {
     phases: { t: num(ph.t), index: num(ph.index, 0, 0, 4) | 0, mode: typeof ph.mode === 'string' && /^\w{1,30}$/.test(ph.mode) ? ph.mode : null, severity: num(ph.severity, 0, 0, 1), spells: num(ph.spells), quietUntil: num(ph.quietUntil), breachDeck: ph.breachDeck == null ? null : num(ph.breachDeck, 1, 0, 20), patched: !!ph.patched },
     duty: {
       t: num(d.t), shift: ['report', 'duty', 'off'].includes(d.shift) ? d.shift : 'report', wait: num(d.wait, 5, 0, 600), nudges: num(d.nudges, 0, 0, 5) | 0, given: num(d.given, 0, 0, 99) | 0, swaps: num(d.swaps, 0, 0, 99) | 0, extra: num(d.extra, 0, 0, 999) | 0, points: num(d.points, 0, -999, 999), ep: LostProperty.clean(d.ep),
-      did: (Array.isArray(d.did) ? d.did : []).filter(isObj).slice(-40).map(x => ({ label: str(x.label), room: roomKey(x.room), how: str(x.how, 12), points: num(x.points, 0, -99, 99) })), met: (Array.isArray(d.met) ? d.met : []).filter(Number.isInteger).slice(0, 80), stats: numbers(d.stats, 1e6), score: num(d.score), maxScore: num(d.maxScore),
+      did: (Array.isArray(d.did) ? d.did : []).filter(isObj).slice(-40).map(x => ({ label: str(x.label), room: roomKey(x.room), how: str(x.how, 12), points: num(x.points, 0, -99, 99) })), met: (Array.isArray(d.met) ? d.met : []).filter(Number.isInteger).slice(0, 80), refused: str(d.refused), stats: numbers(d.stats, 1e6), score: num(d.score), maxScore: num(d.maxScore),
       order: o && roomKey(o.room) ? { kind: ['task', 'place'].includes(o.kind) ? o.kind : 'round', key: str(o.key, 120), label: str(o.label), room: o.room, billet: str(o.billet, 20), state: o.state === 'asked' ? 'asked' : 'active', left: num(o.left, 60, -600, 3600), limit: num(o.limit, 60, 1, 3600), asked: num(o.asked, 0, 0, 600), urgent: !!o.urgent, called: !!o.called, helped: !!o.helped, more: !!o.more } : null,
       crew: { t: num(c.t), mission: MISSION_ORDER.includes(c.mission) ? c.mission : null, done: (Array.isArray(c.done) ? c.done : []).filter(x => typeof x === 'string').slice(0, 60).map(x => str(x, 160)), breakLeft: num(c.breakLeft), half: !!c.half, ledger: numbers(c.ledger, 1e3), stats: numbers(c.stats, 1e6) },
     },
@@ -138,7 +138,7 @@ const styleOf = (p) => { const t = p?.tags || []; return t.some(x => /terse|gruf
 
 export class CareerDuty extends RoamDuty {
   constructor(o) {
-    super(o); this.career = true; this.file = o.file; this.walk = o.walk || (() => 60); this.shift = 'report'; this.order_ = null; this.wait = 0; this.nudges = 0; this.given = 0; this.swaps = 0; this.extra = 0; this.points = 0; this.did = []; this.met = []; this.working = false; this.n0 = 0; const ep = nextEpisode(o.file); this.ep = ep ? makeEpisode(ep, this) : null;
+    super(o); this.career = true; this.file = o.file; this.walk = o.walk || (() => 60); this.shift = 'report'; this.order_ = null; this.wait = 0; this.nudges = 0; this.given = 0; this.swaps = 0; this.extra = 0; this.points = 0; this.did = []; this.met = []; this.refused = ''; this.working = false; this.n0 = 0; const ep = nextEpisode(o.file); this.ep = ep ? makeEpisode(ep, this) : null;
     for (const [k, v] of Object.entries(o.file?.trust || {})) this.trustMap.set(+k, v);
     this.on((ev) => { if (ev.type === 'witness') { if (this.seen_ === ev.loop) return; this.seen_ = ev.loop; }   // once a job, however many saw it
       if (ev.type === 'audit' || ev.type === 'witness') this._mark(POINTS.caught, ev.label || ev.text, 'caught'); });
@@ -169,7 +169,7 @@ export class CareerDuty extends RoamDuty {
   }
   /** what your boss could ask of you now: your own post's jobs that can be done safely, fewest repeats first, then where the ship needs it most */
   candidates() {
-    const seen = {}; for (const d of this.did) seen[d.label] = (seen[d.label] || 0) + 1; if (this.last_) seen[this.last_] = (seen[this.last_] || 0) + 1; const lastRoom = this.did[this.did.length - 1]?.room;
+    const seen = {}; for (const d of this.did) seen[d.label] = (seen[d.label] || 0) + 1; for (const l of [this.last_, this.refused]) if (l) seen[l] = (seen[l] || 0) + 1; const lastRoom = this.did[this.did.length - 1]?.room;
     const k = (o) => (seen[o.label] || 0) * 10 + (o.room === lastRoom ? 1 : 0) - (o.kind === 'task' ? 1.5 : 0) - Math.min(2, this.ledger[o.sys] || 0) + hash01('order', this.seed, this.given, o.label) * 2;
     return [...this._tasks().filter(o => o.src.billet === this.player.billet), ...this.own()].filter(o => o.room !== 'any' && !this.unsafe?.(o.room)).map(o => [k(o), o]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   }
@@ -243,7 +243,7 @@ export class CareerDuty extends RoamDuty {
     if (id === 'help') { o.helped = true; o.limit = Math.round(o.limit * 1.4); o.left += o.state === 'active' ? o.limit * 0.3 : 0; const p = this.helper = this._someone(o.room); if (p) this.sim?.redirect?.(p, o.room, 'door', 300, 'helping', { prio: 1 }); if (o.state === 'asked') this._take(); return R(p ? this.line('help', { who: p.short }) : this.line('helpNobody'), 'nod', { go: true }); }
     if (id === 'no') {
       const unsafe = this.unsafe?.(o.room), hurt = this.hurt; if (unsafe || hurt) { this.order_ = null; this.given--; this.wait = hurt ? 60 : NEXT_IN; return R(this.line(unsafe ? 'unsafe' : 'hurt'), 'nod'); }
-      if (!this.ep && this.trust(b) > 0.3 && this.swaps++ < 1) { this.order_ = null; this.given--; this.wait = 5; this._bump(b, -0.02); return R(this.line('ownSwap'), 'shrug'); }
+      if (!this.ep && this.trust(b) > 0.3 && this.swaps++ < 1) { this.refused = o.label; this.order_ = null; this.given--; this.wait = 5; this._bump(b, -0.02); return R(this.line('ownSwap'), 'shrug'); }
       o.asked = 0; this._bump(b, -0.02); return R(this.line(this.swaps ? 'noMoreSwaps' : 'noSwap'), 'shake_head');
     }
     if (id === 'left') return R(o.called ? this.line('over') : this.line('left'));
@@ -272,12 +272,12 @@ export class CareerDuty extends RoamDuty {
   // ---- saving, at any moment
   toJSON() {
     const o = this.order_, c = this.crew, key = (t) => t.billet + '|' + t.task;
-    return { t: this.t, shift: this.shift, wait: this.wait, nudges: this.nudges, given: this.given, swaps: this.swaps, extra: this.extra, points: this.points, did: this.did, met: this.met, ep: this.ep?.toJSON() || null, stats: { ...this.stats }, score: this.score, maxScore: this.maxScore,
+    return { t: this.t, shift: this.shift, wait: this.wait, nudges: this.nudges, given: this.given, swaps: this.swaps, extra: this.extra, points: this.points, did: this.did, met: this.met, refused: this.refused, ep: this.ep?.toJSON() || null, stats: { ...this.stats }, score: this.score, maxScore: this.maxScore,
       order: o ? { kind: o.kind, key: o.key, billet: o.billet, label: o.label, room: o.room, state: o.state, left: o.left, limit: o.limit, asked: o.asked, urgent: o.urgent, called: o.called, helped: o.helped, more: o.more } : null,
       crew: { t: c.t, mission: c.mission, done: c.tasks.filter(t => t.state === 'done').map(key), breakLeft: c.breakLeft, half: c.half, ledger: { ...c.ledger }, stats: { ...c.stats } } };
   }
   restore(d) {
-    if (!d) return this; const c = this.crew, k = d.crew; Object.assign(this, { t: d.t, shift: d.shift, wait: d.wait, nudges: d.nudges, given: d.given, swaps: d.swaps, extra: d.extra, points: d.points, did: d.did.map(x => ({ ...x })), met: d.met.slice(), ep: d.ep ? makeEpisode(d.ep.id, this, { ...d.ep }) : null, score: d.score, maxScore: d.maxScore }); Object.assign(this.stats, d.stats);
+    if (!d) return this; const c = this.crew, k = d.crew; Object.assign(this, { t: d.t, shift: d.shift, wait: d.wait, nudges: d.nudges, given: d.given, swaps: d.swaps, extra: d.extra, points: d.points, did: d.did.map(x => ({ ...x })), met: d.met.slice(), refused: d.refused || '', ep: d.ep ? makeEpisode(d.ep.id, this, { ...d.ep }) : null, score: d.score, maxScore: d.maxScore }); Object.assign(this.stats, d.stats);
     if (k.mission && k.mission !== c.mission) { c.startMission(k.mission); this.mission = k.mission; } const done = new Set(k.done); for (const t of c.tasks) { if (done.has(t.billet + '|' + t.task)) t.state = 'done'; }
     c.t = k.t; for (const l of c.rounds.values()) for (const r of l) r.next += k.t; c.ledger = { ...k.ledger }; Object.assign(c.stats, k.stats); c.breakLeft = k.breakLeft; c.half = k.half;
     const o = d.order; this.order_ = null; this.picked = null; if (o?.kind === 'place') this.order_ = { ...o, offer: null }; else if (o) { const offer = (o.kind === 'task' ? this._tasks() : this._loops()).find(x => x.src.billet === o.billet && (o.kind === 'task' ? x.src.task : x.src.id) === o.key); if (offer) { this.order_ = { ...o, offer }; this._hold(); } else { this.wait = NEXT_IN; if (o.state) this.given = Math.max(0, this.given - 1); } }
