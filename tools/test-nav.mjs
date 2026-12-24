@@ -97,6 +97,9 @@ export async function navBrowser(page, fail) {
     { const rp = g.repairPts.find(q => !q.main), S = g.shipState; S.damage(rp.sys, 0.9); tick(4); const H = G.hud2; H.openBoard(); const row = document.querySelector(`#bd-panel .s-fault[data-k="${rp.sys}"]`);
       out.faultMark = N.markers.some(m => m.type === 'repair'); row?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); tick(6); const end = N.plan?.dest, [rx, ry] = w.tile(rp.x, rp.z);
       out.faultWay = !!row && N.pin?.sys === rp.sys && end?.tx === rx && end?.ty === ry && !H.boardOpen; S.repair(rp.sys); tick(6); out.faultDone = N.pin?.sys !== rp.sys; if (H.boardOpen) H.closeBoard(); }
+    // no rounds on the list (free roam, a career): the card says where G leads. An alert puts no empty box on the left
+    { const D = G.duty, T = D.tasks, pin = N.pin, al = G.comms.alerts; N.pins.pin = null; N.items = []; N.renderCard(); out.cardLift = /nearest lift/.test(document.getElementById('nv-card').textContent); N.pins.pin = pin;
+      D.tasks = []; al.raise('yellow'); tick(8); const bx = [...G.hud2.boardEl.querySelectorAll('.cds .bx')]; out.boxes = !!al.top() && bx.length > 0 && bx.every(b => b.textContent.trim()); D.tasks = T; al.clear('yellow'); tick(4); }
     // a duty comes due -> auto-pinned; G cycles
     N.setPin(null, false); const L = G.duty.loops; for (const l of L) { l.state = 'idle'; l.next = 1e9; } tick(10); L[0].next = 0; if (L[1]) L[1].next = 0; tick(10);
     out.auto = N.pin ? N.pin.kind + ':' + N.pin.id : null; out.expectAuto = 'duty:' + (G.duty.loops.find(l => l.state === 'due') ? N.pin?.id : '?');
@@ -115,7 +118,7 @@ export async function navBrowser(page, fail) {
     return out;
   });
   console.log('nav hud:', JSON.stringify(r));
-  const ok = r.faultMark && r.faultWay && r.faultDone && r.liftRoute > 2 && r.chevrons > 0 && r.beacon && r.card && r.crossLegs === 'walk,ride,walk' && r.auto && r.auto.startsWith('duty:') && /lift/.test(r.seq) && r.seq.includes('-') && r.seq.split(',').some(s => s === 'duty')
+  const ok = r.faultMark && r.faultWay && r.faultDone && r.cardLift && r.boxes && r.liftRoute > 2 && r.chevrons > 0 && r.beacon && r.card && r.crossLegs === 'walk,ride,walk' && r.auto && r.auto.startsWith('duty:') && /lift/.test(r.seq) && r.seq.includes('-') && r.seq.split(',').some(s => s === 'duty')
     && r.mini.w === 416 && r.mini.lit > 400 && r.mapOpen && r.paused && r.mapLit > 200 && r.decks && r.mapClosed && r.schematic >= 20 && r.brief;
   if (!ok) fail('nav hud');
 }

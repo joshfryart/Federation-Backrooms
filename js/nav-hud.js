@@ -166,7 +166,7 @@ export class NavHUD {
   canStart(id) { const D = this.G.duty, l = D?.loop?.(id), t = l ? null : D?.findTask?.(id); return l ? !!D.early?.(l) : t ? !!D.soon?.(t) : false; }
   renderCard() {
     const pin = this.pin, p = this.plan; let h, dim = false;
-    if (!pin) { dim = true; const n = this.items.filter(i => i.due).length; h = `<div class="row">${ico('guide', 20)}<span class="nv-k">G</span><span class="ttl">No guide<small>pin your next duty</small></span><span class="due" style="font:600 10px var(--f-m,monospace)">${n ? `${n} ${ico('clock', 11)}` : ''}</span></div>`; if (conduitOn()) h = `<div class="row"><span class="nv-k">G</span><span class="ttl">Show the way<small>to your next duty</small></span></div>`; }
+    if (!pin) { dim = true; const n = this.items.filter(i => i.due).length; h = `<div class="row">${ico('guide', 20)}<span class="nv-k">G</span><span class="ttl">No guide<small>pin your next duty</small></span><span class="due" style="font:600 10px var(--f-m,monospace)">${n ? `${n} ${ico('clock', 11)}` : ''}</span></div>`; if (conduitOn()) h = `<div class="row"><span class="nv-k">G</span><span class="ttl">Show the way<small>${this.items.length ? 'to your next duty' : this.G.jobGo ? 'to your job' : 'to the nearest lift'}</small></span></div>`; }
     else if (!p) h = `<div class="row">${ico('warn', 20, LATE)}<span>${esc(short(pin.label || label(pin.room), 3))}</span></div>`;
     else {
       const leg = p.legs[0], r = leg.kind === 'walk' ? leg.route : null, nm = this.turnNow = nextTurn(r, this.turnNow, this.t), toLift = leg.kind === 'walk' && leg.to.type === 'lift' && p.legs.length > 1;
