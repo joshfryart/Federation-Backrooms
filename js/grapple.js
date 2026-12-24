@@ -175,7 +175,8 @@ export class Melee {
     else { for (const p of G.roster.people) if (p.dept === 'security' && !p.isPlayer) G.duty?._bump(p, a.penalty.trust); G.duty?.chain.push(a.penalty.chain); G.say('You take a phaser from the arms locker. You have no authorisation, and Security will hear about it.', 'warn'); this.armed = true; }
     return true;
   }
-  rack() { const C = this.C, W = C.world, P = C.P; if (!W?.d) return null; const [tx, ty] = W.tile(P.x, P.z); if (W.d.room[ty]?.[tx] !== 'armory') return null; return W.d.props.find(p => p.kind === 'weaponrack' && Math.hypot(W.center(p.tx, p.ty)[0] - P.x, W.center(p.tx, p.ty)[1] - P.z) < 2.6) || null; }
+  rack() { const C = this.C, W = C.world, P = C.P; if (!W?.d) return null; const [tx, ty] = W.tile(P.x, P.z); if (W.d.room[ty]?.[tx] !== 'armory') return null; const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), r = W.d.props.find(p => { if (p.kind !== 'weaponrack') return false; const [x, z] = W.center(p.tx, p.ty), dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); return d < 2.6 && (d < 0.4 || (dx * fx + dz * fz) / d > 0.7); });
+    return r && !(C.G.kit?.belt.some(x => x.id.startsWith('phaser')) && this.front(2.2, 0.8)) ? r : null; }   // you look at it; with a phaser on your belt already, somebody in front of you comes first
   /** what the strike / grab / crouch buttons do at this moment, for the buttons on a phone */
   verbs() {
     if (this.grabbedBy) return { strike: 'Break free', grab: 'Break free' }; const st = this.g?.gs.state;
