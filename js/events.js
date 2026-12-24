@@ -288,7 +288,7 @@ export class ShipEvents {
   }
   static clean(o) {
     if (!o || typeof o !== 'object' || !Object.hasOwn(EVENT_TYPES, o.type)) return null;
-    const n = (v, hi) => Number.isFinite(v) ? Math.max(0, Math.min(hi, v)) : 0, q = o.x && typeof o.x === 'object' ? o.x : {}, x = {}, set = (s) => { const r = {}; for (const k of ['sif', 'reactor']) if (Number.isFinite(s?.[k])) r[k] = n(s[k], 2); if (/^[a-z]{1,12}$/.test(s?.scrub)) r.scrub = s.scrub; return r; };
+    const n = (v, hi) => Number.isFinite(v) ? Math.max(0, Math.min(hi, v)) : 0, q = o.x && typeof o.x === 'object' ? o.x : {}, x = {}, set = (s) => { const r = {}; for (const k of ['sif', 'reactor']) if (Number.isFinite(s?.[k])) r[k] = n(s[k], 2); if (/^[a-z]{1,12}$/.test(s?.scrub ?? '')) r.scrub = s.scrub; return r; };
     if (o.type === 'fire' || o.type === 'hull_breach') { if (!(o.type === 'fire' ? FIRE_ROOMS : BREACH_ROOMS).includes(q.room)) return null; x.room = q.room; x.deck = n(q.deck, 20) | 0; }
     if (o.type === 'first_contact') { const [v, ...h] = String(q.vessel).split(' '); if (!VESSELS.includes(v) || !HULLS.includes(h.join(' '))) return null; x.vessel = q.vessel; x.wary = q.wary === true; }
     const i = n(o.i, 9) | 0; if (i >= stepsFor(o.type, x).length) return null;
