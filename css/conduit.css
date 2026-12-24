@@ -233,7 +233,7 @@ html body.cdt.touch :is(#keyhint, #caps) { bottom: calc(var(--slotb, 6rem) + 3.5
 }
 /* conversation on a phone: who and what they say at the top, the choices under the thumbs */
 html body.cdt.touch:not(#lc-0) #tk .tg kbd, html body.cdt.touch #tk .pips { display: none; }
-html body.cdt.touch:not(#lc-0) #tk .plate { width: auto; height: auto; padding: .7rem 1.3rem .7rem; transform: none; } html body.cdt.touch #tk .plate h1 { font-size: 1.6rem; } html body.cdt.touch #tk .plate .sub { font-size: 1rem; }
+html body.cdt.touch:not(#lc-0) #tk .plate { width: auto; height: auto; min-height: 0; padding: .7rem 1.3rem .7rem; transform: none; } html body.cdt.touch #tk .plate h1 { font-size: 1.6rem; } html body.cdt.touch #tk .plate .sub { font-size: 1rem; }
 html body.cdt.touch:not(#lc-0) #tk .subt { min-height: 3.6rem; padding: .6rem 1.2rem .7rem; } html body.cdt.touch #tk .subt .tx { font-size: 1.1875rem; } html body.cdt.touch #tk .subt::before { top: 1.1rem; } html body.cdt.touch #tk .subt::after { top: 1.45rem; }
 html body.cdt.touch #tk .tg { gap: .35rem 2.6rem; grid-auto-rows: minmax(0, 3.2rem); } html body.cdt.touch:not(#lc-0) #tk .tl button { --aw: .85rem; gap: .5rem; padding: .2rem .8rem; font-size: 1.125rem; } html body.cdt.touch #tk .tg button :is(.ico, img), html body.cdt.touch #tk .tg button > img { width: 1.4rem; height: 1.4rem; }
 html body.cdt.touch #tk .tg button::before { width: .9rem; } html body.cdt.touch #tk .tg button:nth-child(odd)::after { left: calc(100% + .52rem); width: 1.55rem; height: 1.55rem; margin-top: -.78rem; }
