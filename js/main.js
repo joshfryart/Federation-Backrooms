@@ -837,6 +837,21 @@ function researchTick(dt) {
   for (const e of evs) { G.say(e.what === 'done' ? e.text : e.what === 'off' ? e.text : `Mission: ${e.text}`, e.what === 'done' ? 'good' : e.what === 'off' ? 'warn' : 'comp'); if (e.what === 'done') music.sting('win'); }
   if (evs.length) saveShip();
 }
+// "Request assistance" on the radio: the nearest of ppl who is free walks to where you stand. Null: all are held (an order, evacuation) or you are off the ship.
+// The override outlasts the trip: walk, lift and walk can take more than two minutes, and once it ran out on the way they turned round in the lift
+function sendHelp(ppl) {
+  const S = G.sim; if (!S || !world || G.away || G.phase !== 'play') return null;
+  const [tx, ty] = world.tile(P.x, P.z), room = world.d.room[ty]?.[tx] || 'corridor', site = { deckNo: G.shipDeck + 1, tx, ty };
+  const c = ppl.filter(p => { const o = S.overrideOf(p); return S.where(p) && !((o?.prio ?? 0) >= 2 && !['stations', 'responding'].includes(o.activity)); }).map(p => ({ p, s: S.estimate(p, room, site) ?? 99 })).sort((a, b) => a.s - b.s)[0]; if (!c) return null;
+  if (S.overrideAt(c.p, 3)?.activity === 'stations') S.release(c.p, 3);
+  S.redirect(c.p, room, 'door', c.s * 1.5 + 180, 'responding', { prio: 2, site }); G.helper = c.p; const wh = S.where(c.p);
+  return { p: c.p, eta: `${wh.deckNo && wh.deckNo !== site.deckNo ? ` from deck ${wh.deckNo}` : ''}, ${c.s < 25 ? 'a few seconds' : c.s < 50 ? 'half a minute' : c.s < 100 ? 'about a minute' : 'a couple of minutes'}` };
+}
+function helpTick() {   // they reached you (the body, not only the sim: it may still be in the lift): a word, and they stay a minute
+  const p = G.helper; if (!p) return; const o = G.sim.overrideAt(p, 2); if (o?.activity !== 'responding' || G.away) { G.helper = null; return; }
+  const e = ents.find(x => x.simmed && x.person === p); if (!e || e.board || Math.hypot(e.x - P.x, e.z - P.z) > 3.5) return;
+  G.helper = null; G.sim.redirect(p, o.room, o.spot, 60, 'responding', { prio: 2, site: o.site }); const t = 'I am here. What do you need?'; G.say(`${p.short}: ${t}`, 'npc'); try { speak(p, t, { gain: 0.8 }); } catch (er) { }
+}
 // the board's crew orders: the department's free people (head first) walk to the room the step needs
 const DEPT_SAY = { sciences: 'Sciences', medical: 'Medical', security: 'Security', engineering: 'Engineering' };
 function missionCrew(dept, room, secs, activity) {
@@ -872,7 +887,7 @@ function eventsTick(dt) {
 }
 function nomTick(dt) {
   if (!G.sim || worldPaused()) return;   // a menu / wheel / map / terminal / conversation is open: the ship holds still
-  G.sim.tick(dt); if (!G.away) { alertStations(dt); evacuationStep(dt); simBodies(dt); G.haul?.tick(dt); } G.repair?.tick(dt); if (!G.away) repairBodies(dt);   // on an away site the ship runs on without you: no crew bodies, no alerts here
+  G.sim.tick(dt); if (!G.away) { alertStations(dt); evacuationStep(dt); simBodies(dt); G.haul?.tick(dt); } G.repair?.tick(dt); if (!G.away) repairBodies(dt); helpTick();   // on an away site the ship runs on without you: no crew bodies, no alerts here
   const D = G.duty; if (!D) return;
   const d = !G.away && world?.d; if (d) { const tx = Math.floor(P.x / TS), ty = Math.floor(P.z / TS); D.setPlace(G.shipDeck + 1, d.room?.[ty]?.[tx] || 'corridor'); }
   if (D.roam) D.phaseIndex = G.phases?.index || 0; if (D.career) careerTick(dt); if (!G.away || D.roam) D.tick(dt);   /* the watch clock waits for the away team, so its rounds wait too */ G.hud2?.update(dt); G.coach?.tick(dt); if (!G.away) { ambientBarks(dt); G.sites?.tick(dt); if (G.hands?.bench) G.hands.tick(dt); jobGoTick(); } researchTick(dt); towTick(dt); if (!G.away) eventsTick(dt);   // no ship events start while the away team is out
@@ -1294,7 +1309,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
     const boss = bossOf(G.player), C = G.comms.clock; if (boss) G.player.watch = C.watchOf(boss); C.start = SN ? SN.hour : { alpha: 0, beta: 8, gamma: 16 }[C.watchOf(G.player)] + 0.5; if (SN && G.comms.sim) G.comms.sim.started = true;   /* no second announcement of a mission under way */ }
   document.body.classList.toggle('nominal', true); P.torch = false; torch.visible = P.torch; if (beamCone) beamCone.visible = P.torch && CFG.quality === 'high';
   { const decks = genShip(G.ship, VS); G.plan = shipPlan(G.ship, VS, decks); G.shipDecks = decks.map((data, i) => ({ idx: i, data, used0: new Set(data.used), st: { sites: new Set(), explored: null } })); }
-  G.sim = new CrewSim({ roster: G.roster, clock: G.comms.clock, plan: G.plan, data: commsData(), seed: G.runSeed, decks: G.ship.decks, lifts: G.shipDecks?.map(x => x.data.exit) }); if (G.sim) { G.sim.setPlayer(G.player); G.sim.holdBody = simHold; G.sim.on('depart', simDepart); for (const id of F?.gone || []) if (G.roster.people[id] !== G.player) G.sim.drop(G.roster.people[id]); }
+  G.sim = new CrewSim({ roster: G.roster, clock: G.comms.clock, plan: G.plan, data: commsData(), seed: G.runSeed, decks: G.ship.decks, lifts: G.shipDecks?.map(x => x.data.exit) }); if (G.sim) { G.sim.setPlayer(G.player); G.sim.holdBody = simHold; G.sim.on('depart', simDepart); G.helper = null; if (G.comms.sim) G.comms.sim.onAssist = sendHelp; for (const id of F?.gone || []) if (G.roster.people[id] !== G.player) G.sim.drop(G.roster.people[id]); }
   G.social = G.sim ? generateSocial(G.roster, { seed: VS, plan: G.plan, data: commsData(), clock: G.comms.clock, ship: G.ship }) : null; if (G.social) { const rs = G.roster.people; G.social.gone = (id) => ['dead', 'corpse'].includes(rs[id]?.status); G.sim.setSocial(G.social); }   // js/social.js: groups, friendships, rivalries (before setupDuty: seeds trust)
   setupDuty(); voyageStart(); if (SN) careerRestore(SN);
   hideScreens(); fade(0);
