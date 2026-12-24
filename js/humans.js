@@ -39,7 +39,7 @@ const meta = {};   // per model: native height, hip height, scaled clips
 const making = {};   // per model: its bakes under way (bakeKindsSliced), finished on the spot when somebody needs the body before that
 function info(kind) {
   if (meta[kind]) return meta[kind];
-  const run = making[kind], all = () => { for (const it = run || infoSteps(kind); !it.next().done;); return meta[kind]; };
+  const run = making[kind], all = () => { try { for (const it = run || infoSteps(kind); !it.next().done;); } finally { delete making[kind]; } return meta[kind]; };
   return run ? ownRandom(all) : all();
 }
 function meshesOf(root) { const out = []; root.traverse(o => out.push(o)); return out; }
@@ -652,13 +652,16 @@ export function bakeKinds(kinds = [...CREW_KINDS, 'crew_heavy']) {
   const R = Math.random; Math.random = own;
   try { for (const k of kinds) if (has(k)) { info(k); eyesOf(k); skinFaceOf(k, restMesh); } } finally { Math.random = R; }   // + the C3 eye frame and the C2 skin face frame (cached per kind)
 }
-// The same bakes in pieces behind the title, so that it stays alive while they are made: SLICE ms at a time, then a frame. Same private stream for the uuids.
-export async function bakeKindsSliced(kinds = [...CREW_KINDS, 'crew_heavy']) {
-  let s = 0x6c8e9cf5, t0 = performance.now(); const own = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const step = (fn) => { const R = Math.random; Math.random = own; try { return fn(); } finally { Math.random = R; } }, SLICE = 24, breath = async () => { if (performance.now() - t0 > SLICE) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } };
+// The same bakes in pieces behind the title, so that it stays alive while they are made: SLICE ms at a time, then a frame (a hidden tab draws none, and its timers come once a second: straight through there). Same private stream for the uuids.
+export async function bakeKindsSliced(kinds = [...CREW_KINDS, 'crew_heavy'], onKind = null) {   // onKind(done, all)
+  let s = 0x6c8e9cf5, t0 = performance.now(), done = 0; const own = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const step = (fn) => { const R = Math.random; Math.random = own; try { return fn(); } finally { Math.random = R; } }, SLICE = 24, breath = async () => { if (!document.hidden && performance.now() - t0 > SLICE) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } };
   for (const k of kinds) if (has(k)) {
-    if (!meta[k]) { const it = making[k] = infoSteps(k); while (!meta[k] && !step(() => it.next().done)) await breath(); }
-    await breath(); step(() => eyesOf(k)); await breath(); step(() => skinFaceOf(k, restMesh)); await breath();
+    try {
+      if (!meta[k]) { const it = making[k] = infoSteps(k); while (!meta[k] && !step(() => it.next().done)) await breath(); }
+      await breath(); step(() => eyesOf(k)); await breath(); step(() => skinFaceOf(k, restMesh)); await breath();
+    } catch (e) { console.warn('bakeKinds', k, e.message); } finally { delete making[k]; }   // a bake that broke off is made afresh by whoever needs this body, and the other kinds go on
+    onKind?.(++done, kinds.length);
   }
 }
 // Figures: one in four carries a proper belly, one in five of the men has arms like a wrestler. Only the bones are scaled across their length (the next bone up undoes it), so the
