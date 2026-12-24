@@ -205,6 +205,7 @@ export class LostProperty {
       if (++s.n >= 2) this._go('close');
     }
   }
+  get tense() { return ['trouble', 'fix'].includes(this.s.stage); }   // trouble enough aboard: nothing new happens to the ship (js/main.js eventsTick)
   get off() { return ['evening', 'close', 'done'].includes(this.s.stage); }
   get offLine() {
     const s = this.s; if (s.stage === 'evening') return 'That will do for today. Things have been going missing all over the ship, so people are out and talking. Go and join them.';
@@ -229,15 +230,16 @@ export class LostProperty {
   people() { const s = this.s; if (s.stage !== 'evening') return []; return KEYS.filter(k => LIVE(this.cast[k])).map(k => ({ key: k, p: this.cast[k], room: this._room(CAST[k].room), label: CAST[k].label, done: s.heard.includes(k), late: !s.heard.includes(k) && s.heard.length >= 2 })); }
   /** who goes where for the story, whatever their watch: [{ p, room, spot, act }] (act: the words for it are in js/talk.js). Nobody is sent anywhere before the evening or after the end */
   posts() {
-    const st = this.s.stage; if (st === 'evening') return this.people().map(x => ({ p: x.p, room: x.room, spot: 'door', act: 'spending the evening' }));
+    const st = this.s.stage; if (st === 'evening') { const b = this.bunk, a = this.D.sim?.where?.(b)?.activity || '', home = LIVE(b) && !/^sleep/.test(a) && !workDoing(a);   // your bunkmate is off duty: still turning the cabin over
+      return [...this.people().map(x => ({ p: x.p, room: x.room, spot: 'door', act: 'spending the evening' })), ...(home ? [{ p: b, room: 'quarters', spot: 'locker', act: 'looking for a mug' }] : [])]; }
     if (this._sent?.st === st) return this._sent.out.filter(x => LIVE(x.p)); const out = [], plan = this.D.sim?.plan, up = (this._sent?.out || []).map(x => x.p); this._sent = { st, out };   // chosen once a stage: whoever came for the stage before stays on, then whoever is awake
     const put = (p, room, spot, act) => { if (LIVE(p) && p !== this.me && (!plan || plan[room]?.length) && !out.some(x => x.p === p)) out.push({ p, room, spot, act }); };
     const asleep = (p) => !up.includes(p) && /^sleep/.test(this.D.sim?.where?.(p)?.activity || '') ? 1 : 0, all = (keys, n, ...at) => this.people_.filter(p => LIVE(p) && p !== this.me && p !== this.boss && keys.includes(p.billet)).sort((a, b) => asleep(a) - asleep(b) || keys.indexOf(a.billet) - keys.indexOf(b.billet)).slice(0, n).forEach(p => put(p, ...at));
     if (st === 'trouble' || st === 'fix') { put(this.captain, 'bridge', 'captain_chair', 'story_bridge'); if (this.boss?.dept !== 'medical' || st === 'trouble') put(this.boss, this.D.meetRoom, 'door', 'story_boss'); }
     if (st === 'trouble' || st === 'fix') all(['xo'], 1, 'bridge', 'console', 'story_boss');   // the order came down through them
-    if (st === 'trouble') all(['ce'], 1, 'engineering', 'console', 'story_power');
-    if (st === 'fix') { if (this.boss?.dept === 'medical') put(this.boss, 'sickbay', 'biobed', 'story_ward'); all(['cmo', 'doc', 'nurse', 'medtech'], 5, 'sickbay', 'biobed', 'story_ward'); all(['counsel'], 1, 'sickbay', 'door', 'story_ward'); all(['cos', 'cargo', 'guard'], 3, 'cargo', 'door', 'story_pods'); all(['cook', 'galley'], 1, 'mess', 'stove', 'story_soup'); }
-    if (st === 'close') { put(this.captain, 'sickbay', 'door', 'story_visit'); all(['cmo', 'doc', 'nurse'], 3, 'sickbay', 'biobed', 'story_ward'); all(['counsel'], 1, 'mess', 'table', 'story_guest'); all(['cook', 'galley'], 1, 'mess', 'stove', 'story_soup'); }
+    if (st === 'trouble') { all(['ce'], 1, 'engineering', 'console', 'story_power'); all(['env'], 1, 'engineering', 'junction', 'story_air'); }
+    if (st === 'fix') { if (this.boss?.dept === 'medical') put(this.boss, 'sickbay', 'biobed', 'story_ward'); all(['cmo', 'doc', 'nurse', 'medtech'], 5, 'sickbay', 'biobed', 'story_ward'); all(['counsel'], 1, 'sickbay', 'door', 'story_ward'); all(['cos', 'cargo', 'guard'], 3, 'cargo', 'door', 'story_pods'); all(['tchief'], 1, 'transporter', 'console', 'story_beam'); all(['cook', 'galley'], 1, 'mess', 'stove', 'story_soup'); }
+    if (st === 'close') { put(this.captain, 'sickbay', 'door', 'story_visit'); put(this.cast.hold, 'sickbay', 'biobed', 'story_friend'); all(['cmo', 'doc', 'nurse'], 3, 'sickbay', 'biobed', 'story_ward'); all(['counsel'], 1, 'mess', 'table', 'story_guest'); all(['cook', 'galley'], 1, 'mess', 'stove', 'story_soup'); }
     return out.filter(x => LIVE(x.p));
   }
   _room(r) { const plan = this.D.sim?.plan; return !plan || plan[r]?.length ? r : 'mess'; }
