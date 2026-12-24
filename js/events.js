@@ -298,7 +298,8 @@ export class ShipEvents {
   resume(o, ctx = {}) {
     const c = ShipEvents.clean(o); if (!c || this.active) return false; this.seq = Math.max(0, this.seq - 1); this.start(c.type, { core: ctx.core, alerts: ctx.alerts }, 0, c.x); this.log.pop();
     const a = this.active; for (const s of a.steps.slice(0, c.i)) s.done = true; for (const k of ['i', 'spent', 'idle', 'hits', 'harm', 'hitT', 'yours', 'was', 'gave']) a[k] = c[k];
-    a.steps[a.i].held = c.held; a.pre = { ...a.pre, ...c.pre, red: c.red }; this.helped = c.helped ? ctx.core : null; return true;
+    a.steps[a.i].held = c.held; a.pre = { ...a.pre, ...c.pre, red: c.red }; this.helped = c.helped ? ctx.core : null; const al = ctx.alerts?.get(EVENT_TYPES[c.type].alert); if (al?.fromEvent === a.id) al.since -= c.spent;   // a fire has spread as far as it had
+    return true;
   }
   toJSON() { return { seq: this.seq, gap: Math.round(this.gap), log: this.log.slice(-40), record: this.record.slice(-50), old: { ...this.old } }; }
   load(o) {
