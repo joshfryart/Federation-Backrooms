@@ -254,9 +254,11 @@ export class Pins {
   }
   /** what comes up next when nothing is due: the soonest round or task with a room of its own */
   next(items) { const it = items.filter(i => !i.due && !i.unsafe && i.room && i.room !== 'any' && (i.status === 'idle' || i.status === 'locked' || i.status === 'pending' || i.eta > 0)).sort((a, b) => a.eta - b.eta)[0]; return it ? { ...fromItem(it, false), ahead: true, eta: it.eta, lead: it.lead ?? 75 } : null; }
-  /** G: most urgent -> next due ... -> nearest lift -> none -> most urgent. With nothing due, the next duty comes first */
-  cycle(items) {
-    const due = this.due(items).map(it => fromItem(it, false)), nx = due.length ? null : this.next(items), order = [...(nx ? [nx] : due), { kind: 'lift', id: 'lift', label: 'Nearest lift', icon: 'lift' }, null];
+  /** G: most urgent -> next due ... -> nearest lift -> none -> most urgent. With nothing due, the next duty comes first.
+   *  own: the job you picked up and are walking to (js/main.js goJob), ahead of them all: free roam and a career have no rounds on the list */
+  cycle(items, own = null) {
+    const mine = (it) => !own || own.id !== 'job:' + it.id; items = items.filter(mine);
+    const due = this.due(items).map(it => fromItem(it, false)), nx = due.length ? null : this.next(items), order = [...(own ? [own] : []), ...(nx ? [nx] : due), { kind: 'lift', id: 'lift', label: 'Nearest lift', icon: 'lift' }, null];
     const k = pinKey(this.pin), idx = this.pin ? order.findIndex(o => o && pinKey(o) === k) : order.length - 1;
     const next = order[(idx + 1) % order.length]; this.cleared = !next; return this.set(next);
   }

@@ -100,7 +100,11 @@ export class NavHUD {
 
   // ---- pins
   setPin(p, sayIt = true) { this.pins.set(p); this.pins.cleared = !p; this.planKey = ''; this.tick(); if (sayIt) this.G.say?.(p ? `Guide: ${p.label || label(p.room || p.type)}` : 'Guide off', 'comp'); return p; }
-  cycle() { this.items = dutyItems(this.G.duty); const p = this.pins.cycle(this.items); this.planKey = ''; this.tick(); this.G.say?.(p ? `Guide: ${p.label}` : 'Guide off', 'comp'); return p; }
+  cycle() {
+    const G = this.G, j = G.jobGo; if (G.away) { G.say?.('The strip at the top points to the finds and the way home.', 'comp'); return null; }   // the ship's lifts and rooms are not here
+    this.items = dutyItems(G.duty); const p = this.pins.cycle(this.items, j ? { kind: 'job', id: 'job:' + j.id, label: j.label, icon: 'do', type: j.room } : null); this.planKey = '';
+    this._pk = pinKey(p); this._said = p?.label; G.say?.(p ? `Guide: ${p.label}` : 'Guide off', 'comp'); this.tick(); return p;   // said here, so the tick does not say it again
+  }
   targetOf(p) {
     if (!p) return null;
     if (p.kind === 'lift') return { lift: true };

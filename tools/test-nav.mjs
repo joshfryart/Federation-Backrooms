@@ -71,6 +71,7 @@ export async function navTests(fail) {
     ck(!N.maneuvers([[0, 0], [4, 0], [4.8, 0.6], [9, 0.6]], [0, 4, 5, 9.2]).length, 'stepping round a table is no turn'); }
   const seq = []; for (let i = 0; i < 5; i++) { const q = P.cycle(items); seq.push(q ? q.id : '-'); P.update(items); }
   ck(seq.join(',') === 'a,t0,lift,-,b', 'G cycle order: ' + seq.join(','));
+  { const J = new N.Pins(), own = { kind: 'job', id: 'job:x', label: 'A job' }, s = []; J.set(own); for (let i = 0; i < 3; i++) s.push(J.cycle([], own)?.id || '-'); ck(s.join() === 'lift,-,job:x', 'G comes back to the job you picked up: ' + s.join()); }
   duty.loops[1].state = 'idle'; items = N.dutyItems(duty); p = P.update(items); ck(p && p.id === 'a', 'finished pin clears and the next due is auto-pinned');
   p = P.update(items, { kind: 'task', id: 't0', room: 'lab', deck: 2 }); ck(p.ext && p.deck === 2 && p.room === 'lab', 'external G.pin adopted');
   ck(P.update(items, { kind: 'task', id: 't0', room: 'lab', deck: 2 }) === p, 'external pin stable');
