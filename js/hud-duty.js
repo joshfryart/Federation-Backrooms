@@ -132,10 +132,12 @@ export function roamStops(D) {
 /** career (js/career.js): what your boss wants from you now with the time left, and how the day stands */
 export function careerStops(D) {
   const o = D.order, b = D.boss, k = D.picked, name = b?.short || 'your boss', at = (r) => D.placeOf?.(r) || r, row = (id, label, icon, st, txt, x = {}) => ({ id, label, icon, st, txt, next: true, roam: true, ...x }), out = [];
-  if (D.shift === 'report') out.push(row('report', `Report to ${name}`, 'person', 'due', at(D.meetRoom)));
-  else if (o?.state === 'asked') out.push(row('order', o.label, loopIcon(o.offer.src), 'due', `${name} wants an answer`, { where: at(o.room) }));
-  else if (o) out.push(row('order', o.label, loopIcon(o.offer.src), D.working || D.busy ? 'doing' : o.called ? 'overdue' : 'due', D.busy ? `${mmss(D.busy.left)} to go` : D.working ? 'Take your time' : `${mmss(Math.max(0, o.left))} left`, { where: at(o.room) }));
+  const ep = D.ep?.s; if (D.shift === 'report') out.push(row('report', `Report to ${name}`, 'person', 'due', at(D.meetRoom)));
+  else if (o?.state === 'asked') out.push(row('order', o.label, o.offer ? loopIcon(o.offer.src) : 'mission', 'due', `${name} wants an answer`, { where: at(o.room) }));
+  else if (o) out.push(row('order', o.label, o.offer ? loopIcon(o.offer.src) : 'mission', D.working || D.busy ? 'doing' : o.called ? 'overdue' : 'due', D.busy ? `${mmss(D.busy.left)} to go` : D.working ? 'Take your time' : `${mmss(Math.max(0, o.left))} left`, { where: at(o.room) }));
   else if (k) out.push(row(k.id, k.label || k.task, loopIcon(k), D.busy ? 'doing' : 'due', D.busy ? `${mmss(D.busy.left)} to go` : at(k.room)));
+  else if (ep?.stage === 'evening') out.push(row('off', 'Ask around', 'person', 'doing', ep.heard.length < 2 ? `${ep.heard.length} of 2 stories heard` : 'Off duty'));
+  else if (ep?.stage === 'close') out.push(row('off', 'See who woke up', 'heart', 'doing', at('mess')));
   else if (D.shift === 'off') out.push(row('off', 'Off duty', 'heart', 'doing', 'Turn in when you like'));
   else out.push(row('wait', 'Between jobs', 'clock', 'doing', `${name} will call you`));
   out.push({ id: 'day', label: `Day ${D.file?.day || 1}`, icon: 'star', st: 'done', txt: ((n) => `${n} career point${n === 1 ? '' : 's'}`)((D.file?.points || 0) + Math.max(0, D.points)), roam: true }); return out;

@@ -10,6 +10,7 @@
 //   deathChoices(file)  wakeInSickbay(file)  joinAsNew(file, character)  startAgain(file)      what a death can lead to
 // Time is fair: an order's clock starts when you take it (or 20 s after it was given), allows twice the walk and more, and stands still while
 // your hands are on the job, in every menu and in every conversation. Running over costs a call first, and only then the job.
+import { nextEpisode, makeEpisode, cleanStory, LostProperty } from './episode.js';
 import { hash, hash01 } from './clock.js';
 import { RoamDuty } from './roam.js';
 import { MISSION_ORDER } from './duty.js';
@@ -38,7 +39,7 @@ const newSeed = (rnd) => 1 + Math.floor(rnd() * 1e6);
 
 export function newCareer({ character, hull = HULLS[0], rnd = Math.random, now = Date.now(), crewSeed = newSeed(rnd) }) {
   const c = cleanCharacter(character); if (!START_POSTS.includes(c.billet)) c.billet = START_POSTS[0];
-  return { v: 1, character: c, hull: HULLS.includes(hull) ? hull : HULLS[0], crewSeed, runSeed: newSeed(rnd), day: 1, points: 0, played: 0, savedAt: now, trust: {}, met: [], record: [], lost: [], gone: [], dead: null, ship: null, snap: null };
+  return { v: 1, character: c, hull: HULLS.includes(hull) ? hull : HULLS[0], crewSeed, runSeed: newSeed(rnd), day: 1, points: 0, played: 0, savedAt: now, trust: {}, met: [], record: [], lost: [], gone: [], story: { done: [] }, dead: null, ship: null, snap: null };
 }
 const roomKey = (v) => typeof v === 'string' && /^[a-z]{1,20}$/.test(v) ? v : null;
 function cleanSnap(s) {
@@ -49,9 +50,9 @@ function cleanSnap(s) {
     mission: MISSION_ORDER.includes(s.mission) ? s.mission : MISSION_ORDER[0], sys: numbers(s.sys, 1), belt: Array.isArray(s.belt) ? s.belt.filter(x => typeof x === 'string' && /^[\w-]{1,30}$/.test(x)).slice(0, 5) : null,
     phases: { t: num(ph.t), index: num(ph.index, 0, 0, 4) | 0, mode: typeof ph.mode === 'string' && /^\w{1,30}$/.test(ph.mode) ? ph.mode : null, severity: num(ph.severity, 0, 0, 1), spells: num(ph.spells), quietUntil: num(ph.quietUntil), breachDeck: ph.breachDeck == null ? null : num(ph.breachDeck, 1, 0, 20) },
     duty: {
-      t: num(d.t), shift: ['report', 'duty', 'off'].includes(d.shift) ? d.shift : 'report', wait: num(d.wait, 5, 0, 600), nudges: num(d.nudges, 0, 0, 5) | 0, given: num(d.given, 0, 0, 99) | 0, swaps: num(d.swaps, 0, 0, 99) | 0, extra: num(d.extra, 0, 0, 999) | 0, points: num(d.points, 0, -999, 999),
+      t: num(d.t), shift: ['report', 'duty', 'off'].includes(d.shift) ? d.shift : 'report', wait: num(d.wait, 5, 0, 600), nudges: num(d.nudges, 0, 0, 5) | 0, given: num(d.given, 0, 0, 99) | 0, swaps: num(d.swaps, 0, 0, 99) | 0, extra: num(d.extra, 0, 0, 999) | 0, points: num(d.points, 0, -999, 999), ep: LostProperty.clean(d.ep),
       did: (Array.isArray(d.did) ? d.did : []).filter(isObj).slice(-40).map(x => ({ label: str(x.label), room: roomKey(x.room), how: str(x.how, 12), points: num(x.points, 0, -99, 99) })), met: (Array.isArray(d.met) ? d.met : []).filter(Number.isInteger).slice(0, 80), stats: numbers(d.stats, 1e6), score: num(d.score), maxScore: num(d.maxScore),
-      order: o && roomKey(o.room) ? { kind: o.kind === 'task' ? 'task' : 'round', key: str(o.key, 120), label: str(o.label), room: o.room, billet: str(o.billet, 20), state: o.state === 'asked' ? 'asked' : 'active', left: num(o.left, 60, -600, 3600), limit: num(o.limit, 60, 1, 3600), asked: num(o.asked, 0, 0, 600), urgent: !!o.urgent, called: !!o.called, helped: !!o.helped, more: !!o.more } : null,
+      order: o && roomKey(o.room) ? { kind: ['task', 'place'].includes(o.kind) ? o.kind : 'round', key: str(o.key, 120), label: str(o.label), room: o.room, billet: str(o.billet, 20), state: o.state === 'asked' ? 'asked' : 'active', left: num(o.left, 60, -600, 3600), limit: num(o.limit, 60, 1, 3600), asked: num(o.asked, 0, 0, 600), urgent: !!o.urgent, called: !!o.called, helped: !!o.helped, more: !!o.more } : null,
       crew: { t: num(c.t), mission: MISSION_ORDER.includes(c.mission) ? c.mission : null, done: (Array.isArray(c.done) ? c.done : []).filter(x => typeof x === 'string').slice(0, 60).map(x => str(x, 160)), breakLeft: num(c.breakLeft), half: !!c.half, ledger: numbers(c.ledger, 1e3), stats: numbers(c.stats, 1e6) },
     },
   };
@@ -64,7 +65,7 @@ export function cleanCareer(o, cleanShip = (x) => x) {
     v: 1, character: c, hull: HULLS.includes(o.hull) ? o.hull : HULLS[0], crewSeed: num(o.crewSeed, 1, 1, 1e9) | 0, runSeed: num(o.runSeed, 1, 1, 1e9) | 0, day: num(o.day, 1, 1, 99999) | 0, points: num(o.points, 0, 0, 1e7) | 0, played: Math.round(num(o.played)), savedAt: num(o.savedAt, 0, 0, 8.64e15),
     trust: Object.fromEntries(Object.entries(isObj(o.trust) ? o.trust : {}).slice(0, 80).filter(([k, v]) => /^\d{1,3}$/.test(k) && Number.isFinite(+v)).map(([k, v]) => [k, Math.round(num(v, 0.5, 0, 1) * 1000) / 1000])), met: ids(o.met, 80), gone: ids(o.gone, 80),
     record: (Array.isArray(o.record) ? o.record : []).filter(isObj).slice(-60).map(r => ({ day: num(r.day, 1, 1, 99999) | 0, text: str(r.text, 160), points: num(r.points, 0, -999, 999) | 0 })), lost: (Array.isArray(o.lost) ? o.lost : []).filter(isObj).slice(-12).map(l => ({ name: str(l.name, 60), post: str(l.post, 40), day: num(l.day, 1, 1, 99999) | 0, cause: str(l.cause, 60) })),
-    dead: isObj(o.dead) ? { cause: str(o.dead.cause, 60) || 'an accident', day: num(o.dead.day, 1, 1, 99999) | 0 } : null, ship: o.ship ? cleanShip(o.ship) : null, snap: cleanSnap(o.snap),
+    story: cleanStory(o.story), dead: isObj(o.dead) ? { cause: str(o.dead.cause, 60) || 'an accident', day: num(o.dead.day, 1, 1, 99999) | 0 } : null, ship: o.ship ? cleanShip(o.ship) : null, snap: cleanSnap(o.snap),
   };
 }
 export const postOf = (file) => BILLETS.find(b => b.key === file?.character?.billet) || null;
@@ -104,6 +105,7 @@ const LINES = {
   nudge: { p: ['Your shift has started. Come and find me, please.', 'I am waiting for you. Are you on your way?'], T: ['You are due. Come here.'] },
   order: { p: ['I have a job for you. {job}, {where}. You have {time}.', 'Next one: {job}, {where}. Take {time}.', '{job}, {where}. That should take you {time}.'], T: ['{job}. {Where}. {Time}.'], W: ['Could you take this one? {job}, {where}. You have {time}.'] },
   urgent: { p: ['This one cannot wait. {job}, {where}. {Time}, please.'] },
+  story: { p: ['It is {where}. You have {time}.', '{Where}. Take {time}.'], T: ['{Where}. {Time}.'] },
   ack: { p: ['Good. Call me if anything changes.', 'Thank you. Off you go.'], T: ['Good.'], W: ['Thank you! I knew I could ask you.'] },
   silence: { p: ['I will take that as a yes.'] },
   what: { p: ['{job}. It is {where}, and you are shown what to do when you get there. {why}You have {time} from when you say yes.'] },
@@ -134,7 +136,7 @@ const styleOf = (p) => { const t = p?.tags || []; return t.some(x => /terse|gruf
 
 export class CareerDuty extends RoamDuty {
   constructor(o) {
-    super(o); this.career = true; this.file = o.file; this.walk = o.walk || (() => 60); this.shift = 'report'; this.order_ = null; this.wait = 0; this.nudges = 0; this.given = 0; this.swaps = 0; this.extra = 0; this.points = 0; this.did = []; this.met = []; this.working = false; this.n0 = 0;
+    super(o); this.career = true; this.file = o.file; this.walk = o.walk || (() => 60); this.shift = 'report'; this.order_ = null; this.wait = 0; this.nudges = 0; this.given = 0; this.swaps = 0; this.extra = 0; this.points = 0; this.did = []; this.met = []; this.working = false; this.n0 = 0; const ep = nextEpisode(o.file); this.ep = ep ? makeEpisode(ep, this) : null;
     for (const [k, v] of Object.entries(o.file?.trust || {})) this.trustMap.set(+k, v);
     this.on((ev) => { if (ev.type === 'audit' || ev.type === 'witness') this._mark(POINTS.caught, ev.label || ev.text, 'caught'); });
     this.wait = this._reportTime();
@@ -158,7 +160,7 @@ export class CareerDuty extends RoamDuty {
   report(id, honest) { return id === undefined ? this._begin(false) : super.report(id, honest); }
   _begin(tardy) {
     if (this.shift !== 'report') return null; this.shift = 'duty'; this.wait = 6; if (tardy) this._mark(POINTS.tardy, 'Did not report in', 'late');
-    const text = this.line(tardy ? 'tardy' : this.file?.day > 1 ? 'morning' : 'welcome'); this.emit({ type: 'career', what: 'reported', tardy }); return text;
+    const text = tardy ? `${this.line('tardy')}${this.ep ? ` ${this.ep.intro}` : ''}` : this.ep ? this.ep.welcome : this.line(this.file?.day > 1 ? 'morning' : 'welcome'); this.emit({ type: 'career', what: 'reported', tardy }); return text;
   }
   /** what your boss could ask of you now: your own post's jobs that can be done safely, fewest repeats first, then where the ship needs it most */
   candidates() {
@@ -167,20 +169,30 @@ export class CareerDuty extends RoamDuty {
     return [...this._tasks().filter(o => o.src.billet === this.player.billet), ...this.own()].filter(o => o.room !== 'any' && !this.unsafe?.(o.room)).map(o => [k(o), o]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   }
   _give() {
+    const st = this.ep?.next(); if (st && !st.any) return this._giveStory(st);
     const o = this.candidates()[0]; if (!o) { this.wait = 20; return null; } const urgent = (this.ledger[o.sys] || 0) > 2 || (this.phaseIndex || 0) >= 3;
     this.order_ = { offer: o, kind: o.kind, key: o.kind === 'task' ? o.src.task : o.src.id, billet: o.src.billet, label: o.label, room: o.room, state: 'asked', asked: 0, urgent, limit: timeFor(this.walk(o.room), 45, urgent), left: 0, called: false, helped: false, more: false };
     this.given++; this.last_ = o.label; return this._tell('order', this.line(urgent ? 'urgent' : 'order'), { order: this.order_ });
   }
+  /** an order out of the story (js/episode.js): a round of your own post under another name, or a place to be */
+  _giveStory(st) {
+    if (st.place && this.unsafe?.(st.place)) { this.wait = 15; return null; }   // nobody is sent where it is deadly
+    let o = st.place ? null : this._loops().find(x => x.src.billet === this.player.billet && x.src.id === st.loop && !this.unsafe?.(x.room)); if (!st.place && !o) o = this.candidates()[0]; if (!st.place && !o) { this.wait = 20; return null; }
+    const room = st.place || o.room; this.order_ = { offer: o, kind: st.place ? 'place' : o.kind, key: st.place ? 'place' : o.kind === 'task' ? o.src.task : o.src.id, billet: o?.src.billet || '', label: st.label, room, state: 'asked', asked: 0, urgent: !!st.urgent, limit: timeFor(this.walk(room), st.place ? 20 : 45, !!st.urgent), left: 0, called: false, helped: false, more: false };
+    this.given++; return this._tell('order', `${st.say} ${this.line('story')}`, { order: this.order_ });
+  }
+  /** you settled the story order yourself, with a choice instead of a job */
+  storyDone() { this.order_ = null; if (this.helper) { this.sim?.release?.(this.helper, 1); this.helper = null; } this.emit({ type: 'career', what: 'settled' }); }
   _take() { const o = this.order_; if (this.picked) this.drop(); o.state = 'active'; o.left = o.limit; this._hold(); this.emit({ type: 'career', what: 'taken', order: o }); }
   /** the job is really in your hands (after a load, or when a walk-off let go of it) */
-  _hold() { const o = this.order_; if (!o || o.state !== 'active' || this.picked) return this.picked; const k = o.offer && super.pick(o.offer); if (!k) { this.order_ = null; this.wait = NEXT_IN; } return k; }
-  _close(how, points, who = null) { const o = this.order_; this.order_ = null; this._mark(points, o.label, how, o.room); this.wait = NEXT_IN; if (this.helper) { this.sim?.release?.(this.helper, 1); this.helper = null; } this.emit({ type: 'career', what: 'closed', how, order: o, who }); }
+  _hold() { const o = this.order_; if (!o || o.state !== 'active' || this.picked) return this.picked; if (o.kind === 'place') return true; const k = o.offer && super.pick(o.offer); if (!k) { this.order_ = null; this.wait = NEXT_IN; } return k; }
+  _close(how, points, who = null) { const o = this.order_; this.order_ = null; this._mark(points, o.label, how, o.room); this.wait = NEXT_IN; if (this.helper) { this.sim?.release?.(this.helper, 1); this.helper = null; } this.emit({ type: 'career', what: 'closed', how, order: o, who }); this.ep?.closed(how, o.called); }
   _done(q) {
     const o = this.order_; if (!o || o.state !== 'active') { if (q === 'proper' && ++this.extra <= CAP.extra) this._mark(POINTS.extra, 'Extra work', 'extra'); return; }
-    const late = o.called, key = q === 'proper' || q === 'faked' ? (late ? 'late' : 'proper') : 'rushed', words = this.line(key); this._close(q, (POINTS[q] ?? 0) + (late ? POINTS.late : 0)); const b = this.boss; if (b) this._bump(b, q === 'rushed' ? 0.005 : late ? 0.01 : 0.03);
+    const late = o.called, key = q === 'proper' || q === 'faked' ? (late ? 'late' : 'proper') : 'rushed', words = this.line(key); this._close(q, (POINTS[q] ?? 0) * (this.ep ? 2 : 1) + (late ? POINTS.late : 0)); const b = this.boss; if (b) this._bump(b, q === 'rushed' ? 0.005 : late ? 0.01 : 0.03);
     this._tell('done', words, { how: q }); this._maybeOff();
   }
-  _maybeOff() { if (this.given >= ORDERS && this.shift === 'duty') { this.shift = 'off'; this.wait = 0; this._tell('off', this.line('off')); } }
+  _maybeOff() { if (this.ep) { if (this.ep.off && this.shift === 'duty') { this.shift = 'off'; this.wait = 0; this._tell('off', this.ep.offLine); } return; } if (this.given >= ORDERS && this.shift === 'duty') { this.shift = 'off'; this.wait = 0; this._tell('off', this.line('off')); } }
   /** orders come one at a time: while one is in hand nothing else is taken on */
   pick(o) { if (this.order_?.state === 'active') return null; return super.pick(o); }
   doTask(id, q = 'proper') { const r = super.doTask(id, q); if (r.ok) this._done(q); return r; }
@@ -189,25 +201,29 @@ export class CareerDuty extends RoamDuty {
   meet(p) { if (!p || p === this.player || this.met.includes(p.id) || this.file?.met?.includes(p.id)) return false; this.met.push(p.id); if (this.met.length <= CAP.met) this._mark(POINTS.met, `Met ${p.short}`, 'met'); return true; }
 
   tick(dt) {
-    super.tick(dt); const o = this.order_;
+    if (this.ep?.s.card) return;   // a scene is waiting to be shown: the day waits with it
+    super.tick(dt); this.ep?.tick(dt); const o = this.order_;
     if (this.shift === 'report') { if ((this.wait -= dt) > 0) return; if (this.nudges++ < 1) { this.wait = this._reportTime() * 0.7; this._tell('nudge', this.line('nudge')); } else this._tell('tardy', this._begin(true)); return; }
     if (o) {
       if (o.state === 'asked') { if ((o.asked += dt) >= ANSWER_IN) { this._take(); this._tell('silence', this.line('silence')); } return; }
-      if (!this._hold()) return; if (this.working || this.busy) return;   // the clock stands still while your hands are on it
+      if (!this._hold()) return; if (this.working || this.busy || (o.kind === 'place' && this.unsafe?.(o.room))) return;   // the clock stands still while your hands are on it
       if ((o.left -= dt) > 0) return;
       if (!o.called) { o.called = true; o.left = Math.max(60, o.limit * 0.5); this._tell('call', this.line('call')); return; }
-      const who = this._someone(o.room); this.drop(); this.crew.covered?.(o.offer.src); this._close('lost', POINTS.lost, who); const b = this.boss; if (b) this._bump(b, -0.04); this._tell('lost', this.line('lost', { who: who?.short || 'someone else' })); this._maybeOff(); return;
+      const who = this._someone(o.room); this.drop(); if (o.offer) this.crew.covered?.(o.offer.src); this._close('lost', POINTS.lost, who); const b = this.boss; if (b) this._bump(b, -0.04); this._tell('lost', this.line('lost', { who: who?.short || 'someone else' })); this._maybeOff(); return;
     }
     if (this.shift === 'duty' && !this.working && !this.busy && (this.wait -= dt) <= 0) {   // never in the middle of something
-      if (this.given >= ORDERS) this._maybeOff(); else this._give(); }
+      if (this.ep ? this.ep.off : this.given >= ORDERS) this._maybeOff(); else this._give(); }
   }
   _someone(room) { const pool = this.roster.people.filter(p => LIVE(p) && p !== this.player && p !== this.boss && p.dept === this.player.dept && p.rank <= 2 && !/sleep|bunk/.test(this.sim?.where?.(p)?.activity || '') && !(this.sim?.overrideOf?.(p)?.prio > 0.5)); return pool.sort((a, b) => (this.sim?.estimate?.(a, room) ?? 99) - (this.sim?.estimate?.(b, room) ?? 99))[0] || null; }
 
+  /** the talk screen (js/talk.js): what this person and you have to settle, if anything */
+  choicesFor(p) { const l = this.ep?.choicesFor(p) || []; return l.length ? l : p === this.boss ? this.choices() : []; }
+  answerTo(p, id) { return this.ep?.choicesFor(p).some(c => c.id === id) ? this.ep.answer(p, id) : this.answer(id); }
   // ---- what you can say to your boss, and what they say back
   choices() {
     const o = this.order_, c = (id, icon, label, desc, you) => ({ id, icon, label, desc, you });
     if (this.shift === 'report') return [c('report', 'check', 'Report in', 'Say you are here and ready', this.file?.day > 1 ? 'Reporting for duty.' : 'Reporting for duty. It is my first day.')];
-    if (o?.state === 'asked') return [c('ack', 'do', 'On my way', 'Take the job', 'Understood. I am on my way.'), c('what', 'ask', 'What is it?', 'Ask what the job involves', 'What does that involve?'), c('help', 'hand', 'I need help', 'Ask for a second pair of hands', 'Could someone give me a hand with that?'), c('no', 'skip', 'I cannot', 'Say why you cannot do it', this.unsafe?.(o.room) ? 'It is not safe in there right now.' : this.hurt ? 'I am hurt. I do not think I should.' : 'I would rather not do that one.')];
+    if (o?.state === 'asked') return [c('ack', 'do', 'On my way', 'Take the job', 'Understood. I am on my way.'), ...(this.ep && this.ep.s.stage === 'work' && this.ep.s.n === 0 && this.ep.s.fresh && !this.ep.s.named ? [c('name', 'person', `It is ${this.player.family}`, 'They got your name wrong', `It is ${this.player.family}, actually.`)] : []), c('what', 'ask', 'What is it?', 'Ask what the job involves', 'What does that involve?'), c('help', 'hand', 'I need help', 'Ask for a second pair of hands', 'Could someone give me a hand with that?'), c('no', 'skip', 'I cannot', 'Say why you cannot do it', this.unsafe?.(o.room) ? 'It is not safe in there right now.' : this.hurt ? 'I am hurt. I do not think I should.' : 'I would rather not do that one.')];
     if (o) return [c('left', 'clock', 'How long?', 'Ask how much time is left', 'How long have I got?'), ...(o.helped ? [] : [c('help', 'hand', 'I need help', 'Ask for a second pair of hands', 'I could use a hand with this.')]), c('more', 'clock', 'More time', 'Say you will be late', 'I am going to need a bit longer.'), c('giveup', 'skip', 'Hand it back', 'Tell them you cannot finish', 'I cannot get this one done.')];
     if (this.shift === 'duty') return [c('next', 'duty', 'What is next?', 'Ask for the next job', 'That is done. What is next?'), c('how', 'ask', 'How am I doing?', 'Ask what they think', 'How am I doing, honestly?')];
     return [c('how', 'ask', 'How am I doing?', 'Ask what they think', 'How am I doing, honestly?')];
@@ -216,12 +232,13 @@ export class CareerDuty extends RoamDuty {
   answer(id) {
     const o = this.order_, b = this.boss, R = (text, gesture = 'nod', x = {}) => ({ text, gesture, ...x }); if (!this.choices().some(c => c.id === id)) return R('Hm?', 'head_tilt');
     if (id === 'report') { const w = this._begin(false); this.order_ = null; const next = this._quietly(() => this._give()); return R(next ? `${w} ${next}` : w, 'small_smile'); }
+    if (id === 'name') { this.ep.s.named = true; o.asked = 0; return R(`The roster says ${this.ep.wrong}. I will have it looked at. ${this.line('story')}`, 'shrug'); }
     if (id === 'ack') { this._take(); return R(this.line('ack'), 'nod', { go: true }); }
-    if (id === 'what') { o.asked = 0; const why = o.offer.src.neglect ? `If nobody does it: ${o.offer.src.neglect.replace(/\.?$/, '.').replace(/^./, c => c.toLowerCase())} ` : ''; return R(this.line('what', { why }), 'talk_emphasis'); }
+    if (id === 'what') { o.asked = 0; const why = o.offer?.src.neglect ? `If nobody does it: ${o.offer.src.neglect.replace(/\.?$/, '.').replace(/^./, c => c.toLowerCase())} ` : ''; return R(this.line('what', { why }), 'talk_emphasis'); }
     if (id === 'help') { o.helped = true; o.limit = Math.round(o.limit * 1.4); o.left += o.state === 'active' ? o.limit * 0.3 : 0; const p = this.helper = this._someone(o.room); if (p) this.sim?.redirect?.(p, o.room, 'door', 300, 'helping', { prio: 1 }); if (o.state === 'asked') this._take(); return R(p ? this.line('help', { who: p.short }) : this.line('helpNobody'), 'nod', { go: true }); }
     if (id === 'no') {
       const unsafe = this.unsafe?.(o.room), hurt = this.hurt; if (unsafe || hurt) { this.order_ = null; this.given--; this.wait = hurt ? 60 : NEXT_IN; return R(this.line(unsafe ? 'unsafe' : 'hurt'), 'nod'); }
-      if (this.swaps++ < 1 && this.trust(b) > 0.3) { this.order_ = null; this.given--; this.wait = 5; this._bump(b, -0.02); return R(this.line('ownSwap'), 'shrug'); }
+      if (!this.ep && this.swaps++ < 1 && this.trust(b) > 0.3) { this.order_ = null; this.given--; this.wait = 5; this._bump(b, -0.02); return R(this.line('ownSwap'), 'shrug'); }
       o.asked = 0; this._bump(b, -0.02); return R(this.line('noSwap'), 'shake_head');
     }
     if (id === 'left') return R(o.called ? this.line('over') : this.line('left'));
@@ -236,13 +253,13 @@ export class CareerDuty extends RoamDuty {
 
   // ---- the end of the day
   review() {
-    const jobs = this.did.filter(d => ['proper', 'rushed', 'faked', 'lost', 'gave up'].includes(d.how)), good = jobs.filter(d => d.how === 'proper' || d.how === 'faked').length, whole = this.shift === 'off', total = this.points + (whole ? POINTS.day : 0);
+    const jobs = this.did.filter(d => ['proper', 'rushed', 'faked', 'lost', 'gave up'].includes(d.how)), good = jobs.filter(d => d.how === 'proper' || d.how === 'faked').length, whole = this.shift === 'off' && (!this.ep || this.ep.s.stage === 'done'), total = this.points + (whole ? POINTS.day : 0);
     return { day: this.file?.day || 1, boss: this.boss, words: this.line(this.did.some(d => d.how === 'caught') || jobs.filter(d => d.how === 'lost').length > 1 ? 'poor' : good >= jobs.length - 1 ? 'good' : 'fair'), jobs, met: this.met.map(i => this.roster.people[i]).filter(Boolean), whole, points: total, dayBonus: whole ? POINTS.day : 0, rows: this.did.slice() };
   }
   /** into the file: points, the record, who you know. The next day starts fresh */
   turnIn(rnd = Math.random) {
     const f = this.file, r = this.review(), was = f.points; f.points = Math.max(0, f.points + r.points); this.keep(); const n = (k) => r.jobs.filter(d => d.how === k).length;
-    note(f, `${n('proper') + n('faked')} of ${r.jobs.length} jobs done well${n('lost') ? `, ${n('lost')} given away` : ''}${r.met.length ? `, met ${r.met.length}` : ''}.`, f.points - was); f.day++; f.runSeed = newSeed(rnd); f.snap = null; return { ...r, total: f.points, change: f.points - was };
+    note(f, `${n('proper') + n('faked')} of ${r.jobs.length} jobs done well${n('lost') ? `, ${n('lost')} given away` : ''}${r.met.length ? `, met ${r.met.length}` : ''}.`, f.points - was); if (this.ep?.s.stage === 'done') { note(f, this.ep.note); f.story.done.push(this.ep.memory()); } f.day++; f.runSeed = newSeed(rnd); f.snap = null; return { ...r, total: f.points, change: f.points - was };
   }
   /** what lasts longer than a day */
   keep() { const f = this.file; f.trust = Object.fromEntries([...this.trustMap].map(([k, v]) => [k, Math.round(v * 1000) / 1000])); f.met = [...new Set([...f.met, ...this.met])]; f.gone = this.roster.people.filter(p => !LIVE(p) && p !== this.player).map(p => p.id); return f; }
@@ -250,15 +267,15 @@ export class CareerDuty extends RoamDuty {
   // ---- saving, at any moment
   toJSON() {
     const o = this.order_, c = this.crew, key = (t) => t.billet + '|' + t.task;
-    return { t: this.t, shift: this.shift, wait: this.wait, nudges: this.nudges, given: this.given, swaps: this.swaps, extra: this.extra, points: this.points, did: this.did, met: this.met, stats: { ...this.stats }, score: this.score, maxScore: this.maxScore,
+    return { t: this.t, shift: this.shift, wait: this.wait, nudges: this.nudges, given: this.given, swaps: this.swaps, extra: this.extra, points: this.points, did: this.did, met: this.met, ep: this.ep?.toJSON() || null, stats: { ...this.stats }, score: this.score, maxScore: this.maxScore,
       order: o ? { kind: o.kind, key: o.key, billet: o.billet, label: o.label, room: o.room, state: o.state, left: o.left, limit: o.limit, asked: o.asked, urgent: o.urgent, called: o.called, helped: o.helped, more: o.more } : null,
       crew: { t: c.t, mission: c.mission, done: c.tasks.filter(t => t.state === 'done').map(key), breakLeft: c.breakLeft, half: c.half, ledger: { ...c.ledger }, stats: { ...c.stats } } };
   }
   restore(d) {
-    if (!d) return this; const c = this.crew, k = d.crew; Object.assign(this, { t: d.t, shift: d.shift, wait: d.wait, nudges: d.nudges, given: d.given, swaps: d.swaps, extra: d.extra, points: d.points, did: d.did.map(x => ({ ...x })), met: d.met.slice(), score: d.score, maxScore: d.maxScore }); Object.assign(this.stats, d.stats);
+    if (!d) return this; const c = this.crew, k = d.crew; Object.assign(this, { t: d.t, shift: d.shift, wait: d.wait, nudges: d.nudges, given: d.given, swaps: d.swaps, extra: d.extra, points: d.points, did: d.did.map(x => ({ ...x })), met: d.met.slice(), ep: d.ep ? makeEpisode(d.ep.id, this, { ...d.ep }) : null, score: d.score, maxScore: d.maxScore }); Object.assign(this.stats, d.stats);
     if (k.mission && k.mission !== c.mission) { c.startMission(k.mission); this.mission = k.mission; } const done = new Set(k.done); for (const t of c.tasks) { if (done.has(t.billet + '|' + t.task)) t.state = 'done'; }
     c.t = k.t; for (const l of c.rounds.values()) for (const r of l) r.next += k.t; c.ledger = { ...k.ledger }; Object.assign(c.stats, k.stats); c.breakLeft = k.breakLeft; c.half = k.half;
-    const o = d.order; this.order_ = null; this.picked = null; if (o) { const offer = (o.kind === 'task' ? this._tasks() : this._loops()).find(x => x.src.billet === o.billet && (o.kind === 'task' ? x.src.task : x.src.id) === o.key); if (offer) { this.order_ = { ...o, offer }; this._hold(); } else { this.wait = NEXT_IN; if (o.state) this.given = Math.max(0, this.given - 1); } }
+    const o = d.order; this.order_ = null; this.picked = null; if (o?.kind === 'place') this.order_ = { ...o, offer: null }; else if (o) { const offer = (o.kind === 'task' ? this._tasks() : this._loops()).find(x => x.src.billet === o.billet && (o.kind === 'task' ? x.src.task : x.src.id) === o.key); if (offer) { this.order_ = { ...o, offer }; this._hold(); } else { this.wait = NEXT_IN; if (o.state) this.given = Math.max(0, this.given - 1); } }
     return this;
   }
 }

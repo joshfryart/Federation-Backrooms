@@ -838,6 +838,8 @@ const kitCache = {};
 function kitGeo(name, build) { return kitCache[name] || (kitCache[name] = (() => { const K = new Kit(); build(K); return K.done(); })()); }
 function kitMats() { const m = mats(); if (!m.kit) { m.kit = envSurface(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 }), { detail: 0.35, grime: 0.4, wear: 0.6 }); m.kitGlow = new THREE.MeshBasicMaterial({ vertexColors: true }); } return m; }
 export const DECOR_KINDS = Object.keys(DECOR);
+/** a one-off thing made of kit pieces: build(K) as the wall kits above (js/lostprop.js). Same materials, so no new shader program; the geometry is kept by name */
+export function buildKit(name, build) { const m = kitMats(), geo = kitGeo(name, build), g = new THREE.Group(); if (geo.solid) g.add(new THREE.Mesh(geo.solid, m.kit)); if (geo.glow) g.add(new THREE.Mesh(geo.glow, m.kitGlow)); g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); return g; }
 // one wall fixture as a stand-alone group (model viewer)
 export function buildDecor(kind) { const m = kitMats(), geo = kitGeo(kind, DECOR[kind]), g = new THREE.Group(); if (geo.solid) g.add(new THREE.Mesh(geo.solid, m.kit)); if (geo.glow) g.add(new THREE.Mesh(geo.glow, m.kitGlow)); return g; }
 

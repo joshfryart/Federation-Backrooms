@@ -85,7 +85,7 @@ ride the tubelifts, eat, work and gather in groups.
 
 | Mode | What it is |
 |---|---|
-| **Career** (default) | You join a ship at the bottom: a Crewman with a boss who gives you one job at a time. Three save files, and you can save at any moment. Guide: [docs/career.md](docs/career.md). |
+| **Career** (default) | You join a ship at the bottom: a Crewman with a boss who gives you one job at a time. The first day is an episode, **Lost Property**: a container adrift for 31 years comes aboard, and small things go missing. Three save files, and you can save at any moment. Guide: [docs/career.md](docs/career.md). |
 | **Free roam** | No set tasks, no score and no end of watch. Take a random crew member or make your own (name, position, body, hair, face), then go where you like. The crew run the ship and its missions, and you join in when you want. Guide: [docs/free-roam.md](docs/free-roam.md). |
 
 <h2 align="center"><img src="docs/readme/h-rules.svg" width="100%" alt="The rules"></h2>
