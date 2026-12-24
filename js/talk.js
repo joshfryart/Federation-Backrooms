@@ -217,6 +217,7 @@ const GOSSIP_TYPE = {
 const DOING = [   // first match wins; the text before {w} is a whole thought on its own
   [/^evacuating/, 'Getting out of here. You should too.'], [/^stations/, 'Emergency station{w}.'], [/^getting clear/, 'Keeping out of there until it is safe.'], [/^damage control/, 'Damage control{w}.'],
   [/^ordered/, 'Doing what you asked me to{w}.'], [/^waiting for you/, 'Waiting for you{w}.'], [/^helping/, 'Giving you a hand{w}.'], [/^responding|^answering/, 'Answering a call{w}.'], [/^mission/, 'I have a job to do for the mission{w}.'], [/^detained/, 'Nothing. I am locked up.'], [/^recovering/, 'Getting my breath back.'], [/^spending the evening/, 'Nothing. I am off duty.'], [/^repairing/, 'A repair{w}.'],
+  [/^story_bridge/, 'I have the bridge until this is over.'], [/^story_boss/, 'Seeing that everybody gets their orders.'], [/^story_power/, 'Life support. I am giving it every bit of power I can find.'], [/^story_ward/, 'The people from the container. They need all of us.'], [/^story_pods/, 'Getting the pods to sickbay, one at a time.'], [/^story_soup/, 'Soup. For eleven people who have not eaten in thirty-one years.'], [/^story_visit/, 'I came down to see them for myself.'], [/^story_guest/, 'Keeping the people from the container company.'],
   [/^sleep/, 'I am meant to be asleep.'], [/^wake_up|^wake_and_(dress|prep)|^get_ready|^wash|^wake_(and_)?wash|dress$/, 'Just getting myself ready.'],
   [/clean_|serve_meal|prep_meal|^prep_next/, 'Working the galley.'], [/meal_prep|breakfast_prep/, 'Getting a meal ready.'], [/meal|breakfast|dinner|supper|^pre_duty$/, 'Having something to eat.'], [/^ops_coffee/, 'A cup of coffee with the others.'], [/coffee|tea_break/, 'A cup of coffee before I go on.'],
   [/wind_down|unwind|decompress/, 'Nothing now. I am winding down.'], [/^gym|exercise/, 'Getting some exercise.'], [/^holo_playroom|hobby|recreation|rec_bar|personal|free|reading$|stroll|walkabout$/, 'Nothing. I am off duty.'],
@@ -235,10 +236,10 @@ export function doingLine(activity, room) {
   const job = JOB[a] || a.replace(/_\d+$/, '').replace(/_/g, ' ').trim(); return job ? `I am on ${job}${job.includes(room) || w.endsWith(job.split(' ').pop()) ? '' : w}.` : `My usual work${w}.`;   // 'lab work', not 'lab work in the lab'
 }
 /** true while it is their own work, so the job they do most is worth adding */
-export const workDoing = (activity) => !OFF_DUTY.test(doingLine(activity));
+export const workDoing = (activity) => !/^story_/.test(activity) && !OFF_DUTY.test(doingLine(activity));
 /** the same in a few words for a list ('off duty', 'coil maintenance') */
 export function doingShort(activity) {
-  const a = String(activity || ''); if (/^sleep/.test(a)) return 'asleep'; if (/^ordered/.test(a)) return 'following your order'; if (/^detained/.test(a)) return 'locked up';
+  const a = String(activity || ''); if (/^sleep/.test(a)) return 'asleep'; if (/^ordered/.test(a)) return 'following your order'; if (/^detained/.test(a)) return 'locked up'; if (/^story_/.test(a)) return 'helping where it is needed';
   const l = doingLine(a); return /^Having|^A cup/.test(l) ? 'eating' : /off duty\.$|^Nothing|^Just|^Getting some|^Laundry|^It is the|^Passing/.test(l) ? 'off duty' : l.replace(/\..*$/, '').replace(/^I have the/, 'on').replace(/^I am on |^I have /, '').replace(/^./, c => c.toLowerCase()).replace(/\bmy\b/, 'their');
 }
 
@@ -259,7 +260,7 @@ export function lineFor(id, c, rnd = Math.random) {
   }
   if (id === 'mood') {
     if (c.lost && !c.said?.some(l => l.includes(c.lost))) return { text: `Not great. We lost ${c.lost}. It has not sunk in yet.`, gesture: 'sigh' };   // someone aboard has died
-    const tail = (c.alertSev || 0) >= 2 ? ' With the alert on, nervous.' : '', all = MOOD_LINES[mood].map(l => l + tail);
+    const tail = (c.alertSev || 0) >= 2 ? ' With the alert on, nervous.' : c.alertSev === 1 ? ' But I will be happier when this alert is over.' : '', all = MOOD_LINES[mood].map(l => l + tail);
     if (all.every(l => c.said?.includes(l))) return { text: 'Same as when you last asked. But thanks.', gesture: 'small_smile' };
     return { text: pickR(fresh(all, c.said), rnd), gesture: mood === 'warm' ? 'small_smile' : mood === 'edge' ? (rnd() < 0.5 ? 'sigh' : 'frown') : 'head_tilt' };
   }

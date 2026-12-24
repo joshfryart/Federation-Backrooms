@@ -1063,7 +1063,7 @@ function storyTick() {
   const D = G.duty, E = D.ep, S = G.sim; if (!E) return; storyProps(); if (D.place?.room) E.enter(D.place.room);
   if (E.s.stage === 'trouble' && !E.s.open && G.shipState.hp('life') > 0.7) storyAlert(true);   // no patch of the crew's holds while the container still drinks
     for (const o of G.storyObjs) if (o.bot) { const dx = P.x - o.x, dz = P.z - o.z, d = Math.hypot(dx, dz); if (d < 0.6 && d > 0.001 && P.y < 0.9) { const nx = o.x + dx / d * 0.6, nz = o.z + dz / d * 0.6; if (!world.solidAt(nx, nz)) { P.x = nx; P.z = nz; } } }   // you do not walk through Button
-  for (const x of E.people()) if (S && !S.overrideAt(x.p, 1.5)) S.redirect(x.p, x.room, 'door', 240, 'spending the evening', { prio: 1.5 });
+  for (const x of E.posts()) if (S && S.overrideAt(x.p, 1.5)?.activity !== x.act && S.overrideAt(x.p, 1)?.activity !== 'repairing') S.redirect(x.p, x.room, x.spot, 240, x.act, { prio: 1.5 });
   if (E.s.card && G.phase === 'play' && !handsBusy() && !D.busy) storyCard();
 }
 function careerTick(dt) {
