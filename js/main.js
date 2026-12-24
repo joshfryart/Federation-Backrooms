@@ -1004,7 +1004,7 @@ function careerNews(ev) {
   const D = G.duty, p = ev.person;
   if (ev.what === 'points') { if (ev.how === 'story') G.say(`${ev.label}. ${ev.points > 0 ? '+' : ''}${ev.points} career points`, ev.points > 0 ? 'good' : 'warn'); else if (ev.how === 'met') G.say(`${ev.label}. +${ev.points} career point`, 'good'); else if (ev.how === 'caught') G.say(`That goes on your record. ${ev.points} career points.`, 'warn'); else if (ev.how === 'extra') G.say(`Extra work: +${ev.points} career point.`, 'good'); G.lastPoints = ev.points; return; }
   if (ev.what === 'reported') { if (D.boss) G.sim?.release(D.boss, 1.5); unpin(); return; }
-  if (ev.what === 'taken') { G.careerGo = true; return; }
+  if (ev.what === 'taken') { if (G.sites?.active) dropWork('order'); G.careerGo = true; return; }   // extra work you were in the middle of makes way for the order
   if (ev.what === 'settled') { clearJobGo(); unpin(); return; }
   if (ev.what === 'evening') { const C = G.comms.clock, h = C.localHour(G.player); if (h < 8) C.skip(8.5 - h); return; }   // your watch is over: the ship's clock says so too, and the crew change over
   if (ev.what === 'dip') { storyDip(); return; }
