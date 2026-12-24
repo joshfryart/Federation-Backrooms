@@ -45,6 +45,7 @@ export async function saveTests(fail) {
     ck(JSON.stringify(T.data) === before, 'a refused import changes nothing');
     const evil = T.importJSON(JSON.stringify({ v: 1, cfg: { sens: 1 }, best: 'NaN', board: { nominal: [{ mode: 'nominal', decks: 1e99, review: -5, cause: 'x'.repeat(999) }, 'junk', null] }, runs: 'no' }));
     ck(evil.ok && T.best() === 0 && T.board('nominal')[0].decks === 999 && T.board('nominal')[0].review === 0 && T.board('nominal')[0].cause.length === 80 && T.runs().length === 0, 'import coerces hostile values'); }
+  { const m = Object.assign(fake(), { memory: true }), S = createSave(m); S.setCfg({ ...S.cfg(), vol: 0.2 }); ck(!S.persistent && S.cfg().vol === 0.2 && createSave(fake()).persistent, 'the stand-in for blocked storage is not a saved game'); }
   { // reset
     const st = fake(); const S = createSave(st); S.setCfg({ ...S.cfg(), calm: true }); S.recordRun(run()); S.reset();
     ck(S.board('nominal').length === 0 && S.best() === 0 && S.cfg().calm === false && S.meta().runs === 0 && JSON.parse(st.getItem(SAVE_KEY)).board.nominal.length === 0, 'reset clears the blob and the mirrors'); }
@@ -58,7 +59,8 @@ export async function saveBrowser(page, fail) {
     g.titleBoard(); out.rows = document.querySelectorAll('#svtitle li').length;
     out.ctl = ['sv-export', 'sv-import', 'sv-reset'].map((i) => document.getElementById(i)?.classList.contains('lc-btn'));
     const txt = S.exportJSON(); out.legacy = JSON.parse(localStorage.getItem('fb_meta')).runs;
-    document.getElementById('sv-reset').click(); document.getElementById('sv-reset').click(); out.afterReset = S.board('nominal').length;
+    { const m = document.getElementById('mxmus'); m.value = 0; m.oninput({ target: m }); }   // the mixer goes back too, sliders and sound
+    document.getElementById('sv-reset').click(); document.getElementById('sv-reset').click(); out.mix = g.sound.mix.music === 0.6 && document.getElementById('mxmus').value === '0.6'; out.afterReset = S.board('nominal').length;
     const f = new File([txt], 'save.json', { type: 'application/json' }), dt = new DataTransfer(); dt.items.add(f); const inp = document.getElementById('sv-file'); inp.files = dt.files; inp.dispatchEvent(new Event('change'));
     await new Promise((res) => setTimeout(res, 300)); out.afterImport = S.board('nominal').length; out.msg = document.getElementById('sv-msg').textContent;
     // a save imported while a voyage is in memory: neither closing the page nor the next watch writes the old voyage over it
@@ -69,7 +71,7 @@ export async function saveBrowser(page, fail) {
     S.reset(); g.G.time = 0; g.titleBoard(); return out;
   });
   console.log('save:', JSON.stringify(r));
-  if (!(r.emptyTitle && r.rank === 1 && r.rows === 1 && r.ctl.every(Boolean) && r.legacy === 1 && r.afterReset === 0 && r.afterImport === 1 && r.keptOnClose && r.keptNext && /imported/.test(r.msg))) fail('save browser');
+  if (!(r.emptyTitle && r.rank === 1 && r.rows === 1 && r.ctl.every(Boolean) && r.legacy === 1 && r.afterReset === 0 && r.mix && r.afterImport === 1 && r.keptOnClose && r.keptNext && /imported/.test(r.msg))) fail('save browser');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) { let bad = 0; await saveTests((m) => { bad++; console.error('FAIL', m); }); console.log(bad ? 'FAILED' : 'OK'); process.exit(bad ? 1 : 0); }

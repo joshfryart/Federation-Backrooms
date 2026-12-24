@@ -111,9 +111,9 @@ const BREAK_RE = /meal|coffee|break|tea|breakfast|wash/;
 const NOT_FREE_RE = /sleep|handover|walk_to|pre_watch|pre_duty|prep_for|watch_brief|get_ready|wake/;
 export const TRUST_ATT = { wary: -0.05, resents: -0.09, 'sweet-on': 0.06, 'in-awe': 0.04, 'owes-favour': 0.03 };   // trustBias: extra for a one-way attitude towards the player
 // reason lines read after "we …" (talk menu: "Okafor? Good sort — we <reason>.")
-const MEET_WHY = ['hit it off during a damage-control drill', 'were stuck in a tubelift together for an hour once', 'came aboard on the same transport', 'bonded over bad replicator coffee', 'grew up in the same province', 'sat together at the last promotion party', 'covered for each other once and never mentioned it', 'argue happily about the same awful holo-novel', 'shared a bunk room on their first posting', 'both play the same card game badly'];
+const MEET_WHY = ['hit it off during a damage-control drill', 'were stuck in a tubelift together for an hour once', 'came aboard on the same transport', 'bonded over bad replicator coffee', 'grew up in the same province', 'sat together at the last promotion party', 'covered for each other once and never mentioned it', 'argue happily about the same awful holo-novel', 'shared a bunk room on a first posting', 'both play the same card game badly'];
 const RIVAL_WHY = [   // [line, needs] — needs: 'peer' same department and within one rank step, 'gap' different rank, '' anyone
-  ['both want the same promotion', 'peer'], ['keep score on every drill', ''], ['each think the other cuts corners', ''], ['competed for the same posting', 'peer'], ['have a write-up between us that neither will withdraw', 'gap'],
+  ['both want the same promotion', 'peer'], ['keep score on every drill', ''], ['each think the other cuts corners', ''], ['competed for the same posting', 'peer'], ['have a write-up that neither will withdraw', 'gap'],
   ['disagree about whose fault the last inspection was', ''], ['have not agreed on a single procedure since the refit', 'peer'], ['both think the other got the easy watch', ''],
 ];
 const FEUD_WHY = ['one blames the other for an accident on the last cruise', 'a reprimand that ended up on the wrong record', 'a bet that was never paid', 'something said at a wake that cannot be unsaid', 'a transfer request one of them quietly blocked', 'a commendation only one of them got for work they both did'];
@@ -270,7 +270,7 @@ export function generateSocial(roster, { seed = 1, plan = null, data = null, clo
     if (g && g.kind === 'route-crew') return `work the ${g.name.toLowerCase().replace(/^\w+ /, '')} together on ${I[a].w} watch`;
     if (h && R('hintwhy', a, b) < 0.6) return PROFILE_REL[h].friendWhy || PROFILE_REL[h].why;
     if (I[a].p.dept === I[b].p.dept && I[a].w === I[b].w) return I[a].p.dept === 'medical' ? 'confide in each other after hard shifts' : `stand the same ${I[a].p.dept} watch`;
-    if (I[a].w === I[b].w && overlap(I[a].off, I[b].off) && R('offwhy', a, b) < 0.7) return `keep running into each other in the ${[...I[a].off].find(r => I[b].off.has(r))} after ${I[a].w} watch`;
+    if (I[a].w === I[b].w && overlap(I[a].off, I[b].off) && R('offwhy', a, b) < 0.7) return `keep running into each other ${inRoom([...I[a].off].find(r => I[b].off.has(r)))} after ${I[a].w} watch`;
     if (qDeck(a) === qDeck(b) && R('nbr', a, b) < 0.5) return `are neighbours on deck ${qDeck(a)}`;
     return MEET_WHY[RI('meet', a, b) % MEET_WHY.length];
   };
@@ -353,7 +353,7 @@ export function generateSocial(roster, { seed = 1, plan = null, data = null, clo
     if (!OFFWORK_BILLETS.has(P[a].billet)) continue; const r = R('offt', a), want = I[a].loner ? 0 : r < 0.15 ? 0 : r < 0.65 ? 1 : 2;
     const cand = I.filter(x => x.p.dept !== P[a].dept && !get(a, x.id) && !x.loner && cnt[x.id] < CAP && x.id !== a)
       .map(x => [aff(a, x.id) + (x.w === I[a].w ? 0.2 : 0) + overlap(I[a].off, x.off) * 0.08, x.id]).sort((p, q) => q[0] - p[0] || p[1] - q[1]);
-    for (const [s, b] of cand) { if (outside(a) >= want || cnt[a] >= CAP) break; if (s >= 0.1 && (!OFFWORK_BILLETS.has(P[b].billet) || outside(b) < LIMITS.offworkMax)) setRel(a, b, 'friend', { reason: I[a].w === I[b].w && overlap(I[a].off, I[b].off) ? `meet in the ${[...I[a].off].find(x => I[b].off.has(x))} off watch` : why(a, b) }); }
+    for (const [s, b] of cand) { if (outside(a) >= want || cnt[a] >= CAP) break; if (s >= 0.1 && (!OFFWORK_BILLETS.has(P[b].billet) || outside(b) < LIMITS.offworkMax)) setRel(a, b, 'friend', { reason: I[a].w === I[b].w && overlap(I[a].off, I[b].off) ? `meet ${inRoom([...I[a].off].find(x => I[b].off.has(x)))} off watch` : why(a, b) }); }
   }
   // old shipmates: served together before this posting
   {
@@ -448,7 +448,7 @@ export function generateSocial(roster, { seed = 1, plan = null, data = null, clo
     const k = LIMITS.distrust[0] + RI('disk') % (LIMITS.distrust[1] - LIMITS.distrust[0] + 1);
     I.filter(x => x.id !== distrusted && partner[x.id] !== distrusted && !pos(get(x.id, distrusted))).sort((x, y) => R('disp', x.id) - R('disp', y.id)).slice(0, k).forEach(x => setAtt(x.id, distrusted, 'wary', `nobody quite trusts ${P[distrusted].family}`));
   }
-  for (const g of groups) if (g.kind === 'couple') { const [a, b] = g.members, r = get(a, b); if (r && !r.visible) hook('secret', [a, b], `${fam(a)} and ${fam(b)} keep turning up in the ${g.room || 'mess'} at the same hour. Draw your own conclusions.`, true); }
+  for (const g of groups) if (g.kind === 'couple') { const [a, b] = g.members, r = get(a, b); if (r && !r.visible) hook('secret', [a, b], `${fam(a)} and ${fam(b)} keep turning up ${inRoom(g.room || 'mess')} at the same hour. Draw your own conclusions.`, true); }
   if (fixer >= 0) hook('favour', [fixer], `Need something that is not on the manifest? ${fam(fixer)} keeps a book. It will cost you a favour.`);
   if (beloved >= 0) hook('beloved', [beloved], `Nobody aboard has a bad word for ${fam(beloved)}.`);
   if (distrusted >= 0) hook('distrusted', [distrusted], `Count your tools after ${fam(distrusted)} has been by. That is all I will say.`);
@@ -525,7 +525,8 @@ export class SocialGraph {
   }
   name(x) { return this.people[idOf(x)]?.short || '?'; }
   relation(a, b) { return this.out[idOf(a)]?.get(idOf(b)) || null; }
-  ties(p) { return [...(this.out[idOf(p)]?.values() || [])]; }
+  gone(id) { return false; }   // js/main.js: true once that person has died; nobody eats with, or gossips about, the dead
+  ties(p) { return [...(this.out[idOf(p)]?.values() || [])].filter(r => !this.gone(r.b)); }
   friendsOf(p) { return this.ties(p).filter(r => STRONG.has(r.type)).sort((x, y) => y.strength - x.strength || x.b - y.b).map(r => ({ id: r.b, type: r.type, strength: r.strength, valence: r.valence, visible: r.visible })); }
   groupsOf(p) { return this._groupsOf[idOf(p)] || []; }
   affinity(a, b) { const i = idOf(a), j = idOf(b); if (this.aff) return this.aff[i * this.n + j]; const r = this.relation(i, j); return r ? r3(Math.max(0, r.valence) * r.strength) : 0; }
@@ -633,7 +634,7 @@ export class SocialGraph {
   rumours(p, { n = 2, asker = null } = {}) {
     const id = idOf(p), you = asker == null ? -1 : idOf(asker), gossip = !!this.profiles[id]?.gossip;
     const near = (h) => h.people.slice(0, 3).some(x => this.relation(id, x)), close = (h) => h.people.slice(0, 3).some(x => { const r = this.relation(id, x); return r && STRONG.has(r.type) && r.valence > 0; });
-    return this.hooks.map((h, i) => [h, i]).filter(([h]) => !h.people.includes(id) && !h.people.slice(0, 3).includes(you) && (h.secret ? gossip || close(h) : gossip || near(h)))
+    return this.hooks.map((h, i) => [h, i]).filter(([h]) => !h.people.includes(id) && !h.people.slice(0, 3).some(x => this.gone(x)) && !h.people.slice(0, 3).includes(you) && (h.secret ? gossip || close(h) : gossip || near(h)))
       .sort((x, y) => hash01('rumour', this.seed, id, x[1]) - hash01('rumour', this.seed, id, y[1]) || x[1] - y[1]).slice(0, n).map(([h]) => h);
   }
   // who the player's dealt character already knows: [{ kind, id, text }] for a briefing card / log, strongest first (kind: partner, friend,

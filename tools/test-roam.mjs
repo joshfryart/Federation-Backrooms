@@ -24,6 +24,8 @@ export async function roamTests(fail) {
     ck(at[0] / 14400 > 0.1 && at[0] / 14400 < 0.9, `quiet spells and trouble both (${at})`); ck((at[3] + at[4]) / 14400 < 0.15, `a crisis is rare (${at})`); ck(n('consequence') > 5, 'things wear out'); ck(n('recover') > 1, 'and the crew get on top of it again'); ck(!n('end') && !w.phases.ended, 'the watch never ends');
     ck(!n('due') && !n('task') && !n('missed') && c.stats.mine === 0, 'nothing is ever due for the player'); out[ship.hull] = { missions: c.stats.missions, rounds: c.stats.rounds, phases: at.map(x => Math.round(x / 144)) };
   }
+  // on duty is awake: no activity name of a working block reads as sleep ('restock' has 'rest' in it)
+  for (const [b, B] of Object.entries(data.billets)) for (const x of B.day || []) if (x[0] < 8) ck(!RO.asleep(x[4]), `${b} counts as asleep during ${x[4]}`);
   // work you pick up
   { const w = world(3, SH.NOMINAL_SHIPS[0]), D = w.duty, c = D.crew; w.run(60); ck(!D.loops.length && !D.tasks.length && D.shiftLeft === Infinity && !D.firstTask(), 'an empty list of duties'); ck(D.own().every(o => o.own && o.src.billet === w.player.billet), 'your post\'s rounds are on offer');
     const o = D._loops().find(x => x.sys && x.room !== 'quarters'), k = D.pick(o); D.setPlace(1, 'lift'); ck(!D.perform(k.id, 'proper').ok, 'not from another room'); D.setPlace(1, o.room); c.ledger[o.sys] = 2; const r = D.perform(k.id, 'proper'); ck(r.ok, 'a picked round starts in its room');

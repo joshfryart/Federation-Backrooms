@@ -32,6 +32,7 @@ export class Melee {
   on() { const C = this.C; return !!C && C.G.phase === 'play' && !!C.G.player; }
   reset(first = false) {
     if (!first) for (const e of [...this.active]) this.letGo(e, true);
+    if (!first && this.sec) this.endSec(false);   // you left the deck: the search is off, and its intruder alert with it
     this.active = new Set(); this.g = null; this.act = null; this.cool = 0; this.guarding = false; this.grabbedBy = null; this.restrained = 0; this.ko = 0; this.stagger = 0; this.flashT = 0; this.sec = null; this.lastAssault = -99; this.lastTarget = null; this.secEnd = null; this.snapT = 120; this.combo = 0; this.lastStrike = -9; this.vmPose = null;
     const C = this.C; if (C?.P) { C.P.cbSlow = 1; } this.world = C?.world || null; this.who = C?.G?.player || null;
   }
@@ -101,7 +102,7 @@ export class Melee {
   // left mouse. false = not ours (a phaser with charge in hand: js/kit.js fires it)
   primary() {
     if (!this.on()) return false; const C = this.C, G = C.G, K = G.kit, it = K?.inst, h = it && HANDHELDS[it.id];
-    if (h?.weapon.ranged && !isBroken(it) && it.charge > 0 && !this.g) return false;
+    if (h?.weapon.ranged && !isBroken(it) && it.charge > 0 && !this.g && !this.grabbedBy && !(this.restrained > 0 || this.ko > 0)) return false;
     if (this.restrained > 0 || this.ko > 0) { G.say(this.restrained > 0 ? 'You are restrained.' : 'You are still on the deck.', 'warn'); return true; }
     if (this.grabbedBy) { this.grabbedBy.gs.struggle = Math.min(1, this.grabbedBy.gs.struggle + 0.16); C.sound?.thud?.(0.15); this.vmPose = { k: 'elbow', t: 0.25 }; return true; }
     if (this.g) { if (this.g.gs.state === 'held') this.throwDown(); else if (this.g.gs.state === 'grabbed') this.shoveOff(); return true; }
@@ -271,7 +272,7 @@ export class Melee {
   callSecurity(suspect, reason = '') {
     const C = this.C, G = C.G, S = G.sim; if (this.sec && this.sec.suspect === suspect) return this.sec; if (suspect === 'player' && this.secEnd != null && this.lastAssault <= this.secEnd) return null;   // already dealt with: only a new assault brings them back
     const sp = suspect === 'player' ? G.player : suspect.person;
-    const ppl = CB.responders(G.roster, { exclude: [sp], n: 2 }); if (!ppl.length) return null;
+    const ppl = CB.responders(G.roster, { exclude: [sp], n: 2 }); if (!ppl.length) { const A = G.comms?.alerts; if (A?.get?.('intruder')?.source === 'security') A.clear('intruder'); return null; }   // nobody left to answer it: the alert would never end
     const [tx, ty] = C.world.tile(suspect === 'player' ? C.P.x : suspect.x, suspect === 'player' ? C.P.z : suspect.z), room = C.world.d.room[ty]?.[tx] || G.duty?.place.room || 'corridor';
     for (const p of ppl) S?.redirect(p, room, 'door', 120, 'responding', { prio: 2, site: { deckNo: G.shipDeck + 1, tx, ty } });
     this.sec = { suspect, people: ppl, t: 0, phase: 'coming', deadline: 70, room, reason };

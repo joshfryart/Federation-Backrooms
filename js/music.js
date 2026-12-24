@@ -68,6 +68,7 @@ export class Music {
       else if (now >= this.swapAt) { this.swapAt = 0; this.cur = this.want; this.bar = 0; this.next = now + 0.1; this.fresh(); if (this.cur) this.g.gain.setTargetAtTime(1, now, 0.8); }
     }
     if (!this.cur) return;
+    if (this.next < now) this.next = now + 0.1;   // nobody ticked for a while (pause, a menu): go on from here, do not play the missed bars all at once
     while (this.next < now + 0.5) { const { secs, notes } = musicBar(this.cur, this.bar); const beat = secs / 4; for (const n of notes) this.play(n, this.next + n.beat * beat, n.dur * beat); this.next += secs; this.bar++; }
   }
   // a short phrase over the music (a mission done, a promotion): straight into the music bus, so it plays even when no mood does

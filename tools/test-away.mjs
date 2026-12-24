@@ -81,6 +81,7 @@ export async function awayTests(fail) {
   { // save round trip and clean
     const W = new A.AwayTeam(); W.trips = 4; W.got = 6; W.towed = ['7|derelict9']; W.log = [{ poi: 'x', name: 'SS Kalinda', kind: 'derelict', by: 'shuttle', items: ['a'], secs: 40 }];
     const o = JSON.parse(JSON.stringify(W.toJSON())), W2 = new A.AwayTeam().load(o); ck(JSON.stringify(W2.toJSON()) === JSON.stringify(W.toJSON()), 'away team save round trip');
+    W.towed = Array.from({ length: 70 }, (_, i) => `7|c${i}`); const W3 = new A.AwayTeam().load(JSON.parse(JSON.stringify(W.toJSON()))); ck(W3.towed.length === 60 && W3.towed.includes('7|c69') && !W3.towed.includes('7|c9'), 'a save keeps the newest tows');
     const junk = new A.AwayTeam().load({ trips: -5, got: 'x', towed: [3, 'ok'], log: [{ name: 'y', kind: 'bogus' }, null] }); ck(junk.trips === 0 && junk.towed.join() === 'ok' && !junk.log.length, 'junk save cleaned');
     const cs = cleanShip({ core: {}, away: o }); ck(cs.away && cs.away.trips === 4 && cs.away.log.length === 1, 'cleanShip keeps the away slot ' + JSON.stringify(cs.away));
   }

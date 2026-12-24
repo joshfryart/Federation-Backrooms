@@ -8,7 +8,7 @@
 import { Q_LABEL, QUALITIES, SHIP_SEC_PER_MIN } from './duty.js';
 import { iconSvg, hasIcon } from './icons.js';
 import { UIHUB } from './ui-mode.js';
-import { conduitOn, touchName } from './conduit.js';
+import { conduitOn, touchName, touchText } from './conduit.js';
 
 const CSS = `
 #bd-brief{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(3,6,12,.9);font:14px/1.45 'Helvetica Neue',Arial,sans-serif;color:#e6eef7}
@@ -140,7 +140,7 @@ export function careerStops(D) {
   else if (ep?.stage === 'close') out.push(row('off', 'See who woke up', 'heart', 'doing', at('mess')));
   else if (D.shift === 'off') out.push(row('off', 'Off duty', 'heart', 'doing', 'Turn in when you like'));
   else out.push(row('wait', 'Between jobs', 'clock', 'doing', `${name} will call you`));
-  out.push({ id: 'day', label: `Day ${D.file?.day || 1}`, icon: 'star', st: 'done', txt: ((n) => `${n} career point${n === 1 ? '' : 's'}`)((D.file?.points || 0) + Math.max(0, D.points)), roam: true }); return out;
+  out.push({ id: 'day', label: `Day ${D.file?.day || 1}`, icon: 'star', st: 'done', txt: ((n) => `${n} career point${n === 1 ? '' : 's'}`)(Math.max(0, (D.file?.points || 0) + D.points)), roam: true }); return out;
 }
 export const MISSION_NAME = (m) => { const t = String(m || '').replace(/_/g, ' '); return t[0]?.toUpperCase() + t.slice(1); };
 
@@ -184,7 +184,7 @@ export class DutyHUD {
   renderMenu() {
     const m = this.menuStack[this.menuStack.length - 1]; if (!m || !this.menuEl) return;
     const face = m.person && this.PT ? this.PT.img(m.person, 28, 'mp') : '';
-    this.menuEl.innerHTML = `<h3>${face}${esc(String(m.title).replace(/ — /g, ', '))}</h3>` + m.opts.map((o, i) => `<div class="o${o.info ? ' info' : o.off ? ' off' : ''}" data-i="${i}">${o.info ? '' : `<b>${i + 1}</b>`}${o.person && this.PT ? this.PT.img(o.person, 22, 'op') : o.icon ? ico(o.icon) : ''}<span>${esc(String(o.label).replace(/ — /g, ', '))}${o.note ? ` <small style="opacity:.7">${esc(o.note)}</small>` : ''}</span></div>`).join('') + `<div class="hint">${esc(document.body.classList.contains('touch') ? String(m.hint || '').split(' · ').filter(t => !/\b(digit|Esc|Backspace)\b/.test(t)).join(' · ') : m.hint || 'digit or click · Backspace back · Esc closes')}</div>`;
+    this.menuEl.innerHTML = `<h3>${face}${esc(String(m.title).replace(/ — /g, ', '))}</h3>` + m.opts.map((o, i) => `<div class="o${o.info ? ' info' : o.off ? ' off' : ''}" data-i="${i}">${o.info ? '' : `<b>${i + 1}</b>`}${o.person && this.PT ? this.PT.img(o.person, 22, 'op') : o.icon ? ico(o.icon) : ''}<span>${esc(String(o.label).replace(/ — /g, ', '))}${o.note ? ` <small style="opacity:.7">${esc(o.note)}</small>` : ''}</span></div>`).join('') + `<div class="hint">${esc(document.body.classList.contains('touch') ? touchText(String(m.hint || '').split(' · ').filter(t => !/\b(digit|Esc|Backspace)\b/.test(t)).join(' · ')) : m.hint || 'digit or click · Backspace back · Esc closes')}</div>`;
     this.menuEl.classList.add('show'); document.body.classList.add('bd-menu-open');
   }
   choose(i) { const m = this.menuStack[this.menuStack.length - 1], o = m?.opts[i]; if (!o || o.off || o.info) return false;   /* info: a line to read, not to choose */ if (o.keepOpen) o.run?.(); else { this.closeMenu(); o.run?.(); } return true; }

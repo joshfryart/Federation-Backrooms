@@ -219,7 +219,7 @@ export class Menus {
     ];
   }
   openCards(filter) { const C = this.comms; if (!C) return; C.cardFilter = filter; C.openPanel('radio'); if (C.panel !== 'radio') C.openPanel('radio'); }
-  openStatus() { if (this.G.phase !== 'play') return; this.c.showStatus?.(true); this.UI.open('status', { close: () => this.c.showStatus?.(false), toggle: 'Tab' }); }
+  openStatus() { if (this.G.phase !== 'play') return; this.UI.open('status', { close: () => this.c.showStatus?.(false), toggle: 'Tab' }); this.c.showStatus?.(true); }
   hail(p) { return this.comms?.hail(p); }
   locate(p) { const N = this.G.nav; if (N?.setPin) try { const w = this.G.sim?.where(p); if (w?.deckNo) N.setPin({ kind: 'person', id: 'p' + p.id, label: p.short, icon: 'person', person: p, deck: w.deckNo - 1, room: w.room }); } catch { } }
   alertTop() { const A = this.G.comms?.alerts, a = A?.top?.(); return a ? { label: a.def.label, colour: alertColour(a.def), elapsed: A.elapsed(a) } : null; }

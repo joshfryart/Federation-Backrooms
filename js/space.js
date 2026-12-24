@@ -118,7 +118,7 @@ export class Space {
     this.focus = this.sector.home; this.scans = {}; this.scanning = null; this.taken = {}; this.hold = []; this.log = []; this.jump = null;
     this.galaxy = new Galaxy({ seed, homeName: this.sector.pois[0].name });
   }
-  newSector(seed, prof = null) { this.sector = makeSector(seed, prof); this.pos = [...this.sector.start]; this.focus = this.sector.home; this.target = null; this.auto = false; this._set = null; this.scans = {}; this.taken = {}; this.scanning = null; }
+  newSector(seed, prof = null) { this.sector = makeSector(seed, prof); this.pos = [...this.sector.start]; this.focus = this.sector.home; this.target = null; this.auto = false; this.arrived = false; this._set = null; this.scans = {}; this.taken = {}; this.scanning = null; }
   poi(id) { return this.sector.pois.find(p => p.id === id) || null; }
   dist(p) { p = typeof p === 'string' ? this.poi(p) : p; return p ? len(sub(p.pos, this.pos)) : Infinity; }
   surface(p) { p = typeof p === 'string' ? this.poi(p) : p; return p ? Math.max(0, this.dist(p) - p.r) : Infinity; }
@@ -135,11 +135,13 @@ export class Space {
     this.target = id; this.focus = id; this.auto = true; this.arrived = false; const b = this.bearing(p); core?.setCourse(b.heading, b.pitch); this._set = core ? { h: core.helm.heading, p: core.helm.pitch } : null;
     return { ok: true, ...b };
   }
-  cancel() { this.auto = false; this.target = null; this._set = null; }
+  cancel() { this.auto = false; this.target = null; this._set = null; this.arrived = false; }
   // engage on the plotted course: warp 6 for far contacts, full impulse for near ones
   engage(core) {
     const p = this.poi(this.target); if (!p || !core) return { ok: false, why: 'no course plotted' };
+    if (this.jump) return { ok: false, why: 'already in warp to another system' };
     const d = this.dist(p) - arriveAt(p); if (d <= 0) return { ok: false, why: 'already there' };
+    if (!this.auto) this.courseTo(p.id, core);   // been there and flown off by hand since: lay the course in again, or she runs off on the heading she has
     if (d > 5e6 && core.warpCap() >= 1) core.setWarp(Math.min(6, core.warpCap())); else core.setImpulse(1);
     return { ok: true, warp: core.helm.warp, impulse: core.helm.impulse };
   }
@@ -168,12 +170,13 @@ export class Space {
     if (!core || !(dt > 0)) return;
     if (this.jump) {   // in the warp corridor between systems: the ship holds no place in either until she comes out
       const J = this.jump, name = this.galaxy.label(J.to);
-      if (core.helm.warp < 1) { this.jump = null; core.emit?.({ type: 'space', what: 'jumplost', name }); return; }
+      if (core.helm.warp < 1 || core.warpCap() < 1) { this.jump = null; core.allStop(); core.emit?.({ type: 'space', what: 'jumplost', name }); return; }
       if ((J.t += dt) < J.secs) return;
       this.jump = null; this.enterSystem(J.to); core.setWarp(0); core.allStop(); core.flight.warp = 0; core.flight.kms = 0;
       core.emit?.({ type: 'space', what: 'system', name: this.sector.name, desc: this.galaxy.describe(J.to) });
       return;
     }
+    if (this.auto && !this.poi(this.target)) { this.cancel(); core.allStop(); core.emit?.({ type: 'space', what: 'targetgone' }); }   // the ship she was heading for went to warp: she used to fly on past the edge of the system
     const f = core.flight, h = core.helm, p = this.auto ? this.poi(this.target) : null;
     // somebody turned the helm by hand: the autopilot lets go
     if (this.auto && this._set && (Math.abs(h.heading - this._set.h) > 0.01 || Math.abs(h.pitch - this._set.p) > 0.01)) { this.cancel(); core.emit?.({ type: 'space', what: 'manual' }); }

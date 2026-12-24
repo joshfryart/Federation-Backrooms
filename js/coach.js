@@ -24,6 +24,8 @@ body.bd-menu-open :is(#fc-card,#fc-keys,#fc-tag),body.ui-menu :is(#fc-card,#fc-k
 body.touch #fc-card{top:calc(4.6rem + env(safe-area-inset-top));width:min(23rem,var(--slotw,23rem))}body.touch #fc-card .in{padding:.55rem 1rem .65rem}body.touch #fc-card .t{font-size:1.25rem}
 @media (orientation:landscape) and (max-width:780px){body.touch #fc-card{left:calc(50% - 3.4rem)}body.touch #fc-card .s{font-size:1rem;line-height:1.2}}
 @media (orientation:portrait){body.touch #fc-card{top:calc(9.6rem + env(safe-area-inset-top));width:94vw}body.touch #fc-card.fin{top:auto;bottom:calc(var(--slotb,16rem) + 4.6rem)}body.touch.fc-on .cds{visibility:hidden}body.touch.fc-on #tc #tc-top [data-tc=skip]{position:absolute;top:18.2rem;right:0}}
+/* a short phone upright: Skip training sits at the height of the message line, so that line keeps to its left */
+@media (orientation:portrait) and (max-height:760px){body.touch.fc-on:has([data-tc=skip].on):not(#lc-0):not(#lc-1):not(#lc-2):not(#lc-3) :is(#cdt-ask,#toast,#subs,#ac-pa,#bd-hint,#cb-hint,#cm-stack){left:.6rem;transform:none;max-width:calc(100vw - 9rem)}}
 `;
 const KEYS = [['W A S D', 'move'], ['Mouse', 'look'], ['Shift', 'run'], ['C', 'creep'], ['Space', 'jump / climb'], ['E', 'use · repair'], ['J', 'duty board'], ['M', 'map'], ['Q', 'wheel (hold)'], ['G', 'guide · put down'], ['Tab', 'ship status'], ['H', 'radio'], ['P / Esc', 'pause']];
 /** what the player holds right now: 'touch', 'pad' or 'keys' */

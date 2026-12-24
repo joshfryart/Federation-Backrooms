@@ -2,6 +2,7 @@
 // pause rules, jaw envelope, mood, intent availability + lock reasons, trust effects, lines).   node tools/test-talk.mjs
 // The browser half (E on a crew member -> phase 'talk', camera close + FOV down, world frozen but the speaker animates,
 // an intent moves trust, Esc / E end without the pause screen, camera restored exactly, robustness) is talkBrowser(page, fail).
+import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), imp = (p) => import(pathToFileURL(join(ROOT, p)).href);
@@ -85,6 +86,7 @@ export async function talkTests(fail) {
   // ---- lines
   { const r = () => 0.1, c = { mood: 'neutral', sir: 'sir', trust: 0.5, tags: ['speech:deadpan'], bark: ['Morning, sir.'], board: [{ name: 'EPS grid', status: 'nominal' }], deptName: 'Engineering', shipBad: 0 };
     ck(T.lineFor('greet', c, r).text === 'Morning, sir.', 'greet uses the billet bark pool');
+    { const B = JSON.parse(readFileSync(join(ROOT, 'assets/data/comms.json'), 'utf8')).billets; for (const b in B) if (b !== 'co') for (const l of B[b].bark?.greetHi || []) ck(!/^(Captain|Admiral|Chief)\b/.test(l), `${b}: a greeting for anyone who outranks them names one rank: ${l}`); }
     ck(/green/.test(T.lineFor('duty.status', c, r).text), 'status: all green from their department');
     ck(/EPS grid damaged/.test(T.lineFor('duty.status', { ...c, board: [{ name: 'EPS grid', status: 'damaged' }] }, r).text), 'status: names a damaged system');
     ck(T.lineFor('small', c, r).text === 'The coffee is warm. That is the highlight.', 'small talk from a speech tag');
@@ -95,6 +97,8 @@ export async function talkTests(fail) {
     { const said = (activity, room, loop) => T.lineFor('duty.ask', { ...c, activity, room, loop }, r).text;
       ck(said('eat_wind_down', 'mess', 'Rounds') === 'Nothing now. I am winding down.', 'off duty: no timetable words, no job added: ' + said('eat_wind_down', 'mess', 'Rounds'));
       ck(said('coil_maintenance', 'transporter', 'Coil checks') === 'I am on coil maintenance in the beam room. My regular round: coil checks.', 'on duty: the job, the room, what they do most: ' + said('coil_maintenance', 'transporter', 'Coil checks'));
+      ck(said('spending the evening', 'lounge', 'Rounds') === 'Nothing. I am off duty.' && T.doingShort('spending the evening') === 'off duty' && !/I am on/.test(said('recovering', 'brig')), 'an evening in the lounge, and getting over a blow, are not jobs: ' + said('spending the evening', 'lounge', 'Rounds'));
+      ck(T.doingShort('detained') === 'locked up' && said('meal_prep', 'mess').startsWith('Getting a meal ready.'), 'locked up is not off duty; an engineer making supper is not working the galley');
       ck(said('getting clear', 'mess', 'Rounds') === 'Keeping out of there until it is safe.', 'clear of a fire: they say so');
       ck(T.doingShort('bridge_watch') === 'on watch' && T.doingShort('meal') === 'eating' && T.doingShort('evacuating') === 'getting out of here' && T.doingShort('coil_maintenance') === 'coil maintenance' && said('ordered', 'brig') === 'Doing what you asked me to in the brig.' && said('answering a call', 'mess') === 'Answering a call in the galley.', 'the crew list says it in a few words');
       ck(said('crew_mess_table', 'mess', 'Rounds') === 'Having something to eat.' && said('hanging_out_with_friends', 'gym', 'Rounds') === 'Nothing. I am off duty.' && T.doingShort('card_night') === 'off duty', 'free time: no work added');

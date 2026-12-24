@@ -34,7 +34,7 @@ export class Kit {
   equip(id) { const i = this.belt.findIndex(x => x.id === id); if (i < 0) return null; this.hand = i; return this.inst; }
   repairMul() { const it = this.inst, h = HANDHELDS[it?.id], carry = ITEMS[this.C.G.carry?.item]?.tool || 1; return Math.max(carry, h && !isBroken(it) ? (h.job.repairMul || 1) : 1); }
   front(list, range, dot = 0.75) { const P = this.C.P, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); let best = null, bd = range; for (const t of list) { const dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz); if (d < bd && (dx * fx + dz * fz) / (d || 1) > dot && this.C.world.los(P.x, P.z, t.x, t.z)) { bd = d; best = t; } } return best; }
-  crew() { return this.C.ents.filter(e => e.kind === 'crew' && e.person && e.mesh); }
+  crew() { return this.C.ents.filter(e => e.kind === 'crew' && e.person && e.mesh && e.person.status !== 'dead'); }   // the dead are no life sign, and stop no shot
   // ---- the job: what each item does when used (X)
   useJob() {
     const C = this.C, G = C.G, P = C.P, it = this.inst; if (!it) { G.say('Nothing in hand. [V] takes something off your belt.', 'warn'); return null; }
@@ -77,7 +77,7 @@ export class Kit {
     fireZap(from, to, 0.18);
   }
   throwIt() {
-    const C = this.C, G = C.G, P = C.P, it = this.inst; if (!it) return false; const h = HANDHELDS[it.id], r = strike(it, 'throw', this.seed + this.n++); this.swing = 1;
+    const C = this.C, G = C.G, P = C.P, it = this.inst; if (!it) return false; if (!G.haul) { G.say('Throw it here and you will not get it back.', 'warn'); return true; }   /* an away site: nothing picks it up again */ const h = HANDHELDS[it.id], r = strike(it, 'throw', this.seed + this.n++); this.swing = 1;
     const t = this.target(r.range, 0.9); if (t) this.apply(t, r);
     const W = C.world; let x = P.x, z = P.z; for (let d = 0.5; d <= (t ? Math.hypot(t.x - P.x, t.z - P.z) : r.range); d += 0.25) { const nx = P.x - Math.sin(P.yaw) * d, nz = P.z - Math.cos(P.yaw) * d; if (W.solidAt(nx, nz)) break; x = nx; z = nz; }
     this.belt.splice(this.hand, 1); this.hand = -1; const mesh = makeItemMesh(h.model); mesh.position.set(x, mesh.userData.rest || 0.03, z); if (mesh.userData.lie) mesh.rotation.z = Math.PI / 2; C.scene.add(mesh);
@@ -109,6 +109,6 @@ export class Kit {
     if (id !== this.vmId) { if (this.vm) C.vmScene.remove(this.vm); this.vm = null; this.vmId = id; if (id) { const m = makeItemMesh(id), g = new THREE.Group(); g.add(m); if (/^(phaser|rifle|zapper)/.test(id)) m.rotation.y = Math.PI;   /* a phaser points where you look */ else if (m.userData.lie) m.rotation.x = -Math.PI / 2; m.traverse(o => { if (o.isMesh) o.renderOrder = 10; }); ownRandom(() => gripHand(g, { sleeve: this.sleeve, pistol: /^(phaser|zapper)/.test(id) })); C.vmScene.add(g); this.vm = g; } }
     if (this.vm) { const b = Math.sin((P.bob || 0) * 1.1), s = this.swing; this.vm.position.set(0.2 - s * 0.12, -0.175 + Math.abs(b) * 0.008 + s * 0.06, -0.42 - s * 0.1); this.vm.rotation.set(-s * 1.2, 0.2 + s * 0.6, b * 0.02); this.vm.visible = G.phase === 'play' && !P.cart; }
   }
-  dispose() { if (this.vm) this.C.vmScene?.remove(this.vm); this.vm = null; this.vmId = null; }
+  dispose() { this.timers = [];   /* an overload left behind goes off on the deck it is on */ if (this.vm) this.C.vmScene?.remove(this.vm); this.vm = null; this.vmId = null; }
 }
 export { cycleSetting, HANDHELDS };

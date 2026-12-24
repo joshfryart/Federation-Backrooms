@@ -22,7 +22,7 @@ export const MISSION_TASKS = 26;      // tasks in one mission
 export const MISSION_BREAK = 75;     // seconds between two missions
 const TASK_WAIT = 240;               // a sent person gets this long to arrive and finish before the task goes back on the list
 const periodOf = (l, T) => Math.min(400, Math.max(90, l.every * 8)) * T;
-const asleep = (a) => /sleep|bunk|rest/.test(a || '');
+export const asleep = (a) => /sleep|bunk|rest(?!ock)/.test(a || '');   // 'sterile_sweep_and_restock' is work
 
 export class CrewWork {
   constructor({ roster, duties, sim, seed = 1, mission = MISSION_ORDER[0], player = null, data = null, T = 1, emit = () => {} }) {

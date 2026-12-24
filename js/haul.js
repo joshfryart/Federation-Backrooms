@@ -91,6 +91,7 @@ export class Haul {
   constructor() {
     this.carts = []; this.jobs = []; this.dropped = []; this.t = 6; this.n = 0; this.vm = null; this.vmId = undefined;
     const P = C.P; P.cart = null; P.pushing = false; P.carryMul = 1; this.seed = (C.G.runSeed ^ (C.G.shipDeck * 7919)) >>> 0; this.park();
+    const G = C.G; if (G.putDowns?.run !== G.shipDecks) G.putDowns = { run: G.shipDecks }; this.dropped = G.putDowns[G.shipDeck] ||= []; for (const it of this.dropped) C.scene.add(it.mesh);   // what you put down or threw on this deck earlier is still lying there
   }
   get W() { return C.world; }
   addCart(kind, x, z, yaw, loaded = false) { const mesh = makeCart(kind, loaded); mesh.position.set(x, 0, z); mesh.rotation.y = yaw; C.scene.add(mesh); const c = { mesh, kind, x, z, yaw, pusher: null }; this.carts.push(c); return c; }
@@ -180,17 +181,18 @@ export class Haul {
     return false;
   }
   release(msg) { const P = C.P, c = P.cart; if (!c) return; c.pusher = null; P.cart = null; P.pushing = false; C.G.say(msg || 'You let go of the cart.', msg ? 'warn' : ''); }
-  putDown() {   // G: onto the cart in front (or the one you push), else on the floor / a prop top in front of you. true = handled
+  putDown() {   // G: onto the cart in front (or the one you push), else on the floor / a prop top in front of you (nearer your feet when a wall or a tall prop is in the way). true = handled
     const G = C.G, P = C.P, cr = G.carry; if (!cr) return false; const c = P.cart || this.cartInFront();
-    if (c && (ITEMS[cr.item]?.load || cr.item)) { if (cartLoad(c.mesh, cr.item || 'smallbox')) { c.mesh.userData.names = [...(c.mesh.userData.names || []), cr]; G.carry = null; G.say(`You put ${cr.name} on the cart.`, 'good'); return true; } G.say('The cart is full.', 'warn'); return true; }
-    const W = this.W, x = P.x - Math.sin(P.yaw) * 0.85, z = P.z - Math.cos(P.yaw) * 0.85, [tx, ty] = W.tile(x, z); if (W.grid[ty]?.[tx] === 1) return false;
-    const top = W.grid[ty]?.[tx] === 2 ? (isFinite(W.topAt(tx, ty)) ? W.topAt(tx, ty) : null) : 0; if (top === null) return false;
+    if (c) { if (cartLoad(c.mesh, cr.item || 'smallbox')) { c.mesh.userData.names = [...(c.mesh.userData.names || []), cr]; G.carry = null; G.say(`You put ${cr.name} on the cart.`, 'good'); return true; } G.say('The cart is full.', 'warn'); return true; }
+    const W = this.W; let x, z, top = null;
+    for (const r of [0.85, 0.6, 0.35, 0.1]) { x = P.x - Math.sin(P.yaw) * r; z = P.z - Math.cos(P.yaw) * r; const [tx, ty] = W.tile(x, z), g = W.grid[ty]?.[tx]; top = g === 2 ? (isFinite(W.topAt(tx, ty)) ? W.topAt(tx, ty) : null) : g === 0 ? 0 : null; if (top !== null) break; }
+    top ??= 0;
     const mesh = makeItemMesh(cr.item || 'default'); mesh.position.set(x, top + (mesh.userData.rest || 0.04), z); mesh.rotation.y = P.yaw; if (mesh.userData.lie) mesh.rotation.z = Math.PI / 2; C.scene.add(mesh);
     this.dropped.push({ mesh, x, z, carry: cr }); G.carry = null; G.say(top ? `You set ${cr.name} down on the ${'surface'}.` : `You put ${cr.name} down.`); return true;
   }
   takeFromCart() {   // R: take the top item off a cart
     const G = C.G, c = C.P.cart || this.cartInFront(); if (!c || G.carry) return false; const id = cartUnload(c.mesh); if (!id) { G.say('The cart is empty.', 'warn'); return true; }
-    const names = c.mesh.userData.names || []; const known = names.length && names[names.length - 1].item === id ? names.pop() : null;
+    const names = c.mesh.userData.names || []; const known = names.length && (names[names.length - 1].item || 'smallbox') === id ? names.pop() : null;
     G.carry = known || { name: ITEMS[id]?.name || id, real: '', item: id }; C.sound?.pickup?.(); G.say(`You take ${G.carry.name} off the cart.`, 'good'); return true;
   }
   atHand() { return !!(C.P.cart || this.cartInFront() || (this.droppedInFront()?.inst || (this.droppedInFront() && !C.G.carry))); }   // E would work a cart or a put-down item (main.js asks before it offers a talk)
@@ -224,7 +226,7 @@ export class Haul {
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
     if (it.heal) opts.push({ label: `Treat their scrapes (${cr.name})`, run: () => { D._bump(pr, 0.08); say(pick(['Ow — thanks. Didn\'t even notice that cut.', 'You carry a medkit? Good thinking.', 'That stings. Thank you.'])); G.say(`You patch up ${pr.short}. (+trust)`, 'good'); cr.uses = (cr.uses ?? 3) - 1; if (cr.uses <= 0) { G.carry = null; G.say('The medkit is used up.', 'warn'); } } });
     const gift = it.gift || 0.06, food = ['cup', 'glass', 'tray', 'ration'].includes(cr.item);
-    opts.push({ label: food ? `Offer them the ${cr.name}` : `Give them: ${cr.name}`, run: () => { D._bump(pr, gift); say(food ? pick(['For me? You are a lifesaver.', 'Oh, I have not eaten all watch. Thank you.', 'Now that is a proper officer.']) : pick(['Oh — thanks. I was looking for that.', 'Appreciated.', 'Where did you find this? Thank you.'])); G.say(`You give ${cr.name} to ${pr.short}.${gift > 0.07 ? ' (+trust)' : ''}`, 'good'); hand(); G.carry = null; } });
+    opts.push({ label: food ? `Offer them the ${cr.name}` : `Give them: ${cr.name}`, run: () => { D._bump(pr, gift); say(food ? pick(['For me? You are a lifesaver.', 'Oh, I have not eaten all watch. Thank you.', G.player?.rank > 0 ? 'Now that is a proper officer.' : 'Now that is a proper crewmate.']) : pick(['Oh — thanks. I was looking for that.', 'Appreciated.', 'Where did you find this? Thank you.'])); G.say(`You give ${cr.name} to ${pr.short}.${gift > 0.07 ? ' (+trust)' : ''}`, 'good'); hand(); G.carry = null; } });
     return opts;
   }
 }

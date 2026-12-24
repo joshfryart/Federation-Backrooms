@@ -96,7 +96,7 @@ export class LostProperty {
 
   // ---- your orders
   get intro() { return 'The tractor beam caught a cargo container last night. It has been drifting out there for thirty-one years.'; }
-  get welcome() { return `${this.s.fresh ? `Good, you found me. Crewman ${this.wrong}, is it?` : 'Good, you are here.'} We have a busy day. ${this.intro}`; }
+  get welcome() { return `${this.s.fresh ? `Good, there you are. Crewman ${this.wrong}, is it?` : 'Good, you are here.'} We have a busy day. ${this.intro}`; }
   /** your boss is the captain (the yeoman's is): there is no chain to go up, and nobody to skip */
   get direct() { return this.boss === this.captain; }
   get _cut() {
@@ -159,7 +159,7 @@ export class LostProperty {
 
   // ---- scenes
   card() {
-    const s = this.s, me = this.me, boss = this.boss?.short || 'your boss', B = this.bunk, c = (id, label, sub) => ({ id, label, sub }), first = s.fresh;
+    const s = this.s, me = this.me, boss = this.boss?.short || 'your boss', B = this.bunk, c = (id, label, sub) => ({ id, label, sub }), first = s.fresh && !this.D.file?.record?.some(r => /jobs done/.test(r.text));
     if (s.card === 'open') return { title: this.title, text: [first ? 'Your first morning aboard. You are still looking for your left boot.' : 'Morning. You are looking for your left boot.', `Your bunkmate, ${B.short}, has turned out both lockers and is now looking under your pillow.`, '“My mug. Blue, with a chip in it. It was on the shelf last night. Mugs do not walk.”'], head: 'You are due on shift',
       actions: [c('look', 'Help them look', 'You can spare a minute.'), c('go', 'Go to work', 'It will turn up.')] };
     if (s.card === 'tag') return { title: 'Borrowed', text: ['You put your tools away, and one is missing. In its place hangs a small paper tag, cut very straight. The handwriting is neat and old-fashioned.', '“Borrowed. Will return.”', 'The lights dip, just for a moment, and come back.'], head: 'What do you do with the tag?',
@@ -184,9 +184,9 @@ export class LostProperty {
       : [`“People?” says ${boss}. “In a box?” They want to believe you. They ask you twice more. Then they call it in.`, 'It takes a long time to go up the chain, and a long time for the answer to come down. Leave it on. By then one deck is cold and dark, and the pods have had a bad few minutes.', 'There is no time to lose now.'];
   }
   _end() {
-    const s = this.s, last = s.faked ? 'Somebody signed for work that was not done tonight. I think you know who. Ten is not eleven.' : s.choice === 'bridge' ? 'Next time, call me first. But you were right, and I will say so.' : s.choice === 'quiet' && s.found ? 'We need to talk about where that power came from. Tomorrow. You did well by those people.' : s.saved < SLEEPERS ? 'You did what you could with the time there was. Sleep, if you can.' : s.fresh ? 'I will not get it wrong again.' : 'That was good work today.', me = this.me, boss = this.boss?.short || 'Your boss', robot = s.choice !== 'cut' && s.choice !== 'other';
+    const s = this.s, last = s.faked ? `Somebody signed for work that was not done tonight. I think you know who. ${s.saved === 10 ? 'Ten' : s.saved === 9 ? 'Nine' : 'Eight'} is not eleven.` : s.choice === 'bridge' ? 'Next time, call me first. But you were right, and I will say so.' : s.choice === 'quiet' && s.found ? 'We need to talk about where that power came from. Tomorrow. You did well by those people.' : s.saved < SLEEPERS ? 'You did what you could with the time there was. Sleep, if you can.' : s.fresh ? 'I will not get it wrong again.' : 'That was good work today.', me = this.me, boss = this.boss?.short || 'Your boss', robot = s.choice !== 'cut' && s.choice !== 'other';
     return [s.saved === SLEEPERS ? 'Eleven people went to sleep on the Marigold. Eleven people woke up here.' : `Eleven people went to sleep on the Marigold. ${s.saved} woke up here.`, ...(s.said ? [{ truth: 'You told her: thirty-one years. She looked into her soup for a long time. “Then I am very late for work,” she said.', gentle: 'She remembered a cold room, and a small voice saying good night to each of them by name.', sit: 'You sat with her until the soup was gone. Then you told her. She held on to your sleeve for a while, and nodded.' }[s.said]] : []),
-      robot ? 'Late that evening the galley door opens. Button rolls in, hangs the ladle back on its hook, straightens it, and takes down its own tag. “Returned,” it says.' : 'Button still stands in the cargo bay, in the dark. Somebody has hung a paper tag on it. “Borrowed. Will return.”',
+      robot ? 'Late that evening Button rolls across the galley, hangs the ladle back on its hook, straightens it, and takes down its own tag. “Returned,” it says.' : 'Button still stands in the cargo bay, in the dark. Somebody has hung a paper tag on it. “Borrowed. Will return.”',
       `${boss} finds you before you turn in. ${s.fresh ? `“${me.family}. ${me.given} ${me.family}. I had it wrong this morning.` : `“${me.given},” they say. They have never used your first name before. “`}${s.fresh ? ' ' : ''}${last}”`,
       `You put the blue mug back on the shelf. In the morning ${this.bunk.short} will say it was there all along.`,
       'One more thing. The shipping label on the container is not thirty-one years old. It is two months old. Somebody found those people before you did, and sent them your way.'];
