@@ -256,6 +256,7 @@ export function lineFor(id, c, rnd = Math.random) {
     const list = bad.slice(0, 2).map(s => `${s.name} ${s.status}`).join(', '); return { text: `${list}. We are on it${sir}.`, gesture: mood === 'edge' ? 'frown' : 'head_tilt' };
   }
   if (id === 'mood') { const tail = (c.alertSev || 0) >= 2 ? ' With the alert on, nervous.' : ''; return { text: (pickR(MOOD_LINES[mood], rnd) + tail).trim(), gesture: mood === 'warm' ? 'small_smile' : mood === 'edge' ? (rnd() < 0.5 ? 'sigh' : 'frown') : 'head_tilt' }; }
+  if (id === 'small' && c.news && !c.smallN) return { text: c.news, gesture: 'talk_emphasis' };   // what everybody is talking about comes first
   if (id === 'small') { const t = (c.tags || []).find(t => SMALL_TAG[t]); return { text: t && !(c.smallN > 0 && rnd() < 0.5) ? SMALL_TAG[t] : pickR(SMALL_MOOD[mood], rnd), gesture: mood === 'warm' ? 'small_smile' : 'head_tilt' }; }
   if (id === 'social.hangs') return { text: c.hangs || 'Whoever is on my watch, I suppose.', gesture: 'small_smile' };
   if (id.startsWith('social.gossip.')) { const g = c.gossip; if (!g || (c.trust ?? 0.5) < TRUST_GOSSIP + 0.1) return { text: 'I don\'t really know anything.', gesture: 'shrug' }; const f = GOSSIP_TYPE[g.type]; return { text: f ? f(g) : `${g.family}? Decent enough. We ${g.reason}.`, gesture: g.valence < 0 ? 'shake_head' : 'eyebrow_raise' }; }
@@ -421,7 +422,7 @@ export class Talk {
       sir: rank > 0 ? (me.rank >= 4 ? 'sir' : RANK_SPOKEN[me.rank]) : '', mood: this.mood, trust: cx.trust, tags: pr.tags || [],
       bark: ((rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet || []).slice(0, 6), activity: e.repairing ? 'repairing' : w?.activity, room: w?.room,
       loop: duties.billets?.[pr.billet]?.loops?.[0]?.label, repair: cx.repair, board, deptName: DEPT[pr.dept]?.name, shipBad: S ? SYSTEMS.filter(s => S.status(s.id) !== 'nominal' && s.dept !== pr.dept).length : 0,
-      alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, ...extra,
+      alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, news: G.duty?.newsFrom?.(pr) || '', ...extra,
     };
   }
   refresh() {

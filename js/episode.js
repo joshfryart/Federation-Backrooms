@@ -64,6 +64,34 @@ const CAST = {
     offer: ['Do you want to talk about it?', 'You are kind to ask. Not tonight, I think. But sit with me a minute. There. That helped more than you know.'],
     favour: 'is quiet for a moment. “The Marigold,” they say. “I am coming.” They bring every spare power cell they can sign for, on a cart, and life support has its power back.' },
 };
+// what the rest of the crew say about it when you stop for small talk: today by stage, and the morning after by what you did
+const TALK = {
+  work: ['Did you hear? They pulled a cargo container out of the dark. Thirty-one years it was out there.', 'I cannot find my good scissors. I had them last night. Who borrows one pair of scissors?', 'There is a very old container coming aboard, or it is here already. I would like to know what is in it.'],
+  evening: ['My reading lamp is gone, and there is a tag where it stood. Very polite, for a thief.', 'I walked past that container today. I could swear it was humming.', 'The lights dipped again. It is always just after I stop thinking about it.'],
+  trouble: ['It is that container, I hear. Go on, do not stop for me.', 'Is it getting stuffy in here, or is that only me?', 'Life support, of all things. I am trying to breathe slowly.'],
+  fix: ['Eleven people, in a cargo container! And I walked past it twice.', 'I gave them my good blanket. They need it more than I do.', 'Is it true? People? All that time?'],
+  race: ['Those pods are on battery, I hear. Do not let me hold you up.', 'I gave them my good blanket. I hope they are in time to need it.', 'People. There were people in there. Go, go.'],
+  close: ['All eleven lived. I had to sit down for a minute when I heard.', 'A small robot just gave me back my reading lamp. It said sorry, and then it said thank you.', 'One of them asked me for the news. I did not know where to begin.'],
+  dark: ['All eleven lived. I had to sit down for a minute when I heard.', 'There is a little robot standing in the dark in the cargo bay. It only did its job, you know.', 'One of them asked me for the news. I did not know where to begin.'],
+  loss: ['Not all of them lived, I hear. It is very quiet tonight.', 'One of them asked me where the others were. I said I would find somebody who knew.', 'Thirty-one years, and then a few minutes. I keep thinking about that.'],
+};
+const NEXT_DAY = {
+  tell: ['You said what you saw, before you touched anything. I would like to think I would have.', 'They kept the power on because you called, I hear. My deck was the cold one. I did not mind.'],
+  bridge: ['So you called the captain yourself. Half the ship is talking about it.', 'I would never dare to call the bridge like that. I am glad you did.'],
+  quiet: ['Nobody can tell me where the power for those pods came from. I am only saying that nobody can tell me.', 'You found them, I hear. Eleven people. How do you sleep after a day like that?'],
+  found: ['Was that your cable in the ceiling? That is what the logs say. I would have done the same.', 'They found out about the cable, I hear. It was a good cable, though.'],
+  cut: ['An order is an order, they say. I would not have liked to be the one at that handle.', 'You ran for those people yesterday. I saw you. Everybody did.'],
+  other: ['They pulled the handle first and looked inside after. I keep thinking about that.', 'You helped to get them to sickbay, I hear. That was good work.'],
+  guests: ['One of the Marigold people asked me for the news. I said, which year?', 'Somebody is teaching the Marigold people how the lifts work. It is taking a while.'],
+  button: ['That little robot said good morning to me this morning. By name.'],
+  dark: ['They are trying to wake that little robot. Nothing yet.'],
+};
+const some = (p, key, l) => l?.length ? l[Math.floor(hash01('talk', key, p.id) * l.length)] : '';
+/** the morning after a story: what this person says about it, or ''. close: your boss and the captain, who have had their say. A new face is not told what somebody else did */
+export function dayAfter(file, p, close = false) {
+  const d = file?.story?.done?.find(x => x.id === 'lost_property' && x.day === file.day - 1); if (!d) return ''; const you = !close && file.record?.some(r => /^Lost Property/.test(r.text));
+  return some(p, d.id, [...(you ? NEXT_DAY[d.found ? 'found' : d.choice] || [] : []), ...NEXT_DAY.guests, ...NEXT_DAY[d.button ? 'button' : 'dark']]);
+}
 const KEYS = Object.keys(CAST);
 const int = (v, lo, hi, d = 0) => { v = +v; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; };
 
@@ -156,6 +184,12 @@ export class LostProperty {
     if (id === 'ask' && !e.done && s.heard.length < 2) { s.heard.push(e.key); this._mark(EP_POINTS.clue, `Asked ${p.short} what they knew`); D._bump(p, 0.05); return { text: C.ask[1], gesture: 'talk_emphasis' }; }
     if (id === 'offer' && e.done && !s.kind.includes(e.key)) { s.kind.push(e.key); this._mark(EP_POINTS.kind, `Was there for ${p.short}`); D._bump(p, 0.12); return { text: C.offer[1], gesture: 'small_smile' }; }
     return { text: 'Hm?', gesture: 'head_tilt' };
+  }
+
+  /** what somebody says in passing about what is going on aboard. The card with the choice is yours alone: nobody talks as if they had seen it */
+  talk(p) {
+    const s = this.s, dark = s.choice === 'cut' || s.choice === 'other'; if ((p === this.boss || p === this.captain) && s.stage !== 'work') return '';   // they have told you what they think
+    return some(p, s.stage, { work: TALK.work, evening: TALK.evening, trouble: TALK.trouble, fix: dark ? TALK.race : TALK.fix, close: s.saved < SLEEPERS ? TALK.loss : dark ? TALK.dark : TALK.close, done: s.saved < SLEEPERS ? TALK.loss : dark ? TALK.dark : TALK.close }[s.stage]);
   }
 
   // ---- scenes
