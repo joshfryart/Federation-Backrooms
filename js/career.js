@@ -227,7 +227,12 @@ export class CareerDuty extends RoamDuty {
   choicesFor(p) { const l = this.ep?.choicesFor(p) || []; return l.length ? l : p === this.boss ? this.choices() : []; }
   answerTo(p, id) { return this.ep?.choicesFor(p).some(c => c.id === id) ? this.ep.answer(p, id) : this.answer(id); }
   /** small talk about the story on board, today's or yesterday's; '' when there is none */
-  newsFrom(p) { return this.ep ? this.ep.talk(p) : dayAfter(this.file, p, p === this.boss || p.billet === 'co'); }
+  newsFrom(p) { return this.ep ? this.ep.talk(p) : this._before(p) || dayAfter(this.file, p, p === this.boss || p.billet === 'co'); }
+  /** your first day in the place of somebody who died: the crew knew them */
+  _before(p) {
+    const l = this.file?.lost?.[this.file.lost.length - 1]; if (!l?.name || this.known || this.file.day !== l.day + 1) return '';
+    return [`You came aboard for ${l.name}, did you not? We are all a little quiet today. It is not about you.`, `${l.name} had your locker before you. I still expect to see them come round the corner.`, `Look after yourself, will you? We lost ${l.name} only yesterday.`][p.id % 3];
+  }
   /** the first words, once a day, of someone you got to know on an earlier day; '' for anybody else (your boss has lines of their own) */
   hello(p) {
     const n = this.player?.family; if (!n || p === this.boss || this.met.includes(p.id) || !this.file?.met?.includes(p.id) || (this.hi ||= new Set()).has(p.id)) return ''; this.hi.add(p.id); const t = this.trust(p); if (t < 0.45) return '';
