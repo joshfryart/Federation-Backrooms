@@ -18,7 +18,7 @@ import { addFaceShapes, faceShapeFor, applyFaceShape } from './faceshape.js';   
 import { skinFaceOf, skinDetailFor, skinDetailPatch, toonFacePatch, TOON_EYE } from './skin-detail.js';   // stream C2: face-space skin detail in the skin program (pores, blush, lips, stubble, freckles, ...)
 TOON_EYE.value = TOON.eye;   // the painted lash lines and brows fit the grown eyes
 import { EYE_VERT_PARS, EYE_VERT_ROT, EYE_VERT_N, EYE_FRAG_PARS, EYE_ILLUM, EYE_SURFACE, EYE_DIRECT, EYE_END, eyeGlsl, eyeUniforms, eyeLook, eyeRig, EYE_LIDS } from './eyes.js';   // C3 eyes
-import { bakeHairWear, hairUniforms, hairPatch, hairStyleFor, pickHairStyle, clothUniforms, clothPatch } from './hairwear.js';   // hair strands / styles / flyaways and uniform seams / folds / wear (stream C5)
+import { bakeHairWearSteps, key3, hairUniforms, hairPatch, hairStyleFor, pickHairStyle, clothUniforms, clothPatch } from './hairwear.js';   // hair strands / styles / flyaways and uniform seams / folds / wear (stream C5)
 
 export const CREW_KINDS = ['crew_m', 'crew_f', 'crew_f2'];
 export const DIVISIONS = [0xa3231c, 0xc79a1e, 0x2456a6];
@@ -36,10 +36,16 @@ const pickOf = (a, r = Math.random) => a[Math.floor(r() * a.length)];
 export const humansReady = () => has('human_anims') && has('crew_m');
 
 const meta = {};   // per model: native height, hip height, scaled clips
+const making = {};   // per model: its bakes under way (bakeKindsSliced), finished on the spot when somebody needs the body before that
 function info(kind) {
   if (meta[kind]) return meta[kind];
+  const run = making[kind], all = () => { for (const it = run || infoSteps(kind); !it.next().done;); return meta[kind]; };
+  return run ? ownRandom(all) : all();
+}
+function meshesOf(root) { const out = []; root.traverse(o => out.push(o)); return out; }
+function* infoSteps(kind) {   // the bakes of one body kind; each `yield` is a place where the title screen may draw a frame
   const src = get(kind); if (kind !== 'suit') toonBody(src.scene);   // first, on the bind pose: the box, colours, zones, face shapes, hair and LODs below all see the new build
-  const box = new THREE.Box3().setFromObject(src.scene);
+  yield; const box = new THREE.Box3().setFromObject(src.scene);
   const pelvis = src.scene.getObjectByName('pelvis'); const k = pelvis.position.length() / UAL_HIP;
   const clips = {};
   for (const c of get('human_anims').animations) {
@@ -48,7 +54,8 @@ function info(kind) {
     for (const t of cc.tracks) if (t.name === 'pelvis.position') { t.values = t.values.slice(); for (let i = 0; i < t.values.length; i++) t.values[i] *= k; }
     clips[c.name.replace(/_Loop$/, '').toLowerCase()] = cc;
   }
-  Object.assign(clips, procClips(clips, k));   // vault / climb (js/proc-anims.js)
+  yield; Object.assign(clips, procClips(clips, k));   // vault / climb (js/proc-anims.js)
+  yield;
   // paint a dark undershirt onto the torso skin (vertex colours from skin weights) so cropped tops read as uniforms
   if (kind !== 'suit') src.scene.traverse(o => {
     if (!o.isSkinnedMesh || o.material.name !== 'body') return;
@@ -64,12 +71,12 @@ function info(kind) {
   // uniform style zones on the garment geometry (shared by every body of this kind): x = legs, y = forearms / hands, z = the coloured yoke (design target, Dec 20):
   // the division colour over the shoulders and upper chest down to a level line under the arms, and over a cap on each upper arm; the collar band and the rest
   // of the jumpsuit and a trapezoid insert at the front of the collar are dark. z is a signed distance to the yoke's edge in metres, mapped 0..1 around 0.5 (it interpolates linearly, so the shader can cut a crisp line).
-  if (kind !== 'suit') src.scene.traverse(o => {
+  if (kind !== 'suit') for (const o of meshesOf(src.scene)) {
     if (o.isSkinnedMesh && (o.material.name || '').includes('shoes')) {   // boots: height over the sole and below the top edge (metres), for the drawn sole and cuff (SUIT_GLSL)
       src.scene.updateMatrixWorld(true); o.skeleton.update(); const n = o.geometry.attributes.position.count, Y = new Float32Array(n * 4), v = new THREE.Vector3(); let lo = 1e9, hi = -1e9;
       for (let i = 0; i < n; i++) { Y[i * 4 + 1] = o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld).y; Y[i * 4] = v.z; lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); }
-      for (let i = 0; i < n; i++) { const y = Y[i * 4 + 1]; Y[i * 4 + 1] = y - lo; Y[i * 4 + 2] = hi - y; } o.geometry.setAttribute('yoke', new THREE.BufferAttribute(Y, 4)); return; }
-    if (!o.isSkinnedMesh || !(o.material.name || '').startsWith('garment')) return;
+      for (let i = 0; i < n; i++) { const y = Y[i * 4 + 1]; Y[i * 4 + 1] = y - lo; Y[i * 4 + 2] = hi - y; } o.geometry.setAttribute('yoke', new THREE.BufferAttribute(Y, 4)); continue; }
+    if (!o.isSkinnedMesh || !(o.material.name || '').startsWith('garment')) continue; yield;
     const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position, n = si.count, z = new Float32Array(n * 3), bn = o.skeleton.bones.map(b => b.name);
     const isLeg = bn.map(s => /^(thigh|calf|foot|ball)_[lr]$/.test(s)), isCuff = bn.map(s => /^(lowerarm|hand|index|thumb|middle|ring|pinky)/.test(s)), isArm = bn.map(s => /^(upperarm|lowerarm|hand|index|thumb|middle|ring|pinky)/.test(s));
     src.scene.updateMatrixWorld(true); o.skeleton.update();   // world space of the bind pose: the GLB positions are quantised per axis, so distances are only true after skinning
@@ -84,15 +91,15 @@ function info(kind) {
       z[i * 3] = l / tot; z[i * 3 + 1] = c / tot; z[i * 3 + 2] = ua ? Math.max(0, Math.min(1, 0.5 + d / (0.4 * u))) : 0;   // linear over +-20 cm: the edge is cut per pixel, not per vertex
     }
     g.setAttribute('zone', new THREE.BufferAttribute(z, 3));
-    if (ua) ownRandom(() => celCloth(o, { capX, u, idle: clips.idle }));
-  });
-  if (kind !== 'suit') addFaceShapes(kind, src.scene);   // face shape targets (js/faceshape.js): before the LODs, so every LOD carries the same morph count
+    yield; if (ua) ownRandom(() => celCloth(o, { capX, u, idle: clips.idle }));
+  }
+  yield; if (kind !== 'suit') addFaceShapes(kind, src.scene);   // face shape targets (js/faceshape.js): before the LODs, so every LOD carries the same morph count
   const height = box.max.y - box.min.y;
-  if (kind !== 'suit') { crownOf(kind); bakeHairWear(kind, src.scene, height); }   // js/hairwear.js: hair parts + scalp offsets, garment seams / folds (before the LODs: they copy every attribute)
-  if (kind !== 'suit') { hairShellOf(kind, src.scene); toonHeadOf(kind, src.scene); }   // js/toonhair.js: the solid toon hair shell's geometry (bind pose, before any clone)
-  rigEyes(src.scene, THREE);   // two eye bones in the eye mesh's own skeleton (js/faceanim.js), before any clone
-  queueLods(kind, src.scene, height);
-  return meta[kind] = { height, clips };
+  yield; if (kind !== 'suit') { crownOf(kind); yield* bakeHairWearSteps(kind, src.scene, height); }   // js/hairwear.js: hair parts + scalp offsets, garment seams / folds (before the LODs: they copy every attribute)
+  yield; if (kind !== 'suit') { toonHeadOf(kind, src.scene); yield; hairShellOf(kind, src.scene); }   // js/toonhair.js: the solid toon hair shell's geometry (bind pose, before any clone)
+  yield; rigEyes(src.scene, THREE);   // two eye bones in the eye mesh's own skeleton (js/faceanim.js), before any clone
+  yield* queueLods(kind, src.scene, height);
+  delete making[kind]; meta[kind] = { height, clips };
 }
 // ---- crowd LODs (js/meshlod.js, swapped per frame by js/perfcull.js): two decimated copies of the body, teeth, hair and garments of each
 // body kind, built in a worker once the colour / zone attributes above exist (every clone shares the source geometry, so they all get them).
@@ -101,11 +108,11 @@ function info(kind) {
 // where 3 mm / 8 mm are about half a pixel at 1080p / 75 deg.  Small meshes (eyes, brows, lashes, tongue) are left alone.
 export const LOD_LEVELS = [{ ratio: 0.5, maxError: 0.003 }, { ratio: 0.22, maxError: 0.008 }];
 const LOD_MIN_TRIS = 1000, LOD_LEVER = 0.03, KIND_H = { crew_m: 1.79, crew_f: 1.66, crew_f2: 1.66, crew_heavy: 1.96, suit: 1.9 };
-function queueLods(kind, root, nativeH) {
+function* queueLods(kind, root, nativeH) {
   if (typeof Worker === 'undefined') return; const k = nativeH / (KIND_H[kind] || 1.75), jobs = [];   // metres -> model units
   root.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry, tris = g.index ? g.index.count / 3 : g.attributes.position.count / 3; if (tris < LOD_MIN_TRIS) return;
     jobs.push({ geo: g, name: kind + ':' + (o.material.name || o.name), levels: LOD_LEVELS.map(L => ({ ratio: L.ratio, maxError: L.maxError * k })), penalty: { lever: LOD_LEVER * k } }); });
-  if (jobs.length) requestLods(THREE, jobs);
+  for (const j of jobs) { yield; requestLods(THREE, [j]); }
 }
 
 
@@ -464,11 +471,12 @@ export function releaseHuman(obj) { if (!obj?.traverse) return; const seen = new
 function celCloth(o, { capX, u, idle }) {
   const g = o.geometry, n = g.attributes.position.count, S0 = new Float32Array(n * 3), S0k = new Float32Array(n), W = new Float32Array(n * 3), Y = new Float32Array(n * 4), v = new THREE.Vector3(), id = new Int32Array(n), keys = new Map();
   for (let i = 0; i < n; i++) { o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); v.toArray(W, i * 3);
-    const k = `${Math.round(v.x / u * 4000)}|${Math.round(v.y / u * 4000)}|${Math.round(v.z / u * 4000)}`; if (!keys.has(k)) keys.set(k, keys.size); id[i] = keys.get(k); }   // UV seams double their vertices: weld them
+    const k = key3(Math.round(v.x / u * 4000), Math.round(v.y / u * 4000), Math.round(v.z / u * 4000)); if (!keys.has(k)) keys.set(k, keys.size); id[i] = keys.get(k); }   // UV seams double their vertices: weld them
   const m = keys.size, I = g.index ? g.index.array : null, nt = I ? I.length : n, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); let N = new Float32Array(m * 3);
   for (let t = 0; t < nt; t += 3) { const q = [0, 1, 2].map(k => I ? I[t + k] : t + k); a.fromArray(W, q[0] * 3); b.fromArray(W, q[1] * 3).sub(a); c.fromArray(W, q[2] * 3).sub(a); b.cross(c); for (const j of q) { const w = id[j] * 3; N[w] += b.x; N[w + 1] += b.y; N[w + 2] += b.z; } }
   const unit = () => { for (let i = 0; i < m; i++) { const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; N[i * 3] /= l; N[i * 3 + 1] /= l; N[i * 3 + 2] /= l; } }; unit();
-  for (let it = 0; it < 14; it++) { const B = N.slice(); for (let t = 0; t < nt; t += 3) for (let k = 0; k < 3; k++) { const p = id[I ? I[t + k] : t + k] * 3, q = id[I ? I[t + (k + 1) % 3] : t + (k + 1) % 3] * 3; for (let x = 0; x < 3; x++) { B[p + x] += N[q + x]; B[q + x] += N[p + x]; } } N = B; unit(); }
+  const T3 = new Int32Array(nt); for (let t = 0; t < nt; t++) T3[t] = id[I ? I[t] : t] * 3;
+  for (let it = 0; it < 14; it++) { const B = N.slice(); for (let t = 0; t < nt; t += 3) for (let k = 0; k < 3; k++) { const p = T3[t + k], q = T3[k < 2 ? t + k + 1 : t]; B[p] += N[q]; B[q] += N[p]; B[p + 1] += N[q + 1]; B[q + 1] += N[p + 1]; B[p + 2] += N[q + 2]; B[q + 2] += N[p + 2]; } N = B; unit(); }
   const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, L4 = new Float32Array(n * 4), bnm = o.skeleton.bones.map(q => q.name), pt = (nm) => { const q = o.skeleton.bones[bnm.indexOf(nm)]; return q ? q.getWorldPosition(new THREE.Vector3()) : null; };
   // `limb`: where a vertex sits on the body: x = along the arm (0 shoulder, 1 elbow, 2 wrist), y = down the leg (0 hip, 1 knee, 2 ankle; the torso runs 0 to -1 at the neck), z / w = which way it faces
   // round its own limb (outward, forward; a unit circle, so it interpolates cleanly). The soft normals lean on that circle: a sleeve, a leg and a chest are drawn as clean round shapes.
@@ -643,6 +651,15 @@ export function bakeKinds(kinds = [...CREW_KINDS, 'crew_heavy']) {
   let s = 0x6c8e9cf5; const own = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const R = Math.random; Math.random = own;
   try { for (const k of kinds) if (has(k)) { info(k); eyesOf(k); skinFaceOf(k, restMesh); } } finally { Math.random = R; }   // + the C3 eye frame and the C2 skin face frame (cached per kind)
+}
+// The same bakes in pieces behind the title, so that it stays alive while they are made: SLICE ms at a time, then a frame. Same private stream for the uuids.
+export async function bakeKindsSliced(kinds = [...CREW_KINDS, 'crew_heavy']) {
+  let s = 0x6c8e9cf5, t0 = performance.now(); const own = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const step = (fn) => { const R = Math.random; Math.random = own; try { return fn(); } finally { Math.random = R; } }, SLICE = 24, breath = async () => { if (performance.now() - t0 > SLICE) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } };
+  for (const k of kinds) if (has(k)) {
+    if (!meta[k]) { const it = making[k] = infoSteps(k); while (!meta[k] && !step(() => it.next().done)) await breath(); }
+    await breath(); step(() => eyesOf(k)); await breath(); step(() => skinFaceOf(k, restMesh)); await breath();
+  }
 }
 // Figures: one in four carries a proper belly, one in five of the men has arms like a wrestler. Only the bones are scaled across their length (the next bone up undoes it), so the
 // animation, the badge, the outfits and the crowd LODs all follow. From the seed alone: nothing is drawn from the page's random stream.

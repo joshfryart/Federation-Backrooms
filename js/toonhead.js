@@ -49,8 +49,7 @@ function buildToonHead(kind, root) {
     R.set(B); if (!holes) break; }
   for (let i = 0; i < F; i++) if (!R[i]) R[i] = 0.09;
   const blur = (A, iters, front = 1) => { for (let it = 0; it < iters; it++) { const B = A.slice();
-    for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { let s = A[at(t, p)] * 2, c = 2;
-      for (const [dt, dp] of N4) { const pp = p + dp; if (pp < 0 || pp > NP) continue; s += A[at(t + dt, pp)]; c++; } B[at(t, p)] = s / c; } A.set(B); } };
+    for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const i = p * NT + t; let s = A[i] * 2, c = 2; s += A[t + 1 < NT ? i + 1 : i + 1 - NT]; s += A[t ? i - 1 : i - 1 + NT]; c += 2; if (p < NP) { s += A[i + NT]; c++; } if (p) { s += A[i - NT]; c++; } B[i] = s / c; } A.set(B); } };
   const pole = (A) => { for (const p of [0, NP]) { let a = 0; for (let t = 0; t < NT; t++) a += A[at(t, p)]; for (let t = 0; t < NT; t++) A[at(t, p)] = a / NT; } };
   // the radial max keeps every bump; an opening (erode) takes the lips, brow ridge and nose down to the cheeks before the blur
   const open = (A, grow) => { const B = A.slice(); for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { let m = A[at(t, p)];
@@ -70,9 +69,9 @@ function buildToonHead(kind, root) {
   const neck = female ? { c: new THREE.Vector3(0, -0.16, -0.084), r: new THREE.Vector3(0.045, 0.1, 0.046) } : { c: new THREE.Vector3(0, -0.16, -0.088), r: new THREE.Vector3(/heavy/.test(kind) ? 0.072 : 0.058, 0.105, 0.058) };
   const ell = (q, e) => { const x = (q.x - e.c.x) / e.r.x, y = (q.y - e.c.y) / e.r.y, z = (q.z - e.c.z) / e.r.z; return (Math.hypot(x, y, z) - 1) * Math.min(e.r.x, e.r.y, e.r.z); };
   const smin = (a, b, kk) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / kk)); return b + (a - b) * h - kk * h * (1 - h); };
-  const taper = (q) => new THREE.Vector3(q.x / (1 - (female ? 0.31 : 0.2) * ss(0.012, -0.06, q.y)), q.y, q.z);   // the skull narrows below the eye line into the cheeks
+  const _tp = new THREE.Vector3(), _ry = new THREE.Vector3(), taper = (q) => _tp.set(q.x / (1 - (female ? 0.31 : 0.2) * ss(0.012, -0.06, q.y)), q.y, q.z);   // the skull narrows below the eye line into the cheeks
   const sdf = (q) => { let d = smin(ell(taper(q), cran), ell(q, jaw), 0.028); d = smin(d, ell(q, chin), 0.014); d = smin(d, ell(q, neck), 0.016); return d; };
-  const rayR = (d) => { let lo = 0.004, hi = 0.3; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (sdf(C.clone().addScaledVector(d, m)) < 0) lo = m; else hi = m; } return (lo + hi) / 2; };
+  const rayR = (d) => { let lo = 0.004, hi = 0.3; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (sdf(_ry.copy(C).addScaledVector(d, m)) < 0) lo = m; else hi = m; } return (lo + hi) / 2; };
   for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const d = dir(t, p), th = t / NT * 2 * Math.PI, thf = Math.min(th, 2 * Math.PI - th), back = ss(0.9, 1.7, thf);
     const keep = ss(0.42, 0.62, d.y) * (1 - back) + ss(-0.15, 0.15, d.y) * back;   // crown and back of the skull: the real one
     const j = at(t, p), rp = rayR(d); R[j] = rp + (Math.min(rp + 0.004, R[j]) - rp) * keep; }

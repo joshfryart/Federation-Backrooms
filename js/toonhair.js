@@ -46,8 +46,7 @@ function buildHairShell(kind, root) {
       for (const [dt, dp] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const pp = p + dp; if (pp < 0 || pp > NP) continue; const x = A[at(t + dt, pp)]; if (x) { s += x; n++; } }
       if (n) B[at(t, p)] = s / n; else holes++; } A.set(B); if (!holes) break; } };
   const blur = (A, n = 1) => { for (let it = 0; it < n; it++) { const B = A.slice();
-    for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { let s = A[at(t, p)] * 2, k = 2;
-      for (const [dt, dp] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const pp = p + dp; if (pp < 0 || pp > NP) continue; s += A[at(t + dt, pp)]; k++; } B[at(t, p)] = s / k; } A.set(B); } };
+    for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { const i = p * NT + t; let s = A[i] * 2, k = 2; s += A[t + 1 < NT ? i + 1 : i + 1 - NT]; s += A[t ? i - 1 : i - 1 + NT]; k += 2; if (p < NP) { s += A[i + NT]; k++; } if (p) { s += A[i - NT]; k++; } B[i] = s / k; } A.set(B); } };
   // where the cards are: occupied bins, closed (dilate twice, erode once) so the gaps between cards fill in
   let M = new Float32Array(F); for (let i = 0; i < F; i++) M[i] = RH[i] ? 1 : 0;
   const morph = (A, grow) => { const B = A.slice(); for (let p = 0; p <= NP; p++) for (let t = 0; t < NT; t++) { let m = A[at(t, p)];

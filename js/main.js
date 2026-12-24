@@ -12,7 +12,7 @@ import { Music } from './music.js';   // procedural music: travel and crisis moo
 import { loadModels, loadEnv, loadTextures, MODEL_FILES, PBR_SETS } from './assets.js';
 import { makeCrew, makeHologram, animateCrew, makeTribble, makeItem, makeHands, dressCrew, prewarmOutfits, outfitStats } from './actors.js';
 import { wearStep, wearWalk } from './wearglue.js';   // headsets, breathers, suit donning, sleepers lying on bunks (js/wearart.js)
-import { makeSurvivor, makeMedHolo, liveFace, makeHuman, releaseHuman, bakeKinds } from './humans.js';
+import { makeSurvivor, makeMedHolo, liveFace, makeHuman, releaseHuman, bakeKinds, bakeKindsSliced } from './humans.js';
 import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
 import { Post, Particles, Decals, Dust, LowInk } from './fx.js';
 import { GI, installGI, bindScene as giBindScene, giUse, giStep, giFrame, giDispose } from './gi.js';   // per-deck baked bounce light + contact occlusion, one shared shader hook (js/gi.js)
@@ -1513,7 +1513,7 @@ const PORTRAIT_BATCH_MS = 120;   // crew portraits rendered per paint during boa
 async function startRun() {
   if (runLoading || G.phase === 'loading') return; runLoading = true;
   try {
-    document.exitPointerLock?.(); Loading.show('Boarding', loadTip()); Loading.set(0.03, 'Preparing…'); await paint();
+    document.exitPointerLock?.(); Loading.show('Boarding', loadTip()); Loading.set(0.03, 'Preparing…'); await paint(); if (baked) await baked;
     // Begin pressed before the title-screen uniform prewarm (js/actors.js prewarmOutfits) finished: it is no longer waited for here (that wait was ~0.7-0.9 s
     // of boarding when Begin is pressed at once, tools/loadtime.mjs). Its jobs keep running one per task (own random stream) between the awaits below, mostly while
     // the main thread waits on the GPU for the portraits; an outfit newRun needs before its job ran is built there (wearart.js caches it per body kind).
@@ -1658,7 +1658,9 @@ document.getElementById('modesel').addEventListener('click', (e) => { const m = 
 G.who = mountWho({ renderer, storage: (() => { try { return localStorage; } catch { return null; } })(), brief: (p, r) => makeBriefing(p, r, pickMission(1), DUTIES, MISSIONS), onBack: () => showScreen('title'), onBegin: (r) => { G.roam = r; startRun(); },
   roster: ({ hull = null, seed: s0 = null } = {}) => { const seed = s0 ?? G.forceSeed ?? Math.floor(Math.random() * 1e6); return { seed, roster: makeComplement(hull ? nominalShip(hull) : G.forceShip == null ? nominalShip(G.shipChoice) : SHIPS[G.forceShip], seed) }; } });
 G.files = mountFiles({ save: SAVE, onBack: () => showScreen('title'), onPlay: playFile, onNew: newFile, onDeath: afterDeath });
-function begin() { if ($('begin').disabled || runLoading || G.phase === 'loading') return; if (G.mode === 'roam') { showScreen('who'); G.who.open(); } else if (G.mode === 'career') openFiles(); else startRun(); }
+function begin() { if ($('begin').disabled || runLoading || G.phase === 'loading') return; const b = $('begin');
+  if (baking && (G.mode === 'roam' || G.mode === 'career')) { b.disabled = true; b.textContent = 'One moment…'; baked.then(() => { b.disabled = false; b.textContent = BEGIN_TEXT[G.mode]; if ($('title').classList.contains('show')) begin(); }); return; }   // both screens show bodies at once
+  if (G.mode === 'roam') { showScreen('who'); G.who.open(); } else if (G.mode === 'career') openFiles(); else startRun(); }
 $('savebtn').onclick = (e) => { e.stopPropagation(); $('savemsg').textContent = saveCareer() ? 'Saved. You can close the game now.' : G.fileStale ? STALE : 'This browser does not let the game save. Use Export save below.'; };
 $('leavebtn').onclick = (e) => { e.stopPropagation(); document.exitPointerLock?.(); G.sites?.cancel('left'); if (G.mode === 'career') { saveCareer(); toMenu(); openFiles(); } else toMenu(); };
 G.setMode = setGameMode; { const q = new URLSearchParams(location.search).get('mode'); let sv = null; try { sv = localStorage.getItem('fb_mode'); } catch { /* private window */ } setGameMode(q || sv || (TEST_MODE ? 'nominal' : 'career'), false); }
@@ -2868,7 +2870,7 @@ function advance(dt = 1 / 30, t) {   // t: the caller's own clock (tests pass th
 function runTimers(dt) { manT += dt; for (let i = 0; i < timers.length; i++) if (timers[i].at <= manT) { const { fn } = timers.splice(i--, 1)[0]; fn(); } }   // game timers due under the test clock
 
 // expose for debugging/tests
-let warmed = null;   // duty-clothes prewarm (js/actors.js prewarmOutfits): tests await __game.warmed so no idle job lands mid-section
+let baked = null, baking = false, warmed = null;   // duty-clothes prewarm (js/actors.js prewarmOutfits): tests await __game.warmed so no idle job lands mid-section
 // Boot: models, textures, lighting, crew data and the uniform prewarm, with a real progress bar on the loading screen (js/loading.js); the title comes up at once, Begin opens when all of it is done.
 const BOOT_W = { models: MODEL_FILES.length, tex: PBR_SETS.length, env: 3, small: 4, warm: 4 }, BOOT_TOTAL = Object.values(BOOT_W).reduce((a, b) => a + b, 0); let bootDone = 0;
 // performance marks for tools/loadtime.mjs (boot / boarding phase breakdown); cheap, no-op where the User Timing API is missing
@@ -2885,10 +2887,12 @@ const ready = (async () => {
   scene.environment = env || roomEnvFallback(); if (!env) console.warn('lobby.exr did not load: RoomEnvironment fallback'); buildViewmodel();
   // the uniform prewarm (~0.4 s of CPU in small steps) runs behind the title screen instead of before it: the title is opaque and draws nothing, so the steps
   // land while the player reads it, and Begin waits for whatever is left (startRun). Tests await __game.warmed themselves.
-  try { bakeKinds(); } catch (e) { console.warn('bakeKinds', e.message); } mark('boot:bake');   // per-body-kind face / hair / cloth / eye bakes on the boot screen, not in boarding (js/humans.js bakeKinds)
-  warmed = prewarmOutfits(undefined, TEST_MODE ? {} : { eager: true }); warmed.then(() => { mark('boot:warm'); if (!TEST_MODE) G.hands.warm(renderer, titleUp).then(() => mark('boot:hands')); });   // + the hands-on close-ups' programs (js/hands/ui.js warm)
+  // the per-body-kind face / hair / cloth / eye bakes (js/humans.js bakeKinds): in slices behind the open title, so Begin opens without them and nothing freezes; startRun waits for the rest. Under test all at once
+  if (TEST_MODE) { try { bakeKinds(); } catch (e) { console.warn('bakeKinds', e.message); } mark('boot:bake'); }
+  else { baking = true; baked = bakeKindsSliced().catch(e => console.warn('bakeKinds', e.message)).then(() => { baking = false; mark('boot:bake'); }); }
+  warmed = TEST_MODE ? prewarmOutfits() : baked.then(() => prewarmOutfits(undefined, { eager: true })); warmed.then(() => { mark('boot:warm'); if (!TEST_MODE) G.hands.warm(renderer, titleUp).then(() => mark('boot:hands')); });   // + the hands-on close-ups' programs (js/hands/ui.js warm)
   bump(BOOT_W.warm, 'Ready'); const b = $('begin'); b.disabled = false; b.textContent = BEGIN_TEXT[G.mode];
-  Loading.hide(TEST_MODE); mark('boot:title');
+  Loading.hide(TEST_MODE); mark('boot:title'); if (baked) await baked;   // `ready`: the bodies are there too (the company's faces, tests)
 })();
 if (!TEST_MODE) setTimeout(() => { if (window.__bootStopped) return; Loading.hide(); mark('boot:title-early'); }, 80);   // read the title, pick a ship, change a setting while the models and textures (~9 MB) arrive: Begin counts up and opens when they have
 $('begin').disabled = true; $('begin').textContent = 'Loading 0%'; $('companybtn').disabled = true; ready.then(() => { $('companybtn').disabled = false; });   // the company's faces need the models
