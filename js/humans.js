@@ -756,7 +756,7 @@ export function liveFace(H, t, seed = 0) { idleFace(H, t, seed); }   // varied b
 export function makeSurvivor(rnd = Math.random, person = null) {
   const g = makeHuman(person ? { rnd, person, kind: person.body, rank: person.rank, uniform: person.uniform } : { rnd, rank: Math.floor(rnd() * rnd() * 6.99) }); if (!g) return null; const H = g.userData.human;
   const pose = pickOf(['idle', 'idle', 'idle_talking', 'crouch_idle', 'sitting_idle', 'idle_torch'], rnd);
-  H.play(pose, { fade: 0 }); H.standing = pose.startsWith('idle'); H.face({ LeftInnerBrowUp: 0.8, RightInnerBrowUp: 0.8 });
+  H.play(pose, { fade: 0 }); H.standing = pose.startsWith('idle'); if (!person) H.face({ LeftInnerBrowUp: 0.8, RightInnerBrowUp: 0.8 });   // a stranger in distress; a crew member keeps their own resting face
   return g;
 }
 export function makeMedHolo() {
