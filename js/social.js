@@ -263,17 +263,19 @@ export function generateSocial(roster, { seed = 1, plan = null, data = null, clo
   const out = P.map(() => new Map()), cnt = new Array(n).fill(0), xc = new Array(n).fill(0), oc = new Array(n).fill(0), CAP = LIMITS.strongCap;   // strong ties; of them cross-rank, outside the department
   const get = (a, b) => out[a].get(b) || null;
   const pos = (r) => r && STRONG.has(r.type);
-  const why = (a, b) => {
-    const gs = gOf[a].filter(g => gSet.get(g).has(b)).sort((x, y) => (GROUP_PRIORITY[y.kind] || 0) - (GROUP_PRIORITY[x.kind] || 0));
-    const g = gs[0], h = hintOf(I[a], I[b]);
-    if (g && (g.kind === 'hobby' || g.kind === 'rec-regulars' || g.kind === 'confidant-circle')) return `are regulars at ${ACTIVITIES[g.activity]?.phrase || g.name.toLowerCase()}`;
-    if (g && g.kind === 'route-crew') return `work the ${g.name.toLowerCase().replace(/^\w+ /, '')} together on ${I[a].w} watch`;
-    if (h && R('hintwhy', a, b) < 0.6) return PROFILE_REL[h].friendWhy || PROFILE_REL[h].why;
-    if (I[a].p.dept === I[b].p.dept && I[a].w === I[b].w) return I[a].p.dept === 'medical' ? 'confide in each other after hard shifts' : `stand the same ${I[a].p.dept} watch`;
-    if (I[a].w === I[b].w && overlap(I[a].off, I[b].off) && R('offwhy', a, b) < 0.7) return `keep running into each other ${inRoom([...I[a].off].find(r => I[b].off.has(r)))} after ${I[a].w} watch`;
-    if (qDeck(a) === qDeck(b) && R('nbr', a, b) < 0.5) return `are neighbours on deck ${qDeck(a)}`;
-    return MEET_WHY[RI('meet', a, b) % MEET_WHY.length];
+  const whys = (a, b) => { const l = [],
+    gs = gOf[a].filter(g => gSet.get(g).has(b)).sort((x, y) => (GROUP_PRIORITY[y.kind] || 0) - (GROUP_PRIORITY[x.kind] || 0)), g = gs[0], h = hintOf(I[a], I[b]);
+    if (g && (g.kind === 'hobby' || g.kind === 'rec-regulars' || g.kind === 'confidant-circle')) l.push(`are regulars at ${ACTIVITIES[g.activity]?.phrase || g.name.toLowerCase()}`);
+    if (g && g.kind === 'route-crew') l.push(`work the ${g.name.toLowerCase().replace(/^\w+ /, '')} together on ${I[a].w} watch`);
+    if (h && R('hintwhy', a, b) < 0.6) l.push(PROFILE_REL[h].friendWhy || PROFILE_REL[h].why);
+    if (I[a].p.dept === I[b].p.dept && I[a].w === I[b].w) l.push(I[a].p.dept === 'medical' ? 'confide in each other after hard shifts' : `stand the same ${I[a].p.dept} watch`);
+    if (I[a].w === I[b].w && overlap(I[a].off, I[b].off) && R('offwhy', a, b) < 0.7) l.push(`keep running into each other ${inRoom([...I[a].off].find(r => I[b].off.has(r)))} after ${I[a].w} watch`);
+    if (qDeck(a) === qDeck(b) && R('nbr', a, b) < 0.5) l.push(`are neighbours on deck ${qDeck(a)}`);
+    const m = RI('meet', a, b); for (let i = 0; i < MEET_WHY.length; i++) l.push(MEET_WHY[(m + i) % MEET_WHY.length]);
+    return l;
   };
+  // nobody has the very same story with two of their friends
+  const why = (a, b) => { const l = whys(a, b), told = new Set(); for (const [x, y] of [[a, b], [b, a]]) for (const [k, r] of out[x]) if (k !== y && pos(r)) told.add(r.reason); return l.find(t => !told.has(t)) || l[0]; };
   const setRel = (a, b, type, o = {}) => {
     if (a === b) return false; const T = REL_TYPES[type], cur = get(a, b);
     if (cur && REL_TYPES[cur.type].pri >= T.pri) return false;
