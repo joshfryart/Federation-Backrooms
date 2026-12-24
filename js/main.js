@@ -990,7 +990,8 @@ function careerRestore(s) {   // before the deck is built: the ship as she was, 
 }
 function careerPlace(s) {   // after it: back where you stood, or (woken up, beamed back) in the middle of a room
   G.hp = Math.max(1, Math.min(G.maxHp, s.hp)); G.stamina = s.stamina; const free = (x, z) => { const [a, b] = world.tile(x, z); return world.d.grid[b]?.[a] === 0 && !world.solidAt(x, z); };
-  if (s.at && free(s.at[0], s.at[1])) { [P.x, P.z, P.yaw] = s.at; }
+  const beside = (x, z) => { const [a, b] = world.tile(x, z), q = { x, z, y: 0 }; if (world.d.grid[b]?.[a] !== 2 || world.under[a + b * world.W]) return false; world.resolve(q, 0.35); return Math.hypot(q.x - x, q.z - z) < 0.1; };   // furniture rarely fills its tile: you can stand next to it
+  if (s.at && (free(s.at[0], s.at[1]) || beside(s.at[0], s.at[1]))) { [P.x, P.z, P.yaw] = s.at; }
   else if (s.room) { const r = G.plan?.[s.room]?.[0]; if (r) { if (r.deckNo - 1 !== G.shipDeck) loadDeck(r.deckNo); const rm = world.d.rooms.find(x => x.type === s.room), spots = []; if (rm) for (let y = rm.y; y < rm.y + rm.h; y++) for (let x = rm.x; x < rm.x + rm.w; x++) { const [cx, cz] = world.center(x, y); if (free(cx, cz) && !world.d.props.some(p => p.tx === x && p.ty === y)) spots.push([cx, cz]); } const c = spots[spots.length >> 1]; if (c) { [P.x, P.z] = c; } } }
   if (s.belt?.length) { G.kit?.dispose(); G.kit = new Kit(G.player, G.runSeed, s.belt.filter(id => HANDHELDS[id])); G.kit.who = G.player; G.kit.run = G.runSeed; } world.reveal(P.x, P.z, 6); if (G.sim) simBodies(0, true);
 }
