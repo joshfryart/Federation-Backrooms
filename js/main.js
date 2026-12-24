@@ -1249,7 +1249,7 @@ function ambientBarks(dt) {   // speech etiquette (js/etiquette.js): a tight shi
   const cfg = G.pace?.bark, sp = Math.hypot(P.vx || 0, P.vz || 0), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), A = G.attn || (G.attn = {}), D = G.duty;
   const busy = !!(G.hud2?.menuOpen || worldPaused() || P.cart || P.pushing || D?.busy || P.sprint), pRoom = D?.place.room || 'corridor';
   for (const e of ents) {
-    if (!e.simmed || !e.person || e.kind !== 'crew') continue; const a = A[e.person.id] || (A[e.person.id] = { dwell: 0 });
+    if (!e.simmed || !e.person || e.kind !== 'crew' || asleep(e)) continue; const a = A[e.person.id] || (A[e.person.id] = { dwell: 0 });
     const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); if (d > 4) { a.dwell = 0; continue; }
     const los = world.los(P.x, P.z, e.x, e.z), facing = (dx * fx + dz * fz) / (d || 1) > 0.82, [tx, ty] = world.tile(e.x, e.z), eRoom = world.d.room[ty]?.[tx];
     const st = { t: G.time, d, speed: sp, facing, los, npcWalking: !!e.walk || !!e.climbing, npcBusy: !!(e.pushing || e.carrying || e.haul || e.cower), corridor: pRoom === 'corridor' || !eRoom || world.isTube(tx, ty), playerBusy: busy, spokeAt: a.spokeAt, globalAt: G.barkAt, nodAt: a.nodAt, nodGlobalAt: G.nodAt, nodded: !!a.nodded };
@@ -1838,7 +1838,7 @@ function facedCrew() {
   if (G.phase !== 'play' || G.away || G.carry || P.cart || G.sites?.wants()) return null; const e = personHere(); if (!e || e.kind !== 'crew' || !e.person) return null;
   const dx = e.x - P.x, dz = e.z - P.z; return (-Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz) / (Math.hypot(dx, dz) || 1) > 0.92 ? e : null;
 }
-const asleep = (e) => !!e.wear?.lie && /^(bunk|platform_bed)$/.test(e.simProp || '');   // lying on a bunk (js/wearglue.js)
+const asleep = (e) => !!e.wear?.lie && /^(bunk|platform_bed)$/.test(e.wear.lie.p?.kind || '');   // lying on a bunk (js/wearglue.js)
 /** somebody asleep right in front of you: no chat with a blanket, and their bunk is taken */
 function sleeperHere() { const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); return nearest(2.4, e => e.kind === 'crew' && e.person && asleep(e) && ((e.x - P.x) * fx + (e.z - P.z) * fz) / (Math.hypot(e.x - P.x, e.z - P.z) || 1) > 0.7); }
 function usableHere(lp = lookedPropObj()) {
