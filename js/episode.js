@@ -52,14 +52,14 @@ export const PARTS = {
 // who knows something, where they spend the evening, and what they know
 const CAST = {
   galley: { who: ['cook', 'galley', 'rep'], room: 'mess', label: 'Ask about the ladle',
-    ask: ['I hear something went missing here?', 'My good ladle. It hangs right there, every night. Now there is a tag on the hook, very polite. And listen: twice today I heard something small walking inside the wall. Not a rat. Rats do not hum.'],
+    ask: ['I hear something went missing here?', 'The good ladle. It hangs right there, every night. Now there is a tag on the hook, very polite. And listen: twice today I heard something small walking inside the wall. Not a rat. Rats do not hum.'],
     offer: ['Can I help you look?', 'Would you? Nobody else even believed me. Thank you. If you ever need something from the galley, you come to me.'],
     favour: 'switches off every oven in the galley. A minute later a thick orange cable comes down through the ceiling, smelling of onions, and life support has its power back.' },
   power: { who: ['eps', 'reactor', 'env', 'ace'], room: 'lounge', label: 'Ask about the power',
     ask: ['Do you know why the lights dip?', 'I have been chasing it all day. Something is drinking our power, a sip at a time. And it stops. Every time I open the panel and look, it stops. As if it did not want to be a bother.'],
     offer: ['I will keep my eyes open for you.', 'That would help. And if you ever need a line run somewhere without a lot of questions, well. I owe you one now.'],
     favour: 'does not ask why. A minute later a cable comes down through the ceiling, humming, and life support has its power back.' },
-  hold: { who: ['qm', 'cargo', 'cmo', 'counsel', 'so'], room: 'mess', label: 'Ask about the container',
+  hold: { who: ['qm', 'cmo', 'counsel', 'so', 'cargo'], room: 'mess', label: 'Ask about the container',
     ask: ['What do you make of the container?', 'Those markings. The USF Marigold. She was lost thirty-one years ago, with everyone aboard. I knew someone on her. We were going to open a bakery. I keep walking past that box, and I keep thinking I should knock.'],
     offer: ['Do you want to talk about it?', 'You are kind to ask. Not tonight, I think. But sit with me a minute. There. That helped more than you know.'],
     favour: 'is quiet for a moment. “The Marigold,” they say. “I am coming.” They bring every spare power cell they can sign for, on a cart, and life support has its power back.' },
@@ -187,6 +187,7 @@ export class LostProperty {
   _end() {
     const s = this.s, last = s.faked ? `Somebody signed for work that was not done tonight. I think you know who. ${s.saved === 10 ? 'Ten' : s.saved === 9 ? 'Nine' : 'Eight'} is not eleven.` : s.choice === 'bridge' ? 'Next time, call me first. But you were right, and I will say so.' : s.choice === 'quiet' && s.found ? 'We need to talk about where that power came from. Tomorrow. You did well by those people.' : s.saved < SLEEPERS ? 'You did what you could with the time there was. Sleep, if you can.' : s.fresh ? 'I will not get it wrong again.' : 'That was good work today.', me = this.me, boss = this.boss?.short || 'Your boss', robot = s.choice !== 'cut' && s.choice !== 'other';
     return [s.saved === SLEEPERS ? 'Eleven people went to sleep on the Marigold. Eleven people woke up here.' : `Eleven people went to sleep on the Marigold. ${s.saved} woke up here.`, ...(s.said ? [{ truth: 'You told her: thirty-one years. She looked into her soup for a long time. “Then I am very late for work,” she said.', gentle: 'She remembered a cold room, and a small voice saying good night to each of them by name.', sit: 'You sat with her until the soup was gone. Then you told her. She held on to your sleeve for a while, and nodded.' }[s.said]] : []),
+      ...(s.heard.includes('hold') && LIVE(this.cast.hold) ? [`${this.cast.hold.short} is still in sickbay, next to an old friend. They have been talking for hours, and most of it is about bread.`] : []),
       robot ? 'Late that evening Button rolls across the galley, hangs the ladle back on its hook, straightens it, and takes down its own tag. “Returned,” it says.' : 'Button still stands in the cargo bay, in the dark. Somebody has hung a paper tag on it. “Borrowed. Will return.”',
       `${boss} finds you before you turn in. ${s.fresh ? `“${me.family}. ${me.given} ${me.family}. I had it wrong this morning.` : `“${me.given},” they say. They have never used your first name before. “`}${s.fresh ? ' ' : ''}${last}”`,
       `You put the blue mug back on the shelf. In the morning ${this.bunk.short} will say it was there all along.`,
