@@ -1013,7 +1013,7 @@ function careerNews(ev) {
   if (ev.what === 'evening') { const C = G.comms.clock, h = C.localHour(G.player); if (h < 8) C.skip(8.5 - h); return; }   // your watch is over: the ship's clock says so too, and the crew change over
   if (ev.what === 'dip') { storyDip(); return; }
   if (ev.what === 'alarm') { storyAlert(true); storyDip(); G.say('The lights go down and stay down for a breath. Somewhere an alarm starts.', 'warn'); sound.chirp?.(); return; }
-  if (ev.what === 'stage') { if (ev.stage === 'fix') storyAlert(true); if (ev.stage === 'close') { storyAlert(false); later(() => { if (G.duty === D && D.ep?.s.stage === 'close') pinRoom('mess', 'The galley: see who woke up', 'heart'); }, 1500); } return; }
+  if (ev.what === 'stage') { if (ev.stage !== 'done') storyRelease(D.ep); if (ev.stage === 'fix') storyAlert(true); if (ev.stage === 'close') { storyAlert(false); later(() => { if (G.duty === D && D.ep?.s.stage === 'close') pinRoom('mess', 'The galley: see who woke up', 'heart'); }, 1500); } return; }
   if (ev.what === 'closed') { dropWork(ev.how); if (ev.order?.kind === 'place') unpin(); if (ev.how !== 'proper' && ev.how !== 'rushed' && ev.how !== 'faked') G.say(`${G.lastPoints} career point${G.lastPoints === -1 ? '' : 's'}.`, 'warn'); G.saveT = Math.min(G.saveT ?? 30, 1); return; }
   if (!ev.text || ev.inPerson) return; const pts = ev.what === 'done' ? ` (${ev.points > 0 ? '+' : ''}${ev.points} career points)` : '';
   if (['order', 'nudge', 'call', 'lost', 'tardy'].includes(ev.what)) sound.chirp?.(); bossSays(p, ev.text, pts, ['call', 'lost', 'tardy'].includes(ev.what) ? 'warn' : 'npc'); G.saveT = Math.min(G.saveT ?? 30, 2);
@@ -1059,6 +1059,9 @@ function storyProps() {
 const storyHere = () => { if (G.phase !== 'play' || G.away || !G.duty?.ep) return null; const o = G.storyObjs?.find(q => q.box); if (!o) return null; const dx = o.x - P.x, dz = o.z - P.z, d = Math.hypot(dx, dz); return d < 2.9 && (-Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz) / (d || 1) > 0.7 ? o : null; };
 const storyPrompt = () => G.duty.order?.kind === 'place' ? '[E] Open the container' : '[E] Look at the container';
 function storyTouch() { const t = G.duty.ep.touch(); if (t) G.say(t, ''); else if (G.duty.ep.s.card) { clearJobGo(); unpin(); storyProps(); sound.pickup(); } }
+function storyRelease(E) {   // a new stage: whoever has nothing more to do for the story goes back to their own evening (not at the very end: the last scene has them where they are)
+  const l = E?.posts() || [], S = G.sim; if (S) for (const p of G.roster.people) { const a = S.overrideAt(p, 1.5)?.activity; if (/^(story_|looking for a mug)/.test(a || '') && !l.some(x => x.p === p && x.act === a)) S.release(p, 1.5); }
+}
 function storyTick() {
   const D = G.duty, E = D.ep, S = G.sim; if (!E) return; storyProps(); if (D.place?.room) E.enter(D.place.room);
   if (E.s.stage === 'trouble' && !E.s.open && G.shipState.hp('life') > 0.7) storyAlert(true);   // no patch of the crew's holds while the container still drinks

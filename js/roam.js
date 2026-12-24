@@ -94,7 +94,7 @@ export class CrewWork {
       const r = this.rounds.get(p.id).filter(l => l.room === s.room && this.t >= l.next - (this.ledger[l.sys] > 1.2 ? l.period * 0.5 : 0)).sort((a, b) => a.next - b.next)[0];
       if (r) this.doing.set(p.id, { room: s.room, round: r, left: this.roundTime(r) });
     }
-    if (this.breakLeft > 0) { if ((this.breakLeft -= d) <= 0) this.startMission(MISSION_ORDER[(MISSION_ORDER.indexOf(this.mission) + 1) % MISSION_ORDER.length]); return; }
+    if (this.breakLeft > 0) { if (this.quiet) return; if ((this.breakLeft -= d) <= 0) this.startMission(MISSION_ORDER[(MISSION_ORDER.indexOf(this.mission) + 1) % MISSION_ORDER.length]); return; }
     if ((this.sendT -= d) <= 0) { this.sendT = 3; this._send(); }
   }
   _quality(p, phase) {

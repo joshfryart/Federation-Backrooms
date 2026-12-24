@@ -205,14 +205,14 @@ export class LostProperty {
       if (++s.n >= 2) this._go('close');
     }
   }
-  get tense() { return ['trouble', 'fix'].includes(this.s.stage); }   // trouble enough aboard: nothing new happens to the ship (js/main.js eventsTick)
+  get tense() { const s = this.s; return ['trouble', 'fix'].includes(s.stage) || (['close', 'done'].includes(s.stage) && s.t < 180); }   // trouble enough aboard, and a moment's peace after it: nothing new happens to the ship (js/main.js eventsTick)
   get off() { return ['evening', 'close', 'done'].includes(this.s.stage); }
   get offLine() {
     const s = this.s; if (s.stage === 'evening') return 'That will do for today. Things have been going missing all over the ship, so people are out and talking. Go and join them.';
     return s.saved === SLEEPERS ? 'All eleven are in sickbay, and all eleven are breathing. One of them is sitting up in the galley. Go and see. You earned that.' : `We got ${s.saved} of them to sickbay. One is sitting up in the galley. Go and see them. It helps.`;
   }
   tick(dt) {
-    const s = this.s; if (s.card) return; s.t += dt;
+    const s = this.s; if (this.D.crew) this.D.crew.quiet = this.tense; if (s.card) return; s.t += dt;   // quiet: no new mission in the middle of it
     if (s.stage === 'evening' && (s.t > LATE_EVENING || (s.heard.length >= 2 && s.t > (this.calm ?? (this.calm = s.t + CALL_IN))))) this.alarm();
   }
   alarm() { this.calm = null; this._go('trouble'); this.D.shift = 'duty'; this.D.wait = 5; this.D.emit({ type: 'career', what: 'alarm' }); }
