@@ -18,6 +18,9 @@ export async function coachBrowser(page, fail) {
     // a career's first day: the last lesson is to find your boss, and reporting in ends the training
     { cl.add('touch'); localStorage.removeItem('fb_coach'); const D = { career: true, shift: 'report', boss: { short: 'Ensign Test' }, meetRoom: 'sickbay', placeOf: () => 'Sickbay', loops: [], tasks: [], on() {} }; C = new Coach({ G: Object.create(G, { duty: { value: D }, nav: { value: null } }), P, getPhase: () => G.phase });
       C.step = 4; C.tick(0.05); C.render(true); const a = txt(); D.shift = 'duty'; C.tick(0.05); C.render(true); out.career = [/Report to Ensign Test/.test(a) && /Sickbay/.test(a), C.step === 5 && /You know the basics/.test(txt()), a]; C.destroy(); cl.remove('touch'); }
+    // Options, Replay training: the lessons come back the next morning of a career, not in the middle of a day
+    { const { askTraining, teachToday } = await import('/js/coach.js'), was = localStorage.getItem('fb_vcoach'), f = (day, shift) => ({ day, snap: shift ? { duty: { shift } } : null }); localStorage.setItem('fb_coach', '1'); const no = teachToday(f(3)); askTraining(); C = new Coach({ G, P, getPhase: () => G.phase });
+      out.again = [!no, teachToday(f(3)), teachToday(f(3, 'report')), !teachToday(f(3, 'duty')), teachToday(f(1)), C.step === 0]; C.destroy(); if (was) localStorage.setItem('fb_vcoach', was); }
     // a round that is nearly due may be done early by someone who is there; one that is far off may not
     { const D = G.duty, l = D.loops[0], s0 = [l.state, l.next]; l.state = 'idle'; l.next = D.t + 30; out.early = D.early(l); l.next = D.t + 400; out.late = D.early(l); [l.state, l.next] = s0; }
     // the end of a watch on a phone held sideways: the buttons are in view without scrolling, and the ship's state reads as English
@@ -31,6 +34,7 @@ export async function coachBrowser(page, fail) {
   });
   await page.setViewportSize(vp);
   const chk = (c, m) => { if (!c) fail('training: ' + m + ' ' + JSON.stringify(R)); };
+  chk(R.again.every(Boolean), `Replay training works in a career too: ${R.again}`);
   chk(R.career[0] && R.career[1], 'on the first day of a career the last lesson leads to your boss');
   chk(R.talkFirst !== false, 'a round that is not due yet does not take E from talking'); chk(R.end.n >= 2 && R.end.inView && R.end.text && R.end.tiles >= 4, 'the end of a watch: buttons in view, plain words'); chk(R.early && !R.late, 'a round can be started early, but not long before'); for (const how of ['keys', 'touch', 'pad']) { const o = R[how]; chk(o.steps.join() === '1,2,3,4', how + ': every lesson can be finished'); chk(o.inView === true, how + ': the card is in view'); chk(o.first && o.routed, how + ': it leads to the duty that is due first'); if (how !== 'keys') chk(!o.keys && !/Mouse|WASD|Shift|\bskip\b/.test(o.said.join(' ')), how + ': no keyboard or mouse words'); else chk(/Mouse/.test(o.said[0]) && o.keys, 'keys: mouse and keys are named'); }
 }

@@ -33,11 +33,16 @@ const how = () => { const c = document.body.classList; return c.contains('pad-on
 const k = (t) => `<kbd>${t}</kbd>`;
 const mkEl = (id, cls = '') => { const e = document.createElement('div'); e.id = id; if (cls) e.className = cls; document.body.appendChild(e); return e; };
 
+/** Options, Replay training: the lessons play again with the next watch, or the next morning of a career */
+export const askTraining = () => { try { localStorage.setItem('fb_coach', 'again'); localStorage.removeItem('fb_vcoach'); } catch { /* private window */ } };
+/** a career teaches on its first day, and on the morning after you asked for it; never once you have reported in */
+export const teachToday = (file) => { if (file.snap && file.snap.duty.shift !== 'report') return false; if (file.day === 1) return true; try { return localStorage.getItem('fb_coach') === 'again'; } catch { return false; } };
+
 export class Coach {
   constructor({ G, P, getPhase }) {
     this.G = G; this.P = P; this.getPhase = getPhase; this.career = !!G.duty?.career;   // a career's first day: the same lessons, and the last one is to find your boss
     this.keys = new Set(); this.look = 0; this.walked = 0; this.sprinted = 0; this.mapped = false; this.t = 0; this.stepT = 0; this.ev = [];
-    let done = false; try { done = !!localStorage.getItem('fb_coach'); } catch { /* private window */ }
+    let done = false; try { done = localStorage.getItem('fb_coach') === '1'; } catch { /* private window */ }
     let vdone = false; try { vdone = !!localStorage.getItem('fb_vcoach'); } catch { /* private window */ }
     this.voy = new VoyageCoach(vdone || this.career);   // tutorial voyage: starts the first time you sit at Navigation / Helm
     this.step = done ? -1 : 0; this.fin = 0; this.lastP = null; this.routeT = 0; this.taskDone = false; this.keysOn = !done;
@@ -67,7 +72,7 @@ export class Coach {
   steps() {
     const G = this.G, D = G.duty, L = this.firstLoop(), me = G.player, H = how(), say = (keys, touch, pad) => H === 'touch' ? touch : H === 'pad' ? pad : keys, board = say(k('J'), 'More, then Duty,', 'the duty button'), ride = () => G.nav?.rideTarget?.() ?? null;   // the deck to ride to first, if the job is not on this one
     return [
-      { t: say(`Move the ${k('Mouse')} to look around`, 'Drag on the right side to look around', 'Look around with the right stick'), s: me ? `You are ${me.full || me.short}, ${me.title}. ${this.career ? 'This is your first day.' : 'This is your watch.'}` : 'This is your watch.', done: () => this.look > 0.8 },
+      { t: say(`Move the ${k('Mouse')} to look around`, 'Drag on the right side to look around', 'Look around with the right stick'), s: me ? `You are ${me.full || me.short}, ${me.title}. ${this.career ? G.file?.day > 1 ? 'Here are the basics again.' : 'This is your first day.' : 'This is your watch.'}` : 'This is your watch.', done: () => this.look > 0.8 },
       { t: say(`Walk with ${['W', 'A', 'S', 'D'].map(k).join('')}`, 'Push the stick to walk', 'Walk with the left stick'), s: 'Take a few steps.', done: () => this.walked > 6 },
       { t: say(`Hold ${k('Shift')} while walking to run`, 'Press Run, then push the stick', 'Press the left stick in to run'), s: 'Running tires you, and people hear it.', done: () => this.sprinted > 3 },
       { t: say(`Press ${k('M')} to open the map`, 'Press the map button at the top', 'Press down on the d-pad for the map'), s: say(`It shows the deck, the lift and your next duty. ${k('M')} closes it.`, 'It shows the deck, the lift and your next duty. Back closes it.', 'It shows the deck, the lift and your next duty. Press it again to close.'), done: () => this.mapped && !G.nav?.mapOpen },
