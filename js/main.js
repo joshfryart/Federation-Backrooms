@@ -1659,7 +1659,7 @@ G.who = mountWho({ renderer, storage: (() => { try { return localStorage; } catc
   roster: ({ hull = null, seed: s0 = null } = {}) => { const seed = s0 ?? G.forceSeed ?? Math.floor(Math.random() * 1e6); return { seed, roster: makeComplement(hull ? nominalShip(hull) : G.forceShip == null ? nominalShip(G.shipChoice) : SHIPS[G.forceShip], seed) }; } });
 G.files = mountFiles({ save: SAVE, onBack: () => showScreen('title'), onPlay: playFile, onNew: newFile, onDeath: afterDeath });
 function begin() { if ($('begin').disabled || runLoading || G.phase === 'loading') return; const b = $('begin');
-  if (baking && (G.mode === 'roam' || G.mode === 'career')) { b.disabled = true; b.textContent = 'One moment…'; baked.then(() => { b.disabled = false; b.textContent = BEGIN_TEXT[G.mode]; if ($('title').classList.contains('show')) begin(); }); return; }   // both screens show bodies at once
+  if (baking && (G.mode === 'roam' || G.mode === 'career')) { b.disabled = true; bakeSay = () => { b.textContent = `One moment… ${Math.round(bakeDone * 100)}%`; }; bakeSay(); baked.then(() => { bakeSay = null; b.disabled = false; b.textContent = BEGIN_TEXT[G.mode]; if ($('title').classList.contains('show')) begin(); }); return; }   // both screens show bodies at once
   if (G.mode === 'roam') { showScreen('who'); G.who.open(); } else if (G.mode === 'career') openFiles(); else startRun(); }
 $('savebtn').onclick = (e) => { e.stopPropagation(); $('savemsg').textContent = saveCareer() ? 'Saved. You can close the game now.' : G.fileStale ? STALE : 'This browser does not let the game save. Use Export save below.'; };
 $('leavebtn').onclick = (e) => { e.stopPropagation(); document.exitPointerLock?.(); G.sites?.cancel('left'); if (G.mode === 'career') { saveCareer(); toMenu(); openFiles(); } else toMenu(); };
@@ -2870,7 +2870,7 @@ function advance(dt = 1 / 30, t) {   // t: the caller's own clock (tests pass th
 function runTimers(dt) { manT += dt; for (let i = 0; i < timers.length; i++) if (timers[i].at <= manT) { const { fn } = timers.splice(i--, 1)[0]; fn(); } }   // game timers due under the test clock
 
 // expose for debugging/tests
-let baked = null, baking = false, warmed = null;   // duty-clothes prewarm (js/actors.js prewarmOutfits): tests await __game.warmed so no idle job lands mid-section
+let baked = null, baking = false, bakeDone = 0, bakeSay = null, warmed = null;   // duty-clothes prewarm (js/actors.js prewarmOutfits): tests await __game.warmed so no idle job lands mid-section
 // Boot: models, textures, lighting, crew data and the uniform prewarm, with a real progress bar on the loading screen (js/loading.js); the title comes up at once, Begin opens when all of it is done.
 const BOOT_W = { models: MODEL_FILES.length, tex: PBR_SETS.length, env: 3, small: 4, warm: 4 }, BOOT_TOTAL = Object.values(BOOT_W).reduce((a, b) => a + b, 0); let bootDone = 0;
 // performance marks for tools/loadtime.mjs (boot / boarding phase breakdown); cheap, no-op where the User Timing API is missing
@@ -2889,7 +2889,7 @@ const ready = (async () => {
   // land while the player reads it, and Begin waits for whatever is left (startRun). Tests await __game.warmed themselves.
   // the per-body-kind face / hair / cloth / eye bakes (js/humans.js bakeKinds): in slices behind the open title, so Begin opens without them and nothing freezes; startRun waits for the rest. Under test all at once
   if (TEST_MODE) { try { bakeKinds(); } catch (e) { console.warn('bakeKinds', e.message); } mark('boot:bake'); }
-  else { baking = true; baked = bakeKindsSliced().catch(e => console.warn('bakeKinds', e.message)).then(() => { baking = false; mark('boot:bake'); }); }
+  else { baking = true; baked = bakeKindsSliced(undefined, (n, all) => { bakeDone = n / all; bakeSay?.(); }).catch(e => console.warn('bakeKinds', e.message)).then(() => { baking = false; mark('boot:bake'); }); }
   warmed = TEST_MODE ? prewarmOutfits() : baked.then(() => prewarmOutfits(undefined, { eager: true })); warmed.then(() => { mark('boot:warm'); if (!TEST_MODE) G.hands.warm(renderer, titleUp).then(() => mark('boot:hands')); });   // + the hands-on close-ups' programs (js/hands/ui.js warm)
   bump(BOOT_W.warm, 'Ready'); const b = $('begin'); b.disabled = false; b.textContent = BEGIN_TEXT[G.mode];
   Loading.hide(TEST_MODE); mark('boot:title'); if (baked) await baked;   // `ready`: the bodies are there too (the company's faces, tests)
