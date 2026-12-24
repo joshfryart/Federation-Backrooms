@@ -616,7 +616,7 @@ export class SocialGraph {
     if (r.type === 'protege') return pick(['You are coming along. Do not let it go to your head.', 'You, most days. Somebody has to check your work.']);
     if (r.type === 'old-shipmate') return `We ${r.reason}. Long time now.`;
     if (r.type === 'close-friend') return pick(['You are asking me? You have heard every story I have.', `You. We ${r.reason}. You were there.`]);
-    if (r.type === 'friend') return `You, for one. We ${r.reason}.`;
+    if (r.type === 'friend') return `Then there is you. We ${r.reason}.`;
     if (r.attitude === 'owes-favour') return 'I still owe you one. I have not forgotten.';
     if (r.attitude === 'is-owed') return 'You still owe me one. I have not forgotten either.';
     if (r.attitude === 'in-awe') return pick(['I read your whole service record before I came aboard. Sorry. That sounded strange.', 'Honestly? I would follow you into a plasma fire.']);
