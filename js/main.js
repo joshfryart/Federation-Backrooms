@@ -2751,7 +2751,7 @@ function riderDest(person, from, to) {   // a stop on the way (or the player's o
   const mine = cands.filter(k => deckZone(k) === DEPT[person.dept].zone), pool = mine.length ? mine : cands; return pool[Math.floor(G.liftRnd() * pool.length)];
 }
 function pickRider() {
-  const zone = deckZone(G.shipDeck), pool = G.roster.people.filter(p => p !== G.player && p.billet !== 'co' && !['dead'].includes(p.status)), local = pool.filter(p => DEPT[p.dept].zone === zone);
+  const zone = deckZone(G.shipDeck), up = G.roster.people.filter(p => p !== G.player && p.billet !== 'co' && !['dead'].includes(p.status)), free = up.filter(p => !G.sim?.overrideOf(p) && !/^sleep/.test(G.sim?.where(p)?.activity || '')), pool = free.length ? free : up, local = pool.filter(p => DEPT[p.dept].zone === zone);
   const from = local.length && G.liftRnd() < 0.7 ? local : pool; return from[Math.floor(G.liftRnd() * from.length)];
 }
 function placeRider(person) {
