@@ -60,7 +60,7 @@ export const SCHEMATIC_CSS = `
 #shipstatus .nv-sch-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font:14px var(--f-d,Arial);letter-spacing:.1em;flex-wrap:wrap}#shipstatus .nv-sch-head b{color:var(--lc1,#f2a03d);font-size:18px}
 .nv-chip{display:inline-flex;align-items:center;padding:1px 7px;margin-left:4px;border:1px solid;border-radius:10px;font:700 10px var(--f-m,monospace)}
 #shipstatus .nv-sch-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px 12px;margin:8px auto 0;max-width:1100px}
-.nv-sr{display:grid;grid-template-columns:20px auto 1fr;gap:2px 8px;align-items:center;padding:3px 8px;background:rgba(13,18,32,.9);border-left:3px solid #4fd18b;font-size:12px}.nv-sr.degraded{border-left-color:#ffd23f}.nv-sr.offline{border-left-color:#ff4d3d}
+.nv-sr{display:grid;grid-template-columns:20px auto 1fr;gap:2px 8px;align-items:center;padding:3px 8px;background:rgba(13,18,32,.9);border-left:3px solid #4fd18b;font-size:12px}.nv-sr.nominal b{grid-column:1/-1}.nv-sr.degraded{border-left-color:#ffd23f}.nv-sr.offline{border-left-color:#ff4d3d}
 .nv-sr span{opacity:.75;font-size:11px}.nv-sr em{grid-column:2/4;font-style:normal;color:#8ef3ff;font-size:10px}
 #shipstatus .nv-sch-foot{max-width:1100px;margin:6px auto 0;font-size:10px;opacity:.6;font-family:var(--f-m,monospace)}
 .nv-nm{font:600 9.5px var(--f-d,Arial);fill:#cfe1f3}
