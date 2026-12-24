@@ -230,7 +230,7 @@ export class LostProperty {
   people() { const s = this.s; if (s.stage !== 'evening') return []; return KEYS.filter(k => LIVE(this.cast[k])).map(k => ({ key: k, p: this.cast[k], room: this._room(CAST[k].room), label: CAST[k].label, done: s.heard.includes(k), late: !s.heard.includes(k) && s.heard.length >= 2 })); }
   /** who goes where for the story, whatever their watch: [{ p, room, spot, act }] (act: the words for it are in js/talk.js). Nobody is sent anywhere before the evening or after the end */
   posts() {
-    const st = this.s.stage; if (st === 'evening') { const b = this.bunk, a = this.D.sim?.where?.(b)?.activity || '', home = LIVE(b) && !/^sleep/.test(a) && !workDoing(a);   // your bunkmate is off duty: still turning the cabin over
+    const st = this.s.stage; if (st === 'evening') { const b = this.bunk, a = this.D.sim?.where?.(b)?.activity || '', home = LIVE(b) && (a === 'looking for a mug' || (!/^sleep/.test(a) && !workDoing(a)));   // your bunkmate is off duty: still turning the cabin over, all evening
       return [...this.people().map(x => ({ p: x.p, room: x.room, spot: 'door', act: 'spending the evening' })), ...(home ? [{ p: b, room: 'quarters', spot: 'locker', act: 'looking for a mug' }] : [])]; }
     if (this._sent?.st === st) return this._sent.out.filter(x => LIVE(x.p)); const out = [], plan = this.D.sim?.plan, up = (this._sent?.out || []).map(x => x.p); this._sent = { st, out };   // chosen once a stage: whoever came for the stage before stays on, then whoever is awake
     const put = (p, room, spot, act) => { if (LIVE(p) && p !== this.me && (!plan || plan[room]?.length) && !out.some(x => x.p === p)) out.push({ p, room, spot, act }); };
