@@ -51,7 +51,7 @@ export async function padBrowser(page, fail) {
     // the screens: Start pauses, the d-pad moves over the buttons, A on Resume and B both go back; the lift panel: d-pad picks a deck, B closes
     { const press = (i) => { B(i, true); frames(2); B(i, false); frames(2); }, sel = () => document.querySelector('.padsel')?.textContent || '', o = out.screens = {}; for (let i = 0; i < 17; i++) B(i, false); frames(2);
       press(9); o.paused = G.phase; o.first = sel(); press(13); o.second = sel(); press(12); press(0); o.resumed = G.phase; press(9); press(1); o.back = G.phase;
-      g.openLiftPanel(); frames(2); const d0 = document.querySelector('#liftui .padsel')?.dataset.i; press(13); o.lift = [G.phase, d0 !== document.querySelector('#liftui .padsel')?.dataset.i]; press(1); o.liftClosed = G.phase; }
+      g.openLiftPanel(); frames(2); const d0 = document.querySelector('#liftui .padsel')?.dataset.i; press(13); o.lift = [G.phase, d0 !== document.querySelector('#liftui .padsel')?.dataset.i]; press(1); o.liftClosed = G.phase; g.openLiftPanel(); document.querySelector('#liftrows .lr:last-child').classList.add('pinned'); frames(2); o.again = !!document.querySelector('#liftui .pinned.padsel'); press(1); }
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ' })); out.afterKey = { active: pad.active, hint: document.getElementById('padhint').classList.contains('on') }; frames(1);
     st.connected = false; navigator.getGamepads = () => [null]; frames(2); out.gone = !pad.active && !pad.held.size;
     restore(); return out;
@@ -74,6 +74,7 @@ export async function padBrowser(page, fail) {
   chk(R.menuMode === 'layer' && R.menuTargets >= 3 && /Second/.test(R.sel) && R.ran === 'second' && R.menuClosed, 'menu: d-pad moves the cursor, A chooses');
   chk(R.fly.on && R.fly.mode === 'none' && R.fly.turn && R.fly.faster && R.fly.freed && R.fly.lost && R.fly.back, 'the pad flies the ship from the outside view ' + JSON.stringify(R.fly));
   chk(R.screens.paused === 'paused' && /Resume/.test(R.screens.first) && R.screens.second && R.screens.second !== R.screens.first && R.screens.resumed === 'play' && R.screens.back === 'play', 'pause screen: the d-pad moves over the buttons, A presses, B resumes');
+  chk(R.screens.again, 'lift panel opened a second time: the cursor starts on your way again');
   chk(R.screens.lift[0] === 'select' && R.screens.lift[1] && R.screens.liftClosed === 'play', 'lift panel: the d-pad picks a deck, B closes');
   chk(!R.afterKey.active && !R.afterKey.hint, 'a real key press hides the glyph strip');
   chk(R.gone, 'unplugging releases everything');

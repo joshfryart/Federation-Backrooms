@@ -60,7 +60,7 @@ export class PadInput {
     const dz = (x, y, d) => { const m = Math.hypot(x, y); if (m < d) return [0, 0]; const k = (m - d) / (1 - d) / m; return [x * k, y * k]; };
     const [lx, ly] = dz(ax(0), ax(1), DZ_MOVE), [rx, ry] = dz(ax(2), ax(3), DZ_LOOK);
     if (btn.some((v, i) => v && !this.prev[i]) || lx || ly || rx || ry) this.setActive(true);
-    const mode = this.modeNow(); if (mode !== this.mode) { this.releaseAll(); this.clearSel(); this.mode = mode; this.dir = null; if (this.G.hands) this.G.hands.stick = null; this.swallow = new Set(btn.map((v, i) => v ? i : -1).filter(i => i >= 0)); this.cur = 0; }
+    const mode = this.modeNow(); if (mode !== this.mode) { this.releaseAll(); this.clearSel(); this.mode = mode; this.dir = null; if (this.G.hands) this.G.hands.stick = null; this.swallow = new Set(btn.map((v, i) => v ? i : -1).filter(i => i >= 0)); this.cur = 0; this.box = null; }
     for (const i of [...this.swallow]) if (!btn[i]) this.swallow.delete(i);
     const down = (i) => btn[i] && !this.prev[i] && !this.swallow.has(i), up = (i) => !btn[i] && this.prev[i], on = (i) => btn[i] && !this.swallow.has(i);
     const calm = !!this.c.CFG?.calm;
