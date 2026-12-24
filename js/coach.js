@@ -35,10 +35,11 @@ const mkEl = (id, cls = '') => { const e = document.createElement('div'); e.id =
 
 export class Coach {
   constructor({ G, P, getPhase }) {
-    this.G = G; this.P = P; this.getPhase = getPhase; this.keys = new Set(); this.look = 0; this.walked = 0; this.sprinted = 0; this.mapped = false; this.t = 0; this.stepT = 0; this.ev = [];
+    this.G = G; this.P = P; this.getPhase = getPhase; this.career = !!G.duty?.career;   // a career's first day: the same lessons, and the last one is to find your boss
+    this.keys = new Set(); this.look = 0; this.walked = 0; this.sprinted = 0; this.mapped = false; this.t = 0; this.stepT = 0; this.ev = [];
     let done = false; try { done = !!localStorage.getItem('fb_coach'); } catch { /* private window */ }
     let vdone = false; try { vdone = !!localStorage.getItem('fb_vcoach'); } catch { /* private window */ }
-    this.voy = new VoyageCoach(vdone);   // tutorial voyage: starts the first time you sit at Navigation / Helm
+    this.voy = new VoyageCoach(vdone || this.career);   // tutorial voyage: starts the first time you sit at Navigation / Helm
     this.step = done ? -1 : 0; this.fin = 0; this.lastP = null; this.routeT = 0; this.taskDone = false; this.keysOn = !done;
     if (!document.getElementById('fc-css')) { const st = document.createElement('style'); st.id = 'fc-css'; st.textContent = CSS; document.head.appendChild(st); }
     this.card = mkEl('fc-card'); this.keysEl = mkEl('fc-keys'); this.tag = mkEl('fc-tag'); this.tag.innerHTML = `${k('?')} controls`;
@@ -66,10 +67,11 @@ export class Coach {
   steps() {
     const G = this.G, D = G.duty, L = this.firstLoop(), me = G.player, H = how(), say = (keys, touch, pad) => H === 'touch' ? touch : H === 'pad' ? pad : keys, board = say(k('J'), 'More, then Duty,', 'the duty button'), ride = () => G.nav?.rideTarget?.() ?? null;   // the deck to ride to first, if the job is not on this one
     return [
-      { t: say(`Move the ${k('Mouse')} to look around`, 'Drag on the right side to look around', 'Look around with the right stick'), s: me ? `You are ${me.full || me.short}, ${me.title}. This is your watch.` : 'This is your watch.', done: () => this.look > 0.8 },
+      { t: say(`Move the ${k('Mouse')} to look around`, 'Drag on the right side to look around', 'Look around with the right stick'), s: me ? `You are ${me.full || me.short}, ${me.title}. ${this.career ? 'This is your first day.' : 'This is your watch.'}` : 'This is your watch.', done: () => this.look > 0.8 },
       { t: say(`Walk with ${['W', 'A', 'S', 'D'].map(k).join('')}`, 'Push the stick to walk', 'Walk with the left stick'), s: 'Take a few steps.', done: () => this.walked > 6 },
       { t: say(`Hold ${k('Shift')} while walking to run`, 'Press Run, then push the stick', 'Press the left stick in to run'), s: 'Running tires you, and people hear it.', done: () => this.sprinted > 3 },
       { t: say(`Press ${k('M')} to open the map`, 'Press the map button at the top', 'Press down on the d-pad for the map'), s: say(`It shows the deck, the lift and your next duty. ${k('M')} closes it.`, 'It shows the deck, the lift and your next duty. Back closes it.', 'It shows the deck, the lift and your next duty. Press it again to close.'), done: () => this.mapped && !G.nav?.mapOpen },
+      this.career ? { t: `Report to ${D.boss?.short || 'your boss'}`, done: () => D.shift !== 'report', s: () => ride() != null ? `They are on deck ${ride() + 1}. Follow the arrows to the lift, then press ${say(k('E'), 'Use', 'the use button')} and pick deck ${ride() + 1}.` : `Follow the arrows on the floor to ${theRoom(D.placeOf?.(D.meetRoom) || D.meetRoom)}. Go up to them and press ${say(k('E'), 'Use', 'the use button')}.` } :
       { t: L ? `Your first duty: ${L.label || L.task}` : 'Do your first duty', done: () => this.taskDone,
         s: () => G.jobgame?.active || G.sites?.active || G.hands?.open || D?.busy ? 'Follow the prompts to finish it. If you walk away, the work stops.' : G.jobGo && ride() != null ? `It is on deck ${ride() + 1}. Follow the arrows to the lift, then press ${say(k('E'), 'Use', 'the use button')} and pick deck ${ride() + 1}.`
           : G.jobGo ? `Follow the arrows on the floor to ${theRoom(G.jobGo.where.replace(' · ', ', '))}. The job starts when you get there.` : `Open ${board} pick the duty, then "Do it properly". It shows you the way.` },
@@ -82,8 +84,9 @@ export class Coach {
     if (this.step >= 3 && !this.userKeys) this.keysOn = false;   // the card has done its job once you know the map key; [?] brings it back
     if (this.step >= 0 && this.step < 5) {
       const st = this.steps()[this.step];
-      if (this.step === 4 && !this.routed) { this.routed = true; const L = this.firstLoop(); if (L) this.G.goJob?.(L, true); }
-      if (this.step === 4 && !this.G.jobGo && !this.G.duty?.busy && !this.G.jobgame?.active && !this.G.sites?.active && !this.taskDone && (this.routeT += dt) > 20) { this.routeT = 0; const L = this.firstLoop(); if (L) this.G.goJob?.(L); }
+      if (this.career && this.G.duty.shift !== 'report') { this.finish(); return; }   // they found their boss: from here the day itself says what is next
+      if (!this.career && this.step === 4 && !this.routed) { this.routed = true; const L = this.firstLoop(); if (L) this.G.goJob?.(L, true); }
+      if (!this.career && this.step === 4 && !this.G.jobGo && !this.G.duty?.busy && !this.G.jobgame?.active && !this.G.sites?.active && !this.taskDone && (this.routeT += dt) > 20) { this.routeT = 0; const L = this.firstLoop(); if (L) this.G.goJob?.(L); }
       if (this.ok > 0) { this.ok -= dt; if (this.ok <= 0) { this.step++; this.stepT = 0; if (this.step >= 5) this.finish(); } }
       else if (st.done()) { this.ok = 1.1; }
     } else if (this.step === 5 && this.fin > 0) { this.fin -= dt; if (this.fin <= 0) { this.step = -1; this.keysOn = false; } }
@@ -97,7 +100,7 @@ export class Coach {
     else if (this.step >= 0 && this.step < 5) {
       const st = this.steps()[this.step], sub = typeof st.s === 'function' ? st.s() : st.s, ok = this.ok > 0;
       html = `<div class="in"><div class="h"><span>First shift training</span><em>${this.step + 1} of 5${how() === 'keys' ? ` · ${k('Y')} skip` : ''}</em></div><div class="t">${ok ? '✓ Good.' : st.t}</div><div class="s">${ok ? '&nbsp;' : sub}</div><div class="fcb">${[0, 1, 2, 3, 4].map(i => `<i class="${i < this.step + (ok ? 1 : 0) ? 'on' : ''}"></i>`).join('')}</div></div>`; cls = 'show' + (ok ? ' ok' : ' pulse');
-    } else if (this.step === 5) { html = `<div class="in"><div class="h"><span>Training complete</span></div><div class="t">You know the loop.</div><div class="s">Your duties are listed on the left. A yellow one is due.${how() === 'keys' ? ` ${k('J')} duty board · ${k('?')} controls` : ''}</div></div>`; cls = 'show ok fin'; }
+    } else if (this.step === 5) { html = `<div class="in"><div class="h"><span>Training complete</span></div><div class="t">${this.career ? 'You know the basics.' : 'You know the loop.'}</div><div class="s">${this.career ? `What to do next is always listed ${how() === 'touch' && innerHeight > innerWidth ? 'at the top' : 'on the left'}. Your boss calls when there is more.` : 'Your duties are listed on the left. A yellow one is due.'}${how() === 'keys' ? ` ${k('J')} duty board · ${k('?')} controls` : ''}</div></div>`; cls = 'show ok fin'; }
     else if ((v = this.voy.view(this.voyQ()))) { html = `<div class="in"><div class="h"><span>${v.head}</span>${v.of ? `<em>${v.of}${how() === 'touch' ? '' : ` · ${k('Y')} skip`}</em>` : ''}</div><div class="t">${v.t}</div><div class="s">${v.s || '&nbsp;'}</div>${v.end ? '' : `<div class="fcb">${[1, 2, 3].map(i => `<i class="${v.frac * 3 >= i - 0.01 ? 'on' : ''}"></i>`).join('')}</div>`}</div>`; cls = 'show' + (v.ok ? ' ok' : ' pulse'); }
     const sig = cls + html; if (force || sig !== this._sig) { this._sig = sig; c.innerHTML = html; c.className = cls; }
     document.body.classList.toggle('fc-on', (this.step >= 0 && this.step < 5) || this.voyShown); const kk = this.keysOn; this.keysEl.classList.toggle('show', kk); this.tag.classList.toggle('show', !kk);
