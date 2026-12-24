@@ -151,7 +151,7 @@ export class Duty {
   _caught(p, l, q) {
     const say = CAUGHT[q === 'faked' ? 'faked' : 'skipped'], text = say[Math.floor(hash01('caught', this.seed, p.id, l.id) * say.length)];   // what they say to you; the duty table's `react` is a note on their character, not a line
     this.stats.caught++; const e = [...this.entries].reverse().find(x => x.loop === l.id); if (e) e.found = true;
-    this.emit({ type: 'witness', who: p.short, text, loop: l.id, q });
+    this.emit({ type: 'witness', who: p.short, text, loop: l.id, label: l.tale || l.label || l.task, q });
     for (const o of this.roster.people) if (LIVE(o) && o !== p && o.dept === p.dept && hash01('gossip', this.seed, p.id, o.id) < 0.5) this._bump(o, -0.07);   // word gets round the department
     if (this.player.reportsTo != null && hash01('boss', this.seed, p.id, l.id) < 0.5) { const b = this.roster.people[this.player.reportsTo]; if (b && LIVE(b)) { this._bump(b, -0.15); this.chain.push(`${b.short} heard you ${q === 'faked' ? 'faked' : 'skipped'} "${l.label}"`); } }
   }
