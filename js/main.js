@@ -1300,7 +1300,7 @@ function ambientBarks(dt) {   // speech etiquette (js/etiquette.js): a tight shi
     if (tier !== 'speak' || e.cb?.sevDone > 0) continue;   // no friendly word from somebody you hit or grabbed
     a.spokeAt = G.time; G.barkAt = G.time; a.dwell = 0; const pr = e.person, bk = commsData().billets?.[pr.billet]?.bark || {}, rank = G.player.rank - pr.rank, pool = sev >= 4 && bk.alert?.length ? bk.alert : (rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet;
     const due = D?.loops.find(l => (l.state === 'due' || l.state === 'overdue') && l.room === pRoom), sir = rank > 0 ? (G.player.rank >= 4 ? 'sir' : RANK_SPOKEN[G.player.rank]) : '';
-    const alarm = ['trouble', 'fix'].includes(D?.ep?.s.stage) && D.ep.talk(pr);   // a story's alarm: nobody says 'come in, take a seat' or 'atmosphere is nominal' in the middle of it
+    const alarm = (['trouble', 'fix'].includes(D?.ep?.s.stage) || /^story_/.test(G.sim?.where(pr)?.activity || '')) && D?.ep?.talk(pr);   // a story's alarm, or their post in it: nobody says 'come in, take a seat' or 'atmosphere is nominal' in the middle of it
     const text = e.repairing ? `Mind the panel${sir ? ', ' + sir : ''}. I am on it.` : alarm ? alarm : due && T2ok(pr) ? `${due.label}: that one is due${sir ? ', ' + sir : ''}.` : pool?.length ? greetAt(pool[Math.floor(Math.random() * pool.length)], G.comms.clock.localHour(pr)) : voiceBark(pr, 'idle');   // T2: something about your situation, else a T1 greeting
     if (d <= 2.5) G.say(`${pr.short}: ${text}`, 'npc'); try { speak(pr, text, { gain: Math.max(0.25, Math.min(1, 1.2 - 0.35 * d)) }); } catch (er) { } return;
   }
@@ -2768,7 +2768,7 @@ function boardLift(person, dest, delay = 0) {   // person is (now) in the car; t
   let r = G.lift.rider; if (!r || r.person !== person) r = placeRider(person); if (!r) return null;
   r.dest = dest; r.destIdx = dest.deckNo - 1; const T = new Set(person.tags || []), rnd = G.liftRnd, say = speak(person, liftLine(person, dest, { rank: G.player?.rank }), { delay }); r.said = say.text; G.liftLog.push(`board:${person.id}:${dest.deckNo}`);
   if (!T.has('lift:rides-in-silence')) {
-    if (T.has('lift:small-talk') && rnd() < 0.8) r.events.push({ t: 1.2 + delay, fn: () => { r.h?.has('idle_talking') && r.h.play('idle_talking'); speak(person, voiceBark(person, 'smalltalk')); } });
+    if (T.has('lift:small-talk') && rnd() < 0.8) r.events.push({ t: 1.2 + delay, fn: () => { r.h?.has('idle_talking') && r.h.play('idle_talking'); speak(person, (G.duty?.ep?.tense && G.duty.ep.talk(person)) || voiceBark(person, 'smalltalk')); } });
     else if (T.has('lift:corrects-others') && Math.abs(r.destIdx - G.shipDeck) >= 1 && rnd() < 0.6) r.events.push({ t: 1 + delay, fn: () => speak(person, voiceBark(person, 'correct')) });
     const hc = habitCue(person, rnd); if (hc && (T.has('lift:hums-in-lift') || rnd() < 0.5)) r.events.push({ t: 2 + delay, fn: () => voiceCue(person, T.has('lift:hums-in-lift') ? 'hum' : hc.sound) });
   }
