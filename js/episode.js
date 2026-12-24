@@ -83,14 +83,15 @@ const NEXT_DAY = {
   cut: ['An order is an order, they say. I would not have liked to be the one at that handle.', 'You ran for those people yesterday. I saw you. Everybody did.'],
   other: ['They pulled the handle first and looked inside after. I keep thinking about that.', 'You helped to get them to sickbay, I hear. That was good work.'],
   guests: ['One of the Marigold people asked me for the news. I said, which year?', 'Somebody is teaching the Marigold people how the lifts work. It is taking a while.'],
+  loss: ['Not all of the Marigold people woke up. We stood still for a minute this morning, in the cargo bay.', 'They have been reading out the names of the ones who did not wake up. I stopped to listen.'],
   button: ['That little robot said good morning to me this morning. By name.'],
   dark: ['They are trying to wake that little robot. Nothing yet.'],
 };
 const some = (p, key, l) => l?.length ? l[Math.floor(hash01('talk', key, p.id) * l.length)] : '';
 /** the morning after a story: what this person says about it, or ''. close: your boss and the captain, who have had their say. A new face is not told what somebody else did */
 export function dayAfter(file, p, close = false) {
-  const d = file?.story?.done?.find(x => x.id === 'lost_property' && x.day === file.day - 1); if (!d) return ''; const you = !close && file.record?.some(r => /^Lost Property/.test(r.text));
-  return some(p, d.id, [...(you ? NEXT_DAY[d.found ? 'found' : d.choice] || [] : []), ...NEXT_DAY.guests, ...NEXT_DAY[d.button ? 'button' : 'dark']]);
+  const d = file?.story?.done?.find(x => x.id === 'lost_property' && x.day === file.day - 1); if (!d) return ''; const you = !close && file.record?.some(r => /^Lost Property/.test(r.text)), lost = d.saved < SLEEPERS, said = NEXT_DAY[d.found ? 'found' : d.choice] || [];
+  return some(p, d.id, [...(you ? lost && !d.button ? said.slice(0, 1) : said : []), ...(lost ? NEXT_DAY.loss : []), ...NEXT_DAY.guests, ...NEXT_DAY[d.button ? 'button' : 'dark']]);
 }
 const KEYS = Object.keys(CAST);
 const int = (v, lo, hi, d = 0) => { v = +v; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; };
