@@ -126,7 +126,6 @@ export function ambient(t, phase = 0, calm = 1, tired = 0) {
 }
 
 // ---- per-person scheduler: picks the next gesture from the person's habits, mood and context ----
-const HABIT_TAGS = { 'rubs-neck': 'rub_neck', 'adjusts-collar': 'adjust_collar', 'checks-badge': 'check_badge', 'cracks-knuckles': 'crack_knuckles', 'taps-console': 'tap_console', 'parade-rest': 'hands_behind_back', 'fidgets': 'weight_shift', 'sighs': 'sigh', 'clears-throat': 'cough', 'paces': 'look_around', 'hums': null, 'whistles': null, 'mutters': null };
 export class Fidgeter {
   constructor(person, seed = 1) {
     this.p = person; this.seed = seed; this.t = hash01('fid', seed, person.id) * 50; this.phase = hash01('ph', seed, person.id) * 6.28; this.cur = null; this.next = 1 + hash01('first', seed, person.id) * 4; this.n = 0; this.last = ''; this.hist = [];

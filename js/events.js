@@ -31,14 +31,12 @@ export const EVENT_TYPES = {
   fire: { name: 'Fire', par: 180, alert: 'fire', weight: 2 },
 };
 export const EVENT_ORDER = Object.keys(EVENT_TYPES);
-export const HAIL_ANSWERS = [['greet', 'Greet them'], ['warn', 'Warn them off'], ['ignore', 'Do not answer']];
 const FIRE_ROOMS = ['mess', 'workshop', 'stores', 'cargo', 'lounge', 'gym', 'shuttlebay'];   // where a fire can start
 const BREACH_ROOMS = ['lounge', 'gym', 'mess', 'arboretum', 'holodeck', 'cargo', 'shuttlebay', 'stores', 'workshop'];
 const ROOM_NAME = { lounge: 'lounge', gym: 'gym', mess: 'galley', arboretum: 'arboretum', holodeck: 'holo-playroom', cargo: 'cargo bay', shuttlebay: 'shuttlebay', stores: 'stores', workshop: 'machine shop' };
 const STORM_HITS = ['sensors', 'comms', 'computer', 'helm', 'eps', 'lighting'];
 const VESSELS = ['Teshari', 'Ovonn', 'Qellan', 'Marrish', 'Ithrae', 'Velk', 'Sundari', 'Haskaan'];
 const HULLS = ['survey skiff', 'trader', 'long-range explorer', 'patrol cutter', 'pilgrim ship'];
-const STEP_KINDS = new Set(['shields', 'slow', 'sif', 'scrub', 'order', 'hold', 'repair', 'reactor', 'alert', 'answer']);
 const LEVELS = { green: 0, yellow: 1, red: 2 };
 
 function rng(seed) { let a = (seed >>> 0) || 1; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -293,4 +291,3 @@ export class ShipEvents {
     return this;
   }
 }
-export const isEventStep = (k) => STEP_KINDS.has(k);

@@ -91,13 +91,6 @@ export class Sound {
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f * 1.5; bp.Q.value = 4;
       const g = ctx.createGain(); g.gain.value = f === 120 ? 0.6 : 0.25; o.connect(bp); bp.connect(g); g.connect(this.buzz); o.start();
     }
-    // tension drone (gain driven by gorn proximity)
-    this.tension = ctx.createGain(); this.tension.gain.value = 0; this.tension.connect(this.ambBus);
-    for (const f of [55, 58.3, 110.7]) {
-      const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300;
-      o.connect(lp); lp.connect(this.tension); o.start();
-    }
     // room bed: one filtered-noise layer + one tone, re-tuned per room type (setRoom); events from roomTick
     const rn = ctx.createBufferSource(); rn.buffer = this.noiseBuf; rn.loop = true;
     this.roomBP = ctx.createBiquadFilter(); this.roomBP.type = 'bandpass'; this.roomBP.frequency.value = 400; this.roomBP.Q.value = 0.7;
@@ -310,10 +303,6 @@ export class Sound {
     else if (kind === 'scrape') { burst(0, 1.8, 0.18, 700); burst(0.2, 1.4, 0.12, 1200); }
     else if (kind === 'door') { burst(0, 0.7, 0.25, 900); burst(0.75, 0.15, 0.3, 160); }
     else { for (let i = 0; i < 9; i++) burst(i * 0.18, 0.2, 0.1 + rnd() * 0.08, 1800 + rnd() * 1800); lp.frequency.value = 3200; } // whisper
-  }
-  setTension(t) { // 0..1
-    if (!this.ctx) return;
-    this.tension.gain.setTargetAtTime(t * 0.12, this.ctx.currentTime, 0.2);
   }
 
   _env(node, t0, a, d, peak) {

@@ -26,7 +26,6 @@ export class ShipClock {
   setPace(T = 1) { this.skipped += (this.real - this.real0) * this.rate; this.real0 = this.real; this.rate = HOURS_PER_SECOND / Math.max(0.1, T); this.paceT = T; return this; }
   get hour() { return (this.start + this.elapsedHours) % 24; }
   get elapsedHours() { return (this.real - this.real0) * this.rate + this.skipped; }
-  get runMinutes() { return this.real / 60; }
   // advance by real seconds; returns the watch-change boundary crossed (0, 8 or 16) or null
   advance(dt) {
     const before = this.start + this.elapsedHours; this.real += dt;

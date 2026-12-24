@@ -152,9 +152,6 @@ const kitGeo = {}, kitMat = { board: {}, plate: {} }, KIT_SHOW = false;   // KIT
 const shared = (m) => { m.userData.shared = true; return m; };
 const paint = (g, r, gg, b) => { const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c[i * 3] = r; c[i * 3 + 1] = gg; c[i * 3 + 2] = b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
 const flat = (g) => { const o = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(o.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) o.deleteAttribute(k); return o; };
-function starShape(R = 0.0125, r = 0.0036, k = 0.6) {   // long north-south points, shorter east-west
-  const s = new THREE.Shape(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rad = i % 2 ? r : (i % 4 === 2 ? R * k : R); const x = Math.sin(a) * rad, y = Math.cos(a) * rad; i ? s.lineTo(x, y) : s.moveTo(x, y); } s.closePath(); return s;
-}
 function fitKit(kind, inner, height) {
   if (kitGeo[kind]) return kitGeo[kind];
   const cast = bindSurface(inner), sc = inner.scale.x, u = height / 1.75, W = (n) => inner.getObjectByName(n).getWorldPosition(new THREE.Vector3());

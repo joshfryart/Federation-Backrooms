@@ -44,7 +44,7 @@ export class Menus {
       document.addEventListener('pointerlockerror', () => this.UI.onLockError());
     }
     // toasts: icon + one short line
-    const oldSay = G.say; G.sayLog = []; let timer = 0;
+    G.sayLog = []; let timer = 0;
     G.say = (msg, cls = '', o) => {
        const t = toastOf(msg, cls, o), el = document.getElementById('toast'); G.sayLog.push({ t: G.time, msg: String(msg), cls }); if (G.sayLog.length > 120) G.sayLog.shift();
       if (!el) return; el.innerHTML = toastHTML(t); el.className = 'hud ' + cls; el.style.opacity = 1; clearTimeout(timer); timer = setTimeout(() => el.style.opacity = 0, toastMs(t.text));
