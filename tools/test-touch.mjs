@@ -163,6 +163,8 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
   // Ship status: a tap opens it as a list, Back closes it
   await tapBtn('status'); const vs = () => ev(() => { __touch.sync(); const e = document.getElementById('shipstatus'); return { up: getComputedStyle(e).display !== 'none', mode: __touch.mode, names: e.querySelectorAll('.stl-ok span, .stl-b').length, over: e.scrollWidth > e.clientWidth + 1 }; }), ss = await vs();
   await tapBtn('back'); const ss2 = await vs(); ck(ss.up && ss.mode === 'menu' && ss.names > 15 && !ss.over && !ss2.up && ss2.mode === 'play', 'Ship status opens as a list on a tap, Back closes it ' + JSON.stringify([ss, ss2]));
+  { const r = await ev(() => { const d = document.createElement('div'); d.id = 'tk'; d.innerHTML = '<div class="plate"></div>'; document.body.append(d); const m = parseFloat(getComputedStyle(d.firstChild).minHeight) || 0; d.remove(); return { finger: getComputedStyle(document.getElementById('shipstatus')).pointerEvents, m }; });
+    ck(r.finger === 'auto', 'a finger can scroll the ship status list'); ck(r.m === 0, 'the name plate in a close-up is no taller than its text, so the speech box does not cover the rank ' + r.m); }
   // Pause -> the pause screen; a tap on Resume resumes (no pointer lock needed)
   await tapBtn('pause'); const pz = await ev(() => ({ phase: __game.G.phase, shown: document.getElementById('pause').classList.contains('show'), mode: __touch.mode }));
   ck(pz.phase === 'paused' && pz.shown && pz.mode === 'off', 'Pause button pauses ' + JSON.stringify(pz));
