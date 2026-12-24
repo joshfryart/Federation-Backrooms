@@ -30,7 +30,8 @@ export class Governor {
   // ms: raw frame interval.  playing: only judge frames while the player is in the world.  Returns the new level when it changed, else -1.
   tick(ms, playing = true) {
     const o = this.o, dt = ms / 1000; if (!this.auto || !playing || !(ms > 0)) return -1;
-    if (ms > o.SPIKE_MS) { this.over = Math.max(0, this.over - dt); return -1; }
+    this.slowRun = ms > o.SPIKE_MS && ms < o.SPIKE_MS * 2 ? (this.slowRun || 0) + 1 : 0;   // ten such frames in a row are no hitch but a machine on its knees: judged like the rest (it used to stay at full High for good)
+    if (ms > o.SPIKE_MS && this.slowRun < 10) { this.over = Math.max(0, this.over - dt); return -1; }
     this.ema += (ms - this.ema) * o.EMA; this.cool = Math.max(0, this.cool - dt); this.sinceUp += dt;
     const last = this.level === LEVELS.length - 2, low = this.level === LEVELS.length - 1;
     const downMs = last ? o.DOWN_LAST_MS : o.DOWN_MS;
@@ -44,7 +45,7 @@ export class Governor {
     return -1;
   }
   _go(n, up = false) {
-    if (!up && this.sinceUp < this.o.FLAP_S) this.upMul = Math.min(8, this.upMul * 2);   // dropped soon after a recovery: recover more slowly next time
+    if (!up && this.sinceUp < this.o.FLAP_S) this.upMul = Math.min(32, this.upMul * 2);   // dropped soon after a recovery: recover more slowly next time
     this.level = n; this.over = this.under = 0; this.cool = this.o.COOL_S; this.changes.push([up ? 'up' : 'down', n]); return n;
   }
 }

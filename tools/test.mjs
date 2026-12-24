@@ -728,6 +728,7 @@ S('perf-governor', null, async () => {   // auto-quality ladder (js/perfgov.js):
   g = new Governor(); r.vslow = run(g, 100, 10);                         // 10 fps: straight to Performance within seconds
   g = new Governor(); run(g, 40, 20); const lv = g.level; r.recov = run(g, 14, 40); r.recovEnd = g.level; r.lv = lv;   // machine recovers (e.g. a busy scene is left): climbs back to High
   g = new Governor(); r.spike = [...Array(50)].map(() => g.tick(900)).filter(x => x >= 0).length + run(g, 16, 5).length;   // tab-switch stalls are ignored
+  g = new Governor(); r.crawl = run(g, 320, 15).join(); if (r.crawl !== String(LEVELS.length - 1)) fail('perf-governor: a steady 3 fps never reaches Performance: ' + r.crawl);   // over the spike limit, but no spike
   g = new Governor(); r.paused = [...Array(2000)].map(() => g.tick(100, false)).filter(x => x >= 0).length;   // not judged outside the world
   g.setManual('low'); r.pinned = [...Array(3000)].map(() => g.tick(10)).filter(x => x >= 0).length + '/' + g.level; g.setManual('high'); r.manualHigh = g.level + '/' + g.auto;
   g = new Governor(); const seq = []; for (let k = 0; k < 6; k++) { seq.push(...run(g, 40, 14), ...run(g, 12, 40)); } r.flaps = g.changes.filter(c => c[0] === 'down').length; r.upMul = g.upMul;   // load oscillating around the thresholds: recoveries back off, so downs stay few
