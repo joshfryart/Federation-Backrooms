@@ -148,7 +148,7 @@ export class CommsSim {
       this.after(at, () => {
         if (!this.alerts.has(def.id)) return;   // cleared meanwhile
         const m = this.say(this.toBridge(c.p, c.r.l, pri, { kind: 'alertresp', alert: def.id, deck: a.deck }));
-        if (manned ? i < 3 : i === 0) this.sayPlan(this.bridge.respond({ ...m, alert: def.id }, this.ctx()));
+        if (manned ? i < 3 && !['co', 'xo'].includes(c.p.billet) : i === 0) this.sayPlan(this.bridge.respond({ ...m, alert: def.id }, this.ctx()));
       });
     });
     if (manned && chosen.length) this.after(2.4 + 6 * 1.5 + 5, () => { if (this.alerts.has(def.id) && this.bridge.manned) { const sp = this.bridge.speaker(); this.say({ from: party(sp), to: ALL_PARTY, text: `${Math.min(chosen.length, 10)} stations reporting. Maintain ${def.label.toLowerCase()} until further notice.`, priority: 'routine', channel: 'comm', alert: def.id, kind: 'alertsummary' }); } });
