@@ -1319,6 +1319,7 @@ function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 
   G.director = null;   // no pacing pressure in Systems Nominal
   G.comms?.destroy(); G.comms = createShipComms({ roster: G.roster, shipState: G.shipState, seed: VS, mission: G.mission, player: G.player, sound: { alertTone: (p) => { caption('alarm klaxon'); if (G.fx?.alert !== false) sound.alertTone(p); } }, G, onLighting: (on) => { if (world && (!on || G.fx?.alert !== false)) world.setAlert(on); }, urlAlert: new URLSearchParams(location.search).get('alert') });   // bridge comms + alerts: Systems Nominal only
   if (G.voyage && G.comms) G.comms.clock.start = { alpha: 0, beta: 8, gamma: 16 }[G.comms.clock.watchOf(G.player)] + 0.5;   // a voyage: you stand your own watch each ship day
+  G.fixCycles.clear();   // the clock starts at 0 again: yesterday's wash is not still running
   if (F && G.comms) {   // you and your boss share a watch, or they would sleep while you work; an ordinary day begins with it
     const boss = bossOf(G.player), C = G.comms.clock; if (boss) G.player.watch = C.watchOf(boss); C.start = SN ? SN.hour : { alpha: 0, beta: 8, gamma: 16 }[C.watchOf(G.player)] + 0.5; if (SN && G.comms.sim) G.comms.sim.started = true;   /* no second announcement of a mission under way */ }
   document.body.classList.toggle('nominal', true); P.torch = false; torch.visible = P.torch; if (beamCone) beamCone.visible = P.torch && CFG.quality === 'high';
