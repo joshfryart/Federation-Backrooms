@@ -484,13 +484,13 @@ export class Melee {
   hudState() {
     const C = this.C, G = C.G, g = this.g, inReach = !g && this.front(1.5);
     const tgt = g?.e || (this.lastTarget && G.time - this.lastTargetT < 8 && C.ents.includes(this.lastTarget) ? this.lastTarget : null) || inReach;
-    let hint = '';
+    let hint = ''; const touch = document.body.classList.contains('touch');   // on a phone the buttons themselves say Shove, Throw, Let go
     if (this.restrained > 0) hint = 'Restrained by security'; else if (this.ko > 0) hint = 'Knocked down — getting up…';
     else if (this.grabbedBy) hint = 'Grabbed! [LMB] to break free';
     else if (g?.gs.state === 'reach') hint = 'Reaching…';
-    else if (g?.gs.state === 'grabbed') hint = 'Keep [RMB] held to pin them · [LMB] shove · let go to release';
-    else if (g?.gs.state === 'held') hint = 'Walk to drag them · [LMB] throw · [C] subdue · let go to release';
-    else if (inReach && (this.stance !== 'relaxed' || this.engaged() || inReach.cb?.ai)) hint = this.stance === 'handsup' ? 'Hands up · [LMB] fists' : '[LMB] strike · [RMB] grab';
+    else if (g?.gs.state === 'grabbed') hint = touch ? 'Hold on to pin them' : 'Keep [RMB] held to pin them · [LMB] shove · let go to release';
+    else if (g?.gs.state === 'held') hint = touch ? 'Walk to drag them' : 'Walk to drag them · [LMB] throw · [C] subdue · let go to release';
+    else if (inReach && (this.stance !== 'relaxed' || this.engaged() || inReach.cb?.ai)) hint = this.stance === 'handsup' ? 'Hands up · [LMB] fists' : touch ? '' : '[LMB] strike · [RMB] grab';
     else if (this.guarding) hint = 'Blocking';
     this.hint = hint; const tc = tgt?.cb, ti = tc?.inj;
     return { stance: this.stance, squared: !!this.squared, hint, engaged: this.engaged(), grab: g ? { state: g.gs.state, struggle: +g.gs.struggle.toFixed(2), who: g.e.person.short } : null, grabbedYou: this.grabbedBy ? { struggle: +this.grabbedBy.gs.struggle.toFixed(2), who: this.grabbedBy.e.person.short } : null,
