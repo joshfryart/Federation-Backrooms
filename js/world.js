@@ -910,7 +910,7 @@ export class World {
   raycast(ox, oy, oz, dx, dy, dz, max = 20) {
     const st = 0.08;
     for (let t = 0.3; t <= max; t += st) {
-      const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t; const [tx, ty] = this.tile(x, z); const c = this.grid[ty]?.[tx];
+      const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t; const tx = Math.floor(x / TS), ty = Math.floor(z / TS); const c = this.grid[ty]?.[tx];
       let kind = null;
       if (c === undefined || c === 1 || (y < TUBE_UP && this.tubeKind(tx, ty) === 'up')) kind = 'wall'; else if (y <= 0) kind = 'floor'; else if (y >= this.ceilAt(tx, ty)) kind = 'ceiling';
       else if (c === 2) { const top = this.topAt(tx, ty), [ox, oz, hx, hz] = this.propBox(tx, ty); if (y <= (isFinite(top) ? top : 2.2) && Math.abs(x - (tx + 0.5) * TS - ox) <= hx && Math.abs(z - (ty + 0.5) * TS - oz) <= hz) kind = 'prop'; }
@@ -954,7 +954,7 @@ export class World {
     const dx = bx - ax, dz = bz - az, dist = Math.hypot(dx, dz);
     const n = Math.ceil(dist / 0.4);
     const inTube = this.isTube(...this.tile(ax, az)) || this.isTube(...this.tile(bx, bz));
-    for (let i = 1; i < n; i++) { const x = ax + dx * i / n, z = az + dz * i / n, [tx, ty] = this.tile(x, z); if ((this.solid(tx, ty) && !this.under[tx + ty * this.W]) || (!inTube && this.isTube(tx, ty))) return false; }   // catwalk decks are walk-under: sight passes below them
+    for (let i = 1; i < n; i++) { const x = ax + dx * i / n, z = az + dz * i / n, tx = Math.floor(x / TS), ty = Math.floor(z / TS); if ((this.solid(tx, ty) && !this.under[tx + ty * this.W]) || (!inTube && this.isTube(tx, ty))) return false; }   // catwalk decks are walk-under: sight passes below them
     return true;
   }
 

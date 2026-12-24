@@ -44,7 +44,10 @@ export class CrewWork {
   }
   roundTime(l) { return Math.max(8, (l.dur || 5) * SHIP_SEC_PER_MIN * 0.9) * this.T; }
   /** how hard the ship is being worked right now, per system: 0.3 .. 2, in spells of a few minutes on top of a slower ship-wide swell */
-  spell(sys) { const w = this.t / (420 * this.T) + hash01('spell', this.seed, sys), sea = this.t / (840 * this.T); return (0.4 + 1.2 * hash01('spell2', this.seed, sys, Math.floor(w))) * (0.65 + 0.8 * hash01('sea', this.seed, Math.floor(sea))); }
+  spell(sys) {   // asked for every system every frame: the draws are kept until the next spell / swell
+    const m = (this._sp ||= {}), c = m[sys] || (m[sys] = { at: hash01('spell', this.seed, sys), w: null, s: null, k: 0 }), w = Math.floor(this.t / (420 * this.T) + c.at), sea = Math.floor(this.t / (840 * this.T));
+    if (c.w !== w || c.s !== sea) { c.w = w; c.s = sea; c.k = (0.4 + 1.2 * hash01('spell2', this.seed, sys, w)) * (0.65 + 0.8 * hash01('sea', this.seed, sea)); } return c.k;
+  }
   get debt() { let n = 0; for (const s in this.ledger) n += this.ledger[s]; return n; }
 
   // ---- the mission: every crew member's tasks for it, yours included (they get done without you, later)

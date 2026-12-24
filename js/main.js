@@ -403,6 +403,7 @@ function gaitFor(e) {   // this walker's gait right now: their own mix of parts,
   return e.gaitCtx;
 }
 function startWalk(e, tx, ty, vanish, opts = {}) { e.walk = { tx, ty, vanish, stuck: 0, np: 0, opts, t0: G.time }; e.liftWait = null; e.liftGo = false; e.run = !!opts.run; e.bestF = e.bestT = undefined; if (opts.sim) e.simKey = null; }
+const BODY_EDGES = [[0.34, 0], [-0.34, 0], [0, 0.34], [0, -0.34]];   // walkStep: the four sides of a body that must see the way too
 const WALK_SEP = 0.55;   // m between two bodies' centres that a walker keeps (walkStep)
 const CAR_SLOTS = [[0, 0.55], [0.6, 0.55], [-0.6, 0.55], [0.3, -0.1], [-0.3, -0.1], [0, -0.6], [0.6, -0.6], [-0.6, -0.6]];   // >= 0.58 m apart; [lateral, back] m from the car centre: where boarders stand while the doors close (8: iteration 5, one car per deck, so a surge needs bigger carfuls; the front pair stands 0.5 m inside the doors)
 // where lift walkers wait while the car is shut / cycling or people are stepping out of it: beside the doors ([lateral, out] m from the car
@@ -454,18 +455,18 @@ function walkStep(e, dt, d) {   // true while still walking. Natural gait: eased
   // look-ahead: follow the field downhill and aim at the furthest tile in clear sight (with body-width clearance)
   let gx, gz, ax = tx, ay = ty, av = cur; const chain = [], tubeish = e.crawl || e.climbing || w.opts.tubes;
   for (let k = 0; k < (tubeish ? 1 : gt.cut ? 6 : 4) && av > 0; k++) { let best = av, bx = ax, by = ay; for (const [dx, dy] of WALK_DIRS) { const nx = ax + dx, ny = ay + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= world.H) continue; if (!tubeStep(world.d, ax + ay * W, nx + ny * W, dx, dy)) continue;   /* same edge rule as World.field: tubes are entered / left only through their open ends (bends turn) */ const v = f[nx + ny * W]; if (v >= 0 && v < best) { best = v; bx = nx; by = ny; } } if (best === av) break; ax = bx; ay = by; av = best; chain.push([bx, by]); }
-  if (!chain.length) { gx = fx; gz = fz; } else { let pick = chain[0]; for (const c of chain) { const [cx, cz] = world.center(c[0], c[1]); if (c === chain[0] || (world.los(e.x, e.z, cx, cz) && [[0.34, 0], [-0.34, 0], [0, 0.34], [0, -0.34]].every(([ox, oz]) => world.los(e.x + ox, e.z + oz, cx + ox, cz + oz)))) pick = c; else break; } [gx, gz] = world.center(pick[0], pick[1]); }
+  if (!chain.length) { gx = fx; gz = fz; } else { let pick = chain[0]; for (const c of chain) { const [cx, cz] = world.center(c[0], c[1]); if (c === chain[0] || (world.los(e.x, e.z, cx, cz) && BODY_EDGES.every(([ox, oz]) => world.los(e.x + ox, e.z + oz, cx + ox, cz + oz)))) pick = c; else break; } [gx, gz] = world.center(pick[0], pick[1]); }
   if (av === 0 && chain.length && chain[chain.length - 1][0] === w.tx && chain[chain.length - 1][1] === w.ty && world.los(e.x, e.z, fx, fz)) { gx = fx; gz = fz; }
   if (cur === 0) { gx = fx; gz = fz; }
   // pass others on the right-hand side (so two people meeting both step the same way), slow for anyone you cannot get round
   let slow = 1; const dxg = gx - e.x, dzg = gz - e.z, dg = Math.hypot(dxg, dzg) || 1, ux = dxg / dg, uz = dzg / dg, rx = uz, rz = -ux;   // (rx, rz) = right of travel
-  const others = [...ents.filter(o => o !== e && o.kind === 'crew' && o.mesh && !o.board).map(o => ({ x: o.mesh.position.x, z: o.mesh.position.z, walk: !!o.walk, ent: o })), { x: P.x, z: P.z, player: true }];   // where their body really is (a seated / operating body sits on the seat or use point, not on its logical tile centre)
   if (cur < (e.bestF ?? 1e9) - 0.5 || e.liftWait != null) { e.bestF = cur; e.bestT = G.time; w.np = 0; } if (G.time - (e.bestT ?? G.time) > 5 && toEnd > 0.5) { e.forceT = 2; e.bestT = G.time; e.bestF = cur; if (++w.np >= 4 && w.opts.sim && (w.vanish ? hiddenFar : unseenAt)(e.x, e.z)) return finish(); }   /* a lift walk cut short vanishes: only where nobody can see it */   // no progress for 5 s: ignore everyone and head straight down the field for a moment; a schedule walk held up for 20 s is cut short, but only out of sight. Waiting in the lift line is not being held up: the others there were pushed through every 5 s
   if (e.forceT > 0) e.forceT -= dt;
-  for (const o of (tubeish || e.forceT > 0) ? [] : others) {
-    const ox = o.x - e.x, oz = o.z - e.z, od = Math.hypot(ox, oz); if (od > 3.0 || od < 1e-3) continue; const ahead = (ox * ux + oz * uz) / od; if (ahead < 0.3) continue; const lat = ox * rx + oz * rz; if (Math.abs(lat) > 1.3) continue;
-    const need = gt.space * 1.05 - (o.player ? 0.1 : 0), k = Math.max(0.25, 1 - od / 3.0) * 1.2, off = Math.min(need * k, dg * 0.6, 1.0); gx += rx * off; gz += rz * off;   // always bear right of them
-    if (od < 0.8 + gt.space * 0.3 && (!(e.ghost > 0) || o.player)) slow = Math.min(slow, Math.max(0.05, (od - 0.35) / 0.8));
+  for (let i = 0; !(tubeish || e.forceT > 0) && i <= ents.length; i++) {   // everyone in the crew, then you
+    const c = ents[i], isP = i === ents.length; if (!isP && (c === e || c.kind !== 'crew' || !c.mesh || c.board)) continue; const o = isP ? P : c.mesh.position;   // where their body really is (a seated / operating body sits on the seat or use point, not on its logical tile centre)
+    const ox = o.x - e.x, oz = o.z - e.z; if (Math.abs(ox) > 3.0 || Math.abs(oz) > 3.0) continue; const od = Math.hypot(ox, oz); if (od > 3.0 || od < 1e-3) continue; const ahead = (ox * ux + oz * uz) / od; if (ahead < 0.3) continue; const lat = ox * rx + oz * rz; if (Math.abs(lat) > 1.3) continue;
+    const need = gt.space * 1.05 - (isP ? 0.1 : 0), k = Math.max(0.25, 1 - od / 3.0) * 1.2, off = Math.min(need * k, dg * 0.6, 1.0); gx += rx * off; gz += rz * off;   // always bear right of them
+    if (od < 0.8 + gt.space * 0.3 && (!(e.ghost > 0) || isP)) slow = Math.min(slow, Math.max(0.05, (od - 0.35) / 0.8));
   }
   const carFull = (G.lift?.boardN || 0) >= CAR_SLOTS.length;   // a full car takes nobody else (they wait for the next one)
   if (w.vanish && toEnd < 2.4 && (world.grid[w.ty]?.[w.tx] !== 0 || ((G.lift?.shutT > 0 || carFull) && toEnd > 1.3))) slow = 0.05;   // the lift doors are shut (or closing on a full car): wait in front of them
@@ -523,7 +524,7 @@ function walkStep(e, dt, d) {   // true while still walking. Natural gait: eased
   if (e.ghost > 0) e.ghost -= dt;
   const sp = Math.min(e.v * dt, toEnd); e.x += Math.sin(e.heading) * sp; e.z += Math.cos(e.heading) * sp;
   const nearCar = world.car && Math.hypot(e.x - world.car.x, e.z - world.car.z) < 2.6;   // the car and its doors have their own choreography (spots in the car, holding back while it cycles); everyone keeps their space once outside the doors (iteration 2)
-  const sep = G.walkSep ?? WALK_SEP; if (!tubeish && (!nearCar || Math.hypot(e.x - world.car.x, e.z - world.car.z) > 1.3) && !atSpot && toEnd > 0.3 && !(e.ghost > 0)) for (const o of others) { if (o.player) continue; const ox = e.x - o.x, oz = e.z - o.z, od = Math.hypot(ox, oz); if (od < sep) { const side = od > 1e-3 ? Math.sign(ox * rx + oz * rz) || 1 : (e.person.id & 1 ? 1 : -1), k = Math.min(sep - od, 0.8 * dt) * side; e.x += rx * k; e.z += rz * k; } }   // personal space: a walker slides sideways (never back) off anyone closer than `sep` (side by side in a doorway, overtaking) instead of walking through them; not while squeezing past (ghost)
+  const sep = G.walkSep ?? WALK_SEP; if (!tubeish && (!nearCar || Math.hypot(e.x - world.car.x, e.z - world.car.z) > 1.3) && !atSpot && toEnd > 0.3 && !(e.ghost > 0)) for (const c of ents) { if (c === e || c.kind !== 'crew' || !c.mesh || c.board) continue; const o = c.mesh.position, ox = e.x - o.x, oz = e.z - o.z; if (Math.abs(ox) >= sep || Math.abs(oz) >= sep) continue; const od = Math.hypot(ox, oz); if (od < sep) { const side = od > 1e-3 ? Math.sign(ox * rx + oz * rz) || 1 : (e.person.id & 1 ? 1 : -1), k = Math.min(sep - od, 0.8 * dt) * side; e.x += rx * k; e.z += rz * k; } }   // personal space: a walker slides sideways (never back) off anyone closer than `sep` (side by side in a doorway, overtaking) instead of walking through them; not while squeezing past (ghost)
   if (!e.climbing) { const q = { x: e.x, z: e.z, y: e.y || 0 }; world.resolve(q, 0.26); e.x = q.x; e.z = q.z; }   // never clip walls
   if (toEnd < 0.35 && !w.vanish) { const k = Math.min(1, dt * 7); e.x += (fx - e.x) * k; e.z += (fz - e.z) * k; }   // ease onto the exact spot
   e.mesh.position.x = e.x; e.mesh.position.z = e.z; clampY();
@@ -1809,7 +1810,7 @@ const lowFirst = (s) => /^[A-Z][a-z]+\b/.test(s) ? s[0].toLowerCase() + s.slice(
 function nearestClutter() {
   if (!world?.clutter) return null;
   const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw); let best = null, bd = 2.0;
-  for (const c of world.clutter) { const dx = c.x - P.x, dz = c.z - P.z, d = Math.hypot(dx, dz); if (d < bd && (dx * fx + dz * fz) / (d || 1) > 0.8) { bd = d; best = c; } }
+  for (const c of world.clutter) { const dx = c.x - P.x, dz = c.z - P.z; if (Math.abs(dx) >= bd || Math.abs(dz) >= bd) continue; const d = Math.hypot(dx, dz); if (d < bd && (dx * fx + dz * fz) / (d || 1) > 0.8) { bd = d; best = c; } }
   return best;
 }
 // the loose thing E would pick up now. When you look at a cabinet or a fitting it has to be right in front of you, or it would come before the door you want to open
@@ -1827,12 +1828,12 @@ function lookedProp() {
 }
 // the prop under the crosshair. The prompt and E ask for it several times a frame, so one raycast is kept while the camera
 // and the deck stay put.
-const lpMemo = { key: '', d: null, v: null }, lpDir = new THREE.Vector3();
+const lpMemo = { on: false, at: [0, 0, 0, 0, 0, 0, 0], d: null, v: null }, lpDir = new THREE.Vector3();
 function lookedPropObj() {
-  if (!world) return null; const o = camera.position, q = camera.quaternion, key = `${o.x},${o.y},${o.z},${q.x},${q.y},${q.z},${q.w}`;
-  if (lpMemo.key === key && lpMemo.d === world.d) return lpMemo.v;
+  if (!world) return null; const o = camera.position, q = camera.quaternion, m = lpMemo.at;
+  if (lpMemo.on && lpMemo.d === world.d && m[0] === o.x && m[1] === o.y && m[2] === o.z && m[3] === q.x && m[4] === q.y && m[5] === q.z && m[6] === q.w) return lpMemo.v;
   const dir = camera.getWorldDirection(lpDir), h = world.raycast(o.x, o.y, o.z, dir.x, dir.y, dir.z, 3.0);
-  lpMemo.key = key; lpMemo.d = world.d; lpMemo.v = h && h.kind === 'prop' ? world.d.props.find(p => p.tx === h.tx && p.ty === h.ty) || null : null;
+  lpMemo.on = true; m[0] = o.x; m[1] = o.y; m[2] = o.z; m[3] = q.x; m[4] = q.y; m[5] = q.z; m[6] = q.w; lpMemo.d = world.d; lpMemo.v = h && h.kind === 'prop' ? world.d.props.find(p => p.tx === h.tx && p.ty === h.ty) || null : null;
   if (!lpMemo.v && !(h && h.kind === 'prop')) lpMemo.v = lowProp(dir); return lpMemo.v;
 }
 // a bench, a bunk or a bin is lower than a level gaze: standing at it and facing it counts as looking at it, no need to aim at the floor
@@ -1846,7 +1847,7 @@ function lowProp(dir) {
 }
 function nearest(r, pred) {
   let best = null, bd = r;
-  for (const e of ents) { if (pred && !pred(e)) continue; const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } }
+  for (const e of ents) { if (Math.abs(e.x - P.x) >= bd || Math.abs(e.z - P.z) >= bd || (pred && !pred(e))) continue; const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } }
   return best;
 }
 /** whoever E would talk to: the person you face. Somebody beside or behind you only counts when you are not looking at something you can use, so a crew member at your elbow does not stand between you and a console */
@@ -1975,8 +1976,12 @@ function smokeStep(dt) {
   }
 }
 function later(fn, ms) { if (G.manual) timers.push({ at: manT + ms / 1000, fn }); else setTimeout(fn, ms); }
+const doorList = [], doorPool = [];
+function doorWho() {   // who the doors part for besides you; the same objects are filled in again every frame
+  doorList.length = 0; for (const e of ents) if (e.simmed) { const w = doorPool[doorList.length] || (doorPool[doorList.length] = {}); w.x = e.x; w.z = e.z; w.w = !!e.walk; doorList.push(w); } return doorList;
+}
 function step(dt, t) {
-  lpMemo.key = '';   // a new frame: look again (doors move, crew walk in front)
+  lpMemo.on = false;   // a new frame: look again (doors move, crew walk in front)
   sound.setListener(P.x, P.z, P.yaw);   // positional audio: enemies / screams / footsteps pan and fade from here (js/audio.js)
   if (G.menuPause) return;   // a menu / wheel / panel / map is open: the whole world holds still (js/menus.js keeps the UI alive)
   if (invuln > 0) invuln -= dt;
@@ -2105,7 +2110,7 @@ function step(dt, t) {
     if (sd >= 0) { G.pryT = (G.pryT || 0) - dt; if (G.pryT <= 0) { G.pryT = 0.5; sound.pry?.(world.sealedDoorNear(P.x, P.z)?.mat); } if (sd >= 1) G.say('You force the door open.', 'good'); }
     else if (world.sealedDoorNear(P.x, P.z)) { if (!(G.sealMsgT > 0)) sayEvery('sealed', 120, world.doorLock === 'alert' ? 'Door sealed (red alert lockdown). Hold E to pry it open.' : 'Door sealed (no power). Hold E to pry it open.', 'warn'); }
     if (G.sealMsgT > 0) G.sealMsgT -= dt; }
-  { let n = 0; world.update(dt, t); world.slideDoors(dt, P.x, P.z, ents.filter(e => e.simmed).map(e => ({ x: e.x, z: e.z, w: !!e.walk })), (d, dr, kind) => { if (d < 12 && n++ < 3) sound.door?.(kind, dr.mat, d); }); }   // at most 3 door sounds a frame (a lockdown slams every door in earshot)
+  { let n = 0; world.update(dt, t); world.slideDoors(dt, P.x, P.z, doorWho(), (d, dr, kind) => { if (d < 12 && n++ < 3) sound.door?.(kind, dr.mat, d); }); }   // at most 3 door sounds a frame (a lockdown slams every door in earshot)
   lamp.position.set(P.x, 2.4, P.z);
   flickT -= dt;
   if (flickT <= 0) { flickT = 0.05 + Math.random() * 0.1; hemi.intensity = (1.9 + (Math.random() < 0.02 ? -1.2 : 0)) * (0.03 + 0.97 * world.powerAmt); }
@@ -2215,7 +2220,7 @@ const garble = (t) => G.fx.comms ? t.replace(/[a-z]/gi, c => Math.random() < 0.3
 const repairTime = (r) => SYS[r.sys].repair * (r.main ? 1 : 1.5) / (G.kit ? G.kit.repairMul() : toolBonus(G.carry));   // tool in hand / a carried toolbox repairs 25% faster
 function nearestRepair(any = false) {
   let best = null, bd = 1e9;
-  for (const r of repairPts) { const d = Math.hypot(r.x - P.x, r.z - P.z); if (d < r.reach && d < bd && (any || SHIP().status(r.sys) !== 'nominal')) { bd = d; best = r; } }
+  for (const r of repairPts) { if (Math.abs(r.x - P.x) >= bd || Math.abs(r.z - P.z) >= bd) continue; const d = Math.hypot(r.x - P.x, r.z - P.z); if (d < r.reach && d < bd && (any || SHIP().status(r.sys) !== 'nominal')) { bd = d; best = r; } }
   return best;
 }
 // E at broken hardware: mend it with your own hands in the close-up (js/hands/, plan-desk.js REPAIRS). A clean job restores it fully; a botched one is a patch.

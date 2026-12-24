@@ -11,7 +11,7 @@ export const WATCH_START = { alpha: 0, beta: 8, gamma: 16 };
 export const BRIDGE_BILLETS = ['co', 'xo', 'so', 'cfo', 'helm', 'nav', 'ops', 'comms'];
 const COMMAND_HEADS = new Set(['co', 'xo', 'so', 'cfo', 'ops', 'ce', 'cos', 'cso', 'cmo', 'qm']);
 
-export const hash = (...parts) => { let h = 2166136261; for (const p of parts) for (const ch of String(p)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h ^ (h >>> 13)) >>> 0; };
+export const hash = (...parts) => { let h = 2166136261; for (const p of parts) { const s = String(p); for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); if (c >= 0xdc00 && c < 0xe000 && i && (s.charCodeAt(i - 1) & 0xfc00) === 0xd800) continue; /* one per character, as before */ h = Math.imul(h ^ c, 16777619); } } return (h ^ (h >>> 13)) >>> 0; };
 export const hash01 = (...parts) => mulberry32(hash(...parts))();
 
 export class ShipClock {
