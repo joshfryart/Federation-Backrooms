@@ -74,6 +74,7 @@ export async function uiTests(fail) {
   const t5 = T.toastOf('Thick smoke — you can hardly breathe. Get low and get out. ' + 'More and more of it. '.repeat(6), 'warn').text; ck(t5.length <= 88 && /Get low and get out/.test(t5) && !/…/.test(t5), 'a long one stops at the end of a sentence: ' + t5);
   const t6 = T.toastOf('word '.repeat(60), 'warn').text; ck(t6.length <= 89 && /word…$/.test(t6), 'one endless sentence stops at a word'); ck(T.toastMs('x') === 3200 && T.toastMs('x'.repeat(88)) > 6000, 'longer text stays up longer');
   ck(T.toastOf('Nothing to put down here.', 'warn').text === 'Nothing to put down here' && T.toastOf('Helm: arriving at the station. All stop.', 'comp').text === 'Helm: arriving at the station. All stop', 'no message loses its second half');
+  ck(/^Lt\. J\.G\. Yamada: I am still waiting on this one: Look the container up/.test(T.toastOf('Lt. J.G. Yamada: I am still waiting on this one: Look the container up in the core. Do you need a hand?', 'warn').text), 'a rank does not end the message');
   ck(T.toastOf('Duty: Pharmacy and controlled meds count (sickbay). [J]', 'comp').text === 'Due: Pharmacy and controlled meds count', 'the whole duty name');
   ck(T.toastOf('x', '', { icon: 'lift', short: 'Lift' }).icon === 'lift', 'explicit icon wins'); ck(T.toastOf('Reactor log: faked.', 'warn').icon === 'fake', 'quality icon');
   for (const [, ic] of T.SAY_RULES) if (ic) ck(I.hasIcon(ic), 'toast icon exists: ' + ic);
