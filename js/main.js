@@ -1203,7 +1203,7 @@ function nomEnd() {
   G.hud2.showEnd(summaryHTML('Watch ended', `<b>${VERDICT(G.duty.summary().score, ph.phase !== 'nominal')}</b> ${pc.minutes} minutes on ${G.ship.name}, and the ship is ${shipIs(ph.phase)}.${G.repair?.stats.done ? ` The crew repaired ${G.repair.stats.done} fault${G.repair.stats.done === 1 ? '' : 's'}.` : ''}`, vy.html), [{ label: G.voyage ? 'Next watch' : 'New watch', run: () => newRun() }, ...(G.voyage ? [{ label: 'Start a new voyage', run: () => H2menu() }] : []), { label: 'Back to the menu', run: () => toMenu() }]);
   { const card = G.hud2.endEl?.querySelector('.rec'); if (card) { const el = document.createElement('div'); card.append(el); renderBoard(el, SAVE, G.mode, rec.rank); } }
 }
-function toMenu() { if (G.phase === 'nomdead' && G.duty && !G.recorded) { G.recorded = true; recordRun({ cause: G.lastCause || 'Died on watch' }); } G.hud2?.hideEnd(); G.hud2?.destroy(); G.hud2 = null; G.phase = 'title'; titleBoard(); showScreen('title'); }
+function toMenu() { if (G.phase === 'nomdead' && G.duty && !G.recorded) { G.recorded = true; recordRun({ cause: G.lastCause || 'Died on watch' }); } G.hud2?.hideEnd(); G.hud2?.destroy(); G.hud2 = null; G.phase = 'title'; sound.setAshore(true); titleBoard(); showScreen('title'); }
 function switchPlayer(p) {
   const at = G.sim.where(p), old = G.player; if (G.voyage && old.status === 'dead') { G.voyage.died(old, G.lastCause, p); saveShip(); } old.isPlayer = false; p.isPlayer = true; G.carry = null; G.jobNow = null;   /* their hands were empty */ G.player = p; G.sim.setPlayer(p); G.comms?.sim.setPlayer(p);
   const nd = new (G.duty.roam ? RoamDuty : Duty)({ player: p, roster: G.roster, clock: G.comms.clock, sim: G.sim, duties: DUTIES, shipState: G.shipState, say: G.duty.say, seed: G.runSeed, mission: G.mission, pace: runPace(), crew: G.duty.crew }).inherit(G.duty); if (G.repair) { G.repair.duty = nd; G.repair.player = p; }
@@ -1283,6 +1283,7 @@ const TITLE_KEYS = [['W A S D', 'move'], ['Shift', 'run'], ['E', 'use · talk ·
 function titleKeys() { const el = document.querySelector('#title .keys'); if (!el) return; el.dataset.mode = G.mode; el.innerHTML = TITLE_KEYS.map(([k, v]) => `<span><b>${k}</b> ${v}</span>`).join(''); }
 function titleBoard() { titleKeys(); let el = $('svtitle'); if (!el) { el = document.createElement('div'); el.id = 'svtitle'; $('best').after(el); } el.hidden = $('best').hidden = G.mode !== 'nominal'; if (G.mode === 'nominal') renderBoard(el, SAVE, G.mode); }
 function newRun(opts = {}) {   // opts.hold: build everything but stay in phase 'loading' and return enter() (the loading screen's button calls it from a click, so pointer lock is allowed)
+  sound.setAshore(false);
   if (G.mode === 'career' && !G.file) G.mode = 'nominal';   // a career always starts from a file (playFile); only the tools call this without one, and they get the plain watch
   try { if (G.ui?.frozen) G.ui.closeAll(); } catch { /* nothing open */ }   // a new shift starts with no radio, panel or wheel left open from the last one
   G.visits = {}; G.nomDeaths = 0; G.recorded = false; G.carry = null;   // empty hands: whatever was carried stayed on the last ship

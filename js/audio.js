@@ -429,7 +429,9 @@ export class Sound {
   breath(vol = 0.12) { this.noise(0.45, vol, 900, 0.5, 'bandpass'); }
   setVolume(v) { if (this.master) this.master.gain.value = v; this.vol = v; }
   // the mixer: { sfx, amb, music, voice } each 0..1 (settings sliders, CFG.mix*)
-  setMix(m = {}) { this.mix = { ...(this.mix || {}), ...m }; if (!this.ctx) return; for (const k of ['sfx', 'amb', 'music', 'voice']) if (this[k + 'Bus'] && Number.isFinite(+this.mix[k])) this[k + 'Bus'].gain.setTargetAtTime(Math.max(0, Math.min(1, +this.mix[k])), this.ctx.currentTime, 0.05); }
+  setMix(m = {}) { this.mix = { ...(this.mix || {}), ...m }; if (!this.ctx) return; for (const k of ['sfx', 'amb', 'music', 'voice']) if (this[k + 'Bus'] && Number.isFinite(+this.mix[k])) this[k + 'Bus'].gain.setTargetAtTime(k === 'amb' && this.ashore ? 0 : Math.max(0, Math.min(1, +this.mix[k])), this.ctx.currentTime, 0.05); }
+  /** back at the title: the ship's hum, room beds and engines fade out until the next game (setMix keeps them off) */
+  setAshore(on) { this.ashore = !!on; this.setMix(); }
   get vbus() { return this.voiceBus || this.master; }   // where crew voices go (js/speech.js)
   // consoles (station panels): a soft two-note acknowledge, a lower buzz when the control refuses; panel open / close
   console(ok = true) { const j = [1, 1.122, 0.891][rnd() * 3 | 0]; this.noise(0.012, 0.03, 3500, 2, 'bandpass'); if (ok) { this.synth({ f: 1568 * j, dur: 0.06, type: 'triangle', vol: 0.05, det: [4], delay: 0.01 }); this.synth({ f: 2093 * j, dur: 0.09, type: 'triangle', vol: 0.045, det: [4], delay: 0.065, lp: [9000, 3000] }); } else { this.synth({ f: 311, dur: 0.12, type: 'square', vol: 0.045, det: [-10], lp: [1800, 700] }); this.synth({ f: 233, dur: 0.18, type: 'square', vol: 0.04, det: [-10], lp: [1500, 500], delay: 0.11 }); } }   // a soft tap, then the two-note acknowledge (pitch varies a little) or a low refusal
