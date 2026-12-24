@@ -10,7 +10,7 @@
 //   deathChoices(file)  wakeInSickbay(file)  joinAsNew(file, character)  startAgain(file)      what a death can lead to
 // Time is fair: an order's clock starts when you take it (or 20 s after it was given), allows twice the walk and more, and stands still while
 // your hands are on the job, in every menu and in every conversation. Running over costs a call first, and only then the job.
-import { nextEpisode, makeEpisode, cleanStory, dayAfter, LostProperty } from './episode.js';
+import { nextEpisode, makeEpisode, cleanStory, dayAfter, bunkOf, LostProperty } from './episode.js';
 import { hash, hash01 } from './clock.js';
 import { RoamDuty } from './roam.js';
 import { MISSION_ORDER } from './duty.js';
@@ -227,7 +227,7 @@ export class CareerDuty extends RoamDuty {
   choicesFor(p) { const l = this.ep?.choicesFor(p) || []; return l.length ? l : p === this.boss ? this.choices() : []; }
   answerTo(p, id) { return this.ep?.choicesFor(p).some(c => c.id === id) ? this.ep.answer(p, id) : this.answer(id); }
   /** small talk about the story on board, today's or yesterday's; '' when there is none */
-  newsFrom(p) { return this.ep ? this.ep.talk(p) : this._before(p) || dayAfter(this.file, p, p === this.boss || p.billet === 'co'); }
+  newsFrom(p) { return this.ep ? this.ep.talk(p) : this._before(p) || dayAfter(this.file, p, p === this.boss || p.billet === 'co', p === bunkOf(this)); }
   /** your first day in the place of somebody who died: the crew knew them */
   _before(p) {
     const l = this.file?.lost?.[this.file.lost.length - 1]; if (!l?.name || this.known || this.file.day !== l.day + 1) return '';

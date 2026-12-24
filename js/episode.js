@@ -65,18 +65,52 @@ const CAST = {
     favour: 'is quiet for a moment. “The Marigold,” they say. “I am coming.” They bring every spare power cell they can sign for, on a cart, and life support has its power back.' },
 };
 // what the rest of the crew say about it when you stop for small talk: today by stage, and the morning after by what you did
+const LOST = ['reading lamp', 'left slipper', 'screwdriver', 'tea strainer', 'hairbrush', 'pocket mirror', 'sewing kit', 'soup spoon'];   // {it}: one thing for each of them, all day
 const TALK = {
-  work: ['Did you hear? They pulled a cargo container out of the dark. Thirty-one years it was out there.', 'I cannot find my good scissors. I had them last night. Who borrows one pair of scissors?', 'There is a very old container coming aboard, or it is here already. I would like to know what is in it.'],
-  evening: ['My reading lamp is gone, and there is a tag where it stood. Very polite, for a thief.', 'I walked past that container today. I could swear it was humming.', 'The lights dipped again. It is always just after I stop thinking about it.'],
+  work: ['Did you hear? They pulled a cargo container out of the dark. Thirty-one years it was out there.', 'I cannot find my {it}. I had it last night. Who borrows a {it}?', 'There is a very old container coming aboard, or it is here already. I would like to know what is in it.'],
+  evening: ['My {it} is gone, and there is a tag where it was. Very polite, for a thief.', 'I walked past that container today. I could swear it was humming.', 'The lights dipped again. It is always just after I stop thinking about it.'],
   trouble: ['It is that container, I hear. Go on, do not stop for me.', 'Is it getting stuffy in here, or is that only me?', 'Life support, of all things. I am trying to breathe slowly.'],
   fix: ['Eleven people, in a cargo container! And I walked past it twice.', 'I gave them my good blanket. They need it more than I do.', 'Is it true? People? All that time?'],
   race: ['Those pods are on battery, I hear. Do not let me hold you up.', 'I gave them my good blanket. I hope they are in time to need it.', 'People. There were people in there. Go, go.'],
-  close: ['All eleven lived. I had to sit down for a minute when I heard.', 'A small robot just gave me back my reading lamp. It said sorry, and then it said thank you.', 'One of them asked me for the news. I did not know where to begin.'],
+  close: ['All eleven lived. I had to sit down for a minute when I heard.', 'A small robot just gave me back my {it}. It said sorry, and then it said thank you.', 'One of them asked me for the news. I did not know where to begin.'],
   dark: ['All eleven lived. I had to sit down for a minute when I heard.', 'There is a little robot standing in the dark in the cargo bay. It only did its job, you know.', 'One of them asked me for the news. I did not know where to begin.'],
   loss: ['Not all of them lived, I hear. It is very quiet tonight.', 'One of them asked me where the others were. I said I would find somebody who knew.', 'Thirty-one years, and then a few minutes. I keep thinking about that.'],
 };
+// the people whose own work this is say it in their own way, by post (one line, or one for each of them), then by what they told you in the evening. A stage that is not here: TALK
+const OWN = {
+  xo: { work: 'Bringing that container in was a near thing. It took the tractor beam half the night.', trouble: 'The order is given. That container comes off our power, and soon.', fix: 'I am moving people between sections tonight. If you have hands, sickbay wants them.' },
+  ce: { evening: 'Something takes our power, a little at a time, and my boards cannot tell me where it goes.', trouble: 'Life support is running on what that container leaves us. My people are holding it.', fix: 'Eleven pods, and every plug on them is thirty years old. We will manage.' },
+  ace: { trouble: 'So it was the container. I checked every panel on this ship but that one.' },
+  reactor: { trouble: ['The core is fine. The power leaves here as it should, and then it goes into that box.', 'I can give them more power from here, but that container only drinks faster.'] },
+  env: { evening: ['The air plant loses power for a second or two. I reset it, and then it does it again.', 'My filters keep stopping and starting. Air should not have the hiccups.'], trouble: ['Life support is my work, and it is starving. I have shut down every fan that can wait.', 'The air is good for a while yet. I have done the sum three times.'], fix: ['The air is coming back. Now I can lend a hand with those pods.', 'You can breathe normally again. That is what I tell myself, too.'] },
+  eps: { trouble: 'The drain is in the cargo bay. I have moved all the power I can, and it is not enough.' },
+  dc: { trouble: 'I have the breathers ready, in case the air gets any worse.', fix: 'Those old pods drip coolant. I go behind them with a cloth and a great deal of care.' },
+  cos: { work: 'A box from nowhere, for our cargo bay. I would be happier if somebody had looked inside it first.', evening: 'All these reports of missing things, and one very polite thief. I have no suspects, and a neat pile of paper tags.', trouble: 'My people are keeping the way to the cargo bay clear. Go where you are needed.', fix: 'Eleven people, in a box I let aboard. I should have knocked.', close: 'My thief has given everything back and said sorry to everybody. I have closed the file.', dark: 'My thief was a little robot, keeping people alive. I have torn up the report.' },
+  dep: { evening: 'I am writing down everything that goes missing. So far the thief has better handwriting than I do.', fix: 'I am keeping the way to sickbay clear. Everybody wants to help, and nobody wants to stand aside.' },
+  armory: { fix: 'Every weapon is counted and locked away. Nobody should wake up to one of those.' },
+  sec: { evening: 'I was told to keep an eye on that container. So far it has not done anything.', fix: 'I was told to keep an eye on that container. I did, and I never saw them.' },
+  guard: { fix: 'That container was on my round. I shone a light on it and walked on.' },
+  cmo: { work: 'I do not want that container opened before I know what is in its air.', trouble: 'Thin air is hard on people. Sickbay is ready if anybody feels faint.', fix: 'All eleven have a pulse, and I mean to keep it that way.', race: 'They are on battery, all eleven of them. Bring them to me, as fast as you can.', close: 'All eleven are stable. Two of them have asked for coffee, which I call a good sign.', loss: 'I could not save them all. I will sit with the others tonight.' },
+  doc: { fix: ['Their hearts are getting quicker, a beat at a time. Slowly is good.', 'I had to look up the drugs in those pods. They were old when I was at school.'], race: ['Cold, slow and still with us. Keep them coming.', 'Every minute on that battery is one I have to win back here.'], close: ['Eleven sets of numbers, and I like every one of them.', 'They are sleeping now. The ordinary kind of sleep.'], loss: ['We did everything there was to do. It was not enough for all of them.', 'The ones who made it are sleeping now. The ordinary kind of sleep.'] },
+  nurse: { fix: 'We do not have eleven beds. I have stopped counting and started moving furniture.', race: 'We do not have eleven beds, and I need them now. Mind your back.', close: 'One of them held my hand until she fell asleep. A real sleep, this time.' },
+  medtech: { fix: 'I go from pod to pod and read the numbers out loud. They are good so far.', race: 'I go from pod to pod and read the numbers out loud. They are dropping.', close: 'Eleven good readings. I took them all twice, only to look at them.' },
+  counsel: { fix: 'They will wake up thirty-one years late. I am thinking about what to say first.', close: 'Nobody should hear “thirty-one years” and be alone after it. I sit with them, one at a time.', loss: 'They ask me who is missing. I sit with them, one at a time.' },
+  lab: { fix: 'Their blood is telling me what has kept them asleep. It takes its time about it.' },
+  cso: { evening: 'After thirty-one years out there it should be as cold as space. It is warm, and I would like to know why.' },
+  comms: { close: 'I am looking for their families. Some of the old addresses still answer.', loss: 'I am looking for their families. I have good news for some of them.' },
+  tchief: { fix: 'The weakest ones come to sickbay by beam, one at a time. Nobody talks to me while I do it.' },
+  cook: { fix: 'Thirty-one years without a meal, and they may only have soup. I told them the next one will be better.', close: 'I have not run out of soup yet, but it was close. They are not shy, those eleven.', loss: 'I made soup for eleven. I keep looking at what is left.' },
+  galley: { fix: 'Soup for eleven. Thin, because they have not eaten for thirty-one years.', close: 'One of them is sitting in my galley with a bowl of soup. She asked for more salt.', loss: 'One of them is sitting in my galley with a bowl of soup. She has not said much.' },
+  cargo: { trouble: 'I have had that container beside me since it came in. I only thought it was a noisy one.', fix: 'I walked round that container all day with a strap in my hand. I never put my ear to it.' },
+};
+const HOLD = { fix: 'I knew somebody on the Marigold. I have not dared to look at the faces yet.', close: 'My friend from the Marigold is awake. Thirty-one years, and we went straight back to talking about bread.', loss: 'My friend from the Marigold is alive. I do not know what to say to the others.' };
+// your bunkmate and the blue mug: it is back on the shelf the morning after
+const BUNK = { work: 'Still no mug. I am drinking out of a jar. If you see it, blue, with a chip in it.', evening: 'I have looked everywhere for that mug. I even looked in your boots.', after: 'My mug? On the shelf. It was there all along. I do not know what all the fuss was about.' };
+// your own boss: they are waiting for you
+const BOSS = { evening: 'Nothing but lost property today. Go on, talk to people. Somebody must have seen something.', trouble: 'Later, please. That container first.', fix: 'Not now. There are eleven people to look after.', close: 'I keep counting them. Eleven. I like that number.', loss: 'Not tonight, I think. Get some rest when you can.' };
 // the captain, when somebody else is your boss: nobody on the bridge calls such a night uneventful
 const CAPTAIN = {
+  work: 'Thirty-one years adrift, and we are the ones who found it. I would like to know what is in it.',
   evening: 'All day I get reports of missing things, and every thief leaves a polite note. I would quite like to meet them.',
   trouble: 'I want that container off our power, and soon. If that is your job, do not stop for me.',
   fix: 'Eleven people. Every free bed and every free pair of hands goes to them now.',
@@ -95,12 +129,14 @@ const NEXT_DAY = {
   button: ['That little robot said good morning to me this morning. By name.'],
   dark: ['They are trying to wake that little robot. Nothing yet.'],
 };
-const some = (p, key, l) => l?.length ? l[Math.floor(hash01('talk', key, p.id) * l.length)] : '';
+const some = (p, key, l) => l?.length ? l[Math.floor(hash01('talk', key, p.id) * l.length)].replaceAll('{it}', LOST[p.id % LOST.length]) : '';
 /** the morning after a story: what this person says about it, or ''. close: your boss and the captain, who have had their say. A new face is not told what somebody else did */
-export function dayAfter(file, p, close = false) {
-  const d = file?.story?.done?.find(x => x.id === 'lost_property' && x.day === file.day - 1); if (!d) return ''; const you = !close && file.record?.some(r => /^Lost Property/.test(r.text)), lost = d.saved < SLEEPERS, said = NEXT_DAY[d.found ? 'found' : d.choice] || [];
+export function dayAfter(file, p, close = false, bunk = false) {
+  const d = file?.story?.done?.find(x => x.id === 'lost_property' && x.day === file.day - 1); if (!d) return ''; const you = !close && file.record?.some(r => /^Lost Property/.test(r.text)), lost = d.saved < SLEEPERS, said = NEXT_DAY[d.found ? 'found' : d.choice] || []; if (bunk && you) return BUNK.after;
   return some(p, d.id, [...(you ? lost && !d.button ? said.slice(0, 1) : said : []), ...(lost ? NEXT_DAY.loss : []), ...NEXT_DAY.guests, ...NEXT_DAY[d.button ? 'button' : 'dark']]);
 }
+/** who shares your cabin: D = the CareerDuty */
+export function bunkOf(D) { const seed = D.file?.crewSeed || 1, l = D.roster.people.filter(p => LIVE(p) && p !== D.player && p !== D.boss && p.rank === 0); return l.sort((a, b) => hash01('bunk', seed, a.id) - hash01('bunk', seed, b.id))[0] || D.boss; }
 const KEYS = Object.keys(CAST);
 const int = (v, lo, hi, d = 0) => { v = +v; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; };
 
@@ -122,7 +158,7 @@ export class LostProperty {
   get me() { return this.D.player; }
   get boss() { return this.D.boss; }
   get captain() { return this.people_.find(p => p.billet === 'co' && LIVE(p)) || this.people_.find(p => p.billet === 'xo' && LIVE(p)) || this.boss; }
-  get bunk() { const l = this.people_.filter(p => LIVE(p) && p !== this.me && p !== this.boss && p.rank === 0); return l.sort((a, b) => hash01('bunk', this.D.file?.crewSeed || 1, a.id) - hash01('bunk', this.D.file?.crewSeed || 1, b.id))[0] || this.boss; }
+  get bunk() { return bunkOf(this.D); }
   /** what your boss calls you on the first morning: somebody else's name */
   get wrong() { const mine = this.me.family || ''; const l = this.people_.map(p => p.family).filter(f => f && f !== mine && f !== this.boss?.family); return l.find(f => f[0] === mine[0]) || l[Math.floor(hash01('wrong', this.D.file?.crewSeed || 1) * l.length)] || 'Smith'; }
   _cast() { const used = new Set([this.me, this.boss, this.bunk]), out = {}; for (const k of KEYS) { const p = CAST[k].who.map(b => this.people_.find(x => x.billet === b && LIVE(x) && !used.has(x))).find(Boolean) || this.people_.find(x => LIVE(x) && !used.has(x)); if (p) { used.add(p); out[k] = p; } } return out; }
@@ -210,9 +246,12 @@ export class LostProperty {
 
   /** what somebody says in passing about what is going on aboard. The card with the choice is yours alone: nobody talks as if they had seen it */
   talk(p) {
-    const s = this.s, dark = s.choice === 'cut' || s.choice === 'other'; if (p === this.boss && s.stage !== 'work') return '';   // they have told you what they think
-    if (p === this.captain && s.stage !== 'work') return CAPTAIN[['close', 'done'].includes(s.stage) ? s.saved < SLEEPERS ? 'loss' : 'close' : s.stage] || '';
-    return some(p, s.stage, { work: TALK.work, evening: TALK.evening, trouble: TALK.trouble, fix: dark ? TALK.race : TALK.fix, close: s.saved < SLEEPERS ? TALK.loss : dark ? TALK.dark : TALK.close, done: s.saved < SLEEPERS ? TALK.loss : dark ? TALK.dark : TALK.close }[s.stage]);
+    const s = this.s, dark = s.choice === 'cut' || s.choice === 'other', at = ['close', 'done'].includes(s.stage) ? s.saved < SLEEPERS ? 'loss' : dark ? 'dark' : 'close' : s.stage === 'fix' && dark ? 'race' : s.stage, plain = { dark: 'close', race: 'fix' }[at];
+    const own = (o) => o?.[at] || o?.[plain], all = this.people_.filter(x => x.billet === p.billet);
+    if (p === this.boss && s.stage !== 'work') return own(BOSS) || '';
+    if (p === this.captain) return own(CAPTAIN) || '';
+    const mine = (p === this.cast.hold && own(HOLD)) || (p === this.bunk && own(BUNK)) || own(OWN[p.billet]); if (mine) return Array.isArray(mine) ? mine[all.indexOf(p) % mine.length] : mine;
+    return some(p, s.stage, TALK[at]);
   }
 
   // ---- scenes
