@@ -17,6 +17,7 @@ import { MISSION_ORDER } from './duty.js';
 import { BILLETS } from './crew.js';
 import { cleanCharacter } from './looks.js';
 import { inThe } from './data.js';
+import { ShipEvents } from './events.js';
 
 export const SLOTS = 3;
 export const START_POSTS = BILLETS.filter(b => b.key !== 'player' && b.rank === 0).map(b => b.key);
@@ -49,7 +50,7 @@ function cleanSnap(s) {
   return {
     deck: num(s.deck, 0, 0, 20) | 0, at: Array.isArray(s.at) && s.at.length === 3 && s.at.every(Number.isFinite) ? s.at.map(Number) : null, woke: !!s.woke, room: roomKey(s.room), hp: num(s.hp, 100, 1, 100), stamina: num(s.stamina, 100, 0, 100), hour: num(s.hour, 0.5, 0, 24),
     mission: MISSION_ORDER.includes(s.mission) ? s.mission : MISSION_ORDER[0], sys: numbers(s.sys, 1), belt: belt && belt.map(b => b[0]), wear: belt && belt.map(([, w]) => isObj(w) ? { dur: whole(w.dur), charge: whole(w.charge), broken: w.broken === true } : null),
-    phases: { t: num(ph.t), index: num(ph.index, 0, 0, 4) | 0, mode: typeof ph.mode === 'string' && /^\w{1,30}$/.test(ph.mode) ? ph.mode : null, severity: num(ph.severity, 0, 0, 1), spells: num(ph.spells), quietUntil: num(ph.quietUntil), breachDeck: ph.breachDeck == null ? null : num(ph.breachDeck, 1, 0, 20), patched: !!ph.patched },
+    phases: { t: num(ph.t), index: num(ph.index, 0, 0, 4) | 0, mode: typeof ph.mode === 'string' && /^\w{1,30}$/.test(ph.mode) ? ph.mode : null, severity: num(ph.severity, 0, 0, 1), spells: num(ph.spells), quietUntil: num(ph.quietUntil), breachDeck: ph.breachDeck == null ? null : num(ph.breachDeck, 1, 0, 20), patched: !!ph.patched }, event: ShipEvents.clean(s.event),   // the fire, breach or storm of that moment; older saves have none
     duty: {
       t: num(d.t), shift: ['report', 'duty', 'off'].includes(d.shift) ? d.shift : 'report', wait: num(d.wait, 5, 0, 600), nudges: num(d.nudges, 0, 0, 5) | 0, given: num(d.given, 0, 0, 99) | 0, swaps: num(d.swaps, 0, 0, 99) | 0, extra: num(d.extra, 0, 0, 999) | 0, points: num(d.points, 0, -999, 999), ep: LostProperty.clean(d.ep),
       did: (Array.isArray(d.did) ? d.did : []).filter(isObj).slice(-40).map(x => ({ label: str(x.label), room: roomKey(x.room), how: str(x.how, 12), points: num(x.points, 0, -99, 99), ...(x.late === true && { late: true }) })), met: (Array.isArray(d.met) ? d.met : []).filter(Number.isInteger).slice(0, 80), refused: str(d.refused), stats: numbers(d.stats, 1e6), score: num(d.score), maxScore: num(d.maxScore),
@@ -87,7 +88,7 @@ export function markDead(file, cause) { file.dead = { cause: str(cause, 60) || '
 /** the doctor got to you in time: two hours later, in sickbay, the job in hand went to someone else and the ship is out of danger */
 export function wakeInSickbay(file) {
   const cause = file.dead?.cause || 'an accident', s = file.snap; file.dead = null; const lose = Math.max(0, Math.min(file.points + (s?.duty.points || 0), -POINTS.death)), kept = Math.min(file.points, lose); file.points -= kept; if (s) s.duty.points -= lose - kept; note(file, `Nearly died: ${cause}. The doctor brought you back.`, -lose);
-  if (s) { s.hour = (s.hour + 2) % 24; s.at = null; s.woke = true; s.room = 'sickbay'; s.hp = 60; s.stamina = 60; s.duty.order = null; if (s.duty.shift === 'duty') s.duty.wait = 40; s.phases = { ...s.phases, index: 0, mode: null, severity: 0, breachDeck: null, quietUntil: s.phases.t + 240 };
+  if (s) { s.hour = (s.hour + 2) % 24; s.at = null; s.woke = true; s.room = 'sickbay'; s.hp = 60; s.stamina = 60; s.duty.order = null; s.event = null; if (s.duty.shift === 'duty') s.duty.wait = 40; s.phases = { ...s.phases, index: 0, mode: null, severity: 0, breachDeck: null, quietUntil: s.phases.t + 240 };
     for (const k in s.sys) s.sys[k] = Math.max(0.85, s.sys[k]); for (const k in s.duty.crew.ledger) s.duty.crew.ledger[k] = Math.min(0.5, s.duty.crew.ledger[k] / 2); if (file.ship?.events) delete file.ship.events; }
   return file;
 }

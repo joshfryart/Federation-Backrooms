@@ -995,7 +995,7 @@ function afterDeath(i, way) {
 }
 function careerSnap() {
   const D = G.duty, ph = G.phases || {}, room = D.place?.room; return { deck: G.shipDeck ?? 0, at: G.away ? null : [P.x, P.z, P.yaw], room: G.away ? 'transporter' : room, hp: G.hp, stamina: G.stamina, hour: G.comms.clock.hour, mission: D.crew.mission, sys: Object.fromEntries(SYSTEMS.map(s => [s.id, G.shipState.hp(s.id)])), belt: (G.kit?.belt || []).map(x => x.id), wear: (G.kit?.belt || []).map(x => ({ dur: x.dur, charge: x.charge, broken: x.broken })),
-    phases: { t: ph.t, index: ph.index, mode: ph.mode, severity: ph.severity, spells: ph.spells, quietUntil: Math.min(1e8, ph.quietUntil || 0), breachDeck: ph.breachDeck, patched: !!ph.patched }, duty: D.toJSON() };
+    phases: { t: ph.t, index: ph.index, mode: ph.mode, severity: ph.severity, spells: ph.spells, quietUntil: Math.min(1e8, ph.quietUntil || 0), breachDeck: ph.breachDeck, patched: !!ph.patched }, event: G.shipCore.events?.pause() || null, duty: D.toJSON() };
 }
 const STALE = 'A save was imported or reset, so this game is not kept. Leave and choose a file to play on.';
 /** the whole moment into the file. False when the browser would not take it */
@@ -1008,7 +1008,7 @@ function careerRestore(s) {   // before the deck is built: the ship as she was, 
   const ph = G.phases, k = s.phases; Object.assign(ph, { t: k.t, index: k.index, mode: k.mode, severity: k.severity, spells: k.spells, quietUntil: k.quietUntil, breachDeck: k.breachDeck, patched: !!k.patched });
   if (ph.mode && !ph.modeDef) { ph.mode = null; ph.index = 0; } const A = G.comms?.alerts; if (A && ph.index >= 2) A.raise('yellow', { source: 'auto', reason: 'The ship is degrading.' }); if (A && ph.index >= 3 && ph.modeDef && !ph.patched) A.raise(ph.modeDef.alert, { source: 'auto', reason: ph.modeDef.label, ...(ph.breachDeck ? { scope: 'deck', deck: ph.breachDeck - 1 } : {}) });
   if (ph.mode === 'sabotage') ph.pickSaboteur?.(); if (ph.index >= 4) { ph.collapseAt = ph.t; A?.raise('red', { source: 'auto', reason: 'Collapse' }); }
-  G.duty.restore(s.duty); if (['trouble', 'fix'].includes(G.duty.ep?.s.stage)) storyAlert(true); G.fx = shipFx();
+  G.shipCore?.events?.resume(s.event, { core: G.shipCore, alerts: A }); G.duty.restore(s.duty); if (['trouble', 'fix'].includes(G.duty.ep?.s.stage)) storyAlert(true); G.fx = shipFx();
 }
 function careerPlace(s) {   // after it: back where you stood, or (woken up, beamed back) in the middle of a room
   G.hp = Math.max(1, Math.min(G.maxHp, s.hp)); G.stamina = s.stamina; const free = (x, z) => { const [a, b] = world.tile(x, z); return world.d.grid[b]?.[a] === 0 && !world.solidAt(x, z); };
