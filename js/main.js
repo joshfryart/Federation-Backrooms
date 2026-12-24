@@ -349,6 +349,7 @@ function fidgetStep(e, dt, d) {
 }
 function fidgetBody(e, dt, d, H) {
   if (opHook(e, dt, d)) {   // an equipment Operator / cart / carried load drives the additive layer instead of the fidgeter
+    if (e.walk) { const f = {}; for (const k of e.fidFace || []) f[k] = 0; H.face(f); e.fidFace = []; }   // behind a cart or with a load nobody else puts the last look away
     if (e.fid?.cur) { const o = e.fid.update(dt, { state: 'working', playerNear: true }); for (const k in o.bones) H.add[k] = o.bones[k].map((v, i) => v + (H.add[k]?.[i] || 0)); H.face(o.face); e.fidFace = [...(e.fidFace || []), ...Object.keys(o.face)]; }   // a nod or a smile for you (ambientBarks) goes on top of the work
     return;
   }
