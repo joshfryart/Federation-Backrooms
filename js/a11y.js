@@ -5,7 +5,7 @@ export const textScale = (v) => { const n = +v; let best = 1; for (const [s] of 
 // reduce motion: the saved choice, or the system setting when the player never chose
 export const reduceMotion = (cfg, sysReduce) => cfg?.rm === true || (cfg?.rm !== false && !!sysReduce);
 const CSS = `
-body.ts-on .screen .in, body.ts-on #sn-panel, body.ts-on #fc-card, body.ts-on #fc-keys, body.ts-on #toast, body.ts-on #prompt, body.ts-on #caps, body.ts-on #liftui { zoom: var(--ui-text, 1); }
+body.ts-on .screen .in, body.ts-on #sn-panel, body.ts-on #fc-card, body.ts-on #fc-keys, body.ts-on #toast, body.ts-on #prompt, body.ts-on #caps, body.ts-on #liftui, body.ts-on #bd-end .scr, body.ts-on #bd-brief .bdc, body.ts-on #bd-menu .o, body.ts-on #tk .subt .tx { zoom: var(--ui-text, 1); }
 body.rm *, body.rm *::before, body.rm *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; scroll-behavior: auto !important; }
 .btn:focus-visible, .settings :focus-visible, .pace button:focus-visible { outline: 2px solid #58c9b9; outline-offset: 2px; }
 `;
