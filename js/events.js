@@ -275,7 +275,7 @@ export class ShipEvents {
   }
   // alerts this class raised come down once their event is over (also when it ended from a button, with no alerts at hand); news goes out
   drain(ctx, out) {
-    if (ctx?.alerts) for (const [id, eid] of this.toClear.splice(0)) { const al = ctx.alerts.get(id); if (al && al.fromEvent === eid) ctx.alerts.clear(id); }
+    if (ctx?.alerts) for (const [id, eid] of this.toClear.splice(0)) { const al = ctx.alerts.get(id); if (al && al.fromEvent === eid) ctx.alerts.release(id); }
     if (out !== undefined) out.push(...this.queue.splice(0)); return out;
   }
   stats() { const ok = this.record.filter(r => /^Commend|^Handled/.test(r.grade)); const o = this.old; return { handled: o.handled + ok.length, commended: o.commended + ok.filter(r => r.grade === 'Commendation').length, total: o.total + this.record.length }; }

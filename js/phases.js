@@ -74,7 +74,7 @@ export class Phases {
   advance(to) {
     const from = this.index; this.index = to; if (to >= 4 && this.collapseAt == null) this.collapseAt = this.t;
     if (!this.mode && to >= 1) { this.mode = this.chooseMode(); const def = this.modeDef; this.pulseT = 6; this.emit({ type: 'mode', mode: this.mode, label: def.label }); this.say(def.first, 'warn'); if (this.mode === 'sabotage') this.pickSaboteur(); if (this.mode === 'hull_fatigue') { const S = this.shipState?.ship, n = S?.plan?.length || +S?.decks || 5; this.breachDeck = n > 1 ? 2 + (hash('breach', this.seed) % Math.min(4, n - 1)) : 1; } }
-    if (to >= 2 && this.alerts && !this.alerts.has('yellow')) this.alerts.raise('yellow', { source: 'auto', reason: 'The ship is degrading.' });
+    if (to >= 2 && this.alerts) this.alerts.hold('yellow', 'ship', { source: 'auto', reason: 'The ship is degrading.' });
     this.emit({ type: 'phase', from: PHASES[from], to: PHASES[to], text: PHASE_TEXT[PHASES[to]] }); if (PHASE_TEXT[PHASES[to]]) this.say(PHASE_TEXT[PHASES[to]], to >= 3 ? 'warn' : 'comp');
     if (to >= 3 && this.alerts && this.modeDef) { this.patched = false; const al = this.alerts.raise(this.modeDef.alert, { source: 'auto', reason: this.modeDef.label, ...(this.breachDeck ? { scope: 'deck', deck: this.breachDeck - 1 } : {}) }); if (al) al.fromEvent = null; }   // up already for a ship event: from here on it is this one's, and stays when the event is over
     if (to >= 4 && this.alerts) { this.alerts.raise('red', { source: 'auto', reason: 'Collapse' }); }
@@ -82,7 +82,7 @@ export class Phases {
   // free roam: the crew are on top of it again, one step at a time, back to a quiet ship
   easeOff() {
     const from = this.index, to = this.index = from - 1, A = this.alerts, def = this.modeDef;
-    if (from === 4) { this.collapseAt = null; A?.clear('red'); } if (from === 3 && def) A?.clear(def.alert); if (from === 2) A?.clear('yellow');   // each step takes down only what it put up: a red alert the bridge called stays
+    if (from === 4) { this.collapseAt = null; A?.clear('red'); } if (from === 3 && def) A?.release(def.alert); if (from === 2) A?.drop('yellow', 'ship');   // each step takes down only what it put up: a red alert the bridge called stays
     this.severity = Math.max(0, this.severity - 0.3);
     if (to === 0) { this.mode = null; this.severity = 0; this.saboteur = null; this.breachDeck = null; this.spells++; this.quietUntil = this.t + QUIET_FOR; }
     this.emit({ type: 'recover', from: PHASES[from], to: this.phase }); this.say(to === 0 ? 'The crew have it under control. All quiet again.' : 'The worst seems to be past.', 'good');

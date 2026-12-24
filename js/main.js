@@ -1026,9 +1026,9 @@ const pinRoom = (r, label, icon = 'person') => G.nav?.setPin?.({ kind: 'room', i
 function storyDip() { if (!world || G.away || G.blackout > 0) return; G.blackout = 1.4; world.setPower(false); sound.setPower(false); }
 const STORY_ALERT = 'Something is draining life support.', RESCUE_ALERT = 'Eleven people have to reach sickbay.';
 function storyAlert(on) {
-  const A = G.comms?.alerts; if (!A) return; if (!on) { if ([STORY_ALERT, RESCUE_ALERT].includes(A.map.get('yellow')?.reason)) A.clear('yellow'); return; }
-  if (G.duty.ep?.s.stage === 'fix') { if (!A.has('yellow')) A.raise('yellow', { source: 'auto', reason: RESCUE_ALERT }); else if (A.map.get('yellow').reason === STORY_ALERT) A.raise('yellow', { reason: RESCUE_ALERT }); if (G.shipState.hp('life') < 1) { G.shipState.repair('life'); G.fx = shipFx(); } return; }   // the drain is over, whichever way you chose
-  if (!A.has('yellow')) A.raise('yellow', { source: 'auto', reason: STORY_ALERT }); if (G.shipState.hp('life') > 0.7) G.shipState.damage('life', G.shipState.hp('life') - 0.65, { quiet: true });
+  const A = G.comms?.alerts; if (!A) return; if (!on) { A.drop('yellow', 'story'); return; }
+  if (G.duty.ep?.s.stage === 'fix') { A.hold('yellow', 'story', { source: 'auto', reason: RESCUE_ALERT }); if (G.shipState.hp('life') < 1) { G.shipState.repair('life'); G.fx = shipFx(); } return; }   // the drain is over, whichever way you chose
+  A.hold('yellow', 'story', { source: 'auto', reason: STORY_ALERT }); if (G.shipState.hp('life') > 0.7) G.shipState.damage('life', G.shipState.hp('life') - 0.65, { quiet: true });
 }
 function storyCard() {
   const D = G.duty, E = D.ep, v = E.card(); if (!v) { E.s.card = null; return; } const e = (x) => String(x).replace(/[&<>]/g, ''); G.phase = 'briefing'; document.exitPointerLock?.();
