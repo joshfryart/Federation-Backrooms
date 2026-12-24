@@ -1014,7 +1014,7 @@ function careerPlace(s) {   // after it: back where you stood, or (woken up, bea
   const beside = (x, z) => { const [a, b] = world.tile(x, z), q = { x, z, y: 0 }; if (world.d.grid[b]?.[a] !== 2 || world.under[a + b * world.W]) return false; world.resolve(q, 0.35); return Math.hypot(q.x - x, q.z - z) < 0.1; };   // furniture rarely fills its tile: you can stand next to it
   if (s.at && (free(s.at[0], s.at[1]) || beside(s.at[0], s.at[1]))) { [P.x, P.z, P.yaw] = s.at; }
   else if (s.room) { const r = G.plan?.[s.room]?.[0]; if (r) { if (r.deckNo - 1 !== G.shipDeck) loadDeck(r.deckNo); const rm = world.d.rooms.find(x => x.type === s.room), spots = []; if (rm) for (let y = rm.y; y < rm.y + rm.h; y++) for (let x = rm.x; x < rm.x + rm.w; x++) { const [cx, cz] = world.center(x, y); if (free(cx, cz) && !world.d.props.some(p => p.tx === x && p.ty === y)) spots.push([cx, cz]); } const c = spots[spots.length >> 1]; if (c) { [P.x, P.z] = c; } } }
-  if (s.belt?.length) { G.kit?.dispose(); G.kit = new Kit(G.player, G.runSeed, []); G.kit.belt = s.belt.map((id, i) => wornInstance(id, G.runSeed + i, s.wear?.[i])).filter(Boolean); G.kit.who = G.player; G.kit.run = G.runSeed; } world.reveal(P.x, P.z, 6);
+  if (s.belt) { G.kit?.dispose(); G.kit = new Kit(G.player, G.runSeed, []); G.kit.belt = s.belt.map((id, i) => wornInstance(id, G.runSeed + i, s.wear?.[i])).filter(Boolean); G.kit.who = G.player; G.kit.run = G.runSeed; } world.reveal(P.x, P.z, 6);
   if (G.sim) { for (const x of G.duty.ep?.posts() || []) if (G.sim.redirect(x.p, x.room, x.spot, 240, x.act, { prio: 1.5 })) G.sim.settle(x.p); simBodies(0, true); }   // the story's people are where they were, not on their way from their timetable
 }
 function careerEnter(resumed) {
