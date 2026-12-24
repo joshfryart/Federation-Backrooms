@@ -189,11 +189,11 @@ export class CommsSim {
       return m;
     }
     if (id === 'assist') {
-      const m = send('Requesting assistance.', 'request', { priority: 'urgent' }), plan = this.bridge.respond(m, this.ctx()), last = Math.max(...plan.map(p => p.delay)); this.sayPlan(plan);
+      const m = send('Requesting assistance.', 'request', { priority: 'urgent' }), plan = this.bridge.respond(m, this.ctx()), last = Math.max(...plan.map(p => p.delay)); if (!this.bridge.manned) this.sayPlan(plan);
       if (this.bridge.manned) {
         const want = top?.id === 'intruder' ? 'sec' : ['fire', 'hull_breach'].includes(top?.id) ? 'dc' : ['medical_emergency', 'contamination'].includes(top?.id) ? 'nurse' : 'dc', ppl = this.alive(want), c = this.onAssist ? this.onAssist(ppl.length ? ppl : this.alive('dc')) : { p: ppl[0] || this.one('dc') }, p = c?.p;   // onAssist (js/main.js): sends whoever is nearest, null when nobody can come
-        if (p) { this.after(last + 2, () => this.say({ from: plan[0].msg.from, to: party(p), text: `${p.short}, Bridge. ${pl.short} needs assistance. Respond.`, priority: 'urgent', channel: 'comm', kind: 'order' })); this.after(last + 5, () => this.say({ from: party(p), to: me, text: `On my way${c.eta || ''}. Stand by where you are.`, priority: 'urgent', channel: 'comm', kind: 'orderreply' })); }
-        else this.after(last + 3, () => this.say({ from: plan[0].msg.from, to: me, text: 'Nobody is free to come to you right now. Look after yourself and call again.', priority: 'urgent', channel: 'comm', kind: 'orders' }));
+        if (p) { this.sayPlan(plan); this.after(last + 2, () => this.say({ from: plan[0].msg.from, to: party(p), text: `${p.short}, Bridge. ${pl.short} needs assistance. Respond.`, priority: 'urgent', channel: 'comm', kind: 'order' })); this.after(last + 5, () => this.say({ from: party(p), to: me, text: `On my way${c.eta || ''}. Stand by where you are.`, priority: 'urgent', channel: 'comm', kind: 'orderreply' })); }
+        else this.after(last, () => this.say({ from: plan[0].msg.from, to: me, text: c?.no || 'Nobody is free to come to you right now. Look after yourself and call again.', priority: 'urgent', channel: 'comm', kind: 'orders' }));
       }
       return m;
     }

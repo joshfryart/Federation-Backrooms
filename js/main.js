@@ -837,10 +837,10 @@ function researchTick(dt) {
   for (const e of evs) { G.say(e.what === 'done' ? e.text : e.what === 'off' ? e.text : `Mission: ${e.text}`, e.what === 'done' ? 'good' : e.what === 'off' ? 'warn' : 'comp'); if (e.what === 'done') music.sting('win'); }
   if (evs.length) saveShip();
 }
-// "Request assistance" on the radio: the nearest of ppl who is free walks to where you stand. Null: all are held (an order, evacuation) or you are off the ship.
+// "Request assistance" on the radio: the nearest of ppl who is free walks to where you stand. Null: all are held (an order, evacuation).
 // The override outlasts the trip: walk, lift and walk can take more than two minutes, and once it ran out on the way they turned round in the lift
 function sendHelp(ppl) {
-  const S = G.sim; if (!S || !world || G.away || G.phase !== 'play') return null;
+  const S = G.sim; if (G.away) return { no: 'We cannot send anyone down to you. Come back to the ship if you need help.' }; if (!S || !world || G.phase !== 'play') return null;
   const [tx, ty] = world.tile(P.x, P.z), room = world.d.room[ty]?.[tx] || 'corridor', site = { deckNo: G.shipDeck + 1, tx, ty };
   const c = ppl.filter(p => { const o = S.overrideOf(p); return S.where(p) && !((o?.prio ?? 0) >= 2 && !['stations', 'responding'].includes(o.activity)); }).map(p => ({ p, s: S.estimate(p, room, site) ?? 99 })).sort((a, b) => a.s - b.s)[0]; if (!c) return null;
   if (S.overrideAt(c.p, 3)?.activity === 'stations') S.release(c.p, 3);
@@ -2494,8 +2494,10 @@ function endAway() {
 }
 function homeFrom(r) {
   hideFlight();
+  const team = (G.away?.trip.team || []).map(m => m.person).filter(p => !['dead', 'corpse', 'evacuated'].includes(p.status));
   G.away = null; const shuttle = r.by === 'shuttle'; if (shuttle) sound.shuttle?.(false); else sound.beam?.('in');
   P.torch = false; torch.visible = false; if (beamCone) beamCone.visible = false;
+  { const room = shuttle ? 'shuttlebay' : 'transporter', deckNo = awayDeck(room) + 1; for (const p of team) { const st = G.sim?.st.get(p.id), at = st && G.sim.site(p, room, deckNo, { room }); if (at?.deckNo === deckNo) Object.assign(st, { ...at, room, spot: 'door', activity: 'working', free: false, transit: null }); } }   // the team steps out with you, then goes back to its day
   loadDeck(awayDeck(shuttle ? 'shuttlebay' : 'transporter') + 1); deckPrograms(); standBeside(shuttle ? 'shuttle' : 'pad', shuttle ? 'shuttlebay' : 'transporter');
   P.vx = P.vz = 0; P.pitch = 0; G.phase = 'play'; fade(0, 500);
   const n = r.items.length, what = n > 1 ? `${n} finds` : 'find'; G.say(n ? shuttle ? `Back aboard. The crew took your ${what} to the transporter pad.` : `Back aboard. Your ${what} ${n > 1 ? 'are' : 'is'} on the transporter pad.` : 'Back aboard. Nothing brought back.', 'good');   // short enough to be shown whole; each find was named when you picked it up
