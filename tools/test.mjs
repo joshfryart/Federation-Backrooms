@@ -735,6 +735,11 @@ S('perf-governor', null, async () => {   // auto-quality ladder (js/perfgov.js):
   const aoSeen = LEVELS.map(L => { let a = null; applyLevel(L, { post: { setScale() {}, allowAO(v) { a = v; } } }); return a; }); r.ao = aoSeen.join();   // optional GTAO (js/fx.js) is allowed on rung 0 only
   g = new Governor(); g.startAt(2); r.phone = g.level; r.phoneUp = run(g, 12, 40); r.phoneEnd = g.level; g = new Governor(); g.setManual('low'); g.startAt(2); r.phonePinned = g.level;   // touch start: rung 2, climbs to High when fast; a manual Performance pick wins
   if (!(r.phone === 2 && r.phoneEnd === 0 && r.phonePinned === LEVELS.length - 1)) fail('perf-governor phone start ' + JSON.stringify({ phone: r.phone, phoneUp: r.phoneUp, phoneEnd: r.phoneEnd, phonePinned: r.phonePinned }));
+  const jit = (g, ms, secs, j) => { const ch = []; for (let i = 0; i < secs * 1000 / ms; i++) { const v = g.tick(ms + (i % 2 ? j : -j)); if (v >= 0) ch.push(v); } return ch.join(); };   // held at 30 frames a second: lowering wins nothing, so the picture size comes back and stays
+  g = new Governor(); r.cap30 = jit(g, 33.3, 600, 0.6); r.capBusy = run(g, 42, 40).join(); g = new Governor(); g.startAt(2); r.capPhone = jit(g, 33.3, 600, 0.6);
+  g = new Governor(); r.gpu30 = [...Array(200)].map(() => run(g, g.level < 2 ? 33.3 : 20, 1)).flat().join();   // a graphics card that misses every second refresh, but not at 70 %: stays there
+  g = new Governor(); r.rough30 = jit(g, 33.3, 120, 9);   // the same average, but uneven: a machine that struggles
+  if (!(r.cap30 === '1,2,3,0' && r.capBusy === '1,2,3' && r.capPhone === '3,2' && r.gpu30 === '1,2' && r.rough30 === '1,2,3')) fail('perf-governor cap ' + JSON.stringify(r));
   console.log('perf governor:', JSON.stringify(r));
   const ok = r.ao === 'true,' + LEVELS.slice(1).map(() => 'false').join() && r.smooth === 0 && r.slow.join() === '1,2,3' && r.slowEnd === 3 && r.vslow.join() === String(LEVELS.length - 1) && r.lv > 0 && r.recovEnd === 0 && r.spike === 0 && r.paused === 0 && r.pinned === '0/' + (LEVELS.length - 1) && r.manualHigh === '0/true' && r.upMul > 1 && LEVELS[0].scale === 1 && LEVELS[0].shadow === 1024 && LEVELS[0].cones;
   if (!ok) fail('perf-governor ' + JSON.stringify(r));
