@@ -1006,7 +1006,7 @@ function careerNews(ev) {
   if (ev.what === 'evening') { const C = G.comms.clock, h = C.localHour(G.player); if (h < 8) C.skip(8.5 - h); return; }   // your watch is over: the ship's clock says so too, and the crew change over
   if (ev.what === 'dip') { storyDip(); return; }
   if (ev.what === 'alarm') { storyAlert(true); storyDip(); G.say('The lights go down and stay down for a breath. Somewhere an alarm starts.', 'warn'); sound.chirp?.(); return; }
-  if (ev.what === 'stage') { if (ev.stage === 'close') { storyAlert(false); later(() => { if (G.duty === D && D.ep?.s.stage === 'close') pinRoom('mess', 'The galley: see who woke up', 'heart'); }, 1500); } return; }
+  if (ev.what === 'stage') { if (ev.stage === 'fix') storyAlert(true); if (ev.stage === 'close') { storyAlert(false); later(() => { if (G.duty === D && D.ep?.s.stage === 'close') pinRoom('mess', 'The galley: see who woke up', 'heart'); }, 1500); } return; }
   if (ev.what === 'closed') { dropWork(ev.how); if (ev.how !== 'proper' && ev.how !== 'rushed' && ev.how !== 'faked') G.say(`${G.lastPoints} career point${G.lastPoints === -1 ? '' : 's'}.`, 'warn'); G.saveT = Math.min(G.saveT ?? 30, 1); return; }
   if (!ev.text || ev.inPerson) return; const pts = ev.what === 'done' ? ` (${G.lastPoints > 0 ? '+' : ''}${G.lastPoints} career points)` : '';
   if (['order', 'nudge', 'call', 'lost', 'tardy'].includes(ev.what)) sound.chirp?.(); bossSays(p, ev.text, pts, ['call', 'lost', 'tardy'].includes(ev.what) ? 'warn' : 'npc'); G.saveT = Math.min(G.saveT ?? 30, 2);
@@ -1018,9 +1018,10 @@ function overBadge(id) { const D = G.duty, b = D.boss, c = D.choices().find(x =>
 // ---- an episode (js/episode.js) on the ship: its scenes on cards, its people where they said they would be, its things in the rooms (js/lostprop.js)
 const pinRoom = (r, label, icon = 'person') => G.nav?.setPin?.({ kind: 'room', id: 'room:' + r, type: r, room: r, label, icon }, false);
 function storyDip() { if (!world || G.away || G.blackout > 0) return; G.blackout = 1.4; world.setPower(false); sound.setPower(false); }
-const STORY_ALERT = 'Something is draining life support.';
+const STORY_ALERT = 'Something is draining life support.', RESCUE_ALERT = 'Eleven people have to reach sickbay.';
 function storyAlert(on) {
-  const A = G.comms?.alerts; if (!A) return; if (!on) { if (A.map.get('yellow')?.reason === STORY_ALERT) A.clear('yellow'); G.shipState.repair('life'); return; }
+  const A = G.comms?.alerts; if (!A) return; if (!on) { if ([STORY_ALERT, RESCUE_ALERT].includes(A.map.get('yellow')?.reason)) A.clear('yellow'); G.shipState.repair('life'); return; }
+  if (G.duty.ep?.s.stage === 'fix') { if (!A.has('yellow')) A.raise('yellow', { source: 'auto', reason: RESCUE_ALERT }); else if (A.map.get('yellow').reason === STORY_ALERT) A.raise('yellow', { reason: RESCUE_ALERT }); G.shipState.repair('life'); return; }   // the drain is over, whichever way you chose
   if (!A.has('yellow')) A.raise('yellow', { source: 'auto', reason: STORY_ALERT }); if (G.shipState.hp('life') > 0.7) G.shipState.damage('life', G.shipState.hp('life') - 0.65, { quiet: true });
 }
 function storyCard() {
