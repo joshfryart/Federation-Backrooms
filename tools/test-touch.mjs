@@ -163,6 +163,8 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
   // Ship status: a tap opens it as a list, Back closes it
   await tapBtn('status'); const vs = () => ev(() => { __touch.sync(); const e = document.getElementById('shipstatus'); return { up: getComputedStyle(e).display !== 'none', mode: __touch.mode, names: e.querySelectorAll('.stl-ok span, .stl-b').length, over: e.scrollWidth > e.clientWidth + 1 }; }), ss = await vs();
   await tapBtn('back'); const ss2 = await vs(); ck(ss.up && ss.mode === 'menu' && ss.names > 15 && !ss.over && !ss2.up && ss2.mode === 'play', 'Ship status opens as a list on a tap, Back closes it ' + JSON.stringify([ss, ss2]));
+  { const r = await ev(() => { const d = document.createElement('div'); d.id = 'tk'; d.innerHTML = '<div class="plate"></div>'; document.body.append(d); const m = parseFloat(getComputedStyle(d.firstChild).minHeight) || 0; d.remove(); return { finger: getComputedStyle(document.getElementById('shipstatus')).pointerEvents, m }; });
+    ck(r.finger === 'auto', 'a finger can scroll the ship status list'); ck(r.m === 0, 'the name plate in a close-up is no taller than its text, so the speech box does not cover the rank ' + r.m); }
   // Pause -> the pause screen; a tap on Resume resumes (no pointer lock needed)
   await tapBtn('pause'); const pz = await ev(() => ({ phase: __game.G.phase, shown: document.getElementById('pause').classList.contains('show'), mode: __touch.mode }));
   ck(pz.phase === 'paused' && pz.shown && pz.mode === 'off', 'Pause button pauses ' + JSON.stringify(pz));
@@ -225,6 +227,11 @@ export async function touchBrowser(page, fail, { shots = null } = {}) {
     await ev(() => { __game.sites.cancel?.('test'); __game.duty.busy = null; });
   }
 
+  // ---- 5b) a keypad under two thumbs: the next key goes down before the last one is up, and every digit counts; on anything you drag the first finger keeps it
+  const keys = await ev(async () => { const { R: RECIPES } = await import('/js/hands/plan.js'), H = __game.G.hands, el = () => document.getElementById('hands'), send = (t, id, k) => { const [a, b] = H.K.toScreen(k[0], k[1]); el().dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: 'touch', clientX: (a + 1) / 2 * innerWidth, clientY: (1 - b) / 2 * innerHeight, bubbles: true, cancelable: true })); }, o = {};
+    const mod = { id: 't', title: 'Job', dept: 'ops' }; H.desk(mod, [[RECIPES.kcode]], { seed: 2 }); H.tick(1 / 30); const T = H.act, at = [...T.code].map(c => T.keys.find(k => k[2] === c)); at.forEach((k, i) => { send('pointerdown', 70 + i, k); H.tick(1 / 30); if (i) send('pointerup', 69 + i, at[i - 1]); H.tick(1 / 30); }); send('pointerup', 70 + at.length - 1, at[at.length - 1]); o.code = T.code; o.txt = T.txt; H.close();
+    H.desk(mod, [[RECIPES.dialfield]], { seed: 2 }); H.tick(1 / 30); send('pointerdown', 90, [0, 0]); H.tick(1 / 30); send('pointerdown', 91, [0.2, 0.2]); o.first = H.pid === 90; H.close(); __game.duty && (__game.duty.busy = null); return o; });
+  ck(keys.txt === keys.code && keys.first, 'two thumbs on the keypad: every digit counts, a drag keeps its first finger ' + JSON.stringify(keys));
   // ---- 5c) a hold: one tap on Grab takes it and keeps it, the buttons say what they do now, the next tap lets go
   const hold = await ev(() => { const g = __game, C = g.G.combat, P = g.P, w = g.world, e = g.ents.find(e => e.kind === 'crew' && e.person); if (!e || !C) return null; const at = [P.x, P.z, P.yaw], T = (id) => document.querySelector(`[data-tc=${id}] span`).textContent; __touch.sync(); const o = { before: T('grab') + T('strike') };
     e.walk = null; e.x = P.x - Math.sin(P.yaw); e.z = P.z - Math.cos(P.yaw); e.mesh.position.x = e.x; e.mesh.position.z = e.z; g.duty && (g.duty.busy = null); __touch.press('grab', true); __touch.press('grab', false); o.kept = !!C.g; if (C.g) C.g.gs.state = 'held'; __touch.sync(); o.held = T('grab') + ',' + T('strike') + ',' + T('crouch');

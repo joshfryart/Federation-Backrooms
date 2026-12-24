@@ -6,17 +6,17 @@ Copy-ready text and images for posting about the game. Nothing here is posted an
 **Source:** https://github.com/joshfryart/Federation-Backrooms
 
 ## One line
-A free first-person ship-life sim: you are dealt a job aboard a fully working starship. Do it properly, cut corners or skip it. The ship and its crew notice.
+A free first-person ship-life sim: you are the newest crew member aboard a fully working starship, and your boss has a job for you. Do it properly, cut corners or skip it. The ship and its crew notice.
 
-## Short pitch (about 60 words)
-Starfarers: The Backdecks puts you aboard a working starship of the United Starfarers' Fleet, anyone from Captain to Cargo Handler. Walk the decks, do your rounds at real consoles, talk to 60 to 90 named crew, answer ship events, send away teams to planets and fly between 40 star systems. A parody and homage that runs in your browser.
+## Short pitch (about 65 words)
+Starfarers: The Backdecks puts you aboard a working starship of the United Starfarers' Fleet. Start a career at the bottom, or roam free as anyone up to Captain. Walk the decks, do jobs with your own hands, talk to 45 or so named crew, answer ship events, send away teams to planets and fly between 40 star systems. A parody and homage that runs in your browser.
 
 ## Features
-- Two ships to serve on: the Saskatchewan and the Fredericton scout.
+- Two ships to serve on: the Saint John, a research vessel, and the Fredericton, a scout.
 - Every console works: helm, navigation, reactor, life support, transporter and more.
 - 40 star systems with a star chart, warp lanes and planets to survey.
 - Missions, ship events, away teams, other ships to hail, trade with or run from.
-- A crew that remembers you across watches; promotions and a captain's log.
+- A career in three save files: a boss, orders, career points, and a first episode, Lost Property. The crew remember you from day to day.
 - Cel-shaded "retro TV set" look, procedural sound, guided first shift and first voyage.
 - Accessibility: text size, reduce motion, calm visuals, sound captions, colour-blind palette.
 

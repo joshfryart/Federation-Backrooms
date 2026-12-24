@@ -90,11 +90,17 @@ const handleOf = (c) => { const h = c.mesh.userData.handle; return [c.x - Math.s
 export class Haul {
   constructor() {
     this.carts = []; this.jobs = []; this.dropped = []; this.t = 6; this.n = 0; this.vm = null; this.vmId = undefined;
-    const P = C.P; P.cart = null; P.pushing = false; P.carryMul = 1; this.seed = (C.G.runSeed ^ (C.G.shipDeck * 7919)) >>> 0; this.park();
+    const P = C.P; P.cart = null; P.pushing = false; P.carryMul = 1; this.seed = (C.G.runSeed ^ (C.G.shipDeck * 7919)) >>> 0;
     const G = C.G; if (G.putDowns?.run !== G.shipDecks) G.putDowns = { run: G.shipDecks }; this.dropped = G.putDowns[G.shipDeck] ||= []; for (const it of this.dropped) C.scene.add(it.mesh);   // what you put down or threw on this deck earlier is still lying there
+    this.kept = G.putDowns; this.deck = G.shipDeck; this.ship = C.world; const old = this.kept['carts' + this.deck]; if (old) for (const c of old) { C.scene.add(c.mesh); this.carts.push(c); } else this.park();   // and so are the carts you moved or loaded, with what is on them
+  }
+  // the carts of this deck for your next visit: the ones you had in hand stay where they are (not in the lift car), the others go back to where they were parked, one a crew member wheeled out is gone
+  keepCarts() {
+    const W = this.ship, car = W.car;   // the deck you leave: the game may hold the next one by now
+    this.kept['carts' + this.deck] = this.carts.filter(c => c.mine || c.parked).map(c => { c.pusher = null; const [tx, ty] = W.tile(c.x, c.z); if (!c.mine || (car && tx === car.tx && ty === car.ty)) [c.x, c.z, c.yaw] = c.home; c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = c.yaw; return c; });
   }
   get W() { return C.world; }
-  addCart(kind, x, z, yaw, loaded = false) { const mesh = makeCart(kind, loaded); mesh.position.set(x, 0, z); mesh.rotation.y = yaw; C.scene.add(mesh); const c = { mesh, kind, x, z, yaw, pusher: null }; this.carts.push(c); return c; }
+  addCart(kind, x, z, yaw, loaded = false) { const mesh = makeCart(kind, loaded); mesh.position.set(x, 0, z); mesh.rotation.y = yaw; C.scene.add(mesh); const c = { mesh, kind, x, z, yaw, pusher: null, home: [x, z, yaw] }; this.carts.push(c); return c; }
   // a few parked carts along the walls of cargo bays, stores and shuttlebays (deterministic per deck)
   park() {
     const W = this.W, d = W.d, used = new Set(); let i = 0;
@@ -106,10 +112,10 @@ export class Haul {
         cand.push([x, y, walls[0]]);
       }
       for (let k = 0; k < n && cand.length; k++) { const j = Math.floor(hash01('pk', this.seed, r.x, r.y, k) * cand.length), [x, y, [wx, wy]] = cand.splice(j, 1)[0]; used.add(x + ',' + y); const [cx, cz] = W.center(x, y);
-        const kind = r.type === 'shuttlebay' && k ? 'tool' : 'cargo'; this.addCart(kind, cx + wx * 0.5, cz + wy * 0.5, Math.atan2(wy, -wx), hash01('ld', this.seed, i++) < 0.6); }
+        const kind = r.type === 'shuttlebay' && k ? 'tool' : 'cargo'; this.addCart(kind, cx + wx * 0.5, cz + wy * 0.5, Math.atan2(wy, -wx), hash01('ld', this.seed, i++) < 0.6); this.carts[this.carts.length - 1].parked = true; }
     }
   }
-  dispose() { for (const c of this.carts) C.scene.remove(c.mesh); for (const it of this.dropped) C.scene.remove(it.mesh); if (this.vm) C.vmScene?.remove(this.vm); this.carts = []; this.dropped = []; const P = C.P; P.cart = null; P.pushing = false; P.carryMul = 1; }
+  dispose() { this.keepCarts(); for (const c of this.carts) C.scene.remove(c.mesh); for (const it of this.dropped) C.scene.remove(it.mesh); if (this.vm) C.vmScene?.remove(this.vm); this.carts = []; this.dropped = []; const P = C.P; P.cart = null; P.pushing = false; P.carryMul = 1; }
   tick(dt) { this.jobsStep(dt); this.collide(); this.playerStep(dt); this.vmStep(); }
 
   // ---- NPC hauling jobs: walk to a cart, grab it, push it along a real path to a destination room, release it, go back ----
@@ -177,13 +183,13 @@ export class Haul {
     const P = C.P, G = C.G;
     if (P.cart) { this.release(); return true; }
     const it = this.droppedInFront(); if (it && (it.inst || !G.carry)) { if (it.inst && !G.kit?.add(it.inst)) { G.say('Your belt is full.', 'warn'); return true; } C.scene.remove(it.mesh); this.dropped.splice(this.dropped.indexOf(it), 1); if (!it.inst) G.carry = it.carry; C.sound?.pickup?.(); G.say(`You pick up: ${it.inst ? it.name : it.carry.name}.`, 'good'); return true; }
-    const c = this.cartInFront(); if (c) { if (G.carry && ITEMS[G.carry.item]?.two) { G.say('Your hands are full. [G] put it on the cart first.', 'warn'); return true; } c.pusher = 'player'; c.jam = 0; P.cart = c; P.pushing = true; G.say(`You take the handle of the ${c.mesh.userData.name}. [E] let go`, 'good'); return true; }
+    const c = this.cartInFront(); if (c) { if (G.carry && ITEMS[G.carry.item]?.two) { G.say('Your hands are full. [G] put it on the cart first.', 'warn'); return true; } c.pusher = 'player'; c.mine = true; c.jam = 0; P.cart = c; P.pushing = true; G.say(`You take the handle of the ${c.mesh.userData.name}. [E] let go`, 'good'); return true; }
     return false;
   }
   release(msg) { const P = C.P, c = P.cart; if (!c) return; c.pusher = null; P.cart = null; P.pushing = false; C.G.say(msg || 'You let go of the cart.', msg ? 'warn' : ''); }
   putDown() {   // G: onto the cart in front (or the one you push), else on the floor / a prop top in front of you (nearer your feet when a wall or a tall prop is in the way). true = handled
     const G = C.G, P = C.P, cr = G.carry; if (!cr) return false; const c = P.cart || this.cartInFront();
-    if (c) { if (cartLoad(c.mesh, cr.item || 'smallbox')) { c.mesh.userData.names = [...(c.mesh.userData.names || []), cr]; G.carry = null; G.say(`You put ${cr.name} on the cart.`, 'good'); return true; } G.say('The cart is full.', 'warn'); return true; }
+    if (c) { if (cartLoad(c.mesh, cr.item || 'smallbox')) { c.mine = true; c.mesh.userData.names = [...(c.mesh.userData.names || []), cr]; G.carry = null; G.say(`You put ${cr.name} on the cart.`, 'good'); return true; } G.say('The cart is full.', 'warn'); return true; }
     const W = this.W; let x, z, top = null;
     for (const r of [0.85, 0.6, 0.35, 0.1]) { x = P.x - Math.sin(P.yaw) * r; z = P.z - Math.cos(P.yaw) * r; const [tx, ty] = W.tile(x, z), g = W.grid[ty]?.[tx]; top = g === 2 ? (isFinite(W.topAt(tx, ty)) ? W.topAt(tx, ty) : null) : g === 0 ? 0 : null; if (top !== null) break; }
     top ??= 0;
@@ -191,7 +197,7 @@ export class Haul {
     this.dropped.push({ mesh, x, z, carry: cr }); G.carry = null; G.say(top ? `You set ${cr.name} down on the ${'surface'}.` : `You put ${cr.name} down.`); return true;
   }
   takeFromCart() {   // R: take the top item off a cart
-    const G = C.G, c = C.P.cart || this.cartInFront(); if (!c || G.carry) return false; const id = cartUnload(c.mesh); if (!id) { G.say('The cart is empty.', 'warn'); return true; }
+    const G = C.G, c = C.P.cart || this.cartInFront(); if (!c || G.carry) return false; const id = cartUnload(c.mesh); if (!id) { G.say('The cart is empty.', 'warn'); return true; } c.mine = true;
     const names = c.mesh.userData.names || []; const known = names.length && (names[names.length - 1].item || 'smallbox') === id ? names.pop() : null;
     G.carry = known || { name: ITEMS[id]?.name || id, real: '', item: id }; C.sound?.pickup?.(); G.say(`You take ${G.carry.name} off the cart.`, 'good'); return true;
   }

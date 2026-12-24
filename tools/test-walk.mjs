@@ -86,6 +86,8 @@ export async function walkBrowser(page, fail) {
       let first = null, shutAtSpawn = null, n = 0; for (; n < 60 * 30 && !first; n++) { const open0 = w.liftOpen; tick(1); const b = body(p); if (b) { first = tileOf(b); shutAtSpawn = !open0; } }
       const f2 = first ? follow(p, 150, (b) => !b.walk, false) : { jump: -1, lost: true }; const tl = f2.e ? tileOf(f2.e) : [0, 0];
       out.arrive = { appeared: !!first, inCar: !!first && first[0] === car.tx && first[1] === car.ty, shutAtSpawn, jump: f2.jump, lost: f2.lost, inRoom: d.room[tl[1]]?.[tl[0]] === rm.type, secs: +(n / 30).toFixed(1) }; S.release(p); }
+    // 3b) every door leads somewhere: no door hung on the side wall of a Jiffy tube
+    out.fakeDoors = (w.doors || []).filter(o => { const [ax, az] = o.f.ax ? [1.25, 0] : [0, 1.25], q = { x: o.f.x - ax, z: o.f.z - az, y: 0 }; for (let i = 0; i < 60; i++) { q.x += (o.f.x + ax - q.x) * 0.1; q.z += (o.f.z + az - q.z) * 0.1; w.resolve(q, 0.3); } return Math.hypot(q.x - o.f.x - ax, q.z - o.f.z - az) > 0.5; }).map(o => [o.f.room, o.f.x, o.f.z]);
     // 4) sealed doors (power out): a walker held up at one forces it and gets through
     { const dr = (w.doors || []).map(o => { const a = o.f.ax ? [1, 0] : [0, 1], A = w.tile(o.f.x - a[0] * 1.5, o.f.z - a[1] * 1.5), B = w.tile(o.f.x + a[0] * 1.5, o.f.z + a[1] * 1.5); return { o, A, B }; }).find(q => d.grid[q.A[1]]?.[q.A[0]] === 0 && d.grid[q.B[1]]?.[q.B[0]] === 0 && (q.A[0] !== q.B[0] || q.A[1] !== q.B[1]) && g.pathField(q.B[0], q.B[1])[q.A[0] + q.A[1] * w.W] === 1);
       const e = idle()[0]; out.seal = { door: !!dr };
@@ -198,6 +200,7 @@ export async function walkBrowser(page, fail) {
   console.log('npc walking:', JSON.stringify(r));
   const R = r.room, L = r.leave, A = r.arrive, S = r.seal, F = r.friends;
   if (!(R && R.started && R.listed && !R.lost && R.jump < 0.6 && R.inRoom && R.inRect && R.key)) fail('npc walk to another room ' + JSON.stringify(R));
+  if (r.fakeDoors?.length) fail('doors that lead into a wall ' + JSON.stringify(r.fakeDoors));
   if (!(L && L.toLift && L.boarded && L.gone && L.inCar && L.doorsShut && L.jump < 0.6 && L.where !== undefined)) fail('npc boards the lift ' + JSON.stringify(L));
   if (!(A && A.appeared && A.inCar && A.shutAtSpawn && !A.lost && A.jump < 0.6 && A.inRoom)) fail('npc arrives by lift ' + JSON.stringify(A));
   if (!(S && (!S.door || (S.shut && S.pried && S.through)))) fail('npc at a sealed door ' + JSON.stringify(S));

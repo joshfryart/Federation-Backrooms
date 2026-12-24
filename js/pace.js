@@ -31,10 +31,7 @@ export const PACES = {
     bark: { range: 2.4, dwell: 1.6, person: 240, global: 60, grace: 60, nodPerson: 45, nodGlobal: 8 },
   },
 };
-export const PACE_IDS = Object.keys(PACES);
 export const paceFor = (id) => PACES[id] || PACES.standard;
-export const runSeconds = (p) => 1200 * paceFor(p?.id ?? p).T;   // the whole watch in real seconds
-export const fmtClock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 // one line for the title screen: "About 50 minutes: calm, with plenty of time ..."
 export const paceSummary = (p) => { p = paceFor(p?.id ?? p); return `${p.label}, about ${p.minutes} minutes: ${p.blurb}.`; };
 

@@ -7,6 +7,7 @@ import { mulberry32 } from './data.js';
 import { SYS, DEPT, RANK_SHORT, be } from './crew.js';
 import { ALERTS } from './alerts.js';
 import { hash } from './clock.js';
+import { greetAt } from './etiquette.js';
 import { party, SYSTEM_PARTY, STATION_OF, ROUTINE } from './bridge.js';
 
 export const BRIDGE_PARTY = { id: 'bridge', short: 'Bridge', title: 'Bridge', billet: 'bridge', dept: 'command', rank: 9, group: true };
@@ -189,10 +190,11 @@ export class CommsSim {
       return m;
     }
     if (id === 'assist') {
-      const m = send('Requesting assistance.', 'request', { priority: 'urgent' }), plan = this.bridge.respond(m, this.ctx()), last = Math.max(...plan.map(p => p.delay)); this.sayPlan(plan);
+      const m = send('Requesting assistance.', 'request', { priority: 'urgent' }), plan = this.bridge.respond(m, this.ctx()), last = Math.max(...plan.map(p => p.delay)); if (!this.bridge.manned) this.sayPlan(plan);
       if (this.bridge.manned) {
-        const want = top?.id === 'intruder' ? 'sec' : ['fire', 'hull_breach'].includes(top?.id) ? 'dc' : ['medical_emergency', 'contamination'].includes(top?.id) ? 'nurse' : 'dc', p = this.one(want) || this.one('dc');
-        if (p) { this.after(last + 2, () => this.say({ from: plan[0].msg.from, to: party(p), text: `${p.short}, Bridge. ${pl.short} needs assistance. Respond.`, priority: 'urgent', channel: 'comm', kind: 'order' })); this.after(last + 5, () => this.say({ from: party(p), to: me, text: 'On my way, stand by where you are.', priority: 'urgent', channel: 'comm', kind: 'orderreply' })); }
+        const want = top?.id === 'intruder' ? 'sec' : ['fire', 'hull_breach'].includes(top?.id) ? 'dc' : ['medical_emergency', 'contamination'].includes(top?.id) ? 'nurse' : 'dc', ppl = this.alive(want), c = this.onAssist ? this.onAssist(ppl.length ? ppl : this.alive('dc')) : { p: ppl[0] || this.one('dc') }, p = c?.p;   // onAssist (js/main.js): sends whoever is nearest, null when nobody can come
+        if (p) { this.sayPlan(plan); this.after(last + 2, () => this.say({ from: plan[0].msg.from, to: party(p), text: `${p.short}, Bridge. ${pl.short} needs assistance. Respond.`, priority: 'urgent', channel: 'comm', kind: 'order' })); this.after(last + 5, () => this.say({ from: party(p), to: me, text: `On my way${c.eta || ''}. Stand by where you are.`, priority: 'urgent', channel: 'comm', kind: 'orderreply' })); }
+        else this.after(last, () => this.say({ from: plan[0].msg.from, to: me, text: c?.no || 'Nobody is free to come to you right now. Look after yourself and call again.', priority: 'urgent', channel: 'comm', kind: 'orders' }));
       }
       return m;
     }
@@ -200,7 +202,7 @@ export class CommsSim {
       const h = this.one(arg); if (!h) return null;
       const m = this.say({ from: me, to: party(h), text: `${h.title}, ${pl.short}. Have you got a minute?`, priority: 'routine', channel: 'comm', kind: 'hail' });
       const b = this.profile(h)?.bark, pool = top && b?.alert?.length ? b.alert : h.rank < pl.rank ? b?.greetHi : h.rank > pl.rank ? b?.greetLo : b?.greet, lines = pool?.length ? pool : b?.greet;
-      this.after(2 + this.rr(), () => this.say({ from: party(h), to: me, text: lines?.length ? lines[Math.floor(this.rr() * lines.length)] : 'Go ahead.', priority: 'routine', channel: 'comm', kind: 'reply', re: m.id }));
+      this.after(2 + this.rr(), () => this.say({ from: party(h), to: me, text: lines?.length ? greetAt(lines[Math.floor(this.rr() * lines.length)], this.clock.localHour(h)) : 'Go ahead.', priority: 'routine', channel: 'comm', kind: 'reply', re: m.id }));
       return m;
     }
     return null;

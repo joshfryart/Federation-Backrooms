@@ -73,7 +73,7 @@ export class Stowage {
   take(key, i) {
     const c = this.map.get(key), l = c?.lines[i]; if (!l || l.qty <= 0) return null;
     l.qty--; if (l.qty <= 0) c.lines.splice(i, 1);
-    return { name: l.name, use: l.use, tool: l.tool };
+    return { name: l.name, use: l.use, tool: l.tool, ...(l.own && { own: l.own }) };
   }
   // is there room for it? 24 lines at most, more of what is there already always fits
   room(key, name) { const c = this.map.get(key); return !!c && (c.lines.length < 24 || c.lines.some(l => l.name === name)); }
@@ -81,6 +81,7 @@ export class Stowage {
   put(key, item) {
     const c = this.map.get(key); if (!c || !item?.name || !this.room(key, item.name)) return false;
     const l = c.lines.find(x => x.name === item.name); if (l) l.qty++; else c.lines.push({ name: item.name, qty: 1, use: item.use || classifyStock(item.name, c.room).use, tool: item.tool || null });
+    if (item.own) (l || c.lines[c.lines.length - 1]).own = item.own;   // a meal or a drink of yours stays one ('Eat' / 'Drink')
     return true;
   }
   count(key) { return (this.map.get(key)?.lines || []).reduce((s, l) => s + l.qty, 0); }
@@ -131,7 +132,7 @@ export class StowUI {
   }
   takeAt(i) {
     const c = this.cur, l = c?.lines[i]; if (!l) return null;
-    const r = this.o.take?.({ name: l.name, use: l.use, tool: l.tool }, c) || { ok: false, why: 'Nothing happens.' };
+    const r = this.o.take?.({ name: l.name, use: l.use, tool: l.tool, own: l.own }, c) || { ok: false, why: 'Nothing happens.' };
     if (!r.ok) { this.o.say?.(r.why, 'warn'); this.render(); return r; }
     this.o.stow().take(c.key, i); this.render(); return r;
   }
@@ -141,7 +142,7 @@ export class StowUI {
     const lines = c.lines.map((l, i) => `<div class="ln"><span class="k">${i < 9 ? i + 1 : ''}</span><span class="n">${esc(l.name)}</span><span class="q">×${l.qty}</span><span class="u">${USE_LABEL[l.use]}</span><button data-take="${i}">Take</button></div>`).join('');
     const puts = (this.o.stowables?.() || []).map(s => `<button data-put="${esc(s.id)}">Stow ${esc(s.name)}</button>`).join('');
     const T = document.body.classList.contains('touch');   // no key names on a phone
-    this.el.innerHTML = `<button class="x" data-close>${T ? 'Close' : 'Close [E]'}</button><h2>${esc(c.name)}</h2><div class="sub">${esc(c.room === 'corridor' ? 'corridor' : c.room)} · ${c.lines.reduce((s, l) => s + l.qty, 0)} items</div>` +
+    this.el.innerHTML = `<button class="x" data-close>${T ? 'Close' : 'Close [E]'}</button><h2>${esc(c.name)}</h2><div class="sub">${esc(c.room === 'corridor' ? 'corridor' : this.o.place?.(c.room) || c.room)} · ${c.lines.reduce((s, l) => s + l.qty, 0)} items</div>` +
       (lines || '<div class="empty">Empty.</div>') + (puts ? `<div class="put">${puts}</div>` : '') + `<div class="foot">${T ? 'Tap Take, or stow what you carry' : 'Click Take or press 1 to 9 · stow what you carry · E or Esc to close'}</div>`;
   }
 }

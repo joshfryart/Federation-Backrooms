@@ -23,6 +23,7 @@ import { newWheel, wheelSVG, moveTo, pickItem, digitPick, stepSel, R0, R1, lineI
 import { conduitOn } from './conduit.js';
 import { iconSvg } from './icons.js';
 import { deptCol } from './icons.js';
+import { greetAt } from './etiquette.js';
 import { UIHUB } from './ui-mode.js';
 import { FaceAnim, MOOD } from './faceanim.js';   // visemes, expressions, blinks, eye contact (js/faceanim.js)
 
@@ -181,6 +182,7 @@ export function effectFor(id, memo) {
 
 // ------------------------------------------------------------------------------------------------ lines (pure): { text, gesture }
 const pickR = (a, rnd) => a[Math.floor(rnd() * a.length) % a.length];
+const fresh = (a, said) => { const f = said?.length ? a.filter(l => !said.includes(l)) : a; return f.length ? f : a; };   // what they have not said yet in this conversation (c.said)
 const cap = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 export const YOU = { greet: 'Hello.', 'duty.ask': 'What are you on right now?', 'duty.fixing': 'What is wrong with it?', 'duty.status': 'How does the ship look from where you sit?', 'duty.assist': 'Here, let me hold that.', 'duty.take': 'I will take it from here.', mood: 'How are you doing?', small: 'Quiet watch?', 'help.duty': 'Can you give me a hand with my duty?', 'help.fix': 'Could you look at a fault for me?', 'order.duty': 'I need you on your duty.', 'order.deleg': 'Take this one for me.', 'order.fix': 'Get that fault fixed.', give: 'Here — this is for you.', 'social.hangs': 'Who do you spend your time with?', 'social.gossip': 'Heard anything about…' };
 export const youLine = (id, label = '') => id.startsWith('social.gossip.') ? `Heard anything about ${label}?` : YOU[id] || YOU[id.split('.').slice(0, 2).join('.')] || '…';
@@ -201,12 +203,12 @@ const SMALL_TAG = {
 };
 const SMALL_MOOD = { warm: ['Quiet enough. Nice to have company.', 'Not bad at all. The ship hums along.'], neutral: ['Quiet. Long, though.', 'So far. Ask me again in an hour.'], edge: ['Quiet? It never is for long.', 'If you say so.'] };
 const MOOD_LINES = {
-  warm: ['Good, actually. You pull your weight — that counts here.', 'Better for asking. Thanks.'],
+  warm: ['Good, actually. You pull your weight, and that counts here.', 'Better for asking. Thanks.'],
   neutral: ['Fine, I suppose. Long watch.', 'Holding up. Ask me again later.'],
   edge: ['Tired. And I hear things about this watch.', 'Honestly? On edge.'],
 };
 const GOSSIP_TYPE = {
-  'close-friend': (g) => `${g.family}? One of the best. We ${g.reason}.`, friend: (g) => `${g.family}? Good sort — we ${g.reason}.`, 'old-shipmate': (g) => `${g.family} and I go way back. We ${g.reason}.`,
+  'close-friend': (g) => `${g.family}? One of the best. We ${g.reason}.`, friend: (g) => `${g.family}? Good sort. We ${g.reason}.`, 'old-shipmate': (g) => `${g.family} and I go way back. We ${g.reason}.`,
   rival: (g) => `${g.family}. Don't get me started. We ${g.reason}.`, feud: (g) => `Keep ${g.family} away from me. ${cap(g.reason)}.`,
   spouse: (g) => `${g.family}? We share quarters. Don't tell them I said they snore.`, romance: (g) => `${g.family}? Ask them about the arboretum. That is all I am saying.`,
   mentor: (g) => `${g.family} taught me half of what I know.`, protege: (g) => `${g.family} is coming along nicely. Sharp.`,
@@ -243,9 +245,9 @@ export function doingShort(activity) {
 /** what the speaker says for an intent. c: line context (Talk.lineCtx) with bark, mood, sir, activity, room, loop, repair, board, shipBad, hangs, gossip, tags, alertSev */
 export function lineFor(id, c, rnd = Math.random) {
   const sir = c.sir ? `, ${c.sir}` : '', mood = c.mood || 'neutral';
-  if (id === 'open') return { text: mood === 'edge' ? `Yes${sir}?` : pickR(c.bark?.length ? [c.bark[0]] : [`${c.sir ? cap(c.sir) + '?' : 'Hm?'}`], rnd), gesture: 'nod' };
-  if (id === 'greet') return { text: c.bark?.length ? pickR(c.bark, rnd) : mood === 'warm' ? `Good to see you${sir}.` : mood === 'edge' ? `${c.sir ? cap(c.sir) + '.' : 'Hello.'} What is it?` : `Hello${sir}. What can I do for you?`, gesture: mood === 'warm' ? 'small_smile' : 'nod' };
-  if (id === 'duty.fixing' && c.repair) { const R = c.repair; return { text: R.state === 'working' ? `Patching the ${R.name} — about ${R.pct}% there.` : R.state === 'part' ? `The ${R.name}. I need a part before I can finish.` : `The ${R.name} ${be(R.name)} ${R.status || 'down'}. On my way to it.`, gesture: 'talk_emphasis' }; }
+  if (id === 'open') return { text: mood === 'edge' ? `Yes${sir}?` : c.hello && (c.alertSev || 0) < 2 ? c.hello : pickR(c.bark?.length ? [c.bark[0]] : [`${c.sir ? cap(c.sir) + '?' : 'Hm?'}`], rnd), gesture: 'nod' };
+  if (id === 'greet') return { text: c.bark?.length ? pickR(fresh(c.bark, c.said), rnd) : mood === 'warm' ? `Good to see you${sir}.` : mood === 'edge' ? `${c.sir ? cap(c.sir) + '.' : 'Hello.'} What is it?` : `Hello${sir}. What can I do for you?`, gesture: mood === 'warm' ? 'small_smile' : 'nod' };
+  if (id === 'duty.fixing' && c.repair) { const R = c.repair; return { text: R.state === 'working' ? `Patching the ${R.name}. About ${R.pct}% there.` : R.state === 'part' ? `The ${R.name}. I need a part before I can finish.` : `The ${R.name} ${be(R.name)} ${R.status || 'down'}. On my way to it.`, gesture: 'talk_emphasis' }; }
   if (id === 'duty.ask' || id === 'duty.fixing') {
     const loop = c.loop && workDoing(c.activity) ? ` My regular round: ${c.loop.charAt(0).toLowerCase() + c.loop.slice(1)}.` : '';
     return { text: `${doingLine(c.activity, c.room)}${loop}`.slice(0, 160), gesture: 'talk_emphasis' };
@@ -255,8 +257,17 @@ export function lineFor(id, c, rnd = Math.random) {
     if (!bad.length) return { text: `${dn} board is green.${c.shipBad ? ` Elsewhere ${c.shipBad} system${c.shipBad > 1 ? 's are' : ' is'} acting up.` : ' The ship is behaving.'}`, gesture: 'nod' };
     const list = bad.slice(0, 2).map(s => `${s.name} ${s.status}`).join(', '); return { text: `${list}. We are on it${sir}.`, gesture: mood === 'edge' ? 'frown' : 'head_tilt' };
   }
-  if (id === 'mood') { const tail = (c.alertSev || 0) >= 2 ? ' With the alert on, nervous.' : ''; return { text: (pickR(MOOD_LINES[mood], rnd) + tail).trim(), gesture: mood === 'warm' ? 'small_smile' : mood === 'edge' ? (rnd() < 0.5 ? 'sigh' : 'frown') : 'head_tilt' }; }
-  if (id === 'small') { const t = (c.tags || []).find(t => SMALL_TAG[t]); return { text: t && !(c.smallN > 0 && rnd() < 0.5) ? SMALL_TAG[t] : pickR(SMALL_MOOD[mood], rnd), gesture: mood === 'warm' ? 'small_smile' : 'head_tilt' }; }
+  if (id === 'mood') {
+    if (c.lost && !c.said?.some(l => l.includes(c.lost))) return { text: `Not great. We lost ${c.lost}. It has not sunk in yet.`, gesture: 'sigh' };   // someone aboard has died
+    const tail = (c.alertSev || 0) >= 2 ? ' With the alert on, nervous.' : '', all = MOOD_LINES[mood].map(l => l + tail);
+    if (all.every(l => c.said?.includes(l))) return { text: 'Same as when you last asked. But thanks.', gesture: 'small_smile' };
+    return { text: pickR(fresh(all, c.said), rnd), gesture: mood === 'warm' ? 'small_smile' : mood === 'edge' ? (rnd() < 0.5 ? 'sigh' : 'frown') : 'head_tilt' };
+  }
+  if (id === 'small' && c.news && !c.smallN) return { text: c.news, gesture: 'talk_emphasis' };   // what everybody is talking about comes first
+  if (id === 'small') {
+    const own = (c.tags || []).map(t => SMALL_TAG[t]).filter(l => l && !c.said?.includes(l) && !(c.lost && /sucked into space|hull goes/.test(l))), rest = SMALL_MOOD[mood].filter(l => !c.said?.includes(l));
+    return { text: own.length && !(c.smallN > 0 && rest.length && rnd() < 0.5) ? own[0] : rest.length ? pickR(rest, rnd) : 'I think that is all I have got. Another time?', gesture: mood === 'warm' ? 'small_smile' : 'head_tilt' };
+  }
   if (id === 'social.hangs') return { text: c.hangs || 'Whoever is on my watch, I suppose.', gesture: 'small_smile' };
   if (id.startsWith('social.gossip.')) { const g = c.gossip; if (!g || (c.trust ?? 0.5) < TRUST_GOSSIP + 0.1) return { text: 'I don\'t really know anything.', gesture: 'shrug' }; const f = GOSSIP_TYPE[g.type]; return { text: f ? f(g) : `${g.family}? Decent enough. We ${g.reason}.`, gesture: g.valence < 0 ? 'shake_head' : 'eyebrow_raise' }; }
   return { text: '…', gesture: 'head_tilt' };
@@ -264,7 +275,7 @@ export function lineFor(id, c, rnd = Math.random) {
 /** reply line for an action result ({ ok, refused, why }) */
 export function resultLine(kind, r, c, rnd = Math.random) {
   const sir = c.sir ? `, ${c.sir}` : '';
-  if (r?.ok) return { text: pickR(kind === 'order' ? [`Understood${sir}. On it.`, `Right away${sir}.`] : kind === 'help' ? [`Sure, I can cover that.`, `I've got it. Go.`] : kind === 'fix' ? [`I'll get on the ${c.sysName || 'fault'}.`, `Heading there now.`] : kind === 'take' ? [`All yours${sir}. Panel is open.`] : kind === 'assist' ? ['Thanks — hold it steady.'] : ['Thanks.'], rnd), gesture: 'nod' };
+  if (r?.ok) return { text: pickR(kind === 'order' ? [`Understood${sir}. On it.`, `Right away${sir}.`] : kind === 'help' ? [`Sure, I can cover that.`, `I've got it. Go.`] : kind === 'fix' ? [`I'll get on the ${c.sysName || 'fault'}.`, `Heading there now.`] : kind === 'take' ? [`All yours${sir}. Panel is open.`] : kind === 'assist' ? ['Thanks. Hold it steady.'] : ['Thanks.'], rnd), gesture: 'nod' };
   if (r?.refused) return { text: kind === 'order' ? `I've got my own work${sir}.` : kind === 'fix' ? `Not my system${sir}.` : `Sorry, I can't spare the time right now.`, gesture: kind === 'order' ? 'shake_head' : 'shrug' };
   const own = String(r?.why || '').replace(/^.* is already on/, 'I am already on').replace(/^.* does not report to you$/, 'I do not report to you.').replace(/^.* has no reason to help you\.$/, 'We hardly know each other.');   // they are the one talking
   return { text: own ? `${own.replace(/^[^:]*: "?|"$/g, '')}` : 'I can\'t do that.', gesture: 'shrug' };
@@ -419,9 +430,9 @@ export class Talk {
     const board = S ? SYSTEMS.filter(s => s.dept === pr.dept).map(s => ({ name: s.name, status: S.status(s.id) })) : [];
     return {
       sir: rank > 0 ? (me.rank >= 4 ? 'sir' : RANK_SPOKEN[me.rank]) : '', mood: this.mood, trust: cx.trust, tags: pr.tags || [],
-      bark: ((rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet || []).slice(0, 6), activity: e.repairing ? 'repairing' : w?.activity, room: w?.room,
+      bark: (((G.comms?.alerts?.top?.()?.def?.severity || 0) >= 4 && bk.alert?.length ? bk.alert : rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet || []).slice(0, 6).map(l => greetAt(l, G.comms?.clock?.localHour(pr) ?? 0)), activity: e.repairing ? 'repairing' : w?.activity, room: w?.room,
       loop: duties.billets?.[pr.billet]?.loops?.[0]?.label, repair: cx.repair, board, deptName: DEPT[pr.dept]?.name, shipBad: S ? SYSTEMS.filter(s => S.status(s.id) !== 'nominal' && s.dept !== pr.dept).length : 0,
-      alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, ...extra,
+      alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, news: G.duty?.newsFrom?.(pr) || '', said: this.lines || [], lost: (() => { const d = (G.roster?.people || []).filter(p => p.status === 'dead' && !p.past && p !== me); return (d.find(p => p.dept === pr.dept) || d[0])?.short || ''; })(), ...extra,
     };
   }
   refresh() {
@@ -468,7 +479,7 @@ export class Talk {
   setupUI() {
     this.uiDue = 0; if (!this.e || !this.M.active || this.M.state === 'out') return;
     this.refresh(); this.dom && (this.dom.you.textContent = '', this.dom.tx.textContent = '', this.dom.nm.textContent = ''); this.el?.classList.add('in');   // 'on' was set (and drawn) a frame ago: no forced layout to start the transition
-    this.queue(lineFor('open', this.lineCtx()), Math.max(0, 0.75 - this.tt), null);
+    this.queue(lineFor('open', this.lineCtx({ hello: this.G.duty?.hello?.(this.e.person) || '' })), Math.max(0, 0.75 - this.tt), null);
   }
   /** leave (Esc / E / hub / Leave). fast = hurried (alert, hazard): 0.3 s */
   end(fast = false) {
@@ -525,10 +536,10 @@ export class Talk {
         else if (id.startsWith('order.deleg.')) line = resultLine('order', D.delegate(pr, id.slice('order.deleg.'.length)), lc());
         else if (id.startsWith('order.fix.')) { const r = G.repair?.order(pr, arg) || { ok: false, why: 'Nothing to fix.' }; line = resultLine('fix', r, { ...lc(), sysName: sysOf(arg) }); }
       }
-      else if (id === 'duty.assist') { const ok = G.repair?.assist(this.cx.repair?.sys); line = resultLine('assist', { ok: !!ok, why: 'Not yet — I am not on the panel.' }, lc()); }
+      else if (id === 'duty.assist') { const ok = G.repair?.assist(this.cx.repair?.sys); line = resultLine('assist', { ok: !!ok, why: 'Not yet. I am not on the panel.' }, lc()); }
       else if (id === 'duty.take') { const j = G.repair?.jobs?.get(this.cx.repair?.sys); if (j) { try { G.repair.abort(j, 'the player took over'); } catch { } } line = resultLine('take', { ok: !!j, why: 'There is nothing to take over.' }, lc()); bump = j ? effectFor(id, this.memo) : 0; }
       else { const gid = id.startsWith('social.gossip.') ? +id.slice(14) : null; const extra = id === 'social.hangs' ? { hangs: G.social ? G.social.talkLine(pr, G.player) : null } : gid != null ? { gossip: this.cx.gossip.find(g => g.id === gid) } : {}; line = lineFor(id, this.lineCtx(extra), rnd); bump = effectFor(id, this.memo); }
-    } catch (er) { console.warn('talk: intent failed', id, er); line = { text: 'Sorry — what was that?', gesture: 'head_tilt' }; }
+    } catch (er) { console.warn('talk: intent failed', id, er); line = { text: 'Sorry, what was that?', gesture: 'head_tilt' }; }
     if (bump && D) D._bump(pr, bump);
     const t1 = D ? D.trust(pr) : 0.5; this.queue(line, TALK.replyDelay, t1 - t0); this.refresh(); this.log.push({ id, text: line?.text, d: t1 - t0 });
     return line;
@@ -539,7 +550,7 @@ export class Talk {
     let said = null; const say = (t) => { said = t; };
     const opts = G.haul?.talkOpts ? G.haul.talkOpts(e, say, D) : [];
     if (opts.length) { const o = opts.find(x => /^(Give|Offer)/.test(x.label)) || opts[0]; o.run(); }
-    else { D?._bump(pr, 0.06); said = 'Oh — thanks. I was looking for that.'; G.carry = null; }
+    else { D?._bump(pr, 0.06); said = 'Oh, thanks. I was looking for that.'; G.carry = null; }
     return { text: said || 'Thanks.', gesture: 'small_smile' };
   }
   /** queue a reply line in talk time (works with stepped frames in tests) */

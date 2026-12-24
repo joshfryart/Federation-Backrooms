@@ -17,8 +17,8 @@ function readVitals() {
 function readClock() {
   try { const h = window.__game?.clock?.hour, el = $('shiptime'); if (h == null || !el) return; const hh = Math.floor(h) % 24, mm = Math.floor((h - Math.floor(h)) * 60); put(el, String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0')); } catch { }
 }
-/** one UI scale for the whole HUD: 1 at 1280x720, up to 1.5 on 1080p and beyond, down to .8 on small windows (phones keep 1 in the Conduit look: its small layouts are drawn for full-size text) (css/hud-skin.css: --z, rem units, zoom on panels) */
-function scale() { const z = Math.max(document.body.classList.contains('cdt') && Math.min(innerWidth, innerHeight) < 560 ? 1 : 0.8, Math.min(1.5, Math.min(innerWidth / 1280, innerHeight / 720))); document.documentElement.style.setProperty('--z', z.toFixed(3)); }
+/** one UI scale for the whole HUD: 1 at 1280x720, up to 1.5 on 1080p and beyond, down to .8 on small windows (phones keep 1: its small layouts are drawn for full-size text) (css/hud-skin.css: --z, rem units, zoom on panels) */
+function scale() { const z = Math.max(document.body.classList.contains('touch') && Math.min(innerWidth, innerHeight) < 560 ? 1 : 0.8, Math.min(1.5, Math.min(innerWidth / 1280, innerHeight / 720))); document.documentElement.style.setProperty('--z', z.toFixed(3)); }
 function mount() {
   scale(); addEventListener('resize', scale);
   const obs = new MutationObserver(readVitals);

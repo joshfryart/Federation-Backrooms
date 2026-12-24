@@ -73,7 +73,7 @@ export const AUTO_RULES = [
 ];
 
 export class AlertState {
-  constructor() { this.t = 0; this.seq = 0; this.map = new Map(); this.handlers = { raise: [], clear: [], change: [] }; this.history = []; }
+  constructor() { this.t = 0; this.seq = 0; this.map = new Map(); this.handlers = { raise: [], clear: [], change: [] }; this.history = []; this.holds = new Map(); }
   on(ev, fn) { (this.handlers[ev] ||= []).push(fn); return () => { this.handlers[ev] = this.handlers[ev].filter(f => f !== fn); }; }
   emit(ev, a) { for (const f of this.handlers[ev] || []) f(a, this); for (const f of this.handlers.change) f(ev, a, this); }
   tick(dt) { this.t += dt; }
@@ -86,8 +86,18 @@ export class AlertState {
     const scope = o.scope || def.scope, a = { id, def, scope, deck: scope === 'deck' ? (o.deck ?? null) : null, source: o.source || 'bridge', reason: o.reason || '', byPerson: o.byPerson || null, since: this.t, seq: ++this.seq };
     this.map.set(id, a); this.history.push({ ev: 'raise', id, t: this.t }); this.emit('raise', a); return a;
   }
+  // the ship and the story can want the same alert at once: hold / drop it by name, and it comes down with the last of them. clear() takes it down for everybody.
+  hold(id, who, o) {
+    let h = this.holds.get(id); if (!h) this.holds.set(id, h = new Map()); const was = h.get(who), cur = this.map.get(id); h.set(who, o);
+    return !cur || (was && cur.reason === was.reason) ? this.raise(id, o) : cur;
+  }
+  drop(id, who) {
+    const h = this.holds.get(id), was = h?.get(who); if (!was) return null; h.delete(who);
+    return this.map.get(id)?.reason === was.reason ? this.release(id) : null;   // somebody else's words are on it: it is theirs now
+  }
+  release(id) { const next = [...(this.holds.get(id)?.values() || [])].pop(), cur = this.map.get(id); if (!next || !cur) return this.clear(id); Object.assign(cur, { fromShip: false, fromEvent: null, source: next.source || cur.source }); this.raise(id, next); return null; }
   clear(id) {
-    const a = this.map.get(id); if (!a) return null;
+    this.holds.delete(id); const a = this.map.get(id); if (!a) return null;
     this.map.delete(id); this.history.push({ ev: 'clear', id, t: this.t }); this.emit('clear', a); return a;
   }
   clearAll() { for (const id of [...this.map.keys()]) this.clear(id); }
@@ -107,7 +117,7 @@ export class AlertState {
     for (const r of AUTO_RULES) if (ship.status(r.sys) === 'offline') want.set(r.id, r.reason);
     if (ship.faulted().length >= 3) want.set('yellow', `${ship.faulted().length} ship systems faulted`);
     for (const [id, reason] of want) if (!this.map.has(id)) { const a = this.raise(id, { source: 'auto', reason }); a.fromShip = true; out.push(a); }
-    for (const a of this.active()) if (a.fromShip && !want.has(a.id)) this.clear(a.id);
+    for (const a of this.active()) if (a.fromShip && !want.has(a.id)) this.release(a.id);
     return out;
   }
 }

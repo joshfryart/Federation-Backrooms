@@ -93,6 +93,10 @@ export async function unitTests(fail) {
   ck(cm.bus.log.length < 160, 'chatter stays readable: ' + cm.bus.log.length + ' lines in 10 min');
   const ssh = new C.ShipState(SHIPS[0], 7); for (const s of C.SYSTEMS) ssh.repair(s.id); const cs = createShipComms({ roster, shipState: ssh, seed: 7, data, hud: false, startHour: mannedHour }); runSim(cs, 5);
   ssh.damage('reactor', 0.9); runSim(cs, 25); ck(cs.bus.log.some(m => m.kind === 'fault' && /reactor|Reactor|core/i.test(m.text)) && cs.alerts.has('power_failure'), 'reactor fault: crew report + power_failure alert');
+  for (const can of [true, false]) {   // "Request assistance": only somebody the game really sent says they are coming
+    const as = runSim(mk(mannedHour), 5); let asked = null; as.sim.onAssist = (ppl) => { asked = ppl; return can ? { p: ppl[0], eta: ', half a minute' } : null; }; as.sim.playerChoose('assist'); const n = as.bus.log.length; runSim(as, 20);
+    const got = as.bus.log.slice(n).map(m => m.text).join('\n'); ck(asked?.length && got.includes('On my way, half a minute.') === can && got.includes('Nobody is free') !== can, `request assistance: ${can ? 'the one sent answers' : 'nobody can come, and the bridge says so'}`);
+  }
   const cp = runSim(mk(mannedHour), 5); cp.sim.playerChoose('bridge'); cp.sim.playerChoose('fault'); cp.sim.playerChoose('orders'); cp.sim.playerChoose('status'); cp.sim.playerChoose('assist'); const h1 = cp.sim.playerOptions('dept')[0]; cp.sim.playerChoose('dept', h1.arg); runSim(cp, 30);
   const pl = cp.bus.log.filter(m => m.from?.id === 'player'); ck(pl.length === 6 && cp.bus.log.filter(m => m.to?.id === 'player').length >= 5, 'player comm badge: six exchanges answered'); ck(cp.bus.log.some(m => m.kind === 'faultack' && /no|nothing/i.test(m.text)), 'player fault report with no real fault is answered honestly');
   const cf = runSim(createShipComms({ roster, shipState: ssh, seed: 7, data, hud: false, startHour: mannedHour }), 3); cf.sim.playerChoose('fault'); runSim(cf, 15); ck(cf.bus.log.some(m => m.kind === 'faultack' && /Confirmed/.test(m.text)), 'player fault report acknowledged when a real fault exists');

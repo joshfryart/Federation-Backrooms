@@ -100,7 +100,11 @@ export class NavHUD {
 
   // ---- pins
   setPin(p, sayIt = true) { this.pins.set(p); this.pins.cleared = !p; this.planKey = ''; this.tick(); if (sayIt) this.G.say?.(p ? `Guide: ${p.label || label(p.room || p.type)}` : 'Guide off', 'comp'); return p; }
-  cycle() { this.items = dutyItems(this.G.duty); const p = this.pins.cycle(this.items); this.planKey = ''; this.tick(); this.G.say?.(p ? `Guide: ${p.label}` : 'Guide off', 'comp'); return p; }
+  cycle() {
+    const G = this.G, j = G.jobGo; if (G.away) { G.say?.('The strip at the top points to the finds and the way home.', 'comp'); return null; }   // the ship's lifts and rooms are not here
+    this.items = dutyItems(G.duty); const p = this.pins.cycle(this.items, j ? { kind: 'job', id: 'job:' + j.id, label: j.label, icon: 'do', type: j.room } : null); this.planKey = '';
+    this._pk = pinKey(p); this._said = p?.label; G.say?.(p ? `Guide: ${p.label}` : 'Guide off', 'comp'); this.tick(); return p;   // said here, so the tick does not say it again
+  }
   targetOf(p) {
     if (!p) return null;
     if (p.kind === 'lift') return { lift: true };
@@ -117,6 +121,7 @@ export class NavHUD {
     { const pk = pinKey(pin); const nm = pin && (pin.label || label(pin.room || pin.type)); if (this._pk !== undefined && pk !== this._pk && pin && !pin.ext && pin.kind !== 'site' && nm !== this._said && !(nm === this._told?.nm && Math.abs(G.time - this._told.t) < 20) && G.phase === 'play') { this._told = { nm, t: G.time }; G.say?.(`Guide now: ${nm}`, 'comp'); } if (pin?.kind !== 'site') this._said = nm; this._pk = pk; }   // never re-pin silently
     if (pin?.kind === 'fault' && !this.faults().some(f => f.id === pin.sys)) { this.pins.set(null); this.pins.cleared = false; this.planKey = ''; this._pk = pinKey(null); return this.tick(); }   // mended, or a different deck: this junction is no longer the place
     if (pin && pin.tx == null && this.dest?.type && !this.dest.lift && w.d.room[Math.floor(from.y)]?.[Math.floor(from.x)] === this.dest.type) { const r = this.dest.room, inIt = this.dest.deck === cur && r && from.x >= r.x && from.x < r.x + r.w && from.y >= r.y && from.y < r.y + r.h; if (!inIt) this.planKey = ''; }   // already in a room of that kind: that one will do
+    if (pin?.kind === 'person' && pin.person) { const h = G.sim?.heading?.(pin.person); if (h && (h.deckNo - 1 !== pin.deck || h.room !== pin.room || h.tx !== pin.tx || h.ty !== pin.ty)) { Object.assign(pin, { deck: h.deckNo - 1, room: h.room, tx: h.tx, ty: h.ty }); this.planKey = ''; } }   // they are off to somewhere else: the way goes there too
     const key = pinKey(pin) + '@' + cur;
     if (!pin || !decks) { this.plan = null; this.dest = null; this.planKey = key; }
     else if (key !== this.planKey || !this.dest) { this.plan = planRoute(G.plan, decks, cur, from, this.targetOf(pin), { world: w, TS: this.TS, ladder: !!G.fx?.liftLocked }); this.dest = this.plan?.dest || null; this.planKey = key; }
@@ -148,6 +153,8 @@ export class NavHUD {
     }
     if (this.dest && this.dest.deck === cur && this.dest.room && !out.some(m => m.dest)) { const r = this.dest.room, at = this.dest.at; out.push({ x: at ? this.dest.tx + 0.5 : r.x + r.w / 2, y: at ? this.dest.ty + 0.5 : r.y + r.h / 2, type: r.type, icon: r.type, frac: 1, color: ROUTE, pinned: true, dest: true }); }
     for (const f of this.faults()) { const on = pin?.kind === 'fault' && pin.sys === f.id; out.push({ x: f.tx + 0.5, y: f.ty + 0.5, type: 'repair', icon: 'repair', frac: 1, color: f.offline ? LATE : DUE, pinned: on, dest: on }); }
+    { const B = this.G.breach; if (B && !B.sealed && !this.G.away && B.deck === this.G.deck) out.push({ x: B.x / this.TS, y: B.z / this.TS, type: 'breach', icon: 'breach', frac: 1, color: LATE, pulse: true, item: { due: true } }); }   // the hole to patch: also for whoever cannot hear the roar
+    if (this.G.duty?.order?.kind === 'place') { const o = this.G.storyObjs?.find(q => q.box); if (o) out.push({ x: o.x / this.TS, y: o.z / this.TS, type: 'mission', icon: 'mission', frac: 1, color: DUE, item: { due: true } }); }   // the container your boss sent you to: the guide itself ends somewhere in the bay
     this.markers = out;
   }
   legDest() {   // where the current leg ends on this deck: {x, y, type, icon, tx, ty}
@@ -159,7 +166,7 @@ export class NavHUD {
   canStart(id) { const D = this.G.duty, l = D?.loop?.(id), t = l ? null : D?.findTask?.(id); return l ? !!D.early?.(l) : t ? !!D.soon?.(t) : false; }
   renderCard() {
     const pin = this.pin, p = this.plan; let h, dim = false;
-    if (!pin) { dim = true; const n = this.items.filter(i => i.due).length; h = `<div class="row">${ico('guide', 20)}<span class="nv-k">G</span><span class="ttl">No guide<small>pin your next duty</small></span><span class="due" style="font:600 10px var(--f-m,monospace)">${n ? `${n} ${ico('clock', 11)}` : ''}</span></div>`; if (conduitOn()) h = `<div class="row"><span class="nv-k">G</span><span class="ttl">Show the way<small>to your next duty</small></span></div>`; }
+    if (!pin) { dim = true; const n = this.items.filter(i => i.due).length; h = `<div class="row">${ico('guide', 20)}<span class="nv-k">G</span><span class="ttl">No guide<small>pin your next duty</small></span><span class="due" style="font:600 10px var(--f-m,monospace)">${n ? `${n} ${ico('clock', 11)}` : ''}</span></div>`; if (conduitOn()) h = `<div class="row"><span class="nv-k">G</span><span class="ttl">Show the way<small>${this.items.length ? 'to your next duty' : this.G.jobGo ? 'to your job' : 'to the nearest lift'}</small></span></div>`; }
     else if (!p) h = `<div class="row">${ico('warn', 20, LATE)}<span>${esc(short(pin.label || label(pin.room), 3))}</span></div>`;
     else {
       const leg = p.legs[0], r = leg.kind === 'walk' ? leg.route : null, nm = this.turnNow = nextTurn(r, this.turnNow, this.t), toLift = leg.kind === 'walk' && leg.to.type === 'lift' && p.legs.length > 1;

@@ -34,6 +34,10 @@ export const ROOM_PAINT = {
 /** the paint for a room type, or null (corridors, classic look) */
 export const roomPaint = (type) => (type && LOOK.value > 0 && ROOM_PAINT[type]) || null;
 
+// 'visible' of a cel-only paint: gone at once when the player switches to the classic look. One shared pair of functions: a getter written inside a builder keeps
+// that builder's mesh, and with it the whole deck, alive for as long as three.js remembers the material
+const CEL_ONLY = { get: () => LOOK.value > 0, set() {} };
+
 // ---- deck markings
 // three.js draws an id from Math.random for every object it makes: a private stream, so seeded runs are the same with and without the markings
 export function ownRandom(fn) { const R = Math.random; let s = 0x3a7c15; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; try { return fn(); } finally { Math.random = R; } }
@@ -74,7 +78,7 @@ function deckMarks0(rooms, TS, isOpen, halls = [], accent = 0x3f7fd0) {
   if (!parts.length) return null;
   const g = mergeGeometries(parts); parts.forEach(q => q.dispose());
   const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  Object.defineProperty(mesh.material, 'visible', { get: () => LOOK.value > 0, set() {} });   // gone at once when the player switches to the classic look
+  Object.defineProperty(mesh.material, 'visible', CEL_ONLY);   // gone at once when the player switches to the classic look
   mesh.name = 'deckMarks'; mesh.receiveShadow = true; mesh.userData.noAO = true; return mesh;
 }
 
@@ -99,7 +103,7 @@ export function wainscot(faces, TS, accent) { return ownRandom(() => {
   const m = new THREE.InstancedMesh(wainscotGeo(TS), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0 }), faces.length), o = new THREE.Object3D(), hall = new THREE.Color(accent).lerp(new THREE.Color(0x4a5568), 0.62);
   faces.forEach((f, i) => { const p = roomPaint(f.room); o.position.set(f.px - Math.sin(f.ry) * 0.009, 0, f.pz - Math.cos(f.ry) * 0.009); o.rotation.set(0, f.ry, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
     m.setColorAt(i, p ? new THREE.Color(p.floor).lerp(new THREE.Color(p.stripe), 0.16).multiplyScalar(0.8) : hall); });
-  Object.defineProperty(m.material, 'visible', { get: () => LOOK.value > 0, set() {} });
+  Object.defineProperty(m.material, 'visible', CEL_ONLY);
   m.name = 'wainscot'; m.receiveShadow = true; m.userData.noAO = true; return m;
 }); }
 
@@ -132,7 +136,7 @@ export function superGraphics(faces, TS, hall, top) { return ownRandom(() => {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
-  Object.defineProperty(m.material, 'visible', { get: () => LOOK.value > 0, set() {} });
+  Object.defineProperty(m.material, 'visible', CEL_ONLY);
   m.name = 'superGraphics'; m.receiveShadow = true; m.userData.noAO = true; return m;
 }); }
 
@@ -172,6 +176,6 @@ export function holoGrid(faces, tiles, TS, wallH, ceil) {
   const put = () => { o.updateMatrix(); m.setMatrixAt(i++, o.matrix); };
   for (const f of faces) { o.position.set(f.px - Math.sin(f.ry) * 0.006, wallH / 2, f.pz - Math.cos(f.ry) * 0.006); o.rotation.set(0, f.ry, 0); o.scale.set(TS, wallH, 1); put(); }
   for (const [x, y] of tiles) for (const up of [1, -1]) { o.position.set((x + 0.5) * TS, up > 0 ? 0.006 : ceil(x, y) - 0.012, (y + 0.5) * TS); o.rotation.set(-up * Math.PI / 2, 0, 0); o.scale.set(TS, TS, 1); put(); }
-  Object.defineProperty(mat, 'visible', { get: () => LOOK.value > 0, set() {} });
+  Object.defineProperty(mat, 'visible', CEL_ONLY);
   m.name = 'holoGrid'; m.frustumCulled = false; m.userData.noAO = true; return m;
 }

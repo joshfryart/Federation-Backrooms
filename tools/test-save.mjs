@@ -6,7 +6,7 @@ const fake = (init = {}) => { const m = new Map(Object.entries(init)); return { 
 const run = (o = {}) => ({ mode: 'nominal', ship: 'USF Test', seed: 7, decks: 3, time: 600, kills: 0, deaths: 0, proper: 5, rushed: 2, review: 80, cause: 'Watch ended', ...o });
 
 export async function saveTests(fail) {
-  const { createSave, migrate, SAVE_VERSION, SAVE_KEY, BOARD_SIZE } = await imp('js/save.js');
+  const { createSave, migrate, SAVE_VERSION, SAVE_KEY, BACKUP_KEY, BOARD_SIZE } = await imp('js/save.js');
   const ck = (c, m) => { if (!c) fail('save: ' + m); return !!c; };
   { // migration from the legacy keys, with the mirrors kept
     const st = fake({ fb_cfg: '{"sens":1.7,"calm":true,"learned":["a"]}', fb_meta: '{"runs":4,"bestDeck":5,"kills":9,"wins":1}', fb_best: '6' }); const S = createSave(st);
@@ -27,6 +27,11 @@ export async function saveTests(fail) {
     ck(S && S.persistent === false && S.cfg().sens === 1, 'blocked storage: stays in memory, flagged not persistent');
     const S0 = createSave(null); ck(S0.best() === 0, 'null storage ok');
     const S1 = createSave(fake({ fb_save: '{not json', fb_cfg: 'garbage' })); ck(S1.cfg().sens === 1, 'corrupt JSON falls back to defaults'); }
+  { // a save that cannot be read, or from a newer game, is replaced at load: its text is kept first, and the first copy stays
+    for (const bad of ['{not json', JSON.stringify({ v: SAVE_VERSION + 1, careers: [{ name: 'Ada' }] })]) {
+      const st = fake({ [SAVE_KEY]: bad }); createSave(st); ck(st.getItem(BACKUP_KEY) === bad && JSON.parse(st.getItem(SAVE_KEY)).v === SAVE_VERSION, 'unreadable save kept as a backup: ' + bad.slice(0, 12));
+      createSave(st); st.setItem(SAVE_KEY, 'other junk'); createSave(st); ck(st.getItem(BACKUP_KEY) === bad, 'an existing backup is never overwritten'); }
+    const st = fake(); createSave(st); createSave(st); ck(st.getItem(BACKUP_KEY) === null, 'a good save makes no backup'); }
   { // runs + boards
     const S = createSave(fake());
     const a = S.recordRun(run({ review: 50 })), b = S.recordRun(run({ review: 90 }));

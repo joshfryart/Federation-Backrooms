@@ -5,10 +5,10 @@
 import { iconSvg } from './icons.js';
 
 const words = (s, n) => { const w = String(s).replace(/\s+/g, ' ').trim().split(' '); return w.length > n ? w.slice(0, n).join(' ') + '…' : w.join(' '); };
-/** the whole message when it fits, else as many whole sentences as do, else whole words: a warning cut off after five words tells nobody what to do */
+/** the whole message when it fits, else as many whole sentences (the dot of a rank ends none) as do, else whole words: a warning cut off after five words tells nobody what to do */
 export const fit = (s, n = 88) => {
   const t = String(s).replace(/\s+/g, ' ').trim(); if (t.length <= n) return t.replace(/\.$/, '');
-  let out = ''; for (const p of t.match(/[^.!?]+[.!?]+(?=\s|$)|.+$/g) || []) { if ((out + p).trim().length > n) break; out += p; } if (out.trim()) return out.trim().replace(/\.$/, '');
+  let out = ''; for (const p of t.match(/(?:\b(?:Lt|Cmdr|Capt|Ens|Dr|J\.G)\.|[^.!?])+[.!?]+(?=\s|$)|.+$/g) || []) { if ((out + p).trim().length > n) break; out += p; } if (out.trim()) return out.trim().replace(/\.$/, '');
   return t.slice(0, n).replace(/[\s,;:—-]+\S*$/, '') + '…';
 };
 const cap = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;

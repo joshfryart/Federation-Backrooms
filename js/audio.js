@@ -91,13 +91,6 @@ export class Sound {
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f * 1.5; bp.Q.value = 4;
       const g = ctx.createGain(); g.gain.value = f === 120 ? 0.6 : 0.25; o.connect(bp); bp.connect(g); g.connect(this.buzz); o.start();
     }
-    // tension drone (gain driven by gorn proximity)
-    this.tension = ctx.createGain(); this.tension.gain.value = 0; this.tension.connect(this.ambBus);
-    for (const f of [55, 58.3, 110.7]) {
-      const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300;
-      o.connect(lp); lp.connect(this.tension); o.start();
-    }
     // room bed: one filtered-noise layer + one tone, re-tuned per room type (setRoom); events from roomTick
     const rn = ctx.createBufferSource(); rn.buffer = this.noiseBuf; rn.loop = true;
     this.roomBP = ctx.createBiquadFilter(); this.roomBP.type = 'bandpass'; this.roomBP.frequency.value = 400; this.roomBP.Q.value = 0.7;
@@ -311,10 +304,6 @@ export class Sound {
     else if (kind === 'door') { burst(0, 0.7, 0.25, 900); burst(0.75, 0.15, 0.3, 160); }
     else { for (let i = 0; i < 9; i++) burst(i * 0.18, 0.2, 0.1 + rnd() * 0.08, 1800 + rnd() * 1800); lp.frequency.value = 3200; } // whisper
   }
-  setTension(t) { // 0..1
-    if (!this.ctx) return;
-    this.tension.gain.setTargetAtTime(t * 0.12, this.ctx.currentTime, 0.2);
-  }
 
   _env(node, t0, a, d, peak) {
     node.gain.cancelScheduledValues(t0);
@@ -429,7 +418,9 @@ export class Sound {
   breath(vol = 0.12) { this.noise(0.45, vol, 900, 0.5, 'bandpass'); }
   setVolume(v) { if (this.master) this.master.gain.value = v; this.vol = v; }
   // the mixer: { sfx, amb, music, voice } each 0..1 (settings sliders, CFG.mix*)
-  setMix(m = {}) { this.mix = { ...(this.mix || {}), ...m }; if (!this.ctx) return; for (const k of ['sfx', 'amb', 'music', 'voice']) if (this[k + 'Bus'] && Number.isFinite(+this.mix[k])) this[k + 'Bus'].gain.setTargetAtTime(Math.max(0, Math.min(1, +this.mix[k])), this.ctx.currentTime, 0.05); }
+  setMix(m = {}) { this.mix = { ...(this.mix || {}), ...m }; if (!this.ctx) return; for (const k of ['sfx', 'amb', 'music', 'voice']) if (this[k + 'Bus'] && Number.isFinite(+this.mix[k])) this[k + 'Bus'].gain.setTargetAtTime(k === 'amb' && this.ashore ? 0 : Math.max(0, Math.min(1, +this.mix[k])), this.ctx.currentTime, 0.05); }
+  /** back at the title: the ship's hum, room beds and engines fade out until the next game (setMix keeps them off) */
+  setAshore(on) { this.ashore = !!on; this.setMix(); }
   get vbus() { return this.voiceBus || this.master; }   // where crew voices go (js/speech.js)
   // consoles (station panels): a soft two-note acknowledge, a lower buzz when the control refuses; panel open / close
   console(ok = true) { const j = [1, 1.122, 0.891][rnd() * 3 | 0]; this.noise(0.012, 0.03, 3500, 2, 'bandpass'); if (ok) { this.synth({ f: 1568 * j, dur: 0.06, type: 'triangle', vol: 0.05, det: [4], delay: 0.01 }); this.synth({ f: 2093 * j, dur: 0.09, type: 'triangle', vol: 0.045, det: [4], delay: 0.065, lp: [9000, 3000] }); } else { this.synth({ f: 311, dur: 0.12, type: 'square', vol: 0.045, det: [-10], lp: [1800, 700] }); this.synth({ f: 233, dur: 0.18, type: 'square', vol: 0.04, det: [-10], lp: [1500, 500], delay: 0.11 }); } }   // a soft tap, then the two-note acknowledge (pitch varies a little) or a low refusal

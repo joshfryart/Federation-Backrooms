@@ -9,7 +9,8 @@
 //   job game A Enter  X Space  d-pad / LS = arrows  Y 1  RB 2  LB 3  RT 4  LT 5  R3 6  L3 7  B cancel (Esc); the on-screen buttons show their glyph
 //   menus    d-pad / LS = move a cursor over the open layer's options (duty board, option menus, radio, comms)  A choose  B back
 //   nav map  d-pad / LS up-down = deck  A pin the hovered room  X find (F)  Y nearest lift (L)  B close
-//   screens  title / dead: A or Start = Enter  boot "Enter the ship": A  pause: A resume  lift panel: A ride, B close  perk: X / Y / RB = 1 / 2 / 3
+//   talk     d-pad / LS = pick what to say  A say it  B step back / end
+//   screens  title, files, who, options, pause, day and story cards, lift panel: d-pad / LS = move over the buttons  A press  B back (pause: resume)  boot "Enter the ship": A or Start
 // Calm: slower, smoothed look and no rumble. A glyph strip (`#padhint`) shows only while a pad was the last thing used.
 const DZ_MOVE = 0.22, DZ_LOOK = 0.14, DIGITAL = 0.38, YAW_RATE = 2.6, PITCH_RATE = 1.8;
 const DIG_ORDER = [3, 5, 4, 7, 6, 11, 10];   // job-game digits 1..7: Y, RB, LB, RT, LT, R3, L3
@@ -19,7 +20,8 @@ const CSS = `#padhint{position:fixed;right:14px;bottom:12px;z-index:60;display:n
 body.pad-on #padhint.on{display:flex}#padhint span{display:inline-flex;align-items:center;gap:5px;background:rgba(10,9,18,.72);border:1px solid #55507e;border-radius:999px;padding:3px 9px 3px 4px}
 #padhint b,.pgl{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;padding:0 4px;background:#b99be6;color:#0a0912;font:800 10px/1 system-ui,sans-serif}
 .pgl{margin-left:6px;vertical-align:middle}#padhint b.a,.pgl.a{background:#7fd69a}#padhint b.b,.pgl.b{background:#ee8a8a}#padhint b.x,.pgl.x{background:#7da8f0}#padhint b.y,.pgl.y{background:#f4c25b}
-.padsel{outline:2px solid #f4c25b!important;outline-offset:2px;background:rgba(244,194,91,.18)!important}`;
+.padsel{outline:2px solid #f4c25b!important;outline-offset:2px;background:rgba(244,194,91,.18)!important}
+body.pad-on #ui-resume{display:none}`;   // "Click to resume" is for a mouse
 
 export class PadInput {
   constructor(ctx) {
@@ -47,8 +49,7 @@ export class PadInput {
   modeNow() {
     const G = this.G, UI = G.menus?.UI;
     if (G.phase === 'play') { if (G.pilot?.active) return 'none'; if (UI?.wheel) return 'wheel'; if (G.hands?.open) return 'hands'; if (G.jobgame?.active && G.jobgame.phase) return 'job'; if (UI?.stack?.length) return 'layer'; if (G.nav?.mapOpen) return 'map'; return 'play'; }
-    if (G.phase === 'paused' && G.scriptPaused) return 'none';   // menus.js: Start resumes
-    return 'screen';
+    return G.phase === 'talk' ? 'talk' : 'screen';   // paused: Start is js/menus.js gamepad()
   }
 
   tick(dt = 1 / 60) {
@@ -59,7 +60,7 @@ export class PadInput {
     const dz = (x, y, d) => { const m = Math.hypot(x, y); if (m < d) return [0, 0]; const k = (m - d) / (1 - d) / m; return [x * k, y * k]; };
     const [lx, ly] = dz(ax(0), ax(1), DZ_MOVE), [rx, ry] = dz(ax(2), ax(3), DZ_LOOK);
     if (btn.some((v, i) => v && !this.prev[i]) || lx || ly || rx || ry) this.setActive(true);
-    const mode = this.modeNow(); if (mode !== this.mode) { this.releaseAll(); this.clearSel(); this.mode = mode; this.dir = null; if (this.G.hands) this.G.hands.stick = null; this.swallow = new Set(btn.map((v, i) => v ? i : -1).filter(i => i >= 0)); this.cur = 0; }
+    const mode = this.modeNow(); if (mode !== this.mode) { this.releaseAll(); this.clearSel(); this.mode = mode; this.dir = null; if (this.G.hands) this.G.hands.stick = null; this.swallow = new Set(btn.map((v, i) => v ? i : -1).filter(i => i >= 0)); this.cur = 0; this.box = null; }
     for (const i of [...this.swallow]) if (!btn[i]) this.swallow.delete(i);
     const down = (i) => btn[i] && !this.prev[i] && !this.swallow.has(i), up = (i) => !btn[i] && this.prev[i], on = (i) => btn[i] && !this.swallow.has(i);
     const calm = !!this.c.CFG?.calm;
@@ -69,7 +70,8 @@ export class PadInput {
     else if (mode === 'hands') this.G.hands.stick = { x: lx + (on(15) ? 1 : 0) - (on(14) ? 1 : 0), y: -ly + (on(12) ? 1 : 0) - (on(13) ? 1 : 0), down: on(0) || on(2) || on(7) };   // the stick is your hand, A / X / RT grips
     else if (mode === 'layer') this.layer({ down, lx, ly, dt });
     else if (mode === 'map') this.map({ down, lx, ly, dt });
-    else if (mode === 'screen') this.screen({ down });
+    else if (mode === 'talk') this.talk({ down, lx, ly, dt });
+    else if (mode === 'screen') this.screen({ down, lx, ly, dt });
     this.prev = btn; this.hints(mode);
   }
 
@@ -125,14 +127,27 @@ export class PadInput {
     if (down(0)) this.tap('Enter'); if (down(2)) this.tap('KeyF'); if (down(3)) this.tap('KeyL'); if (down(1)) this.tap('Escape');
   }
 
-  // ---- screens: title, loading, pause, perk pick, lift panel, death
-  screen({ down }) {
-    const G = this.G, ph = G.phase; if (typeof document === 'undefined') return;
-    const boot = document.getElementById('boot-go'); if (boot && boot.getClientRects().length && !boot.disabled && (down(0) || down(9))) { boot.click(); return; }
-    if (ph === 'title' || ph === 'dead') { if (down(0) || down(9)) this.tap('Enter'); }
-    else if (ph === 'paused') { if (down(0) || down(9)) this.c.resume?.(); }
-    else if (ph === 'perk') { [2, 3, 5].forEach((b, i) => { if (down(b)) this.tap('Digit' + (i + 1)); }); }
-    else if (ph === 'select') { if (down(0)) this.tap('Enter'); if (down(1)) this.tap('Escape'); }
+  // ---- a conversation (js/talk.js keydown)
+  talk({ down, lx, ly, dt }) {
+    this.dirNav(lx, ly, down, (code) => this.tap(code), dt);
+    if (down(0)) this.tap('Enter'); if (down(1)) this.tap('Escape');
+  }
+
+  // ---- screens: title, files, who, options, pause, lift panel, the cards of a day (js/hud-duty.js) and of its story: a cursor over the buttons that are up
+  /** the panel in front and its buttons */
+  screenBox() {
+    const box = this.G.phase === 'select' ? document.getElementById('liftui') : [...document.querySelectorAll('#bd-end.show, #bd-brief.show'), ...document.querySelectorAll('.screen.show')].find(e => e.getClientRects().length);
+    return [box, box ? [...box.querySelectorAll(this.G.phase === 'select' ? '.lr' : 'button:not([disabled]), input[type=checkbox]')].filter(e => e.getClientRects().length) : []];
+  }
+  screen({ down, lx, ly, dt }) {
+    if (typeof document === 'undefined') return;
+    const boot = document.getElementById('boot-go'); if (boot && boot.getClientRects().length && !boot.disabled) { if (down(0) || down(9)) boot.click(); return; }
+    const [box, T] = this.screenBox(); if (box !== this.box) { this.box = box; this.cur = -1; }
+    let i = T.indexOf(document.activeElement); if (i < 0) i = this.cur; if (!T[i]) i = Math.max(0, T.findIndex(e => e.matches('#begin, .pinned')), T.findIndex(e => e.matches('.cur')));
+    this.dirNav(lx, ly, down, (code, d) => { if (T.length) { i = (i + (d === 1 || d === 3 ? 1 : -1) + T.length) % T.length; this.cur = i; T[i].focus({ preventScroll: true }); T[i].scrollIntoView?.({ block: 'nearest' }); } }, dt);
+    this.clearSel(); const el = T[i]; if (el && this.active) el.classList.add('padsel');
+    if (down(1)) { if (this.G.phase === 'select') this.tap('Escape'); else box?.querySelector('#fileback, #whoback, #optback, #credback, #companyback, #resume')?.click(); }
+    else if (el && (down(0) || (down(9) && this.G.phase === 'title'))) el.click();
   }
 
   // ---- on-screen glyph hints (only while a pad is the active device)
@@ -146,7 +161,8 @@ export class PadInput {
     else if (mode === 'layer') items = [g('✥', 'Move'), g('A', 'Choose', 'a'), g('B', 'Back', 'b')];
     else if (mode === 'map') items = [g('↑↓', 'Deck'), g('A', 'Pin room', 'a'), g('X', 'Find', 'x'), g('Y', 'Lift', 'y'), g('B', 'Close', 'b')];
     else if (mode === 'wheel') items = [g('RS', 'Pick'), g('A', 'Confirm', 'a'), g('B', 'Cancel', 'b')];
-    else if (mode === 'screen') items = [g('A', 'Confirm', 'a'), G.phase === 'perk' ? g('X·Y·RB', '1·2·3') : '', G.phase === 'select' ? g('B', 'Close', 'b') : ''];
+    else if (mode === 'talk') items = [g('✥', 'Pick'), g('A', 'Say', 'a'), g('B', 'Back', 'b')];
+    else if (mode === 'screen') items = [g('✥', 'Move'), g('A', 'Confirm', 'a'), G.phase === 'select' ? g('B', 'Close', 'b') : ''];
     const sig = this.active + mode + G.phase; const html = items.join('');
     if (sig !== this.sig || html !== this._html) { this.sig = sig; this._html = html; this.el.innerHTML = html; this.el.classList.toggle('on', this.active && !!html); }
     if (mode === 'job' && this.active && (this._ann -= 1) <= 0) { this._ann = 6; this.annotate(); }

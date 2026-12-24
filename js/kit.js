@@ -43,9 +43,9 @@ export class Kit {
     switch (r.effect) {
       case 'faults': { const f = S?.faulted?.() || []; const rp = C.nearestRepair?.(true); const bad = rp && f.find(s => s.id === rp.sys); say(bad ? `${bad.name} ${S.status(rp.sys)}. Repairs go ${Math.round((h.job.repairMul - 1) * 100)}% faster with this in hand.` : f.length ? `faults: ${f.map(s => s.name).slice(0, 4).join(', ')}` : 'all readings nominal.'); break; }
       case 'vitals': if (near) { G.duty?._bump(near.person, r.heal); say(`${near.person.short}: pulse ${62 + (near.person.id % 30)}, stress ${near.cower ? 'high' : 'normal'}.`); } else say(`you are at ${Math.round(G.hp)}%, ${G.hp < 50 ? 'see a medic' : 'fit for duty'}.`); break;
-      case 'heal': if (near) { G.duty?._bump(near.person, r.heal); near.stunT = 0; say(`you treat ${near.person.short}. (+trust)`, 'good'); } else { G.hp = Math.min(G.maxHp, G.hp + r.selfHeal); say(`+${r.selfHeal} health.`, 'good'); } break;
+      case 'heal': if (near) { G.duty?._bump(near.person, r.heal); near.stunT = 0; say(`you treat ${near.person.short}. (+trust)`, 'good'); } else if (G.hp >= G.maxHp) say('you are not hurt.'); else { const n = Math.ceil(Math.min(r.selfHeal, G.maxHp - G.hp)); G.hp = Math.min(G.maxHp, G.hp + r.selfHeal); say(`+${n} health.`, 'good'); } break;
       case 'room': { C.world.reveal(P.x, P.z, 9); const [tx, ty] = C.world.tile(P.x, P.z), room = C.world.d.room[ty]?.[tx]; const items = (C.world.clutter || []).filter(c => Math.hypot(c.x - P.x, c.z - P.z) < 9).map(c => c.name); say(`${(room && G.duty?.placeOf?.(room)) || 'Corridor'}: ${items.length ? items.slice(0, 4).join(', ') : 'nothing loose'}${items.length > 4 ? '…' : ''}. Map updated.`); break; }
-      case 'people': { const c = this.crew(), fake = c.filter(e => false); say(`${c.length} life signs on this deck${fake.length ? ` — one ${Math.round(Math.hypot(fake[0].x - P.x, fake[0].z - P.z))} m away does not read human` : ''}.`, fake.length ? 'warn' : 'comp'); break; }
+      case 'people': { const c = this.crew(), fake = c.filter(e => false); say(`${c.length} life sign${c.length === 1 ? '' : 's'} on this deck${fake.length ? ` — one ${Math.round(Math.hypot(fake[0].x - P.x, fake[0].z - P.z))} m away does not read human` : ''}.`, fake.length ? 'warn' : 'comp'); break; }
       case 'hull': { const ph = G.phases?.status?.(); say(ph?.mode === 'hull_fatigue' ? `microfractures, ${Math.round((ph.severity || 0) * 100)}% fatigue.` : 'hull plating within tolerance.'); break; }
       case 'air': { const core = G.shipCore; if (core) { say(`life support ${S?.status?.('life') || 'nominal'}; O2 ${core.o2().toFixed(1)}%, CO2 ${Math.round(core.atmo.co2)} ppm.`, core.atmo.co2 >= 5000 ? 'warn' : 'comp'); break; }
         say(`life support ${S?.status?.('life') || 'nominal'}; O2 ${S?.status?.('life') === 'nominal' ? '20.9' : '18.4'}%.`); break; }
@@ -53,8 +53,8 @@ export class Kit {
       case 'duty': press('KeyJ'); break;
       case 'light': press('KeyF'); break;
       case 'fire': { const a = G.comms?.alerts; if (a?.active?.().some(x => x.id === 'fire')) say('hold E at the fire to put it out.'); else say('a cloud of powder. Nothing was burning.'); break; }
-      case 'clean': if (near) G.duty?._bump(near.person, 0.01); say('you mop the deck. Someone notices.'); break;
-      case 'heat': if (G.carry && ['cup', 'tray', 'ration'].includes(G.carry.item)) { G.carry.warm = true; say(`you warm the ${G.carry.name}.`, 'good'); } else say(`set to ${it.setting}: a precise cutting beam.`); break;
+      case 'clean': if (near) G.duty?._bump(near.person, 0.01); say(`you ${h.job.verbs[0]} the deck.${near ? ` ${near.person.short} notices.` : ''}`); break;
+      case 'heat': if (G.carry && ['cup', 'tray', 'ration'].includes(G.carry.item)) { G.carry.warm = true; say(`you warm the ${G.carry.name}.`, 'good'); } else say(`set to ${it.setting}. Nothing in your hands to warm.`); break;
       default: say('keep it in hand while you work.');
     }
     if (r.broke) G.say(`The ${h.name} gives out.`, 'warn'); return r;
@@ -82,7 +82,7 @@ export class Kit {
     const W = C.world; let x = P.x, z = P.z; for (let d = 0.5; d <= (t ? Math.hypot(t.x - P.x, t.z - P.z) : r.range); d += 0.25) { const nx = P.x - Math.sin(P.yaw) * d, nz = P.z - Math.cos(P.yaw) * d; if (W.solidAt(nx, nz)) break; x = nx; z = nz; }
     this.belt.splice(this.hand, 1); this.hand = -1; const mesh = makeItemMesh(h.model); mesh.position.set(x, mesh.userData.rest || 0.03, z); if (mesh.userData.lie) mesh.rotation.z = Math.PI / 2; C.scene.add(mesh);
     G.haul?.dropped.push({ mesh, x, z, carry: null, inst: it, name: displayName(it) });
-    G.say(`You throw the ${h.name}${t ? '' : '.'}${r.broke ? ' It breaks.' : ''}`, r.broke ? 'warn' : ''); return true;
+    G.say(`You throw the ${h.name}.${r.broke ? ' It breaks.' : ''}`, r.broke ? 'warn' : ''); return true;
   }
   target(range, dot = 0.8) { return this.front(this.crew(), range, dot); }
   // apply a hit profile to a crew member (stunned, trust)

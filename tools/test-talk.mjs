@@ -2,6 +2,7 @@
 // pause rules, jaw envelope, mood, intent availability + lock reasons, trust effects, lines).   node tools/test-talk.mjs
 // The browser half (E on a crew member -> phase 'talk', camera close + FOV down, world frozen but the speaker animates,
 // an intent moves trust, Esc / E end without the pause screen, camera restored exactly, robustness) is talkBrowser(page, fail).
+import { greetAt, GUNPOINT } from '../js/etiquette.js';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -87,6 +88,10 @@ export async function talkTests(fail) {
   { const r = () => 0.1, c = { mood: 'neutral', sir: 'sir', trust: 0.5, tags: ['speech:deadpan'], bark: ['Morning, sir.'], board: [{ name: 'EPS grid', status: 'nominal' }], deptName: 'Engineering', shipBad: 0 };
     ck(T.lineFor('greet', c, r).text === 'Morning, sir.', 'greet uses the billet bark pool');
     { const B = JSON.parse(readFileSync(join(ROOT, 'assets/data/comms.json'), 'utf8')).billets; for (const b in B) if (b !== 'co') for (const l of B[b].bark?.greetHi || []) ck(!/^(Captain|Admiral|Chief)\b/.test(l), `${b}: a greeting for anyone who outranks them names one rank: ${l}`); }
+    for (const id of ['greet', 'mood', 'small']) { const said = [], C = { ...c, bark: ['Morning, sir.', 'Sir.'], said }; for (let i = 0; i < 2; i++) said.push(T.lineFor(id, C, r).text); ck(new Set(said).size === 2, `${id}: asked twice, two different answers: ${said.join(' | ')}`); }
+    ck(/We lost Ens\. Reyes/.test(T.lineFor('mood', { ...c, lost: 'Ens. Reyes', said: [] }, r).text), 'how are you, after a death aboard: they say who is gone');
+    ck(greetAt('Morning, sir. All sealed.', 12) === 'Evening, sir. All sealed.' && greetAt('Evening. Keep to your station.', 1) === 'Morning. Keep to your station.' && greetAt('Good morning.', 5) === 'Good afternoon.' && greetAt('Hello.', 5) === 'Hello.', 'a greeting fits the hour of the one who says it');
+    ck(GUNPOINT.length > 3 && GUNPOINT.every(l => l.split('{sir}').length === 2), 'at gunpoint: every line has one place for how they address you');
     ck(/green/.test(T.lineFor('duty.status', c, r).text), 'status: all green from their department');
     ck(/EPS grid damaged/.test(T.lineFor('duty.status', { ...c, board: [{ name: 'EPS grid', status: 'damaged' }] }, r).text), 'status: names a damaged system');
     ck(T.lineFor('small', c, r).text === 'The coffee is warm. That is the highlight.', 'small talk from a speech tag');
@@ -145,6 +150,9 @@ export async function talkBrowser(page, fail) {
     const s0 = g.sim.t; frame(5); out.esc.runs = g.sim.t > s0;
     // E ends it too
     stand(); g.step(1 / 30, t); g.talk.begin(e); frame(10); key('KeyE'); frame(25); out.eEnd = G.phase === 'play' && !g.ui.frozen;
+    // a gesture on top of a still track (the pelvis of the sitting clip) must not add up frame after frame: it once rolled people head first into the floor
+    { const H = e.mesh.userData.human, was = [H.current, H.add], b = H.bones.pelvis; H.play('sitting_idle', { fade: 0 }); H.add = { pelvis: [0, 0, 0.07] }; H.update(1 / 30); const q = b.quaternion.clone(); for (let i = 0; i < 40; i++) H.update(1 / 30);
+      out.addUp = q.angleTo(b.quaternion); H.add = was[1]; H.play(was[0], { fade: 0 }); H.update(0); }
     // the talk UI is built on the second zoom frame (js/talk.js setupUI); a wheel key before that builds it at once and still picks
     stand(); g.step(1 / 30, t); g.talk.begin(e); { const tk = document.getElementById('tk'), n = g.talk.log.length; out.early = { on: tk.classList.contains('on'), deferred: !tk.classList.contains('in') && !!g.talk.uiDue }; key('Digit3'); out.early.pick = g.talk.log.length === n + 1 && g.talk.log[n].id === 'mood'; out.early.in = tk.classList.contains('in'); }
     frame(5); key('Escape'); frame(25); out.early.end = G.phase === 'play';
@@ -171,6 +179,7 @@ export async function talkBrowser(page, fail) {
   ck(r.digit, 'digits choose on the wheel');
   ck(r.esc.out === 'out' && !r.esc.layer && r.esc.phase === 'play' && !r.esc.pause && !r.esc.frozen && !r.esc.body && r.esc.dp < 1e-9 && r.esc.dq < 1e-9 && r.esc.fov && r.esc.runs, 'Esc ends it: no pause screen, camera and phase restored exactly, world runs');
   ck(r.eEnd, 'E ends the conversation');
+  ck(r.addUp < 0.05, `a held gesture stays put on a seated body (${r.addUp?.toFixed(2)} rad)`);
   ck(r.early.on && r.early.deferred && r.early.f1 && r.early.f2, 'talk UI shown at once, built on the second zoom frame ' + JSON.stringify(r.early));
   ck(r.early.pick && r.early.in && r.early.end, 'a wheel key before the UI is built builds it and picks ' + JSON.stringify(r.early));
   ck(r.gone.phase === 'play' && r.gone.dp < 1e-6 && !r.gone.active && !r.gone.frozen, 'speaker removed mid-talk: immediate restore');

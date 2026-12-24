@@ -74,6 +74,7 @@ export async function uiTests(fail) {
   const t5 = T.toastOf('Thick smoke — you can hardly breathe. Get low and get out. ' + 'More and more of it. '.repeat(6), 'warn').text; ck(t5.length <= 88 && /Get low and get out/.test(t5) && !/…/.test(t5), 'a long one stops at the end of a sentence: ' + t5);
   const t6 = T.toastOf('word '.repeat(60), 'warn').text; ck(t6.length <= 89 && /word…$/.test(t6), 'one endless sentence stops at a word'); ck(T.toastMs('x') === 3200 && T.toastMs('x'.repeat(88)) > 6000, 'longer text stays up longer');
   ck(T.toastOf('Nothing to put down here.', 'warn').text === 'Nothing to put down here' && T.toastOf('Helm: arriving at the station. All stop.', 'comp').text === 'Helm: arriving at the station. All stop', 'no message loses its second half');
+  ck(/^Lt\. J\.G\. Yamada: I am still waiting on this one: Look the container up/.test(T.toastOf('Lt. J.G. Yamada: I am still waiting on this one: Look the container up in the core. Do you need a hand?', 'warn').text), 'a rank does not end the message');
   ck(T.toastOf('Duty: Pharmacy and controlled meds count (sickbay). [J]', 'comp').text === 'Due: Pharmacy and controlled meds count', 'the whole duty name');
   ck(T.toastOf('x', '', { icon: 'lift', short: 'Lift' }).icon === 'lift', 'explicit icon wins'); ck(T.toastOf('Reactor log: faked.', 'warn').icon === 'fake', 'quality icon');
   for (const [, ic] of T.SAY_RULES) if (ic) ck(I.hasIcon(ic), 'toast icon exists: ' + ic);
@@ -171,6 +172,9 @@ export async function uiBrowser(page, fail) {
   });
   console.log('ui browser:', JSON.stringify(r));
   const ck = (c, m) => { if (!c) fail('ui browser: ' + m); };
+  { const was = page.viewportSize(); await page.setViewportSize({ width: 900, height: 506 }); await page.waitForTimeout(150);   // a small PC window: the message line stays clear of the radio lines
+    const w = await page.evaluate(() => { const s = document.getElementById('cm-stack'), l = document.createElement('div'); l.className = 'cm-line'; l.textContent = 'On my way. I am bringing the big toolbox, so give me a minute or two.'; s.append(l); const o = [s.getBoundingClientRect().right, document.getElementById('toast').getBoundingClientRect().left]; l.remove(); return o; });
+    ck(w[0] <= w[1], 'radio lines do not cover the message line in a 900 px window ' + w); if (was) await page.setViewportSize(was); }
   ck(r.board.open && r.board.frozen && r.board.pause && r.board.lanes >= 2 && r.board.blocks > 2 && r.board.tall && r.board.dutyHeld, 'J opens the duty board and pauses the world ' + JSON.stringify(r.board));
   ck(r.board.pop && r.board.popEsc, 'block popover + Esc closes only the popover');
   ck(r.esc.closed && r.esc.phase === 'play' && !r.esc.frozen && !r.esc.pauseShown && r.esc.runs, 'Esc closes the layer without pausing ' + JSON.stringify(r.esc));

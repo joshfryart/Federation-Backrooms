@@ -22,6 +22,7 @@ export async function socialTests(fail) {
       const roster = C.makeComplement(ship, seed), clock = new K.ShipClock({ seed }); clock.assign(roster);
       const t0 = performance.now(), g = S.generateSocial(roster, { seed, plan, data, clock, ship }); times.push(performance.now() - t0); stats.graphs++;
       const P = roster.people, n = P.length, tag = `${ship.name} seed ${seed}`;
+      { const alike = P.filter(p => { const l = g.ties(p.id).filter(r => ['friend', 'close-friend', 'old-shipmate'].includes(r.type)).map(r => r.reason); return new Set(l).size < l.length; }).length; ck(alike <= n * 0.1, `${tag}: ${alike} of ${n} people tell the same story about two friends`); }
       // relation consistency, degree caps, orphans
       for (let a = 0; a < n; a++) {
         let strong = 0;

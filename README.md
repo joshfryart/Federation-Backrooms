@@ -15,8 +15,8 @@
   <a href="https://github.com/joshfryart/Federation-Backrooms/actions/workflows/ci.yml"><img src="https://github.com/joshfryart/Federation-Backrooms/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
 </p>
 
-You are one crew member aboard a working starship of the United Starfarers' Fleet, anyone from Captain down to Cargo
-Handler, and 45 or so named crew go about their day around you. Do that person's job properly, rush it, fake it or
+You are one crew member aboard a working starship of the United Starfarers' Fleet, the newest and lowest-ranked in a career or
+anyone up to Captain in free roam, and 45 or so named crew go about their day around you. Do that person's job properly, rush it, fake it or
 skip it: the ship and the people on it notice. The whole thing is drawn like a cel-shaded cartoon, with 1980s hair to match.
 A parody / homage built with three.js, no build step.
 
@@ -56,15 +56,15 @@ A parody / homage built with three.js, no build step.
 
 <h2 align="center"><img src="docs/readme/h-about.svg" width="100%" alt="The game"></h2>
 
-You pick a ship and a role on the title screen (or leave the role to chance). The game gives you a mission and makes you
-that person: name, rank, uniform, superior, subordinates and duty card.
+In a career you choose a name, one of 13 starting posts, looks and a ship, and a boss gives you your orders. In free roam you go
+aboard one of these two ships as someone from her crew or as a person you make yourself.
 
 | Ship | What she is |
 |---|---|
 | **USF Saint John** | Research vessel, 155 m, 5 decks (Command, Habitat, Science, Services, Engineering), crew of 48 |
 | **USF Fredericton** | Scout, 92 m, 3 decks (Command, Habitat, Engineering), crew of 45. Less floor to walk. |
 
-The rooms are in the same place every run, and each ship keeps its own save. The stations work: press E at the helm, navigation, operations, communications, science, the command
+The rooms are in the same place every run. The stations work: press E at the helm, navigation, operations, communications, science, the command
 chair, reactor control, an engineering console or the coolant loop and a control panel opens while the ship keeps
 running (course, impulse, warp, condition, shields, sensors, viewscreen, ship-wide calls, six power breakers, reactor
 setting, coolant valve, scram). Engineering adds the field generators (structural integrity field, inertial dampers,
@@ -77,7 +77,7 @@ the security desk runs the brig fields and internal sensors, the shuttle bay con
 field, the airlock is interlocked, the holo-playroom runs programs with or without its safeties, and the computer core
 runs diagnostics. Bunks and sofas rest you, the gym works you out, the galley range cooks, the bar pours, washers and
 dryers run timed cycles, lab benches analyse what you carry, and plants can be tended. The stars in every window and on the viewscreen turn with the heading and streak at warp. The reactor setting, coolant valve and breakers stay as you left them
-for the next shift. The bridge, engineering, sickbay, galley,
+for the next day of a career. The bridge, engineering, sickbay, galley,
 cargo bay, arboretum and hundreds of fixtures are all there to use. The crew follow schedules: they walk between stations,
 ride the tubelifts, eat, work and gather in groups.
 
@@ -114,7 +114,7 @@ settles when they catch up, and **J** lists work anyone could do. It never touch
 
 <h2 align="center"><img src="docs/readme/h-features.svg" width="100%" alt="What you can do"></h2>
 
-- **Do your job.** **J** opens the duty board: pick **Properly** and the route is pinned (deck plan, floor chevrons, compass,
+- **Do your job.** **J** opens your orders in a career, or work to pick up in free roam: take a job and the route is pinned (deck plan, floor chevrons, compass,
   lift panel); the job opens by itself when you arrive.
 - **701 jobs, one module each.** Every job has a small file in `js/jobs/` with its own rules, input, win
   condition and failure mode: a reactor watch where you call real temperature crossings and ignore spikes, a fuel
@@ -158,8 +158,7 @@ needs the right item in your hand: if it is on your belt the first **E** takes i
 the room's supply point is marked first.
 
 **Fair play.** Each round is seeded, and two jobs of the same kind get different content. A clean job is faster; a
-fumbled one still gets done and is logged as rushed. Rushing is always one key and never a game. **Esc** (or
-**J → Stop working**) cancels, and the job stays due.
+fumbled one still gets done and is logged as rushed. **Esc** (or **J → Stop working**) cancels, and the job stays due.
 
 **Audit.** Every job in the ship was audited twice ([docs/job-audit.md](docs/job-audit.md)):
 
@@ -224,7 +223,7 @@ No build step: three.js and its addons are vendored in `vendor/`; models, textur
 
 | Key | Action | | Key | Action |
 |---|---|---|---|---|
-| **W A S D** | move | | **J** | duty board (hold: duty wheel) |
+| **W A S D** | move | | **J** | your orders, or work to pick up (hold: duty wheel) |
 | **Mouse** | look | | **Tab** (hold) | ship status |
 | **Shift** | sprint (loud) | | **M** | map |
 | **Space** | jump / climb props / wall-jump | | **G** | pin the next duty / cycle pins · put down what you carry |
@@ -260,7 +259,7 @@ Open these from the same server (or on the Pages site):
 | `voices.html` | crew voice sampler |
 | `soundboard.html` | the sound board: play any of the game's sounds |
 
-Design notes live in `docs/`: start with [docs/DESIGN-systems-nominal.md](docs/DESIGN-systems-nominal.md) and [docs/conduit.md](docs/conduit.md). Open work
+Design notes live in `docs/`: start with [docs/career.md](docs/career.md), [docs/DESIGN-systems-nominal.md](docs/DESIGN-systems-nominal.md) (the ship underneath) and [docs/conduit.md](docs/conduit.md). Open work
 and handoff notes are in [TODO.md](TODO.md).
 
 <h2 align="center"><img src="docs/readme/h-credits.svg" width="100%" alt="Credits and licenses"></h2>

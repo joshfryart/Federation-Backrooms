@@ -251,6 +251,7 @@ S('stowage', null, async () => {   // containers (js/stowage.js): fixed contents
   const n0 = a.count(k), first = { ...ca.lines[0] }, got = a.take(k, 0); ck(got && got.name === first.name && a.count(k) === n0 - 1, 'take one');
   ck(a.put(k, got) && a.count(k) === n0 && a.contents(k).lines.find(l => l.name === first.name).qty === first.qty, 'stow it back: same line again');
   ck(a.put(k, { name: 'mug of coffee' }) && a.contents(k).lines.some(l => l.name === 'mug of coffee'), 'stow something new');
+  ck(a.put(k, { name: 'meal tray, hot', use: 'thing', own: 'Eat' }) && a.take(k, a.contents(k).lines.findIndex(l => l.name === 'meal tray, hot')).own === 'Eat', 'a stowed meal can still be eaten');
   { const s2 = new ST.Stowage({ seed: 2, data }); s2.contents('y', 'corridor', 'locker'); for (let i = 0; i < 40; i++) s2.put('y', { name: 'thing ' + i }); let held = { id: 'carry', name: 'one too many' }; const said = [], U = new ST.StowUI({ stow: () => s2, stowables: () => held ? [held] : [], put: () => { const h = held; held = null; return h; }, say: (m) => said.push(m) }); U.cur = s2.contents('y'); U.putIn('carry');
     ck(held && /full/.test(said[0]), 'a full container turns a thing away and you keep it'); }
   const back = new ST.Stowage({ seed: 7, data }).load(JSON.parse(JSON.stringify(a))); ck(back.count(k) === a.count(k), 'contents survive a save round trip');
@@ -375,6 +376,8 @@ S('cel-materials', 'nominal', async (page) => {   // the cel look is in the mate
       ck(sh.uniforms.uWash === G.CEL_WASH && sh.fragmentShader.indexOf(G.WASH_FRAG) >= 0 && sh.fragmentShader.indexOf(G.WASH_FRAG) < sh.fragmentShader.indexOf('#include <opaque_fragment>'), `${id}: TV set wash for Low, before the output`);
       const n = sh.fragmentShader.length; G.giPatch(sh); ck(sh.fragmentShader.length === n, `${id}: patching twice adds nothing`);
     }
+    { const { holoGrid } = await import('./js/roompaint.js'), v = LOOK.value; LOOK.value = 1; const get = () => Object.getOwnPropertyDescriptor(holoGrid([], [[0, 0]], 2, 3, () => 3).material, 'visible').get;   // three.js keeps every ShaderMaterial for good: a getter of its own would keep the whole old deck in memory
+      ck(get() === get(), 'holoGrid: the visible getter holds no deck'); LOOK.value = v; }
     { const b = T.ShaderLib.basic, sh = { uniforms: {}, vertexShader: b.vertexShader, fragmentShader: b.fragmentShader }; G.giPatch(sh); ck(!sh.uniforms.uCel, 'unlit materials are left alone'); }
     // compile and draw: a lit sphere, banded (look on) and smooth (classic) differ, and the toggle needs no new program
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const R = new T.WebGLRenderer({ canvas: cv, preserveDrawingBuffer: true });
@@ -963,6 +966,7 @@ const br = await page.evaluate(async () => {
   G.comms.alerts.raise('hull_breach'); for (let i = 0; i < 5; i++) { G.phase = 'play'; g.step(0.05, i * 0.05); }
   const B = G.breach; if (!B) return { breach: null };
   const w = g.world; let spot = null; for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) { const x = B.x + a, z = B.z + b; if (!w.solidAt(x, z) && w.los(x, z, B.x, B.z)) { spot = [x, z]; break; } }
+  G.nav.buildMarkers(); const mark = G.nav.markers.find(m => m.icon === 'breach'), onMap = !!mark && Math.hypot(mark.x * G.nav.TS - B.x, mark.y * G.nav.TS - B.z) < 0.1;   // the map and the compass show where it is
   if (!spot) return { breach: true, spot: null };
   P.x = spot[0]; P.z = spot[1]; G.hp = G.maxHp = 1e6; const hp0 = G.hp, d0 = Math.hypot(B.x - P.x, B.z - P.z); for (let i = 0; i < 20; i++) { G.phase = 'play'; g.step(0.05, 1 + i * 0.05); } const hpLost = hp0 - G.hp, d1 = Math.hypot(B.x - P.x, B.z - P.z);
   dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); for (let i = 0; i < 220 && !B.sealed; i++) { G.phase = 'play'; G.hp = 1e6; g.step(0.05, 5 + i * 0.05); } dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' }));
@@ -974,10 +978,10 @@ const br = await page.evaluate(async () => {
   const C = G.shipCore, q = C.traffic.add(C.space, 'raider', 'Test', [1e5, 0, 0]), al = G.comms.alerts; q.ship.state = 'attack'; G.phase = 'play'; C.setAlert(null); al.clearAll(); C.updateAlert(null); C.emit({ type: 'traffic', what: 'attack', text: 'raid' }); const up = al.has('red'); C.traffic.remove(C.space, q.id); g.step(0.05, 90.05); const raid = { up, down: !al.has('red') };
   // an alert that moves to another deck: its banner says so
   const sc = () => document.querySelector('#ac-banner .sc')?.textContent; al.clearAll(); al.raise('fire', { deck: 0 }); g.step(0.05, 91); const s0 = sc(); al.raise('fire', { deck: 3 }); g.step(0.05, 91.05); const moved = s0 === 'Deck 1' && sc() === 'Deck 4'; al.clearAll();
-  return { breach: true, spot: true, raid, moved, fire, pulled: +(d0 - d1).toFixed(2), hpLost: +hpLost.toFixed(1), sealed: !!B.sealed };
+  return { breach: true, spot: true, onMap, raid, moved, fire, pulled: +(d0 - d1).toFixed(2), hpLost: +hpLost.toFixed(1), sealed: !!B.sealed };
 });
 console.log('breach:', JSON.stringify(br));
-if (!(br.breach && br.spot && br.pulled > 0.5 && br.hpLost > 1 && br.sealed && br.fire.room && br.fire.ask && br.fire.half && br.fire.out && br.raid.up && br.raid.down && br.moved)) fail('breach ' + JSON.stringify(br));
+if (!(br.breach && br.spot && br.onMap && br.pulled > 0.5 && br.hpLost > 1 && br.sealed && br.fire.room && br.fire.ask && br.fire.half && br.fire.out && br.raid.up && br.raid.down && br.moved)) fail('breach ' + JSON.stringify(br));
 });
 S('away', 'nominal', async (page) => {   // away teams (js/away.js): beam / shuttle to a site of each kind, the team follows and helps, finds picked up come back to the pad
 await installHelpers(page);
@@ -991,9 +995,9 @@ const aw = await page.evaluate(async () => {
     let p = S.sector.pois.find(q => ks.includes(q.kind)); if (!p) { for (let k = 1; k < 40 && !p; k++) { S.newSector(1000 + k); p = S.sector.pois.find(q => ks.includes(q.kind)); } }
     if (!p) { o.err = 'no contact'; out.push(o); continue; }
     S.pos = [p.pos[0], p.pos[1], p.pos[2] + p.r + 1000]; S.setFocus(p.id); S.scans[p.id] = 2; C.setShields(false); S.target = null; S.auto = false; C.helm.warp = C.helm.impulse = 0; C.flight.warp = C.flight.impulse = C.flight.kms = 0; if (C.fix) C.fix.bayDoors = true; C.tick(0.1);
-    const hold0 = S.hold.length; o.can = W.canGo(p.id, S, C, by).ok; g.panelCtx.goAway(by);
+    const hold0 = S.hold.length; o.can = W.canGo(p.id, S, C, by).ok; if (kind === 'caves') C.setWarp(3); g.panelCtx.goAway(by);   // warp just ordered: she must not leave with the team down
     for (let i = 0; i < 400 && !G.away; i++) { run(1, i * 0.05); if (document.querySelector('#flight.on svg')) o.flight = document.querySelector('#flight .nm').textContent; } o.flying = !!document.querySelector('#flight.on');
-    o.away = !!G.away; if (!G.away) { o.why = W.canGo(p.id, S, C, by).why; out.push(o); continue; }
+    o.left = C.helm.warp > 0 || C.flight.kms > 1; o.away = !!G.away; if (!G.away) { o.why = W.canGo(p.id, S, C, by).why; out.push(o); continue; }
     const w = g.world, ents = g.ents || [];
     const E = () => (g.ents || []).filter(e => e.kind?.startsWith('away'));
     G.hud2.renderBoard(); o.plate = /0 of \d/.test(document.getElementById('bd-board').textContent) || !W.trip.finds.length; { const c = document.getElementById('nv-compass'), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); G.nav.drawT = 0; G.nav.awayFrame(1, E()); o.compass = x.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0); }
@@ -1021,7 +1025,7 @@ const aw = await page.evaluate(async () => {
 });
 console.log('away:', JSON.stringify(aw));
 for (const o of aw) {
-  const bad = o.err || o.why || (!o.away ? 'did not go' : o.flying ? 'the flight is still on the screen' : o.leaks ? 'from the ship: ' + o.leaks : !o.exit ? 'no landing marker' : !o.plate || !o.compass ? "no count of the finds or no compass" : o.mates !== o.team ? 'team not all down' : o.onSolid ? 'landed in a wall' : !o.followed ? 'team did not follow' : o.got !== o.finds ? `picked up ${o.got}/${o.finds}` : o.picked !== o.finds ? 'pickup lines' : !o.home ? 'not home' : o.hold !== o.finds ? `pad has ${o.hold}/${o.finds}` : o.homeSolid ? 'home in a wall' : o.awayEnts ? 'site left behind' : (o.kind === 'derelict' && !(o.power0 === 0 && o.power1 === 1)) ? `derelict power ${o.power0}->${o.power1}` : (o.by === 'transporter' ? o.room !== 'transporter' : o.room !== 'shuttlebay') ? `came home to ${o.room}` : '');
+  const bad = o.err || o.why || (!o.away ? 'did not go' : o.flying ? 'the flight is still on the screen' : o.left ? 'the ship flew on without the team' : o.leaks ? 'from the ship: ' + o.leaks : !o.exit ? 'no landing marker' : !o.plate || !o.compass ? "no count of the finds or no compass" : o.mates !== o.team ? 'team not all down' : o.onSolid ? 'landed in a wall' : !o.followed ? 'team did not follow' : o.got !== o.finds ? `picked up ${o.got}/${o.finds}` : o.picked !== o.finds ? 'pickup lines' : !o.home ? 'not home' : o.hold !== o.finds ? `pad has ${o.hold}/${o.finds}` : o.homeSolid ? 'home in a wall' : o.awayEnts ? 'site left behind' : (o.kind === 'derelict' && !(o.power0 === 0 && o.power1 === 1)) ? `derelict power ${o.power0}->${o.power1}` : (o.by === 'transporter' ? o.room !== 'transporter' : o.room !== 'shuttlebay') ? `came home to ${o.room}` : '');
   if (bad) fail(`away ${o.kind} (${o.by}): ${bad}`);
 }
 });
@@ -1432,7 +1436,7 @@ const nom = await page2.evaluate(async () => {
         q.push = { prompt: /Push/.test(pr0), grab, pushing: !!P.pushing, moved: +(c.x - d0).toFixed(2), ahead: +(c.x - P.x).toFixed(2), vmax: +vmax.toFixed(2), mul: P.carryMul };
         G.carry = { name: 'Field toolbox', real: '', item: 'toolbox' }; tick(1); q.carry = { vm: !!HL.vm, bonus: g.haul && G.carry.item === 'toolbox' }; const n0 = c.mesh.userData.load.length; HL.putDown(); q.carry.loaded = c.mesh.userData.load.length === n0 + 1 && !G.carry; HL.takeFromCart(); q.carry.unloaded = G.carry?.item === 'toolbox'; G.carry = { name: 'Faucet washers', real: '', item: null }; HL.putDown(); q.carry.plain = !G.carry && c.mesh.userData.load.length === n0 + 1; HL.takeFromCart(); q.carry.plain &&= G.carry?.name === 'Faucet washers';
         HL.interact(); q.push.released = !P.cart && !P.pushing && c.pusher === null; tick(1); q.push.mulAfter = P.carryMul;
-        G.carry = { name: 'Supply crate', real: '', item: 'crate' }; tick(1); q.carry.slow = P.carryMul; P.yaw = Math.PI / 2; HL.putDown(); q.carry.dropped = HL.dropped.length === 1 && !G.carry; HL.interact(); q.carry.picked = G.carry?.item === 'crate' && !HL.dropped.length; { const wt = g.world.d.openTiles.find(([x, y]) => g.world.grid[y][x] === 0 && !g.world.isTube(x, y) && g.world.grid[y - 1]?.[x] === 1), was = [P.x, P.z, P.yaw]; [P.x, P.z] = g.world.center(...wt); P.z -= 0.85; P.yaw = 0; const n1 = HL.dropped.length; G.carry = { name: 'Bucket', real: '', item: null }; q.carry.atWall = HL.putDown() && HL.dropped.length === n1 + 1; q.carry.atWall &&= HL.interact() && G.carry?.name === 'Bucket'; [P.x, P.z, P.yaw] = was; } G.carry = null; tick(1); } }
+        G.carry = { name: 'Supply crate', real: '', item: 'crate' }; tick(1); q.carry.slow = P.carryMul; P.yaw = Math.PI / 2; HL.putDown(); q.carry.dropped = HL.dropped.length === 1 && !G.carry; HL.interact(); q.carry.picked = G.carry?.item === 'crate' && !HL.dropped.length; { const wt = g.world.d.openTiles.find(([x, y]) => g.world.grid[y][x] === 0 && !g.world.isTube(x, y) && g.world.grid[y - 1]?.[x] === 1), was = [P.x, P.z, P.yaw]; [P.x, P.z] = g.world.center(...wt); P.z -= 0.85; P.yaw = 0; const n1 = HL.dropped.length; G.carry = { name: 'Bucket', real: '', item: null }; q.carry.atWall = HL.putDown() && HL.dropped.length === n1 + 1; q.carry.atWall &&= HL.interact() && G.carry?.name === 'Bucket'; [P.x, P.z, P.yaw] = was; } G.carry = null; tick(1); HL.keepCarts(); q.carry.kept = HL.kept['carts' + HL.deck].includes(c) && c.x !== c.home[0]; } }
       out.equip = q; G.simT = 0; if (g.sim && simTick0) g.sim.tick = simTick0;
     }
     { // handhelds: NPC kit on the body / in the hand, tricorder speeds a repair, improvised weapon stuns and breaks a foldable (js/handhelds.js, js/kit.js)
@@ -1551,7 +1555,7 @@ console.log('nominal:', JSON.stringify(nom));
   if (q.cart && !(q.cart.phases.includes('push') && q.cart.moved > 2 && q.cart.gap < 2.2 && q.cart.wheels > 3 && q.cart.released)) fail('equipment: NPC cart haul ' + JSON.stringify(q.cart));
   if (!q.cart) fail('equipment: no NPC cart haul could start');
   if (!q.push || !(q.push.prompt && q.push.grab && q.push.pushing && q.push.moved > 0.5 && q.push.ahead > 0.6 && q.push.vmax < 2.4 && q.push.mul === 0.6 && q.push.released && q.push.mulAfter > 0.9)) fail('equipment: player cart ' + JSON.stringify(q.push));
-  if (!q.carry || !(q.carry.vm && q.carry.loaded && q.carry.unloaded && q.carry.plain && q.carry.slow < 0.9 && q.carry.dropped && q.carry.picked && q.carry.atWall)) fail('equipment: player carry ' + JSON.stringify(q.carry)); }
+  if (!q.carry || !(q.carry.vm && q.carry.loaded && q.carry.unloaded && q.carry.plain && q.carry.slow < 0.9 && q.carry.dropped && q.carry.picked && q.carry.atWall && q.carry.kept)) fail('equipment: player carry ' + JSON.stringify(q.carry)); }
 { const q = nom.hh || {}; console.log('handhelds:', JSON.stringify(q));   // handheld job equipment / improvised weapons (js/kit.js)
   if (!q.kit || !q.worn || q.worn.bone !== 'pelvis' || q.inHand !== 'hand_r') fail('handhelds: NPC kit on the body / in hand ' + JSON.stringify(q.worn) + q.inHand);
   if (!q.repair || !q.repair.faster || !q.repair.scan) fail('handhelds: tricorder repair ' + JSON.stringify(q.repair));

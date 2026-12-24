@@ -16,8 +16,8 @@ export function mountFiles({ save, onPlay = () => {}, onNew = () => {}, onDeath 
   const el = doc.getElementById('files'), list = el.querySelector('#filelist'), head = el.querySelector('h2'), msg = el.querySelector('#filemsg'); let open = false, armed = null, dead = null;
   const card = (f, i) => {
     if (!f) return `<section class="fcard empty" data-i="${i}"><h3>File ${i + 1}</h3><p>Empty</p><div class="fbtns"><button type="button" class="btn" data-do="new">New career</button></div></section>`;
-    const p = postOf(f), ship = nominalShip(f.hull);
-    return `<section class="fcard" data-i="${i}"><h3>${esc(nameOf(f))}</h3><p class="frank">${esc(RANKS[p.rank][0])}, ${esc(p.title)}</p><p>${esc(ship.name)}</p><p>Day ${f.day}, ${f.points} career point${f.points === 1 ? '' : 's'}</p>
+    const p = postOf(f), ship = nominalShip(f.hull), pts = Math.max(0, f.points + (f.snap?.duty?.points || 0));   // today's points too, as the screen shows them
+    return `<section class="fcard" data-i="${i}"><h3>${esc(nameOf(f))}</h3><p class="frank">${esc(RANKS[p.rank][0])}, ${esc(p.title)}</p><p>${esc(ship.name)}</p><p>Day ${f.day}, ${pts} career point${pts === 1 ? '' : 's'}</p>
       <p class="fsoft">${f.dead ? `Died on day ${f.dead.day}: ${esc(f.dead.cause)}` : `Played ${playedFor(f.played)}, saved ${whenSaved(f.savedAt)}`}</p>
       <div class="fbtns"><button type="button" class="btn" data-do="${f.dead ? 'dead' : 'play'}">${f.dead ? 'What happens now?' : 'Continue'}</button><button type="button" class="btn alt" data-do="copy">Copy</button><button type="button" class="btn alt" data-do="erase">${armed === i ? 'Really erase?' : 'Erase'}</button></div></section>`;
   };

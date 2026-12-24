@@ -10,6 +10,7 @@ import { deptCol, DEPT_LETTER } from './icons.js';
 import { toastOf } from './toasts.js';
 import { RANKS, inRoom } from './data.js';
 import { party } from './bridge.js';
+import { greetAt } from './etiquette.js';
 
 const CSS = `
 #ac-banner.fold{flex-direction:row;justify-content:center;flex-wrap:wrap}#ac-banner.fold .ac-card{flex:none}#ac-banner.fold .ac-card :is(.m,.w,.k,.sc){display:none!important}
@@ -116,7 +117,7 @@ export class CommsHUD {
 
   // ---- banner / badge
   renderBanner() {
-    const act = this.alerts.active(), room = document.body.classList.contains('touch') ? 2 : 3; this.sig = act.map(a => a.id + a.deck).join(',');
+    const act = this.alerts.active(), room = document.body.classList.contains('touch') ? 2 : 3; this.sig = act.map(a => a.id + a.deck + a.reason).join(',');
     this.elBadge.style.display = act.length ? 'none' : ''; this.fold();
     this.elBadge.innerHTML = `Condition green<i>— ${esc(ALERTS.nominal.short)}</i>`;
     this.elBanner.innerHTML = act.slice(0, room).map((a, i) => {
@@ -223,7 +224,7 @@ export class CommsHUD {
     else if (id === 'order') { const r = D?.order(p, null); if (r && !r.ok && !r.refused) say(r.why, 'warn'); this.openPanel(null); }
     else if (id === 'help') { const r = D?.askHelp(p); if (r && !r.ok && !r.refused) say(r.why, 'warn'); this.openPanel(null); }
     else if (id === 'loc') { const w = this.sim.where?.(p) || this.G.sim?.where?.(p); say(w ? (w.transit ? `${p.short} is between decks.` : `${p.short} is ${inRoom(w.room)}, deck ${w.deckNo}.`) : `${p.short} is not on the board.`, 'comp'); UIHUB.menus?.locate?.(p); }
-    else if (id === 'hi') { const m = this.sim.say({ from: party(this.sim.player), to: party(p), text: `Morning, ${p.family || p.short}.`, priority: 'routine', channel: 'comm', kind: 'hail' }); this.sim.after(1.5, () => this.sim.say({ from: party(p), to: party(this.sim.player), text: 'Morning.', priority: 'routine', channel: 'comm', kind: 'reply', re: m?.id })); this.openPanel(null); }
+    else if (id === 'hi') { const m = this.sim.say({ from: party(this.sim.player), to: party(p), text: `Hello, ${p.family || p.short}.`, priority: 'routine', channel: 'comm', kind: 'hail' }); this.sim.after(1.5, () => this.sim.say({ from: party(p), to: party(this.sim.player), text: greetAt('Morning.', this.sim.clock.localHour(p)), priority: 'routine', channel: 'comm', kind: 'reply', re: m?.id })); this.openPanel(null); }
   }
   panelClick(e) {
     const t = e.target, o = t.closest('[data-opt]'); if (o) { this.choose(o.dataset.opt); return; }
@@ -251,7 +252,7 @@ export class CommsHUD {
   update(dt) {
     this.t += dt; const vis = !this.G || VISIBLE_PHASES.has(this.G.phase), disp = vis ? '' : 'none';
     for (const e of [this.elBanner, this.elStack, this.elPa]) e.style.display = disp; if (!vis) { this.elBadge.style.display = 'none'; return; }
-    if (this.alerts.active().map(a => a.id + a.deck).join(',') !== this.sig) this.renderBanner(); else this.elBadge.style.display = this.alerts.active().length ? 'none' : '';
+    if (this.alerts.active().map(a => a.id + a.deck + a.reason).join(',') !== this.sig) this.renderBanner(); else this.elBadge.style.display = this.alerts.active().length ? 'none' : '';
     if ((this.elT -= dt) <= 0) { this.elT = 0.5; this.fold(); for (const el of this.elBanner.querySelectorAll('[data-el]')) { const a = this.alerts.get(el.dataset.el); if (a) el.textContent = fmtElapsed(this.alerts.elapsed(a)); } if (this.panel === 'details') this.renderDetails(); if (this.panel === 'log') this.renderLog(); }
     if (this.paT > 0 && (this.paT -= dt) <= 0) this.elPa.classList.remove('on');
     for (const l of [...this.lines]) { l.age += dt; if (l.age > l.life) { l.el.classList.add('fade'); if (l.age > l.life + 0.9) { l.el.remove(); this.lines.splice(this.lines.indexOf(l), 1); } } }

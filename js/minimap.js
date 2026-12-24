@@ -145,6 +145,8 @@ export function drawPlan(g, s) {
     if (m) { g.save(); g.translate(cx * sc, cy * sc); drawRing(g, m, bs * 1.15, t); g.restore(); }
     if (hot) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([5, 4]); g.beginPath(); g.arc(cx * sc, cy * sc, bs * 0.95 + Math.sin(t * 5) * 2, 0, 7); g.stroke(); g.setLineDash([]); } }
   const [ex, ey] = d.exit; g.fillStyle = 'rgba(8,16,30,.9)'; g.beginPath(); g.arc((ex + 0.5) * sc, (ey + 0.5) * sc, bs * 0.46, 0, 7); g.fill(); drawIcon(g, 'lift', (ex + 0.5) * sc, (ey + 0.5) * sc, bs * 0.62, '#e6f2ff', 2);
+  const mids = new Set(d.rooms.map(r => (r.x + r.w / 2) + ',' + (r.y + r.h / 2)));
+  for (const m of s.markers || []) if (m.icon && !mids.has(m.x + ',' + m.y)) { drawBadge(g, m.type, m.x * sc, m.y * sc, bs * 1.15); g.save(); g.translate(m.x * sc, m.y * sc); drawRing(g, m, bs * 1.15, t); g.restore(); }   // a fault, a breach, someone waiting: they stand at a spot, not in the middle of a room
   for (const m of s.markers || []) if (m.dest) ping(g, m.x * sc, m.y * sc, bs, t);
   if (s.player) { const p = s.player; g.save(); g.translate(p.x * sc, p.y * sc); g.rotate(-p.yaw); playerArrow(g, Math.max(6, sc * 0.6)); g.restore(); }
   g.restore();
