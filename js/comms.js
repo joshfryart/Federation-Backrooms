@@ -192,7 +192,7 @@ export class CommsSim {
       const m = send('Requesting assistance.', 'request', { priority: 'urgent' }), plan = this.bridge.respond(m, this.ctx()), last = Math.max(...plan.map(p => p.delay)); this.sayPlan(plan);
       if (this.bridge.manned) {
         const want = top?.id === 'intruder' ? 'sec' : ['fire', 'hull_breach'].includes(top?.id) ? 'dc' : ['medical_emergency', 'contamination'].includes(top?.id) ? 'nurse' : 'dc', p = this.one(want) || this.one('dc');
-        if (p) { this.after(last + 2, () => this.say({ from: plan[0].msg.from, to: party(p), text: `${p.short}, Bridge. ${pl.short} needs assistance. Respond.`, priority: 'urgent', channel: 'comm', kind: 'order' })); this.after(last + 5, () => this.say({ from: party(p), to: me, text: this.onAssist?.(p) ? 'On my way, stand by where you are.' : 'I cannot leave here right now. Keep me posted.', priority: 'urgent', channel: 'comm', kind: 'orderreply' })); }
+        if (p) { this.after(last + 2, () => this.say({ from: plan[0].msg.from, to: party(p), text: `${p.short}, Bridge. ${pl.short} needs assistance. Respond.`, priority: 'urgent', channel: 'comm', kind: 'order' })); this.after(last + 5, () => this.say({ from: party(p), to: me, text: 'On my way, stand by where you are.', priority: 'urgent', channel: 'comm', kind: 'orderreply' })); }
       }
       return m;
     }
