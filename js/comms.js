@@ -70,7 +70,7 @@ export class CommsSim {
     if (b != null) this.say(this.bridge.watchChange(b));
     if (!this.started) { this.started = true; this.after(1.5, () => this.runStart()); }
     if (this.shipState && (this.nAuto -= dt) <= 0) { this.nAuto = 1; this.alerts.autoFromShip(this.shipState); }
-    if (this.q.length < 24) {   // keep the chatter readable: no new routine traffic while the queue is busy
+    if (this.q.length < 24 && !this.quiet) {   // keep the chatter readable: no new routine traffic while the queue is busy, or in the thick of a story (quiet)
       if ((this.nCheck -= dt) <= 0) { this.nCheck = this.checkEvery * (0.85 + this.rr() * 0.3); this.routineCheck(); }
       if ((this.nOrder -= dt) <= 0) { this.nOrder = this.orderEvery * (0.85 + this.rr() * 0.3); this.routineOrder(); }
     }
@@ -148,7 +148,7 @@ export class CommsSim {
       this.after(at, () => {
         if (!this.alerts.has(def.id)) return;   // cleared meanwhile
         const m = this.say(this.toBridge(c.p, c.r.l, pri, { kind: 'alertresp', alert: def.id, deck: a.deck }));
-        if (manned ? i < 3 : i === 0) this.sayPlan(this.bridge.respond({ ...m, alert: def.id }, this.ctx()));
+        if (manned ? i < 3 && !['co', 'xo'].includes(c.p.billet) : i === 0) this.sayPlan(this.bridge.respond({ ...m, alert: def.id }, this.ctx()));
       });
     });
     if (manned && chosen.length) this.after(2.4 + 6 * 1.5 + 5, () => { if (this.alerts.has(def.id) && this.bridge.manned) { const sp = this.bridge.speaker(); this.say({ from: party(sp), to: ALL_PARTY, text: `${Math.min(chosen.length, 10)} stations reporting. Maintain ${def.label.toLowerCase()} until further notice.`, priority: 'routine', channel: 'comm', alert: def.id, kind: 'alertsummary' }); } });

@@ -99,7 +99,10 @@ export class NavHUD {
   rideTarget() { const l = this.plan?.legs?.find(l => l.kind === 'ride'); return l ? l.to : null; }
 
   // ---- pins
-  setPin(p, sayIt = true) { this.pins.set(p); this.pins.cleared = !p; this.planKey = ''; this.tick(); if (sayIt) this.G.say?.(p ? `Guide: ${p.label || label(p.room || p.type)}` : 'Guide off', 'comp'); return p; }
+  /** a new run: the place you were guided to belongs to the last one */
+  forget() { this.pins = new Pins(); this.planKey = ''; this._pk = undefined; this.plan = this.route = this.dest = null; }
+  setPin(p, sayIt = true) { if (p?.kind === 'person' && this.G.sim?.abed?.(p.person)) { this.G.say?.(`${p.person.short} is in bed. Try again later.`, 'comp'); return null; }   // asleep behind another door: there is no way to them
+    this.pins.set(p); this.pins.cleared = !p; this.planKey = ''; this.tick(); if (sayIt) this.G.say?.(p ? `Guide: ${p.label || label(p.room || p.type)}` : 'Guide off', 'comp'); return p; }
   cycle() {
     const G = this.G, j = G.jobGo; if (G.away) { G.say?.('The strip at the top points to the finds and the way home.', 'comp'); return null; }   // the ship's lifts and rooms are not here
     this.items = dutyItems(G.duty); const p = this.pins.cycle(this.items, j ? { kind: 'job', id: 'job:' + j.id, label: j.label, icon: 'do', type: j.room } : null); this.planKey = '';
@@ -121,6 +124,7 @@ export class NavHUD {
     { const pk = pinKey(pin); const nm = pin && (pin.label || label(pin.room || pin.type)); if (this._pk !== undefined && pk !== this._pk && pin && !pin.ext && pin.kind !== 'site' && nm !== this._said && !(nm === this._told?.nm && Math.abs(G.time - this._told.t) < 20) && G.phase === 'play') { this._told = { nm, t: G.time }; G.say?.(`Guide now: ${nm}`, 'comp'); } if (pin?.kind !== 'site') this._said = nm; this._pk = pk; }   // never re-pin silently
     if (pin?.kind === 'fault' && !this.faults().some(f => f.id === pin.sys)) { this.pins.set(null); this.pins.cleared = false; this.planKey = ''; this._pk = pinKey(null); return this.tick(); }   // mended, or a different deck: this junction is no longer the place
     if (pin && pin.tx == null && this.dest?.type && !this.dest.lift && w.d.room[Math.floor(from.y)]?.[Math.floor(from.x)] === this.dest.type) { const r = this.dest.room, inIt = this.dest.deck === cur && r && from.x >= r.x && from.x < r.x + r.w && from.y >= r.y && from.y < r.y + r.h; if (!inIt) this.planKey = ''; }   // already in a room of that kind: that one will do
+    if (pin?.kind === 'person' && G.sim?.abed?.(pin.person)) { this.setPin(null, false); G.say(`${pin.person.short} has gone to bed.`, 'comp'); return; }   // behind another door
     if (pin?.kind === 'person' && pin.person) { const h = G.sim?.heading?.(pin.person); if (h && (h.deckNo - 1 !== pin.deck || h.room !== pin.room || h.tx !== pin.tx || h.ty !== pin.ty)) { Object.assign(pin, { deck: h.deckNo - 1, room: h.room, tx: h.tx, ty: h.ty }); this.planKey = ''; } }   // they are off to somewhere else: the way goes there too
     const key = pinKey(pin) + '@' + cur;
     if (!pin || !decks) { this.plan = null; this.dest = null; this.planKey = key; }
@@ -210,8 +214,8 @@ export class NavHUD {
     this.drawT -= dt;
     if (this.drawT <= 0) {
       this.drawT = 1 / 30; const mm = document.getElementById('minimap');
-      if (this.t - (this._miniAt ?? -9) > 1) { this._miniAt = this.t; this._miniOn = !!mm && getComputedStyle(mm.parentElement).display !== 'none'; }   // a phone has no deck plan in the corner: drawing it anyway took a quarter of the game's own work per frame
-      if (mm && this._miniOn) { if (mm.width !== 416) { mm.width = mm.height = 416; } this.drawMini(mm, f, ld); }
+      if (this.t - (this._miniAt ?? -9) > 1) { this._miniAt = this.t; this._miniOn = !!mm && getComputedStyle(mm.parentElement).display !== 'none'; this._miniK = null; }   // a phone has no deck plan in the corner: drawing it anyway took a quarter of the game's own work per frame
+      if (mm && this._miniOn) { if (mm.width !== 416) { mm.width = mm.height = 416; this._miniK = null; } this.drawMini(mm, f, ld); }
       const car = w.car || { tx: w.d.exit[0], ty: w.d.exit[1] };
       const cm = [{ x: car.tx + 0.5, y: car.ty + 0.5, icon: 'lift', color: '#cfe1f3' }, ...this.markers.filter(m => !m.dest && m.item?.due).map(m => ({ x: m.x, y: m.y, icon: m.icon, color: m.color, frac: m.frac }))];
       // the big marker points at the next stretch of the ROUTE (~2 tiles ahead), not straight at the destination through the walls; the metres are the path length
@@ -228,11 +232,14 @@ export class NavHUD {
     let n = 0; if (explored) for (let i = 0; i < explored.length; i++) n += explored[i];
     const k = `${d.deck}:${sc.toFixed(2)}:${dim ? 1 : 0}`, c = this.layers.get(k);
     if (c && (c.n === n || this.t - c.at < 0.5)) return c.cv;
-    const cv = bakeDeck(d, explored, sc, { dim, canvas: c?.cv }); this.layers.set(k, { cv, n, at: this.t }); return cv;
+    const cv = bakeDeck(d, explored, sc, { dim, canvas: c?.cv }); this.bakes = (this.bakes || 0) + 1; this.layers.set(k, { cv, n, at: this.t }); return cv;
   }
   drawMini(mm, f, ld) {
     const w = this.world, sc = mm.width / 26, G = this.G, car = w.car || { tx: w.d.exit[0], ty: w.d.exit[1] };
-    drawLocal(mm.getContext('2d'), { d: w.d, layer: this.layerFor(w.d, w.explored, sc), explored: w.explored, sc, px: f.x, py: f.y, yaw: this.P.yaw, rot: this.P.yaw, route: this.route, dest: ld, markers: this.markers, t: this.t, lift: { x: car.tx + 0.5, y: car.ty + 0.5 }, liftOk: !G.fx?.liftLocked });
+    const layer = this.layerFor(w.d, w.explored, sc), M = this.markers, still = !this.route && !ld && !M.some(m => m.pulse);   // nothing on it moves by itself: draw it again only when you or something on it has changed (and once a second: a browser may empty a canvas, after the screen was off for one)
+    const k = still ? `${w.d.deck}|${this.bakes}|${f.x}|${f.y}|${this.P.yaw}|${car.tx}|${car.ty}|${!G.fx?.liftLocked}|` + M.map(m => `${m.x},${m.y},${m.type},${m.frac},${m.color},${m.pinned}`).join(';') : null;
+    if (k && k === this._miniK && mm === this._miniC && w === this._miniW) return; this._miniK = k; this._miniC = mm; this._miniW = w;
+    drawLocal(mm.getContext('2d'), { d: w.d, layer, explored: w.explored, sc, px: f.x, py: f.y, yaw: this.P.yaw, rot: this.P.yaw, route: this.route, dest: ld, markers: this.markers, t: this.t, lift: { x: car.tx + 0.5, y: car.ty + 0.5 }, liftOk: !G.fx?.liftLocked });
   }
   beacon(icon) {
     if (this.beacons[icon]) return this.beacons[icon];

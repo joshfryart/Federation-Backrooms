@@ -56,6 +56,7 @@ export function cleanCharacter(c) { return { given: cleanName(c?.given, 'Alex'),
 /** your person takes over a post: same place in the chain of command, same quarters and shift, your name and looks */
 export function putAboard(roster, character) {
   const c = cleanCharacter(character), p = roster.people.find(x => x.billet === c.billet) || roster.people.find(x => x.billet !== 'player'); if (!p) return null;
+  const twin = p.family !== c.family && roster.people.find(x => x !== p && x.family === c.family); if (twin) { twin.family = p.family; twin.short = `${RANK_SHORT[twin.rank]} ${twin.family}`; twin.full = `${RANKS[twin.rank][0]} ${twin.given} ${twin.family}`; }   // nobody else aboard has your last name: they take the one your post came with
   p.given = c.given; p.family = c.family; p.short = `${RANK_SHORT[p.rank]} ${p.family}`; p.full = `${RANKS[p.rank][0]} ${p.given} ${p.family}`; p.look = c.look; p.body = c.look.body; p.own = true;
   const v = makeVoice(p, mulberry32((c.look.seed ^ 0x51ed270b) >>> 0)); p.voice = v.voice; p.tags = v.tags; p.persona = v.persona; return p;   // a voice that goes with the body
 }

@@ -107,6 +107,8 @@ export const WEAPON_TABLE = HANDHELD_IDS.flatMap(id => { const w = HANDHELDS[id]
 //      the job no longer works (a cracked tricorder does not scan) and as a weapon it hits at 60%. Foldables (clamshell/flip) can snap
 //      outright when clubbed or thrown (breakP per hit). Phasers spend charge on shots; overload consumes the phaser.
 export function newInstance(id, seed = 1) { const h = HANDHELDS[id]; if (!h) return null; return { id, dur: h.dur, charge: h.weapon.ranged?.charge ?? 0, setting: h.weapon.ranged ? Object.keys(h.weapon.ranged.settings)[0] : null, uses: 0, broken: false, seed }; }
+/** a tool out of a save: as new, then as worn and as empty as it was. A value that is missing or damaged stays as new */
+export function wornInstance(id, seed, w) { const it = newInstance(id, seed); if (it && w) { if (w.dur != null) it.dur = Math.min(it.dur, w.dur); if (w.charge != null) it.charge = Math.min(it.charge, w.charge); it.broken = !!w.broken || it.dur <= 0; } return it; }
 export const isBroken = (inst) => !inst || inst.broken || inst.dur <= 0;
 const wear = (inst, n) => { inst.dur = Math.max(0, inst.dur - n); if (inst.dur <= 0) inst.broken = true; return inst.broken; };
 export function useJob(inst) {

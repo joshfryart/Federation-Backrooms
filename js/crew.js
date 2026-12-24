@@ -205,7 +205,7 @@ export class ShipState {
     let out = null; for (const id in this.holds) if ((this.holds[id] -= dt) <= 0) delete this.holds[id];
     dt /= this.paceT || 1;   // pace (js/pace.js): cascade timers are ship time, stretched by T
 
-    for (const s of SYSTEMS) { const st = this.status(s.id), k = this.since[s.id]; this.since[s.id] = k && k.st === st ? { st, t: k.t + dt, fired: k.fired } : { st, t: 0, fired: {} }; }
+    for (const s of SYSTEMS) { const st = this.status(s.id), k = this.since[s.id]; if (k && k.st === st) k.t += dt; else this.since[s.id] = { st, t: 0, fired: {} }; }
     for (const c of CASCADES) {
       const k = this.since[c.from]; if (k.st !== c.when || k.t < c.after || k.fired[c.to] || this.status(c.to) === 'offline' || (this.holds[c.to] || 0) > 0) continue;   // mended a moment ago: the knock-on waits, it does not undo the work at once
       k.fired[c.to] = true; out = this.damage(c.to, c.amount, { part: c.why }); out.cascade = c.from;

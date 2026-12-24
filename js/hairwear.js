@@ -36,13 +36,15 @@ function restMap(o, s) {
   const bi = si.getComponent(0, k), M = new THREE.Matrix4().multiplyMatrices(o.matrixWorld, o.bindMatrixInverse).multiply(o.skeleton.bones[bi].matrixWorld).multiply(o.skeleton.boneInverses[bi]).multiply(o.bindMatrix);
   return new THREE.Matrix4().makeScale(s, s, s).multiply(M);
 }
+export const key3 = (a, b, c) => ((a + 65536) * 131072 + b + 65536) * 131072 + c + 65536;   // three whole numbers under +-65536 as one Map key (a good deal cheaper than a string)
 const restPos = (o, M) => { const P = o.geometry.attributes.position, n = P.count, R = new Float32Array(n * 3), v = new THREE.Vector3(); for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); v.toArray(R, i * 3); } return R; };
 
 /** bake hair + cloth data for one body kind (call once, before the crowd LODs are queued: they copy every attribute). scene = get(kind).scene at rest. */
-export function bakeHairWear(kind, scene, nativeH) {
+export function* bakeHairWearSteps(kind, scene, nativeH) {   // in two pieces (js/humans.js bakeKindsSliced)
   if (BAKE[kind] || !KH[kind]) return BAKE[kind] || null; const t0 = performance.now();
   const s = KH[kind] / nativeH, B = BAKE[kind] = {};
   try { bakeHair(kind, scene, s, B); } catch (e) { console.warn('bakeHair', kind, e.message); }
+  yield;
   try { bakeCloth(kind, scene, s, B); } catch (e) { console.warn('bakeCloth', kind, e.message); }
   hairwearStats.ms += performance.now() - t0; hairwearStats.kinds++; return B;
 }
@@ -59,7 +61,7 @@ function bakeHair(kind, scene, s, B) {
   const crown = new THREE.Vector3(cx, box.max.y, cz - dz * 0.12), centre = new THREE.Vector3(cx, box.max.y - dz * 0.5, cz - dz * 0.05);   // as humans.js crownOf (metres)
   // head skin: body vertices carried mostly by the Head bone, hashed in a 4 cm grid
   const bn = body.skeleton.bones.map(b => b.name === 'Head'), bsi = body.geometry.attributes.skinIndex, bsw = body.geometry.attributes.skinWeight, C = 0.04, grid = new Map();
-  const skull = new THREE.Box3(), cell = (x, y, z) => `${Math.floor(x / C)}|${Math.floor(y / C)}|${Math.floor(z / C)}`;
+  const skull = new THREE.Box3(), cell = (x, y, z) => key3(Math.floor(x / C), Math.floor(y / C), Math.floor(z / C));
   for (let i = 0; i < nb; i++) { let w = 0; for (let k = 0; k < 4; k++) if (bn[bsi.getComponent(i, k)]) w += bsw.getComponent(i, k); if (w < 0.5) continue;
     const k = cell(Bp[i * 3], Bp[i * 3 + 1], Bp[i * 3 + 2]); (grid.get(k) || grid.set(k, []).get(k)).push(i); if (Bp[i * 3 + 1] > centre.y - 0.03) skull.expandByPoint(v.fromArray(Bp, i * 3)); }
   const LIFT = 0.004, D = new Float32Array(n0 * 4), d = new THREE.Vector3(), Li = new THREE.Matrix3().setFromMatrix4(Mhi);
@@ -77,13 +79,13 @@ function bakeHair(kind, scene, s, B) {
   // distance (m, to 12 mm) from the open border of the hair mesh over its welded surface: where that border lies on the skin it is the hairline / nape line
   const HE = new Float32Array(n0).fill(1); {
     const I0 = g.index ? g.index.array : Uint32Array.from({ length: n0 }, (_, i) => i), key = new Map(), wid = new Int32Array(n0); let nw = 0;
-    for (let i = 0; i < n0; i++) { const k = `${Math.round(H[i * 3] * 1e4)}|${Math.round(H[i * 3 + 1] * 1e4)}|${Math.round(H[i * 3 + 2] * 1e4)}`; let w = key.get(k); if (w === undefined) { w = nw++; key.set(k, w); } wid[i] = w; }
+    for (let i = 0; i < n0; i++) { const k = key3(Math.round(H[i * 3] * 1e4), Math.round(H[i * 3 + 1] * 1e4), Math.round(H[i * 3 + 2] * 1e4)); let w = key.get(k); if (w === undefined) { w = nw++; key.set(k, w); } wid[i] = w; }
     const WP = new Float32Array(nw * 3); for (let i = 0; i < n0; i++) WP.set(H.subarray(i * 3, i * 3 + 3), wid[i] * 3);
     const E = new Map(); for (let t = 0; t < I0.length; t += 3) for (let e = 0; e < 3; e++) { const a = wid[I0[t + e]], b = wid[I0[t + (e + 1) % 3]]; if (a === b) continue; const k = a < b ? a * nw + b : b * nw + a; E.set(k, (E.get(k) || 0) + 1); }
     const adj = Array.from({ length: nw }, () => []), dist = new Float32Array(nw).fill(Infinity), pq = new MinHeap();
     const bord = new Uint8Array(nw); for (const [k, c] of E) { const a = Math.floor(k / nw), b = k % nw, l = Math.hypot(WP[a * 3] - WP[b * 3], WP[a * 3 + 1] - WP[b * 3 + 1], WP[a * 3 + 2] - WP[b * 3 + 2]); adj[a].push(b, l); adj[b].push(a, l); if (c === 1) bord[a] = bord[b] = 1; }
     // only the OUTER border: step 8 mm on past the edge (away from the neighbours) and look for hair there; an inner card edge has more cards beyond it
-    const G = 0.01, hg = new Map(), hk = (x, y, z) => `${Math.floor(x / G)}|${Math.floor(y / G)}|${Math.floor(z / G)}`; for (let w = 0; w < nw; w++) { const k = hk(WP[w * 3], WP[w * 3 + 1], WP[w * 3 + 2]); (hg.get(k) || hg.set(k, []).get(k)).push(w); }
+    const G = 0.01, hg = new Map(), hk = (x, y, z) => key3(Math.floor(x / G), Math.floor(y / G), Math.floor(z / G)); for (let w = 0; w < nw; w++) { const k = hk(WP[w * 3], WP[w * 3 + 1], WP[w * 3 + 2]); (hg.get(k) || hg.set(k, []).get(k)).push(w); }
     const lowW = new Float32Array(nw).fill(1); for (let i = 0; i < n0; i++) lowW[wid[i]] = Math.min(lowW[wid[i]], D[i * 4 + 3]);
     // (sources: border vertices on the skin, below the top of the head)
     for (let w = 0; w < nw; w++) { if (!bord[w] || lowW[w] > 0.006 || WP[w * 3 + 1] > crown.y - 0.04) continue; const L = adj[w]; let mx = 0, my = 0, mz = 0; for (let k = 0; k < L.length; k += 2) { mx += WP[L[k] * 3]; my += WP[L[k] * 3 + 1]; mz += WP[L[k] * 3 + 2]; } const c = L.length / 2 || 1;
@@ -306,10 +308,10 @@ function bakeCloth(kind, scene, s, B) {
   const g = gm.geometry, n = g.attributes.position.count, M = restMap(gm, s), R = restPos(gm, M), I = g.index ? g.index.array : Uint32Array.from({ length: n }, (_, i) => i), U = g.attributes.uv;
   // weld by position (0.1 mm)
   const key = new Map(), wid = new Int32Array(n); let nw = 0;
-  for (let i = 0; i < n; i++) { const k = `${Math.round(R[i * 3] * 1e4)}|${Math.round(R[i * 3 + 1] * 1e4)}|${Math.round(R[i * 3 + 2] * 1e4)}`; let w = key.get(k); if (w === undefined) { w = nw++; key.set(k, w); } wid[i] = w; }
+  for (let i = 0; i < n; i++) { const k = key3(Math.round(R[i * 3] * 1e4), Math.round(R[i * 3 + 1] * 1e4), Math.round(R[i * 3 + 2] * 1e4)); let w = key.get(k); if (w === undefined) { w = nw++; key.set(k, w); } wid[i] = w; }
   const WP = new Float32Array(nw * 3); for (let i = 0; i < n; i++) WP.set(R.subarray(i * 3, i * 3 + 3), wid[i] * 3);
   // edges: count the triangles on each welded edge and whether its two sides disagree on uv (a UV seam = a sewn seam on these garments)
-  const E = new Map(), uvk = (i) => `${U.getX(i).toFixed(4)},${U.getY(i).toFixed(4)}`;
+  const E = new Map(), uvs = new Array(n), uvk = (i) => uvs[i] ??= `${U.getX(i).toFixed(4)},${U.getY(i).toFixed(4)}`;
   for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = I[t + e], b = I[t + (e + 1) % 3], wa = wid[a], wb = wid[b]; if (wa === wb) continue;
     const k = wa < wb ? wa * nw + wb : wb * nw + wa, sig = wa < wb ? uvk(a) + uvk(b) : uvk(b) + uvk(a), r = E.get(k); if (!r) E.set(k, { a: Math.min(wa, wb), b: Math.max(wa, wb), c: 1, sig, seam: false }); else { r.c++; if (r.sig !== sig) r.seam = true; } }
   const adj = Array.from({ length: nw }, () => []), sadj = Array.from({ length: nw }, () => []), src = new Uint8Array(nw);

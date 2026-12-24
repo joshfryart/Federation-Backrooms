@@ -910,7 +910,7 @@ export class World {
   raycast(ox, oy, oz, dx, dy, dz, max = 20) {
     const st = 0.08;
     for (let t = 0.3; t <= max; t += st) {
-      const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t; const [tx, ty] = this.tile(x, z); const c = this.grid[ty]?.[tx];
+      const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t; const tx = Math.floor(x / TS), ty = Math.floor(z / TS); const c = this.grid[ty]?.[tx];
       let kind = null;
       if (c === undefined || c === 1 || (y < TUBE_UP && this.tubeKind(tx, ty) === 'up')) kind = 'wall'; else if (y <= 0) kind = 'floor'; else if (y >= this.ceilAt(tx, ty)) kind = 'ceiling';
       else if (c === 2) { const top = this.topAt(tx, ty), [ox, oz, hx, hz] = this.propBox(tx, ty); if (y <= (isFinite(top) ? top : 2.2) && Math.abs(x - (tx + 0.5) * TS - ox) <= hx && Math.abs(z - (ty + 0.5) * TS - oz) <= hz) kind = 'prop'; }
@@ -954,7 +954,7 @@ export class World {
     const dx = bx - ax, dz = bz - az, dist = Math.hypot(dx, dz);
     const n = Math.ceil(dist / 0.4);
     const inTube = this.isTube(...this.tile(ax, az)) || this.isTube(...this.tile(bx, bz));
-    for (let i = 1; i < n; i++) { const x = ax + dx * i / n, z = az + dz * i / n, [tx, ty] = this.tile(x, z); if ((this.solid(tx, ty) && !this.under[tx + ty * this.W]) || (!inTube && this.isTube(tx, ty))) return false; }   // catwalk decks are walk-under: sight passes below them
+    for (let i = 1; i < n; i++) { const x = ax + dx * i / n, z = az + dz * i / n, tx = Math.floor(x / TS), ty = Math.floor(z / TS); if ((this.solid(tx, ty) && !this.under[tx + ty * this.W]) || (!inTube && this.isTube(tx, ty))) return false; }   // catwalk decks are walk-under: sight passes below them
     return true;
   }
 
@@ -1577,7 +1577,7 @@ export class World {
     if (this.panels.length) {
       const mkCones = (list, tag) => {
         if (!list.length) return null;
-        const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(ship.light).multiplyScalar(0.9), transparent: true, opacity: 0.04, alphaMap: T.aoGrad, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(ship.light).multiplyScalar(0.9), transparent: true, opacity: 0.04, alphaMap: T.aoGrad, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true /* light adds up in any order; two passes made three.js work out its program again twice a frame */ });
         const geo = new THREE.ConeGeometry(0.85, 2.0, 14, 1, true);
         const im = new THREE.InstancedMesh(geo, mat, list.length);
         list.forEach((p, i) => { dummy.position.set(p.x, p.y + 0.3 - 1.1 + 0.2, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); im.setColorAt(i, p.col); });
@@ -1810,7 +1810,7 @@ export class World {
       kit('broken', K => { K.box(1.24, 0.004, 0.64, 0, -0.012, 0x08090b, -0.32).box(0.02, 0.5, 0.02, -0.3, -0.26, 0x18181a, -0.1).box(0.016, 0.34, 0.016, 0.1, -0.18, 0x7a2a22, 0.1).box(0.016, 0.62, 0.016, 0.34, -0.32, 0x18181a, -0.2);
         const t = new THREE.BoxGeometry(0.6, 0.025, 0.6); t.translate(0, 0, 0.3); t.rotateX(1.15); K._add(t, -0.28, -0.02, -0.3, 0xb8b8b0, false); K.box(1.3, 0.03, 0.03, 0, -0.02, 0x6a7078, -0.34).box(1.3, 0.03, 0.03, 0, -0.02, 0x6a7078, 0.31); }, broken, ([x, y, h], o) => { o.position.set((x + 0.5) * TS, this.ceilAt(x, y), (y + 0.5) * TS); o.rotation.y = h > 0.986 ? Math.PI / 2 : 0; });
       const sh = (this.vents || []).filter((v, i) => hash(v.x * 1.3, v.y * 4.7) < 0.55);
-      this.shaftMat = new THREE.MeshBasicMaterial({ map: T.shaft, color: 0xbfd8ff, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      this.shaftMat = new THREE.MeshBasicMaterial({ map: T.shaft, color: 0xbfd8ff, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
       this.poolMat = new THREE.MeshBasicMaterial({ map: T.halo, color: 0xbfd8ff, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false });
       const sgeo = new THREE.CylinderGeometry(0.2, 0.42, 1, 4, 1, true); sgeo.rotateY(Math.PI / 4); sgeo.translate(0, -0.5, 0);
       const lean = (v) => (hash(v.x, v.y * 9.1) - 0.5) * 0.5;
@@ -1871,9 +1871,9 @@ export class World {
     if (!this.guide) {
       const sh = new THREE.Shape(); sh.moveTo(0.5, 0); sh.lineTo(-0.1, 0.5); sh.lineTo(-0.4, 0.5); sh.lineTo(0.2, 0); sh.lineTo(-0.4, -0.5); sh.lineTo(-0.1, -0.5); sh.closePath();
       const geo = new THREE.ShapeGeometry(sh); geo.rotateX(-Math.PI / 2);
-      const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 24);
+      const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), 24);
       im.frustumCulled = false; im.renderOrder = 3; im.setColorAt(0, new THREE.Color()); this.group.add(im);
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 3, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x8ef3ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 3, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x8ef3ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
       beam.position.y = 1.5; const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;   // a texture from the start: the badge's first picture then needs no other program
       const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: blank, transparent: true, depthTest: false, opacity: 0.9 })); spr.position.y = 2.45; spr.scale.setScalar(0.85); spr.renderOrder = 4;
       const bg = new THREE.Group(); bg.add(beam, spr); bg.visible = false; this.group.add(bg); im.userData.warm = bg.userData.warm = true;   // drawn by main.js warmDraws while still empty / hidden

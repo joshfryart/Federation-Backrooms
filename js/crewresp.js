@@ -18,6 +18,8 @@ const LINES = {
   bay: ['The bay is open to space! Out, out!', 'Field\'s down in the bay. Clear it!'],
   holo: ['Safeties off? I\'m not staying in there.', 'Nope. Not without the safeties.'],
   airlock: ['Outer door\'s open. Nobody go in the airlock.'],
+  yellow: ['Yellow alert? What is it this time?', 'Hold on. Did they say yellow?', 'That is us on yellow. Stay close to your badge.', 'Yellow alert. I hope it is a drill.', 'Did you hear that? Yellow alert.'],
+  clear: ['Green again. Good.', 'And we are back to green.', 'Stand down, then. Good.'],
 };
 const ENG_ROOMS = new Set(['engineering', 'plant', 'workshop']);
 const COOL = 45;   // seconds before the crew say the same kind of thing again
@@ -30,7 +32,7 @@ export class CrewResponse {
     return free.sort((a, b) => (ENG_ROOMS.has(ctx.where(b)?.room) ? 1 : 0) - (ENG_ROOMS.has(ctx.where(a)?.room) ? 1 : 0) || a.id - b.id).slice(0, n);
   }
   bark(kind, t) {
-    if (t - (this.last.get(kind) ?? -1e9) < COOL) return null; this.last.set(kind, t);
+    if (t - (this.last.get(kind) ?? -1e9) < (kind === 'yellow' || kind === 'clear' ? COOL * 6 : COOL)) return null; this.last.set(kind, t);
     const L = LINES[kind]; return { kind, line: L[(this.seed + this.n++) % L.length] };
   }
   on(ev, ctx) {
@@ -46,6 +48,7 @@ export class CrewResponse {
         if (ev.group === 'hotel') out.bark = this.bark('lights', t);
         if (['life', 'fields'].includes(ev.group)) send(this.engineers(ctx, 1), 'engineering', 120, 'responding', 2);
         break;
+      case 'alert': if (ev.kind === 'yellow' || ev.kind === 'clear') out.bark = this.bark(ev.kind, t); break;
       case 'jolt': out.bark = this.bark('jolt', t); break;
       case 'fix':
         if (ev.exposed && (ev.key === 'bayDoors' || ev.key === 'bayField')) { send(inRoom('shuttlebay'), 'cargo', 120, 'evacuating', 3); out.bark = this.bark('bay', t); }
@@ -55,5 +58,19 @@ export class CrewResponse {
     }
     return out;
   }
+}
+// A yellow alert, seen in the people near you: for a moment everybody stops and looks up (not all at once), their faces are serious while any
+// alert lasts, and lighter for a little while after it. A red alert has its own answer (stations): nobody stops for that one.
+//   tick(t, top) -> 'yellow' | 'clear' | null (it starts / it is over: time for a line)     looking(t, id)     strain(t): 1 serious, -1 relieved, 0 as always
+const frac = (id, k) => { const x = Math.sin(id * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+export class AlertMood {
+  constructor() { this.top = undefined; this.at = this.over = -1e9; }
+  tick(t, top = null) {
+    const was = this.top; this.top = top; if (was === undefined || was === top) return null;   // the first look at a ship that is already on alert (a loaded save) starts nothing
+    if (!was && top === 'yellow') { this.at = t; return 'yellow'; } this.at = -1e9;
+    if (!top) { this.over = t; return was === 'yellow' ? 'clear' : null; } return null;
+  }
+  looking(t, id) { const s = t - this.at - 0.3 - frac(id, 1) * 1.2; return s >= 0 && s < 2.2 + frac(id, 2) * 1.2; }
+  strain(t) { return this.top ? 1 : t - this.over < 25 ? -1 : 0; }
 }
 export const RESPONSE_LINES = LINES;

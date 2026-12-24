@@ -51,7 +51,7 @@ export async function trafficTests(fail) {
   { // a ship in distress calls, engineers beam over, she is saved and leaves; a save remembers her
     let ctx = null; for (let s = 1; s < 40 && !ctx; s++) { const c = fresh(s); if (of(c, 'distress')) ctx = c; }
     if (ck(ctx, 'found a distress sector')) {
-      const p = of(ctx, 'distress'); park(ctx, p, 5e6); run(ctx, 1); ck(ctx.ev.some(e => e.what === 'distress') && ctx.T.incoming === p.id, 'distress call heard');
+      const p = of(ctx, 'distress'); park(ctx, p, 5e6); ctx.T.quiet = true; run(ctx, 1); ck(!ctx.ev.some(e => e.what === 'distress'), 'no new call while the ship has trouble enough'); ctx.T.quiet = false; run(ctx, 1); ck(ctx.ev.some(e => e.what === 'distress') && ctx.T.incoming === p.id, 'distress call heard');
       ctx.core.setShields(true); park(ctx, p, BEAM_KM * 0.5); ck(/Shields/.test(ctx.T.canHelp(ctx.core).why || ''), 'shields block the engineers');
       ctx.core.setShields(false); ck(ctx.T.help(ctx.core).ok, 'engineers beam over'); run(ctx, 31);
       ck(ctx.ev.some(e => e.what === 'saved') && ctx.T.stats.helped === 1, 'ship saved'); run(ctx, 40); ck(!of(ctx, 'distress'), 'saved ship leaves');

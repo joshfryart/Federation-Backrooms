@@ -45,7 +45,7 @@ export class Kit {
       case 'vitals': if (near) { G.duty?._bump(near.person, r.heal); say(`${near.person.short}: pulse ${62 + (near.person.id % 30)}, stress ${near.cower ? 'high' : 'normal'}.`); } else say(`you are at ${Math.round(G.hp)}%, ${G.hp < 50 ? 'see a medic' : 'fit for duty'}.`); break;
       case 'heal': if (near) { G.duty?._bump(near.person, r.heal); near.stunT = 0; say(`you treat ${near.person.short}. (+trust)`, 'good'); } else if (G.hp >= G.maxHp) say('you are not hurt.'); else { const n = Math.ceil(Math.min(r.selfHeal, G.maxHp - G.hp)); G.hp = Math.min(G.maxHp, G.hp + r.selfHeal); say(`+${n} health.`, 'good'); } break;
       case 'room': { C.world.reveal(P.x, P.z, 9); const [tx, ty] = C.world.tile(P.x, P.z), room = C.world.d.room[ty]?.[tx]; const items = (C.world.clutter || []).filter(c => Math.hypot(c.x - P.x, c.z - P.z) < 9).map(c => c.name); say(`${(room && G.duty?.placeOf?.(room)) || 'Corridor'}: ${items.length ? items.slice(0, 4).join(', ') : 'nothing loose'}${items.length > 4 ? '…' : ''}. Map updated.`); break; }
-      case 'people': { const c = this.crew(), fake = c.filter(e => false); say(`${c.length} life sign${c.length === 1 ? '' : 's'} on this deck${fake.length ? ` — one ${Math.round(Math.hypot(fake[0].x - P.x, fake[0].z - P.z))} m away does not read human` : ''}.`, fake.length ? 'warn' : 'comp'); break; }
+      case 'people': { const c = G.away ? C.ents.filter(e => e.kind === 'awaymate' && e.person?.status !== 'dead') : this.crew(), fake = c.filter(e => false); say(`${c.length} life sign${c.length === 1 ? '' : 's'} ${G.away ? 'here besides yours' : 'on this deck'}${fake.length ? ` — one ${Math.round(Math.hypot(fake[0].x - P.x, fake[0].z - P.z))} m away does not read human` : ''}.`, fake.length ? 'warn' : 'comp'); break; }
       case 'hull': { const ph = G.phases?.status?.(); say(ph?.mode === 'hull_fatigue' ? `microfractures, ${Math.round((ph.severity || 0) * 100)}% fatigue.` : 'hull plating within tolerance.'); break; }
       case 'air': { const core = G.shipCore; if (core) { say(`life support ${S?.status?.('life') || 'nominal'}; O2 ${core.o2().toFixed(1)}%, CO2 ${Math.round(core.atmo.co2)} ppm.`, core.atmo.co2 >= 5000 ? 'warn' : 'comp'); break; }
         say(`life support ${S?.status?.('life') || 'nominal'}; O2 ${S?.status?.('life') === 'nominal' ? '20.9' : '18.4'}%.`); break; }
@@ -67,6 +67,7 @@ export class Kit {
     if (r.consumed) { this.arm(r, it); return true; }
     if (mode === 'ranged') C.sound?.phaser?.(); else C.sound?.hit?.();
     const t = this.target(r.range); if (mode === 'ranged') this.shotFx(t, r.range); if (t) this.apply(t, r); else if (mode === 'melee') G.say('You swing at nothing.');
+    if (mode === 'ranged' && it.charge <= 0) G.say(`The ${h.name} is empty.${G.plan?.armory ? ' The arms locker in the armory has fresh ones.' : ''}`, 'warn');
     if (r.broke) { G.say(`The ${h.name} cracks. It will not ${h.job.verbs[0]} any more.`, 'warn'); } return true;
   }
   shotFx(t, range) {   // the drawn bolt (js/zap.js): from the hand to whoever it hits, or along the view to the first wall

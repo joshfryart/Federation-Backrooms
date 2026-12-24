@@ -84,10 +84,11 @@ export function faceUniforms(p, skin, hairCol) {
 /** set(faceW, yaw, pitch): the game's expression weights plus the person's resting face. Cheap: a few numbers, no geometry. */
 export function faceDriver(u, p) {
   const R = REST[p.rest] || REST.calm;
+  let W = {}; const g = (k) => W[k] || 0;   // set runs for every face every frame: its helpers are made once
+  const lid = (c, o) => cl(Math.max(c, 0) - o * 0.8 + (R[6] * (1 - cl(c * 2, 0, 1)) * (R[6] > 0 ? 0.55 : 0.8)), -0.6, 1);
   const set = (w = {}, yaw = 0, pitch = 0) => {
-    const g = (k) => w[k] || 0, jaw = g('JawDrop'), busy = cl(Math.max(jaw * 1.6, g('MouthLeftPullUp'), g('MouthRightPullUp'), g('MouthLeftPullDown'), g('MouthRightPullDown')) * 1.5 - 0.15, 0, 1), rs = 1 - busy * 0.75;
+    W = w; const jaw = g('JawDrop'), busy = cl(Math.max(jaw * 1.6, g('MouthLeftPullUp'), g('MouthRightPullUp'), g('MouthLeftPullDown'), g('MouthRightPullDown')) * 1.5 - 0.15, 0, 1), rs = 1 - busy * 0.75;
     const bw = cl(Math.max(g('LeftBrowDown'), g('RightBrowDown'), g('LeftInnerBrowUp'), g('RightInnerBrowUp')) * 1.6 - 0.2, 0, 1), rb = 1 - bw * 0.8;
-    const lid = (c, o) => cl(Math.max(c, 0) - o * 0.8 + (R[6] * (1 - cl(c * 2, 0, 1)) * (R[6] > 0 ? 0.55 : 0.8)), -0.6, 1);
     u.uFA.value.set(lid(g('LeftUpperLidClosed'), g('LeftUpperLidOpen')), lid(g('RightUpperLidClosed'), g('RightUpperLidOpen')), cl(yaw * 0.021, -0.0062, 0.0062), cl(pitch * 0.021, -0.0042, 0.0036));
     const rnd = Math.min(g('MouthLeftPullDown'), g('MouthRightPullDown')) * cl(jaw * 5, 0, 1);   // both corners in while the jaw is open: the "oh" of js/faceanim.js, not a frown
     u.uFB.value.set(cl(jaw, 0, 1), cl(g('MouthLeftPullUp') * 1.7 - (g('MouthLeftPullDown') - rnd) * 1.5 + R[0] * rs, -1, 1.1), cl(g('MouthRightPullUp') * 1.7 - (g('MouthRightPullDown') - rnd) * 1.5 + R[1] * rs, -1, 1.1), cl(rnd * 1.8, 0, 1));

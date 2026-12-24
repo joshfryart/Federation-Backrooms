@@ -21,6 +21,11 @@ export async function simTests(fail) {
     let on = 0; for (let d = 1; d <= ship.decks; d++) on += sim.onDeck(d).length; ck(on + sim.inTransit().length === sim.st.size, `${ship.name}: headcount ${on}+${sim.inTransit().length} vs ${sim.st.size}`);
     // people stand in rooms that exist on their deck
     for (const q of sim.onDeck(1).concat(sim.onDeck(2))) ck(q.room && Number.isFinite(q.tx), 'onDeck entry has room and tile');
+    if (plan.quarters?.length) {   // one bed a cabin: no bed holds two sleepers, everybody else sleeps out of sight, nobody is lost, and an order still gets them up
+      const c3 = new K.ShipClock({ seed }); c3.assign(roster); const s3 = new CrewSim({ roster, clock: c3, plan, data, seed, decks: ship.decks }).setBeds(plan.quarters); let most = 0, hid = null, n = 0;
+      for (let q = 0; q < 24; q++) { for (const p of roster.people) s3.settle(p); const by = new Map(), all = []; for (let d = 1; d <= ship.decks; d++) { all.push(...s3.bodies(d, true).values()); for (const o of s3.bodies(d).values()) if (/^sleep/.test(o.activity)) { const k = [d, o.tx, o.ty].join(); by.set(k, (by.get(k) || 0) + 1); n++; } } most = Math.max(most, ...by.values()); ck(all.length === s3.st.size, `${ship.name}: sleepers behind another door still count`); hid ||= roster.people.find(p => s3.abed(p)); c3.skip(1); }
+      ck(most === 1 && n > 0, `${ship.name}: one sleeper to a bed (${most})`); if (hid) { s3.redirect(hid, 'bridge', 'console', 99, 'ordered', { prio: 2 }); s3.settle(hid); ck(!s3.abed(hid) && s3.bodies(s3.where(hid).deckNo).has(hid.id), `${ship.name}: woken up, they are there`); }
+    }
     trips += ev.length; people += sim.st.size;
     const d1 = JSON.stringify([...sim.st.values()].map(s => [s.person.id, s.deckNo, s.room]));
     const r2 = new CrewSim({ roster, clock: Object.assign(new K.ShipClock({ seed }), { real: clock.real }), plan, data, seed, decks: ship.decks }); void r2; void d1;

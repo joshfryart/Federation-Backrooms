@@ -44,7 +44,10 @@ export class CrewWork {
   }
   roundTime(l) { return Math.max(8, (l.dur || 5) * SHIP_SEC_PER_MIN * 0.9) * this.T; }
   /** how hard the ship is being worked right now, per system: 0.3 .. 2, in spells of a few minutes on top of a slower ship-wide swell */
-  spell(sys) { const w = this.t / (420 * this.T) + hash01('spell', this.seed, sys), sea = this.t / (840 * this.T); return (0.4 + 1.2 * hash01('spell2', this.seed, sys, Math.floor(w))) * (0.65 + 0.8 * hash01('sea', this.seed, Math.floor(sea))); }
+  spell(sys) {   // asked for every system every frame: the draws are kept until the next spell / swell
+    const m = (this._sp ||= {}), c = m[sys] || (m[sys] = { at: hash01('spell', this.seed, sys), w: null, s: null, k: 0 }), w = Math.floor(this.t / (420 * this.T) + c.at), sea = Math.floor(this.t / (840 * this.T));
+    if (c.w !== w || c.s !== sea) { c.w = w; c.s = sea; c.k = (0.4 + 1.2 * hash01('spell2', this.seed, sys, w)) * (0.65 + 0.8 * hash01('sea', this.seed, sea)); } return c.k;
+  }
   get debt() { let n = 0; for (const s in this.ledger) n += this.ledger[s]; return n; }
 
   // ---- the mission: every crew member's tasks for it, yours included (they get done without you, later)
@@ -94,7 +97,7 @@ export class CrewWork {
       const r = this.rounds.get(p.id).filter(l => l.room === s.room && this.t >= l.next - (this.ledger[l.sys] > 1.2 ? l.period * 0.5 : 0)).sort((a, b) => a.next - b.next)[0];
       if (r) this.doing.set(p.id, { room: s.room, round: r, left: this.roundTime(r) });
     }
-    if (this.breakLeft > 0) { if ((this.breakLeft -= d) <= 0) this.startMission(MISSION_ORDER[(MISSION_ORDER.indexOf(this.mission) + 1) % MISSION_ORDER.length]); return; }
+    if (this.breakLeft > 0) { if (this.quiet) return; if ((this.breakLeft -= d) <= 0) this.startMission(MISSION_ORDER[(MISSION_ORDER.indexOf(this.mission) + 1) % MISSION_ORDER.length]); return; }
     if ((this.sendT -= d) <= 0) { this.sendT = 3; this._send(); }
   }
   _quality(p, phase) {
@@ -138,10 +141,10 @@ export class RoamDuty extends Duty {
   inherit(old) { const k = old.picked; if (k?.task && k.src?.state === 'taken') { k.src.state = 'open'; k.src.opens = this.t + 20; }   /* the work they had taken on goes back on the list, or the mission could never finish */ super.inherit(old); this.tasks = []; this.loops = []; this.picked = null; return this; }
 
   // ---- work to pick up
-  _loops() { const out = [], seen = new Set(), here = new Set(this.roster.people.filter(LIVE).map(p => p.billet)); for (const b of here) for (const l of this.duties.billets?.[b]?.loops || []) { if (seen.has(b + l.id) || !this.sim?.plan?.[l.room]?.length) continue; seen.add(b + l.id); out.push({ kind: 'round', label: l.label, room: l.room, sys: l.sys, own: b === this.player.billet, src: { ...l, billet: b } }); } return out; }
+  _loops(only = null) { const out = [], seen = new Set(), here = only ? (this.roster.people.some(p => p.billet === only && LIVE(p)) ? [only] : []) : new Set(this.roster.people.filter(LIVE).map(p => p.billet)); for (const b of here) for (const l of this.duties.billets?.[b]?.loops || []) { if (seen.has(b + l.id) || !this.sim?.plan?.[l.room]?.length) continue; seen.add(b + l.id); out.push({ kind: 'round', label: l.label, room: l.room, sys: l.sys, own: b === this.player.billet, src: { ...l, billet: b } }); } return out; }
   _tasks(room = null) { return this.crew.tasks.filter(t => t.state === 'open' && !t.worker && (!room || t.room === room) && this.sim?.plan?.[t.room]?.length).map(t => ({ kind: 'task', label: t.task, room: t.room, own: t.person === this.player || t.billet === this.player.billet, src: t })); }
   offers(room) { const by = (a, b) => b.own - a.own || (this.ledger[b.sys] || 0) - (this.ledger[a.sys] || 0); return [...this._tasks(room), ...this._loops().filter(o => o.room === room)].sort(by); }
-  own() { return this._loops().filter(o => o.own); }
+  own() { return this._loops(this.player.billet).filter(o => o.own); }   // read every frame while a career day begins: only your own rounds are built
   missionWork() { return this._tasks().sort((a, b) => b.own - a.own); }
   needed(n = 8) { return this._loops().filter(o => o.sys && (this.ledger[o.sys] || 0) > 0.4).sort((a, b) => this.ledger[b.sys] - this.ledger[a.sys] || b.own - a.own).slice(0, n); }
   pick(o) {
@@ -167,7 +170,7 @@ export class RoamDuty extends Duty {
 
   tick(dt) {
     this.t += dt; this._work(dt); this.crew.tick(dt, this.phaseIndex);
-    for (const sys in this.ledger) if (this.ledger[sys] >= 3) {   // worn out: a fault, and the crew that repairs it have one more thing to do
+    for (const sys in this.ledger) if (this.ledger[sys] >= 3 && !this.crew.quiet) {   // not in the thick of a story; worn out: a fault, and the crew that repairs it have one more thing to do
       this.ledger[sys] = 0.6; if (!this.shipState?.sys[sys]) continue; const ev = this.shipState.damage(sys, 0.35);
       this.emit({ type: 'consequence', sys, status: ev.status, name: ev.name });
     }

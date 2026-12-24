@@ -36,6 +36,15 @@ export async function eventsTests(fail) {
       if (al) ck(!ctx.alerts.has(al), `${type} clears its ${al} alert`);
     }
   }
+  { // a career saved in the middle of one: it comes back with its alert, goes on, and ends the same way; one that is over does not
+    for (const type of EVENT_ORDER) {
+      const ctx = fresh(), E = ctx.core.events; ctx.crew = 12; E.start(type, ctx, 0); run(ctx, 20); if (!ck(E.active, `${type}: still under way after 20 s`)) continue; const back = fresh(), F = back.core.events.load(JSON.parse(JSON.stringify(E.toJSON()))); back.crew = 12;
+      const hp = JSON.stringify(SYSTEMS.map(s => back.ship.hp(s.id))); ck(F.resume(JSON.parse(JSON.stringify(E.pause())), back), `${type}: resumes`); ck(JSON.stringify(SYSTEMS.map(s => back.ship.hp(s.id))) === hp, `${type}: does not strike twice`);
+      ck(F.active.id === E.active.id && F.active.title === E.active.title && F.active.i === E.active.i && F.active.spent === E.active.spent && F.log.length === E.log.length, `${type}: is the same event`); const al = EVENT_TYPES[type].alert; if (al) ck(back.alerts.has(al) && back.alerts.get(al).deck === ctx.alerts.get(al).deck, `${type}: its ${al} alert is back`);
+      run(back, 900); ck(!F.active && F.record.at(-1)?.type === type && !(al && back.alerts.has(al)) && F.pause() === null, `${type}: ends after the load, and its alert with it`);
+    }
+    for (const o of [undefined, null, 5, {}, { type: 'constructor' }, { type: 'fire' }, { type: 'fire', x: { room: '<b>', deck: 1 } }, { type: 'drill', i: 9 }, { type: 'first_contact', x: { vessel: '<b>x' } }]) ck(ShipEvents.clean(o) === null, `no event out of ${JSON.stringify(o)}`);
+  }
   { // ion storm with shields down: systems get hit, the grade drops
     const ctx = fresh(), E = ctx.core.events; E.start('ion_storm', ctx); ctx.core.setShields(false);
     const before = ctx.ship.faulted().length; const ev = run(ctx, 60);

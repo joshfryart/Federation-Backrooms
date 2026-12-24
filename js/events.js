@@ -102,15 +102,16 @@ export class ShipEvents {
   }
 
   // start one (the scheduler, the board's drill button, tests). ctx: { core, alerts, ship, plan }
-  start(type, ctx = {}, t = 0) {
+  start(type, ctx = {}, t = 0, at = null) {   // at: the place and ship of one that comes back from a save
     if (this.active) return { ok: false, why: `Already dealing with: ${this.active.title}.` };
     const T = EVENT_TYPES[type]; if (!T) return { ok: false, why: 'No such event.' };
-    const x = {}, ship = ctx.ship || ctx.core?.state, plan = ctx.plan;
+    const x = {}, ship = at ? null : ctx.ship || ctx.core?.state, plan = ctx.plan;
     if (type === 'hull_breach' || type === 'fire') {
       const from = type === 'fire' ? FIRE_ROOMS : BREACH_ROOMS, opts = []; (plan || [[], [], [], ['cargo']]).forEach((d, i) => d.forEach(rm => { if (from.includes(rm)) opts.push([rm, i]); }));
       const [room, deck] = opts.length ? opts[Math.floor(this.r() * opts.length)] : ['cargo', 3]; x.room = room; x.deck = deck;
     }
     if (type === 'first_contact') { x.vessel = `${VESSELS[Math.floor(this.r() * VESSELS.length)]} ${HULLS[Math.floor(this.r() * HULLS.length)]}`; x.wary = this.r() < 0.4; }
+    if (at) Object.assign(x, at);
     const title = { ion_storm: 'Ion storm', hull_breach: `Hull breach, deck ${(x.deck ?? 0) + 1}`, outbreak: 'Outbreak aboard', power_cascade: 'EPS power cascade', first_contact: `Hail from ${an(x.vessel)}`, drill: 'General quarters drill', fire: `Fire in the ${ROOM_NAME[x.room] || x.room}, deck ${(x.deck ?? 0) + 1}` }[type];
     const brief = { ion_storm: 'An ion storm is sweeping over the ship. Sensors and comms are hit.',
       hull_breach: `Hull breach in the ${ROOM_NAME[x.room] || x.room}, deck ${(x.deck ?? 0) + 1}. Force fields are holding, just.`,
@@ -280,6 +281,26 @@ export class ShipEvents {
   }
   stats() { const ok = this.record.filter(r => /^Commend|^Handled/.test(r.grade)); const o = this.old; return { handled: o.handled + ok.length, commended: o.commended + ok.filter(r => r.grade === 'Commendation').length, total: o.total + this.record.length }; }
 
+  /** the event under way, for a career's save at any moment (js/main.js careerSnap): steps, words and alert are built again from its kind and place. null when there is none */
+  pause() {
+    const a = this.active, keep = (o) => Object.fromEntries(['sif', 'scrub', 'reactor'].filter(k => k in o).map(k => [k, o[k]])); if (!a) return null;   // the shields, the helm and the alert switch start afresh on a load, these three do not
+    return { type: a.type, x: { ...a.x }, i: a.i, held: a.steps[a.i].held, spent: a.spent, idle: a.idle, hits: a.hits, harm: a.harm, hitT: a.hitT, yours: !!a.yours, helped: !!this.helped, red: !!a.pre.red, pre: keep(a.pre), was: keep(a.was), gave: keep(a.gave) };
+  }
+  static clean(o) {
+    if (!o || typeof o !== 'object' || !Object.hasOwn(EVENT_TYPES, o.type)) return null;
+    const n = (v, hi) => Number.isFinite(v) ? Math.max(0, Math.min(hi, v)) : 0, q = o.x && typeof o.x === 'object' ? o.x : {}, x = {}, set = (s) => { const r = {}; for (const k of ['sif', 'reactor']) if (Number.isFinite(s?.[k])) r[k] = n(s[k], 2); if (/^[a-z]{1,12}$/.test(s?.scrub ?? '')) r.scrub = s.scrub; return r; };
+    if (o.type === 'fire' || o.type === 'hull_breach') { if (!(o.type === 'fire' ? FIRE_ROOMS : BREACH_ROOMS).includes(q.room)) return null; x.room = q.room; x.deck = n(q.deck, 20) | 0; }
+    if (o.type === 'first_contact') { const [v, ...h] = String(q.vessel).split(' '); if (!VESSELS.includes(v) || !HULLS.includes(h.join(' '))) return null; x.vessel = q.vessel; x.wary = q.wary === true; }
+    const i = n(o.i, 9) | 0; if (i >= stepsFor(o.type, x).length) return null;
+    return { type: o.type, x, i, held: n(o.held, 999), spent: n(o.spent, 1e4), idle: n(o.idle, 1e4), hits: n(o.hits, 999) | 0, harm: n(o.harm, 999) | 0, hitT: n(o.hitT, 15), yours: o.yours === true, helped: o.helped === true, red: o.red === true, pre: set(o.pre), was: set(o.was), gave: set(o.gave) };
+  }
+  /** and back: it goes on where it was, with its alert up. The first blow is not struck again */
+  resume(o, ctx = {}) {
+    const c = ShipEvents.clean(o); if (!c || this.active) return false; this.seq = Math.max(0, this.seq - 1); this.start(c.type, { core: ctx.core, alerts: ctx.alerts }, 0, c.x); this.log.pop();
+    const a = this.active; for (const s of a.steps.slice(0, c.i)) s.done = true; for (const k of ['i', 'spent', 'idle', 'hits', 'harm', 'hitT', 'yours', 'was', 'gave']) a[k] = c[k];
+    a.steps[a.i].held = c.held; a.pre = { ...a.pre, ...c.pre, red: c.red }; this.helped = c.helped ? ctx.core : null; const al = ctx.alerts?.get(EVENT_TYPES[c.type].alert); if (al?.fromEvent === a.id) al.since -= c.spent;   // a fire has spread as far as it had
+    return true;
+  }
   toJSON() { return { seq: this.seq, gap: Math.round(this.gap), log: this.log.slice(-40), record: this.record.slice(-50), old: { ...this.old } }; }
   load(o) {
     if (!o || typeof o !== 'object') return this;

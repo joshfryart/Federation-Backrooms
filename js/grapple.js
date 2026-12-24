@@ -167,14 +167,16 @@ export class Melee {
     if (!this.on()) return false; const C = this.C, G = C.G, P = C.P, W = C.world;
     const down = this.front(2.2, 0.6); if (down?.cb && (CB.incapacitated(down.cb.inj) || down.cb.ctl || down.cb.fleeT > 0)) { G.say(CB.incapacitated(down.cb.inj) ? `${down.person.short} is ${CB.stateOf(down.cb.inj) === 'out' ? 'out cold' : 'stunned'}.` : `${down.person.short} is in no mood to talk.`, ''); return true; }
     const rack = this.rack(); if (!rack) return false; const K = G.kit; if (!K) return false;
-    if (K.belt.some(x => x.id.startsWith('phaser'))) { G.say('You already carry a phaser.', ''); return true; }
+    if (this.loaded()) { G.say('You already carry a phaser.', ''); return true; }
     const a = CB.canDraw(G.player, { alertSev: G.comms?.alerts?.top()?.def.severity ?? 0, order: G.combatOrder || null }), inst = newInstance('phaser1', G.runSeed + 77);
+    const old = K.belt.findIndex(x => x.id.startsWith('phaser')); if (old >= 0) { K.belt.splice(old, 1); K.hand = -1; }   // the empty or broken one goes back in the rack
     if (!K.add(inst)) { G.say('Your belt is full.', 'warn'); return true; }
     C.sound?.pickup?.();
-    if (a.authorised) G.say(`You sign out a type-1 phaser (${a.why}). It is set to stun. ${document.body.classList.contains('touch') ? 'Strike fires it.' : 'Click fires it, Shift+V changes the setting.'}`, 'good');
+    if (a.authorised) G.say(`${old >= 0 ? 'You hand in the old one and sign' : 'You sign'} out a type-1 phaser (${a.why}). It is set to stun. ${document.body.classList.contains('touch') ? 'Strike fires it.' : 'Click fires it, Shift+V changes the setting.'}`, 'good');
     else { for (const p of G.roster.people) if (p.dept === 'security' && !p.isPlayer) G.duty?._bump(p, a.penalty.trust); G.duty?.chain.push(a.penalty.chain); G.say('You take a phaser from the arms locker. You have no authorisation, and Security will hear about it.', 'warn'); this.armed = true; }
     return true;
   }
+  loaded() { return !!this.C.G.kit?.belt.some(x => x.id.startsWith('phaser') && !isBroken(x) && x.charge > 0); }   // a phaser on the belt that still fires
   rack() { const C = this.C, W = C.world, P = C.P; if (!W?.d) return null; const [tx, ty] = W.tile(P.x, P.z); if (W.d.room[ty]?.[tx] !== 'armory') return null; const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), r = W.d.props.find(p => { if (p.kind !== 'weaponrack') return false; const [x, z] = W.center(p.tx, p.ty), dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); return d < 2.6 && (d < 0.4 || (dx * fx + dz * fz) / d > 0.7); });
     return r && !(C.G.kit?.belt.some(x => x.id.startsWith('phaser')) && this.front(2.2, 0.8)) ? r : null; }   // you look at it; with a phaser on your belt already, somebody in front of you comes first
   /** what the strike / grab / crouch buttons do at this moment, for the buttons on a phone */
@@ -183,7 +185,7 @@ export class Melee {
     return st === 'held' ? { strike: 'Throw', grab: 'Let go', crouch: 'Subdue' } : st === 'grabbed' ? { strike: 'Shove', grab: 'Let go' } : st ? { grab: 'Let go' } : {};
   }
   prompt() {
-    if (!this.on()) return ''; if (this.rack()) return this.C.G.kit?.belt.some(x => x.id.startsWith('phaser')) ? 'Arms locker' : '[E] Draw a phaser from the arms locker';
+    if (!this.on()) return ''; if (this.rack()) return this.loaded() ? 'Arms locker' : '[E] Draw a phaser from the arms locker';
     return '';
   }
   // quick wheel 'Hands' (js/menus.js): grab / release / restrain / subdue / throw, stance
@@ -482,13 +484,13 @@ export class Melee {
   hudState() {
     const C = this.C, G = C.G, g = this.g, inReach = !g && this.front(1.5);
     const tgt = g?.e || (this.lastTarget && G.time - this.lastTargetT < 8 && C.ents.includes(this.lastTarget) ? this.lastTarget : null) || inReach;
-    let hint = '';
+    let hint = ''; const touch = document.body.classList.contains('touch');   // on a phone the buttons themselves say Shove, Throw, Let go
     if (this.restrained > 0) hint = 'Restrained by security'; else if (this.ko > 0) hint = 'Knocked down — getting up…';
     else if (this.grabbedBy) hint = 'Grabbed! [LMB] to break free';
     else if (g?.gs.state === 'reach') hint = 'Reaching…';
-    else if (g?.gs.state === 'grabbed') hint = 'Keep [RMB] held to pin them · [LMB] shove · let go to release';
-    else if (g?.gs.state === 'held') hint = 'Walk to drag them · [LMB] throw · [C] subdue · let go to release';
-    else if (inReach && (this.stance !== 'relaxed' || this.engaged() || inReach.cb?.ai)) hint = this.stance === 'handsup' ? 'Hands up · [LMB] fists' : '[LMB] strike · [RMB] grab';
+    else if (g?.gs.state === 'grabbed') hint = touch ? 'Hold on to pin them' : 'Keep [RMB] held to pin them · [LMB] shove · let go to release';
+    else if (g?.gs.state === 'held') hint = touch ? 'Walk to drag them' : 'Walk to drag them · [LMB] throw · [C] subdue · let go to release';
+    else if (inReach && (this.stance !== 'relaxed' || this.engaged() || inReach.cb?.ai)) hint = this.stance === 'handsup' ? 'Hands up · [LMB] fists' : touch ? '' : '[LMB] strike · [RMB] grab';
     else if (this.guarding) hint = 'Blocking';
     this.hint = hint; const tc = tgt?.cb, ti = tc?.inj;
     return { stance: this.stance, squared: !!this.squared, hint, engaged: this.engaged(), grab: g ? { state: g.gs.state, struggle: +g.gs.struggle.toFixed(2), who: g.e.person.short } : null, grabbedYou: this.grabbedBy ? { struggle: +this.grabbedBy.gs.struggle.toFixed(2), who: this.grabbedBy.e.person.short } : null,

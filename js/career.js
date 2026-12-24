@@ -10,13 +10,14 @@
 //   deathChoices(file)  wakeInSickbay(file)  joinAsNew(file, character)  startAgain(file)      what a death can lead to
 // Time is fair: an order's clock starts when you take it (or 20 s after it was given), allows twice the walk and more, and stands still while
 // your hands are on the job, in every menu and in every conversation. Running over costs a call first, and only then the job.
-import { nextEpisode, makeEpisode, cleanStory, dayAfter, LostProperty } from './episode.js';
+import { nextEpisode, makeEpisode, cleanStory, dayAfter, bunkOf, LostProperty } from './episode.js';
 import { hash, hash01 } from './clock.js';
 import { RoamDuty } from './roam.js';
 import { MISSION_ORDER } from './duty.js';
 import { BILLETS } from './crew.js';
 import { cleanCharacter } from './looks.js';
 import { inThe } from './data.js';
+import { ShipEvents } from './events.js';
 
 export const SLOTS = 3;
 export const START_POSTS = BILLETS.filter(b => b.key !== 'player' && b.rank === 0).map(b => b.key);
@@ -45,14 +46,16 @@ const roomKey = (v) => typeof v === 'string' && /^[a-z]{1,20}$/.test(v) ? v : nu
 function cleanSnap(s) {
   if (!isObj(s)) return null; const d = isObj(s.duty) ? s.duty : {}, c = isObj(d.crew) ? d.crew : {}, o = isObj(d.order) ? d.order : null, ph = isObj(s.phases) ? s.phases : {};
   const numbers = (x, hi) => Object.fromEntries(Object.entries(isObj(x) ? x : {}).slice(0, 64).filter(([k]) => /^\w{1,24}$/.test(k)).map(([k, v]) => [k, num(v, 0, -hi, hi)]));
+  const whole = (v) => Number.isFinite(v) && v >= 0 ? v : null, wear = Array.isArray(s.wear) ? s.wear : [], belt = Array.isArray(s.belt) ? s.belt.map((id, i) => [id, wear[i]]).filter(([x]) => typeof x === 'string' && /^[\w-]{1,30}$/.test(x)).slice(0, 5) : null;   // wear[i] goes with belt[i]; saves from before it have none, and their tools are new
   return {
     deck: num(s.deck, 0, 0, 20) | 0, at: Array.isArray(s.at) && s.at.length === 3 && s.at.every(Number.isFinite) ? s.at.map(Number) : null, woke: !!s.woke, room: roomKey(s.room), hp: num(s.hp, 100, 1, 100), stamina: num(s.stamina, 100, 0, 100), hour: num(s.hour, 0.5, 0, 24),
-    mission: MISSION_ORDER.includes(s.mission) ? s.mission : MISSION_ORDER[0], sys: numbers(s.sys, 1), belt: Array.isArray(s.belt) ? s.belt.filter(x => typeof x === 'string' && /^[\w-]{1,30}$/.test(x)).slice(0, 5) : null,
-    phases: { t: num(ph.t), index: num(ph.index, 0, 0, 4) | 0, mode: typeof ph.mode === 'string' && /^\w{1,30}$/.test(ph.mode) ? ph.mode : null, severity: num(ph.severity, 0, 0, 1), spells: num(ph.spells), quietUntil: num(ph.quietUntil), breachDeck: ph.breachDeck == null ? null : num(ph.breachDeck, 1, 0, 20), patched: !!ph.patched },
+    mission: MISSION_ORDER.includes(s.mission) ? s.mission : MISSION_ORDER[0], sys: numbers(s.sys, 1), belt: belt && belt.map(b => b[0]), wear: belt && belt.map(([, w]) => isObj(w) ? { dur: whole(w.dur), charge: whole(w.charge), broken: w.broken === true } : null),
+    phases: { t: num(ph.t), index: num(ph.index, 0, 0, 4) | 0, mode: typeof ph.mode === 'string' && /^\w{1,30}$/.test(ph.mode) ? ph.mode : null, severity: num(ph.severity, 0, 0, 1), spells: num(ph.spells), quietUntil: num(ph.quietUntil), breachDeck: ph.breachDeck == null ? null : num(ph.breachDeck, 1, 0, 20), patched: !!ph.patched }, event: ShipEvents.clean(s.event),   // the fire, breach or storm of that moment; older saves have none
     duty: {
       t: num(d.t), shift: ['report', 'duty', 'off'].includes(d.shift) ? d.shift : 'report', wait: num(d.wait, 5, 0, 600), nudges: num(d.nudges, 0, 0, 5) | 0, given: num(d.given, 0, 0, 99) | 0, swaps: num(d.swaps, 0, 0, 99) | 0, extra: num(d.extra, 0, 0, 999) | 0, points: num(d.points, 0, -999, 999), ep: LostProperty.clean(d.ep),
-      did: (Array.isArray(d.did) ? d.did : []).filter(isObj).slice(-40).map(x => ({ label: str(x.label), room: roomKey(x.room), how: str(x.how, 12), points: num(x.points, 0, -99, 99) })), met: (Array.isArray(d.met) ? d.met : []).filter(Number.isInteger).slice(0, 80), refused: str(d.refused), stats: numbers(d.stats, 1e6), score: num(d.score), maxScore: num(d.maxScore),
+      did: (Array.isArray(d.did) ? d.did : []).filter(isObj).slice(-40).map(x => ({ label: str(x.label), room: roomKey(x.room), how: str(x.how, 12), points: num(x.points, 0, -99, 99), ...(x.late === true && { late: true }) })), met: (Array.isArray(d.met) ? d.met : []).filter(Number.isInteger).slice(0, 80), refused: str(d.refused), stats: numbers(d.stats, 1e6), score: num(d.score), maxScore: num(d.maxScore),
       order: o && roomKey(o.room) ? { kind: ['task', 'place'].includes(o.kind) ? o.kind : 'round', key: str(o.key, 120), label: str(o.label), room: o.room, billet: str(o.billet, 20), state: o.state === 'asked' ? 'asked' : 'active', left: num(o.left, 60, -600, 3600), limit: num(o.limit, 60, 1, 3600), asked: num(o.asked, 0, 0, 600), urgent: !!o.urgent, called: !!o.called, helped: !!o.helped, more: !!o.more } : null,
+      own: isObj(d.own) ? { kind: d.own.kind === 'task' ? 'task' : 'round', billet: str(d.own.billet, 20), key: str(d.own.key, 120) } : null,
       crew: { t: num(c.t), mission: MISSION_ORDER.includes(c.mission) ? c.mission : null, done: (Array.isArray(c.done) ? c.done : []).filter(x => typeof x === 'string').slice(0, 60).map(x => str(x, 160)), breakLeft: num(c.breakLeft), half: !!c.half, ledger: numbers(c.ledger, 1e3), stats: numbers(c.stats, 1e6) },
     },
   };
@@ -73,9 +76,11 @@ export const nameOf = (file) => `${file.character.given} ${file.character.family
 const note = (file, text, points = 0) => { file.record.push({ day: file.day, text, points }); if (file.record.length > 60) file.record.shift(); };
 
 // ---------------------------------------------------------------- death: the player decides
+/** what waking up costs: never more than you have */
+const toll = (file) => Math.max(0, Math.min((file?.points || 0) + (file?.snap?.duty.points || 0), -POINTS.death));
 export function deathChoices(file) {
-  return [
-    { id: 'sickbay', label: 'Wake up in sickbay', sub: `The same day goes on. ${-POINTS.death} career points lost.` },
+  const n = toll(file); return [
+    { id: 'sickbay', label: 'Wake up in sickbay', sub: `The same day goes on.${n ? ` ${n} career point${n === 1 ? '' : 's'} lost.` : ''}` },
     { id: 'new', label: 'Join as someone new', sub: 'The same voyage and crew, a new person at the bottom.' },
     { id: 'again', label: 'Start this voyage again', sub: `${file ? nameOf(file) : 'You'}, day 1, with a new crew.` },
     { id: 'menu', label: 'Back to the menu', sub: 'The file keeps this choice for later.' },
@@ -84,8 +89,8 @@ export function deathChoices(file) {
 export function markDead(file, cause) { file.dead = { cause: str(cause, 60) || 'an accident', day: file.day }; return file; }
 /** the doctor got to you in time: two hours later, in sickbay, the job in hand went to someone else and the ship is out of danger */
 export function wakeInSickbay(file) {
-  const cause = file.dead?.cause || 'an accident', s = file.snap; file.dead = null; const lose = Math.max(0, Math.min(file.points + (s?.duty.points || 0), -POINTS.death)), kept = Math.min(file.points, lose); file.points -= kept; if (s) s.duty.points -= lose - kept; note(file, `Nearly died: ${cause}. The doctor brought you back.`, -lose);
-  if (s) { s.hour = (s.hour + 2) % 24; s.at = null; s.woke = true; s.room = 'sickbay'; s.hp = 60; s.stamina = 60; s.duty.order = null; if (s.duty.shift === 'duty') s.duty.wait = 40; s.phases = { ...s.phases, index: 0, mode: null, severity: 0, breachDeck: null, quietUntil: s.phases.t + 240 };
+  const cause = file.dead?.cause || 'an accident', s = file.snap; file.dead = null; const lose = toll(file), kept = Math.min(file.points, lose); file.points -= kept; if (s) s.duty.points -= lose - kept; note(file, `Nearly died: ${cause}. The doctor brought you back.`, -lose);
+  if (s) { s.hour = (s.hour + 2) % 24; s.at = null; s.woke = true; s.room = 'sickbay'; s.hp = 60; s.stamina = 60; s.duty.order = null; s.event = null; if (s.duty.shift === 'duty') s.duty.wait = 40; s.phases = { ...s.phases, index: 0, mode: null, severity: 0, breachDeck: null, quietUntil: s.phases.t + 240 };
     for (const k in s.sys) s.sys[k] = Math.max(0.85, s.sys[k]); for (const k in s.duty.crew.ledger) s.duty.crew.ledger[k] = Math.min(0.5, s.duty.crew.ledger[k] / 2); if (file.ship?.events) delete file.ship.events; }
   return file;
 }
@@ -160,7 +165,7 @@ export class CareerDuty extends RoamDuty {
     return list[i].replace(/\{(\w+)\}/g, (_, k) => ({ job: x.job ?? o?.label ?? '', where, Where: up(where), time, Time: up(time), who: x.who || '', why: x.why || '' })[k] ?? '');
   }
   _tell(what, text, o = {}) { this.emit({ type: 'career', what, text, person: this.boss, ...o }); return text; }
-  _mark(points, label, how, room = null) { this.points += points; this.did.push({ label, room, how, points }); if (this.did.length > 40) this.did.shift(); this.emit({ type: 'career', what: 'points', points, label, how }); }
+  _mark(points, label, how, room = null, late = false) { this.points += points; this.did.push({ label, room, how, points, ...(late && { late }) }); if (this.did.length > 40) this.did.shift(); this.emit({ type: 'career', what: 'points', points, label, how }); }
 
   // ---- the day
   /** you found your boss, or called them: the day begins. late: they gave up waiting */
@@ -193,7 +198,7 @@ export class CareerDuty extends RoamDuty {
   _take() { const o = this.order_; if (this.busy) this.cancel(); if (this.picked) this.drop(); o.state = 'active'; o.left = o.limit; this._hold(); this.emit({ type: 'career', what: 'taken', order: o }); }
   /** the job is really in your hands (after a load, or when a walk-off let go of it) */
   _hold() { const o = this.order_; if (!o || o.state !== 'active' || this.picked) return this.picked; if (o.kind === 'place') return true; const k = o.offer && super.pick(o.offer); if (k && o.label !== (k.label || k.task)) k.tale = o.label; if (!k) { this.order_ = null; this.wait = NEXT_IN; } return k; }
-  _close(how, points, who = null, row = how) { const o = this.order_; this.order_ = null; this._mark(points, o.label, row, o.room); this.wait = NEXT_IN; if (this.helper) { this.sim?.release?.(this.helper, 1); this.helper = null; } this.emit({ type: 'career', what: 'closed', how, order: o, who }); this.ep?.closed(how, o.called); }
+  _close(how, points, who = null, row = how) { const o = this.order_; this.order_ = null; this._mark(points, o.label, row, o.room, o.called && !['lost', 'gave up'].includes(how)); this.wait = NEXT_IN; if (this.helper) { this.sim?.release?.(this.helper, 1); this.helper = null; } this.emit({ type: 'career', what: 'closed', how, order: o, who }); this.ep?.closed(how, o.called); }
   _done(q, caught = false) {
     const o = this.order_; if (!o || o.state !== 'active') { if (q === 'proper' && ++this.extra <= CAP.extra) this._mark(POINTS.extra, 'Extra work', 'extra'); return; }
     const late = o.called, key = caught ? 'poor' : q === 'proper' || q === 'faked' ? (late ? 'late' : 'proper') : 'rushed', words = this.line(key), points = (caught ? 0 : POINTS[q] ?? 0) * (this.ep ? 2 : 1) + (late ? POINTS.late : 0); this._close(q, points, null, caught ? 'not done' : q); const b = this.boss; if (b && !caught) this._bump(b, q === 'rushed' ? 0.005 : late ? 0.01 : 0.03);
@@ -227,7 +232,7 @@ export class CareerDuty extends RoamDuty {
   choicesFor(p) { const l = this.ep?.choicesFor(p) || []; return l.length ? l : p === this.boss ? this.choices() : []; }
   answerTo(p, id) { return this.ep?.choicesFor(p).some(c => c.id === id) ? this.ep.answer(p, id) : this.answer(id); }
   /** small talk about the story on board, today's or yesterday's; '' when there is none */
-  newsFrom(p) { return this.ep ? this.ep.talk(p) : this._before(p) || dayAfter(this.file, p, p === this.boss || p.billet === 'co'); }
+  newsFrom(p) { return this.ep ? this.ep.talk(p) : this._before(p) || dayAfter(this.file, p, p === this.boss || p.billet === 'co', p === bunkOf(this)); }
   /** your first day in the place of somebody who died: the crew knew them */
   _before(p) {
     const l = this.file?.lost?.[this.file.lost.length - 1]; if (!l?.name || this.known || this.file.day !== l.day + 1) return '';
@@ -288,6 +293,7 @@ export class CareerDuty extends RoamDuty {
     const o = this.order_, c = this.crew, key = (t) => t.billet + '|' + t.task;
     return { t: this.t, shift: this.shift, wait: this.wait, nudges: this.nudges, given: this.given, swaps: this.swaps, extra: this.extra, points: this.points, did: this.did, met: this.met, refused: this.refused, ep: this.ep?.toJSON() || null, stats: { ...this.stats }, score: this.score, maxScore: this.maxScore,
       order: o ? { kind: o.kind, key: o.key, billet: o.billet, label: o.label, room: o.room, state: o.state, left: o.left, limit: o.limit, asked: o.asked, urgent: o.urgent, called: o.called, helped: o.helped, more: o.more } : null,
+      own: this.picked && o?.state !== 'active' ? { kind: this.picked.task ? 'task' : 'round', billet: this.picked.src.billet, key: this.picked.src.task || this.picked.src.id } : null,   // work you picked up yourself
       crew: { t: c.t, mission: c.mission, done: c.tasks.filter(t => t.state === 'done').map(key), breakLeft: c.breakLeft, half: c.half, ledger: { ...c.ledger }, stats: { ...c.stats } } };
   }
   restore(d) {
@@ -295,6 +301,7 @@ export class CareerDuty extends RoamDuty {
     if (k.mission && k.mission !== c.mission) { c.startMission(k.mission); this.mission = k.mission; } const done = new Set(k.done); for (const t of c.tasks) { if (done.has(t.billet + '|' + t.task)) t.state = 'done'; }
     c.t = k.t; for (const l of c.rounds.values()) for (const r of l) r.next += k.t; c.ledger = { ...k.ledger }; Object.assign(c.stats, k.stats); c.breakLeft = k.breakLeft; c.half = k.half;
     const o = d.order; this.order_ = null; this.picked = null; if (o?.kind === 'place') this.order_ = { ...o, offer: null }; else if (o) { const offer = (o.kind === 'task' ? this._tasks() : this._loops()).find(x => x.src.billet === o.billet && (o.kind === 'task' ? x.src.task : x.src.id) === o.key); if (offer) { this.order_ = { ...o, offer }; this._hold(); } else { this.wait = NEXT_IN; if (o.state) this.given = Math.max(0, this.given - 1); } }
+    if (d.own && this.order_?.state !== 'active') { const w = d.own, mine = (w.kind === 'task' ? this._tasks() : this._loops()).find(x => x.src.billet === w.billet && (w.kind === 'task' ? x.src.task : x.src.id) === w.key); if (mine) super.pick(mine); }
     return this;
   }
 }

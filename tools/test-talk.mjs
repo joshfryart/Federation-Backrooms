@@ -89,11 +89,15 @@ export async function talkTests(fail) {
     ck(T.lineFor('greet', c, r).text === 'Morning, sir.', 'greet uses the billet bark pool');
     { const B = JSON.parse(readFileSync(join(ROOT, 'assets/data/comms.json'), 'utf8')).billets; for (const b in B) if (b !== 'co') for (const l of B[b].bark?.greetHi || []) ck(!/^(Captain|Admiral|Chief)\b/.test(l), `${b}: a greeting for anyone who outranks them names one rank: ${l}`); }
     for (const id of ['greet', 'mood', 'small']) { const said = [], C = { ...c, bark: ['Morning, sir.', 'Sir.'], said }; for (let i = 0; i < 2; i++) said.push(T.lineFor(id, C, r).text); ck(new Set(said).size === 2, `${id}: asked twice, two different answers: ${said.join(' | ')}`); }
+    ck(/^On my way to sickbay\. /.test(T.lineFor('duty.ask', { ...c, activity: 'story_ward', goTo: 'sickbay' }).text) && /^On my way to the /.test(T.lineFor('duty.ask', { ...c, activity: 'story_beam', goTo: 'transporter' }).text), 'somebody called says where they are going');
+    for (const mood of ['warm', 'neutral', 'edge']) { const said = []; for (let i = 0; i < 3; i++) said.push(T.lineFor('small', { ...c, mood, alertSev: 1, said }, r).text); ck(!/quiet|coffee|not bad/i.test(said.join(' ')) && new Set(said).size === 3, `an alert is no quiet watch: ${said.join(' | ')}`); }
+    ck(/life support/.test(T.lineFor('duty.status', { ...c, starved: true }, r).text), 'status: a green board is not a ship that behaves when life support is failing');
     ck(/We lost Ens\. Reyes/.test(T.lineFor('mood', { ...c, lost: 'Ens. Reyes', said: [] }, r).text), 'how are you, after a death aboard: they say who is gone');
     ck(greetAt('Morning, sir. All sealed.', 12) === 'Evening, sir. All sealed.' && greetAt('Evening. Keep to your station.', 1) === 'Morning. Keep to your station.' && greetAt('Good morning.', 5) === 'Good afternoon.' && greetAt('Hello.', 5) === 'Hello.', 'a greeting fits the hour of the one who says it');
     ck(GUNPOINT.length > 3 && GUNPOINT.every(l => l.split('{sir}').length === 2), 'at gunpoint: every line has one place for how they address you');
     ck(/green/.test(T.lineFor('duty.status', c, r).text), 'status: all green from their department');
     ck(/EPS grid damaged/.test(T.lineFor('duty.status', { ...c, board: [{ name: 'EPS grid', status: 'damaged' }] }, r).text), 'status: names a damaged system');
+    ck(T.lineFor('small', { ...c, news: 'News.', activity: 'sleep' }, r).text !== 'News.' && T.lineFor('small', { ...c, news: 'News.', activity: 'meal' }, r).text === 'News.', 'whoever is asleep has no news to tell');
     ck(T.lineFor('small', c, r).text === 'The coffee is warm. That is the highlight.', 'small talk from a speech tag');
     ck(T.lineFor('social.gossip.7', { ...c, trust: 0.2, gossip: { family: 'Chen', type: 'friend', reason: 'x' } }, r).gesture === 'shrug', 'cold: gossip is a shrug');
     ck(/Chen/.test(T.lineFor('social.gossip.7', { ...c, trust: 0.8, gossip: { family: 'Chen', type: 'rival', valence: -0.5, reason: 'the poker debt' } }, r).text), 'warm: gossip names the third party');

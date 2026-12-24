@@ -202,6 +202,9 @@ const SMALL_TAG = {
   'workstation:anxious-about-faults': 'Quiet, yes. Too quiet, if you ask me.', 'lift:small-talk': 'They say the replicators on deck three make better soup. I have doubts.',
 };
 const SMALL_MOOD = { warm: ['Quiet enough. Nice to have company.', 'Not bad at all. The ship hums along.'], neutral: ['Quiet. Long, though.', 'So far. Ask me again in an hour.'], edge: ['Quiet? It never is for long.', 'If you say so.'] };
+const SMALL_ALERT = ['I only know what the alert says. I am listening for the next call.', 'Let us talk when this is over. I will find the time, promise.', 'Not now. Ask me something I can fix.', 'I keep one ear on the speakers. Say it quickly.', 'You probably know more than I do.', 'Everybody asks me that. I wish I knew more.'];
+const OPEN_ALERT = ['Yes?', 'What is it?', 'Quickly, please.', 'Is there news?', 'Hm?'];   // nobody has time for a greeting
+const SMALL_AFTER = ['Ask me tomorrow. Tonight I am still thinking about that container.', 'I have had quieter days. I will not complain about the next one.', 'I want to write home about this, once I know where to begin.', 'It is hard to go to bed after a day like this.'];   // Lost Property, the evening after: not a quiet watch
 const MOOD_LINES = {
   warm: ['Good, actually. You pull your weight, and that counts here.', 'Better for asking. Thanks.'],
   neutral: ['Fine, I suppose. Long watch.', 'Holding up. Ask me again later.'],
@@ -216,7 +219,8 @@ const GOSSIP_TYPE = {
 // ---- "What are you on right now?": the timetable's own words (docs/crew-sim, 'eat_wind_down') said the way a person would
 const DOING = [   // first match wins; the text before {w} is a whole thought on its own
   [/^evacuating/, 'Getting out of here. You should too.'], [/^stations/, 'Emergency station{w}.'], [/^getting clear/, 'Keeping out of there until it is safe.'], [/^damage control/, 'Damage control{w}.'],
-  [/^ordered/, 'Doing what you asked me to{w}.'], [/^waiting for you/, 'Waiting for you{w}.'], [/^helping/, 'Giving you a hand{w}.'], [/^responding|^answering/, 'Answering a call{w}.'], [/^mission/, 'I have a job to do for the mission{w}.'], [/^detained/, 'Nothing. I am locked up.'], [/^recovering/, 'Getting my breath back.'], [/^spending the evening/, 'Nothing. I am off duty.'], [/^repairing/, 'A repair{w}.'],
+  [/^ordered/, 'Doing what you asked me to{w}.'], [/^waiting for you/, 'Waiting for you{w}.'], [/^helping/, 'Giving you a hand{w}.'], [/^responding|^answering/, 'Answering a call{w}.'], [/^mission/, 'I have a job to do for the mission{w}.'], [/^detained/, 'Nothing. I am locked up.'], [/^recovering/, 'Getting my breath back.'], [/^looking for a mug/, 'Looking for my mug. It has to be somewhere.'], [/^spending the evening/, 'Nothing. I am off duty.'], [/^repairing/, 'A repair{w}.'],
+  [/^story_bridge/, 'I have the bridge until this is over.'], [/^story_boss/, 'Seeing that everybody gets their orders.'], [/^story_power/, 'Life support. I am giving it every bit of power I can find.'], [/^story_air/, 'The air. I am keeping it moving for as long as I can.'], [/^story_beam/, 'Beaming the weakest ones to sickbay. One at a time, and very gently.'], [/^story_friend/, 'Sitting with somebody I had not seen for thirty-one years.'], [/^story_ward/, 'The people from the container. They need all of us.'], [/^story_pods/, 'Getting the pods to sickbay, one at a time.'], [/^story_soup/, 'Soup. For eleven people who have not eaten in thirty-one years.'], [/^story_visit/, 'I came down to see them for myself.'], [/^story_guest/, 'Keeping the people from the container company.'],
   [/^sleep/, 'I am meant to be asleep.'], [/^wake_up|^wake_and_(dress|prep)|^get_ready|^wash|^wake_(and_)?wash|dress$/, 'Just getting myself ready.'],
   [/clean_|serve_meal|prep_meal|^prep_next/, 'Working the galley.'], [/meal_prep|breakfast_prep/, 'Getting a meal ready.'], [/meal|breakfast|dinner|supper|^pre_duty$/, 'Having something to eat.'], [/^ops_coffee/, 'A cup of coffee with the others.'], [/coffee|tea_break/, 'A cup of coffee before I go on.'],
   [/wind_down|unwind|decompress/, 'Nothing now. I am winding down.'], [/^gym|exercise/, 'Getting some exercise.'], [/^holo_playroom|hobby|recreation|rec_bar|personal|free|reading$|stroll|walkabout$/, 'Nothing. I am off duty.'],
@@ -235,35 +239,40 @@ export function doingLine(activity, room) {
   const job = JOB[a] || a.replace(/_\d+$/, '').replace(/_/g, ' ').trim(); return job ? `I am on ${job}${job.includes(room) || w.endsWith(job.split(' ').pop()) ? '' : w}.` : `My usual work${w}.`;   // 'lab work', not 'lab work in the lab'
 }
 /** true while it is their own work, so the job they do most is worth adding */
-export const workDoing = (activity) => !OFF_DUTY.test(doingLine(activity));
+export const workDoing = (activity) => !/^story_/.test(activity) && !OFF_DUTY.test(doingLine(activity));
 /** the same in a few words for a list ('off duty', 'coil maintenance') */
 export function doingShort(activity) {
-  const a = String(activity || ''); if (/^sleep/.test(a)) return 'asleep'; if (/^ordered/.test(a)) return 'following your order'; if (/^detained/.test(a)) return 'locked up';
+  const a = String(activity || ''); if (/^sleep/.test(a)) return 'asleep'; if (/^ordered/.test(a)) return 'following your order'; if (/^detained/.test(a)) return 'locked up'; if (/^story_/.test(a)) return 'helping where it is needed';
   const l = doingLine(a); return /^Having|^A cup/.test(l) ? 'eating' : /off duty\.$|^Nothing|^Just|^Getting some|^Laundry|^It is the|^Passing/.test(l) ? 'off duty' : l.replace(/\..*$/, '').replace(/^I have the/, 'on').replace(/^I am on |^I have /, '').replace(/^./, c => c.toLowerCase()).replace(/\bmy\b/, 'their');
 }
 
 /** what the speaker says for an intent. c: line context (Talk.lineCtx) with bark, mood, sir, activity, room, loop, repair, board, shipBad, hangs, gossip, tags, alertSev */
 export function lineFor(id, c, rnd = Math.random) {
   const sir = c.sir ? `, ${c.sir}` : '', mood = c.mood || 'neutral';
-  if (id === 'open') return { text: mood === 'edge' ? `Yes${sir}?` : c.hello && (c.alertSev || 0) < 2 ? c.hello : pickR(c.bark?.length ? [c.bark[0]] : [`${c.sir ? cap(c.sir) + '?' : 'Hm?'}`], rnd), gesture: 'nod' };
+  if (id === 'open') return { text: mood === 'edge' ? `Yes${sir}?` : c.hello && (c.alertSev || 0) < 2 ? c.hello : pickR(c.bark?.length ? [c.bark[0]] : c.alertSev > 0 && !c.sir ? OPEN_ALERT : [`${c.sir ? cap(c.sir) + '?' : 'Hm?'}`], rnd), gesture: 'nod' };
   if (id === 'greet') return { text: c.bark?.length ? pickR(fresh(c.bark, c.said), rnd) : mood === 'warm' ? `Good to see you${sir}.` : mood === 'edge' ? `${c.sir ? cap(c.sir) + '.' : 'Hello.'} What is it?` : `Hello${sir}. What can I do for you?`, gesture: mood === 'warm' ? 'small_smile' : 'nod' };
   if (id === 'duty.fixing' && c.repair) { const R = c.repair; return { text: R.state === 'working' ? `Patching the ${R.name}. About ${R.pct}% there.` : R.state === 'part' ? `The ${R.name}. I need a part before I can finish.` : `The ${R.name} ${be(R.name)} ${R.status || 'down'}. On my way to it.`, gesture: 'talk_emphasis' }; }
+  if (id === 'duty.ask' && c.goTo) return { text: `On my way ${inRoom(c.goTo).replace(/^(in|on|at) /, 'to ')}. I am needed there.`, gesture: 'nod' };   // called: their timetable still says they are asleep or at dinner
   if (id === 'duty.ask' || id === 'duty.fixing') {
     const loop = c.loop && workDoing(c.activity) ? ` My regular round: ${c.loop.charAt(0).toLowerCase() + c.loop.slice(1)}.` : '';
     return { text: `${doingLine(c.activity, c.room)}${loop}`.slice(0, 160), gesture: 'talk_emphasis' };
   }
   if (id === 'duty.status') {
     const bad = (c.board || []).filter(s => s.status !== 'nominal'), dn = c.deptName || 'Our';
-    if (!bad.length) return { text: `${dn} board is green.${c.shipBad ? ` Elsewhere ${c.shipBad} system${c.shipBad > 1 ? 's are' : ' is'} acting up.` : ' The ship is behaving.'}`, gesture: 'nod' };
+    if (!bad.length && c.starved) return { text: `${dn} board is green, but life support is short of power. That container is drinking it.`, gesture: 'frown' };   // Lost Property
+    if (!bad.length) return { text: `${dn} board is green.${c.shipBad ? ` Elsewhere ${c.shipBad} system${c.shipBad > 1 ? 's are' : ' is'} acting up.` : c.alertSev > 0 ? ' So it is not us. That is all I can tell you.' : ' The ship is behaving.'}`, gesture: 'nod' };
     const list = bad.slice(0, 2).map(s => `${s.name} ${s.status}`).join(', '); return { text: `${list}. We are on it${sir}.`, gesture: mood === 'edge' ? 'frown' : 'head_tilt' };
   }
   if (id === 'mood') {
     if (c.lost && !c.said?.some(l => l.includes(c.lost))) return { text: `Not great. We lost ${c.lost}. It has not sunk in yet.`, gesture: 'sigh' };   // someone aboard has died
-    const tail = (c.alertSev || 0) >= 2 ? ' With the alert on, nervous.' : '', all = MOOD_LINES[mood].map(l => l + tail);
+    const tail = (c.alertSev || 0) >= 2 ? ' With the alert on, nervous.' : c.alertSev === 1 ? ' But I will be happier when this alert is over.' : '', all = MOOD_LINES[mood].map(l => l + tail);
     if (all.every(l => c.said?.includes(l))) return { text: 'Same as when you last asked. But thanks.', gesture: 'small_smile' };
     return { text: pickR(fresh(all, c.said), rnd), gesture: mood === 'warm' ? 'small_smile' : mood === 'edge' ? (rnd() < 0.5 ? 'sigh' : 'frown') : 'head_tilt' };
   }
+  if (id === 'small' && c.news && !c.smallN && /^sleep/.test(c.activity || '')) return { text: 'You woke me. Can it wait until my watch?', gesture: 'sigh' };   // whoever slept through it has no story to tell
   if (id === 'small' && c.news && !c.smallN) return { text: c.news, gesture: 'talk_emphasis' };   // what everybody is talking about comes first
+  if (id === 'small' && c.alertSev > 0) { const l = SMALL_ALERT.filter(l => !c.said?.includes(l)); return { text: l.length ? pickR(l, rnd) : 'Later. When the alert is over.', gesture: 'head_tilt' }; }   // nobody calls it a quiet watch now
+  if (id === 'small' && c.after) { const l = SMALL_AFTER.filter(l => !c.said?.includes(l)); if (l.length) return { text: pickR(l, rnd), gesture: 'head_tilt' }; }
   if (id === 'small') {
     const own = (c.tags || []).map(t => SMALL_TAG[t]).filter(l => l && !c.said?.includes(l) && !(c.lost && /sucked into space|hull goes/.test(l))), rest = SMALL_MOOD[mood].filter(l => !c.said?.includes(l));
     return { text: own.length && !(c.smallN > 0 && rest.length && rnd() < 0.5) ? own[0] : rest.length ? pickR(rest, rnd) : 'I think that is all I have got. Another time?', gesture: mood === 'warm' ? 'small_smile' : 'head_tilt' };
@@ -426,13 +435,13 @@ export class Talk {
   }
   lineCtx(extra = {}) {
     const G = this.G, e = this.e, pr = e.person, me = G.player, rank = (me?.rank ?? 0) - pr.rank, bk = this.c.commsData?.()?.billets?.[pr.billet]?.bark || {};
-    const w = G.sim?.where?.(pr), duties = this.c.duties?.() || {}, S = G.shipState, cx = this.cx;
+    const w = G.sim?.where?.(pr), ov = w?.transit ? G.sim.overrideOf?.(pr) : null, called = ov && /^(story_|stations|responding|answering)/.test(ov.activity) ? ov : null, duties = this.c.duties?.() || {}, S = G.shipState, cx = this.cx;
     const board = S ? SYSTEMS.filter(s => s.dept === pr.dept).map(s => ({ name: s.name, status: S.status(s.id) })) : [];
     return {
       sir: rank > 0 ? (me.rank >= 4 ? 'sir' : RANK_SPOKEN[me.rank]) : '', mood: this.mood, trust: cx.trust, tags: pr.tags || [],
-      bark: (((G.comms?.alerts?.top?.()?.def?.severity || 0) >= 4 && bk.alert?.length ? bk.alert : rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet || []).slice(0, 6).map(l => greetAt(l, G.comms?.clock?.localHour(pr) ?? 0)), activity: e.repairing ? 'repairing' : w?.activity, room: w?.room,
+      bark: ['trouble', 'fix'].includes(G.duty?.ep?.s.stage) ? [] : (((G.comms?.alerts?.top?.()?.def?.severity || 0) >= 4 && bk.alert?.length ? bk.alert : rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet || []).slice(0, 6).map(l => greetAt(l, G.comms?.clock?.localHour(pr) ?? 0)), activity: e.repairing ? 'repairing' : called?.activity || (w?.transit && /^story_/.test(w.activity) ? 'stroll' : w?.activity), room: w?.room, goTo: e.repairing ? '' : called?.room || '',
       loop: duties.billets?.[pr.billet]?.loops?.[0]?.label, repair: cx.repair, board, deptName: DEPT[pr.dept]?.name, shipBad: S ? SYSTEMS.filter(s => S.status(s.id) !== 'nominal' && s.dept !== pr.dept).length : 0,
-      alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, news: G.duty?.newsFrom?.(pr) || '', said: this.lines || [], lost: (() => { const d = (G.roster?.people || []).filter(p => p.status === 'dead' && !p.past && p !== me); return (d.find(p => p.dept === pr.dept) || d[0])?.short || ''; })(), ...extra,
+      alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, news: G.duty?.newsFrom?.(pr) || '', starved: G.duty?.ep?.s.stage === 'trouble', after: ['close', 'done'].includes(G.duty?.ep?.s.stage), said: this.lines || [], lost: (() => { const d = (G.roster?.people || []).filter(p => p.status === 'dead' && !p.past && p !== me); return (d.find(p => p.dept === pr.dept) || d[0])?.short || ''; })(), ...extra,
     };
   }
   refresh() {
@@ -521,7 +530,7 @@ export class Talk {
   choose(id) {
     if (this.uiDue) this.setupUI();   // chosen before the wheel was built (a key in the first zoom frame)
     if (!this.e || !this.M.inputOk) return false; const lock = lockOf(this.cats, id); if (lock) { if (this.dom) { this.dom.you.textContent = lock; this.dom.you.className = 'you no'; } return false; }
-    const G = this.G, D = G.duty, pr = this.e.person, it = intentIndex(this.cats).get(id), you = this.cx.boss?.find(k => 'boss.' + k.id === id)?.you || youLine(id, it?.label);
+    const G = this.G, D = G.duty, pr = this.e.person, it = intentIndex(this.cats).get(id), you = this.cx.boss?.find(k => 'boss.' + k.id === id)?.you || (id === 'small' && (G.comms?.alerts?.top?.()?.def?.severity || 0) > 0 ? 'What is going on?' : id === 'small' && ['close', 'done'].includes(D?.ep?.s.stage) ? 'What a day.' : youLine(id, it?.label));
     if (this.dom) { this.dom.you.textContent = 'You: “' + you + '”'; this.dom.you.className = 'you'; }
     try { G.sayLog?.push({ t: G.time, msg: `You: ${you}`, cls: 'you' }); } catch { }
     const t0 = D ? D.trust(pr) : 0.5; let line = null, bump = 0; const lc = () => this.lineCtx(), rnd = Math.random;
