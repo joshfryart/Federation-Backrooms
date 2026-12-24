@@ -10,6 +10,7 @@ import { deptCol, DEPT_LETTER } from './icons.js';
 import { toastOf } from './toasts.js';
 import { RANKS, inRoom } from './data.js';
 import { party } from './bridge.js';
+import { greetAt } from './etiquette.js';
 
 const CSS = `
 #ac-banner.fold{flex-direction:row;justify-content:center;flex-wrap:wrap}#ac-banner.fold .ac-card{flex:none}#ac-banner.fold .ac-card :is(.m,.w,.k,.sc){display:none!important}
@@ -223,7 +224,7 @@ export class CommsHUD {
     else if (id === 'order') { const r = D?.order(p, null); if (r && !r.ok && !r.refused) say(r.why, 'warn'); this.openPanel(null); }
     else if (id === 'help') { const r = D?.askHelp(p); if (r && !r.ok && !r.refused) say(r.why, 'warn'); this.openPanel(null); }
     else if (id === 'loc') { const w = this.sim.where?.(p) || this.G.sim?.where?.(p); say(w ? (w.transit ? `${p.short} is between decks.` : `${p.short} is ${inRoom(w.room)}, deck ${w.deckNo}.`) : `${p.short} is not on the board.`, 'comp'); UIHUB.menus?.locate?.(p); }
-    else if (id === 'hi') { const m = this.sim.say({ from: party(this.sim.player), to: party(p), text: `Morning, ${p.family || p.short}.`, priority: 'routine', channel: 'comm', kind: 'hail' }); this.sim.after(1.5, () => this.sim.say({ from: party(p), to: party(this.sim.player), text: 'Morning.', priority: 'routine', channel: 'comm', kind: 'reply', re: m?.id })); this.openPanel(null); }
+    else if (id === 'hi') { const m = this.sim.say({ from: party(this.sim.player), to: party(p), text: `Hello, ${p.family || p.short}.`, priority: 'routine', channel: 'comm', kind: 'hail' }); this.sim.after(1.5, () => this.sim.say({ from: party(p), to: party(this.sim.player), text: greetAt('Morning.', this.sim.clock.localHour(p)), priority: 'routine', channel: 'comm', kind: 'reply', re: m?.id })); this.openPanel(null); }
   }
   panelClick(e) {
     const t = e.target, o = t.closest('[data-opt]'); if (o) { this.choose(o.dataset.opt); return; }

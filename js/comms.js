@@ -7,6 +7,7 @@ import { mulberry32 } from './data.js';
 import { SYS, DEPT, RANK_SHORT, be } from './crew.js';
 import { ALERTS } from './alerts.js';
 import { hash } from './clock.js';
+import { greetAt } from './etiquette.js';
 import { party, SYSTEM_PARTY, STATION_OF, ROUTINE } from './bridge.js';
 
 export const BRIDGE_PARTY = { id: 'bridge', short: 'Bridge', title: 'Bridge', billet: 'bridge', dept: 'command', rank: 9, group: true };
@@ -201,7 +202,7 @@ export class CommsSim {
       const h = this.one(arg); if (!h) return null;
       const m = this.say({ from: me, to: party(h), text: `${h.title}, ${pl.short}. Have you got a minute?`, priority: 'routine', channel: 'comm', kind: 'hail' });
       const b = this.profile(h)?.bark, pool = top && b?.alert?.length ? b.alert : h.rank < pl.rank ? b?.greetHi : h.rank > pl.rank ? b?.greetLo : b?.greet, lines = pool?.length ? pool : b?.greet;
-      this.after(2 + this.rr(), () => this.say({ from: party(h), to: me, text: lines?.length ? lines[Math.floor(this.rr() * lines.length)] : 'Go ahead.', priority: 'routine', channel: 'comm', kind: 'reply', re: m.id }));
+      this.after(2 + this.rr(), () => this.say({ from: party(h), to: me, text: lines?.length ? greetAt(lines[Math.floor(this.rr() * lines.length)], this.clock.localHour(h)) : 'Go ahead.', priority: 'routine', channel: 'comm', kind: 'reply', re: m.id }));
       return m;
     }
     return null;
