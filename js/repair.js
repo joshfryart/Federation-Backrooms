@@ -205,7 +205,7 @@ export class RepairCrew {
     this.emit({ type: 'fail', sys: j.sys, who: a.person.short, p: +p.toFixed(2), tries: j.tries });
     if (j.tries >= 2) return this.escalate(j, 'failed twice');
     const specialist = a.skill >= 1, needPart = this.rng() < 0.4 || (sev && (j.sys === 'reactor' || j.sys === 'eps') && !specialist);
-    if (needPart) { const part = S.sys[j.sys].faults.at(-1)?.part || SYS[j.sys].parts[0]; j.state = 'part'; j.needs = 'part'; j.t = this.r(40, 70); j.progress = j.need * 0.6; this.stats.parts++; this.say(a.person, `Need a ${part.replace(/ ×\d+$/, '').toLowerCase()} from Stores. Can someone fetch it?`, { priority: 'routine' }); this.emit({ type: 'part', sys: j.sys, who: a.person.short, part }); }
+    if (needPart) { const part = S.sys[j.sys].faults.at(-1)?.part || SYS[j.sys].parts[0]; j.state = 'part'; j.needs = 'part'; j.t = this.r(40, 70); j.progress = j.need * 0.6; this.stats.parts++; this.say(a.person, `Need parts for the ${part.replace(/ ×\d+$/, '').replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())} from Stores. Can someone fetch them?`, { priority: 'routine' }); this.emit({ type: 'part', sys: j.sys, who: a.person.short, part }); }
     else { j.progress = j.need * 0.5; this.say(a.person, "That didn't take. Going again.", { priority: 'routine', local: true }); }
   }
   // the player brought the part (conversation 'give'): resolves a NEEDS_PART at once
