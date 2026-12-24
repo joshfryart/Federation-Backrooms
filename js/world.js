@@ -1449,6 +1449,7 @@ export class World {
     for (const r of d.rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) for (const [dx, dy] of DIRS) {
       const nx = x + dx, ny = y + dy; if (nx >= r.x && nx < r.x + r.w && ny >= r.y && ny < r.y + r.h) continue;
       if (d.grid[ny]?.[nx] !== 0) continue; // 0 = open corridor
+      const ta = d.tubeAxis[nx + ny * this.W]; if (ta && (ta === 'xy' ? !d.tubeBend[nx + ny * this.W].some(([a, b]) => a === -dx && b === -dy) : ta !== (dx ? 'x' : 'y'))) continue;   // a Jiffy tube that runs along the room: its side wall, no way through, so no door
       frames.push({ x: (x + 0.5) * TS + dx * TS / 2, z: (y + 0.5) * TS + dy * TS / 2, ax: dx !== 0, room: r.type });
     }
     this.doorFrames = frames;
