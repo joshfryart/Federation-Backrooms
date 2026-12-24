@@ -47,6 +47,8 @@ export function mulberry32(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+/** a post in the middle of a sentence: 'galley chief', 'EPS technician' */
+export const postName = (title) => String(title || '').replace(/[A-Z][a-z]+/g, (w) => w.toLowerCase());
 /** a room in the middle of a sentence: "the Beam Room, deck 4", but "Engineering, deck 5" */
 /** 'a hand torch', 'an antique sextant' */
 export const an = (name) => `${/^[aeiou]/i.test(name || '') ? 'an' : 'a'} ${name}`;
