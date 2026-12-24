@@ -74,6 +74,8 @@ export class CrewSim {
     this.st.set(p.id, { person: p, deckNo: s.deckNo, tx: s.tx, ty: s.ty, room: b.room, spot: b.spot, activity: b.activity, free: !!b.free, transit: null, target: null });
   }
   where(p) { const s = this.st.get(p.id); return s ? { deckNo: s.transit?.lift ? null : s.deckNo, room: s.transit ? (s.transit.lift ? 'lift' : 'corridor') : s.room, spot: s.spot, activity: s.activity, transit: !!s.transit } : null; }
+  // where to look for somebody: the room they are in, or the one they are walking to { deckNo, room, tx, ty }
+  heading(p) { const s = this.st.get(p.id), t = s?.transit; return s ? t ? { deckNo: t.to.deckNo, room: t.room, tx: t.to.tx, ty: t.to.ty } : { deckNo: s.deckNo, room: s.room, tx: s.tx, ty: s.ty } : null; }
   onDeck(deckNo) {
     const out = []; for (const s of this.st.values()) if (s.deckNo === deckNo && !s.transit && !DEAD.has(s.person.status)) out.push({ person: s.person, room: s.room, spot: s.spot, activity: s.activity, tx: s.tx, ty: s.ty });
     return out;
