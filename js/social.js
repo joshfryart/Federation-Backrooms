@@ -232,7 +232,7 @@ export function generateSocial(roster, { seed = 1, plan = null, data = null, clo
     if (ids.length < 2) continue; const rooms = new Set(); for (const id of ids) for (const r of I[id].duty) if (ROUTE_ROOMS.has(r)) rooms.add(r);
     const extra = I.filter(x => x.w === w && !ROUTE_BILLETS.has(x.p.billet) && ['security', 'operations', 'flight', 'services'].includes(x.p.dept) && [...x.duty].some(r => rooms.has(r)) && R('route', x.id) < 0.5).map(x => x.id);
     const h = hasRoom('lounge') && R('rhang', w) < 0.5 ? ['lounge', 'bar'] : ['mess', 'table'];
-    addGroup('route-crew', `${w.charAt(0).toUpperCase() + w.slice(1)} ${[...rooms].slice(0, 2).join('-') || 'cargo'} run`, ids.concat(extra), { room: h[0], spot: h[1], activity: 'end_of_shift_with_the_route_crew', dur: 1, cohesion: 0.6 });
+    addGroup('route-crew', `${w.charAt(0).toUpperCase() + w.slice(1)} ${[...rooms].slice(0, 2).map(r => r === 'shuttlebay' ? 'shuttle' : r === 'transporter' ? 'beam' : r).join(' and ') || 'cargo'} run`, ids.concat(extra), { room: h[0], spot: h[1], activity: 'end_of_shift_with_the_route_crew', dur: 1, cohesion: 0.6 });
   }
   // hobby groups
   const hobbyCount = new Array(n).fill(0);
@@ -589,12 +589,12 @@ export class SocialGraph {
     const id = idOf(p), you = asker == null ? -1 : idOf(asker), pr = this.profiles[id], T = this.ties(id), mine = this.relation(id, you), intimate = mine && ['close-friend', 'spouse', 'romance'].includes(mine.type);
     const fam = (x) => this.people[x].family, bits = [], h = (k) => hash('talk', this.seed, id, k);
     const love = T.find(r => (r.type === 'spouse' || r.type === 'romance') && r.b !== you);
-    if (love && (love.visible || intimate)) bits.push(love.visible ? (love.type === 'spouse' ? `Mostly with ${fam(love.b)} — we share quarters.` : `${fam(love.b)} and I have been seeing each other.`) : `Between us? ${fam(love.b)} and I are together. Keep it quiet.`);
+    if (love && (love.visible || intimate)) bits.push(love.visible ? (love.type === 'spouse' ? `Mostly with ${fam(love.b)}. We share quarters.` : `${fam(love.b)} and I have been seeing each other.`) : `Between us? ${fam(love.b)} and I are together. Keep it quiet.`);
     const fr = T.filter(r => ['close-friend', 'friend', 'old-shipmate'].includes(r.type) && r.b !== you).sort((a, b) => b.strength - a.strength || a.b - b.b).slice(0, 2);
     if (fr.length) bits.push(fr.length === 2 ? `I ${['eat with', 'knock about with', 'spend my off hours with'][h(1) % 3]} ${fam(fr[0].b)} and ${fam(fr[1].b)}.` : bits.length ? `And ${fam(fr[0].b)}: we ${fr[0].reason}.` : `${fam(fr[0].b)}, ${pr.loner ? 'now and then' : 'mostly'}: we ${fr[0].reason}.`);
     const g = this.groupsOf(id).find(g => ['hobby', 'rec-regulars', 'clique', 'confidant-circle'].includes(g.kind) && g.meet);
     if (g) bits.push(`I never miss ${g.kind === 'clique' ? 'the crowd' : ACTIVITIES[g.activity]?.phrase || g.name.toLowerCase()}${String(ACTIVITIES[g.activity]?.phrase).includes(g.room) ? '' : ' ' + inRoom(g.room)}, ${hhmm(g.meet.from)} hours.`);
-    if (pr.loner && bits.length < 2) bits.unshift('Honestly? I keep to myself.');
+    if (pr.loner && bits.length < 2) { if (g && bits.length) bits[0] = bits[0].replace(/^I never/, 'But I never'); bits.unshift('Honestly? I keep to myself.'); }
     const foe = T.find(r => r.type === 'feud'); if (foe && foe.b !== you && h(2) % 2) bits.push(`Just keep me away from ${fam(foe.b)}.`);
     if (!bits.length) bits.push(pr.newcomer ? "I'm still new aboard. Haven't really found my people yet." : 'Whoever is on my watch, I suppose.');
     const yours = mine ? (REL_TYPES[mine.type].strong && mine.valence > 0 && h(3) % 2 ? 'And you, obviously.' : this.aboutYou(id, you)) : null;   // their history with the asker closes the answer
@@ -604,7 +604,7 @@ export class SocialGraph {
   aboutYou(p, you) {
     const id = idOf(p), u = idOf(you), r = this.relation(id, u); if (!r || id === u) return null;
     const pick = (l) => l[hash('you', this.seed, id, u) % l.length];
-    if (r.attitude === 'sweet-on') return pick(['Oh — nobody in particular. Why, who is asking?', 'Is that an invitation? No. Of course not. Forget I said it.']);
+    if (r.attitude === 'sweet-on') return pick(['Oh, nobody in particular. Why, who is asking?', 'Is that an invitation? No. Of course not. Forget I said it.']);
     if (r.attitude === 'resents') return pick(['You got the stripe. I got the extra watches. Let us leave it there.', 'You would know who I spend time with if you had come up the long way.']);
     if (r.type === 'feud') return pick(['You know exactly how things stand between us.', 'Not with you. We both know why.']);
     if (r.history === 'ex') return pick(['You of all people know the answer to that.', 'Not with you. Not any more. We agreed.']);
@@ -615,8 +615,8 @@ export class SocialGraph {
     if (r.type === 'mentor') return pick(['You taught me half of what I know. I am still working on the other half.', 'You, when you have the patience for my questions.']);
     if (r.type === 'protege') return pick(['You are coming along. Do not let it go to your head.', 'You, most days. Somebody has to check your work.']);
     if (r.type === 'old-shipmate') return `We ${r.reason}. Long time now.`;
-    if (r.type === 'close-friend') return pick(['You are asking me? You have heard every story I have.', `You. We ${r.reason} — you were there.`]);
-    if (r.type === 'friend') return `You, for one — we ${r.reason}.`;
+    if (r.type === 'close-friend') return pick(['You are asking me? You have heard every story I have.', `You. We ${r.reason}. You were there.`]);
+    if (r.type === 'friend') return `You, for one. We ${r.reason}.`;
     if (r.attitude === 'owes-favour') return 'I still owe you one. I have not forgotten.';
     if (r.attitude === 'is-owed') return 'You still owe me one. I have not forgotten either.';
     if (r.attitude === 'in-awe') return pick(['I read your whole service record before I came aboard. Sorry. That sounded strange.', 'Honestly? I would follow you into a plasma fire.']);
