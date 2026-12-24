@@ -91,7 +91,7 @@ import { lostContainer, buttonBot } from './lostprop.js';
 import { cullRooms, showRooms, roomCull } from './roomcull.js';
 import { lodStats, lodsSettled } from './meshlod.js';   // crowd LODs built in a worker (js/humans.js queues them)
 import { NavHUD } from './nav-hud.js';   // Systems Nominal navigation + visual HUD: pins, routes, minimap, compass, big map (M), schematic (js/nav.js, minimap.js)
-import { SMOKE_DEFS, roomDist, smokeAlerts, smokeDeckOf, pickSourceRoom, densityAt, smokeEffects } from './smoke.js';   // per-deck / per-room alert smoke that hurts (js/smoke.js)
+import { SMOKE_DEFS, DENSE, roomDist, smokeAlerts, smokeDeckOf, pickSourceRoom, densityAt, smokeEffects } from './smoke.js';   // per-deck / per-room alert smoke that hurts (js/smoke.js)
 import { BRIDGE_PARTY, ALL_PARTY } from './comms.js';   // NPC schedules (abstract everywhere, bodies only on the player's deck)   // bridge comms + ship-wide alerts (js/alerts.js, comms.js, bridge.js, hud-comms.js)
 
 const $ = (id) => document.getElementById(id);
@@ -1942,15 +1942,16 @@ function smokeStep(dt) {
   const densAt = (x, z) => { const [tx, ty] = world.tile(x, z); let d = haze; for (const s of S.srcs) d = Math.max(d, densityAt(s, x, z, tx, ty)); return Math.min(1, d); };
   const play = G.phase === 'play' && world;
   S.here = play && (S.srcs.length || haze) ? densAt(P.x, P.z) * (P.crouch ? 0.7 : 1) : 0;
-  const hurt = Math.max(0, ...S.srcs.map(s => SMOKE_DEFS[s.id].hurt));
+  const thick = play ? S.srcs.filter(s => densityAt(s, P.x, P.z, ...world.tile(P.x, P.z)) * (P.crouch ? 0.7 : 1) >= DENSE) : [], hurt = Math.max(0, ...thick.map(s => SMOKE_DEFS[s.id].hurt));   // what is thick where you stand: a fire down the corridor does not make the vapour at a breach burn
+  const foul = thick.length > 0 && thick.every(s => s.id === 'contamination');   // bad air, no smoke
   S.fx = smokeEffects(S.here, hurt, { breather: G.carry?.item === 'breather', calm: !!CFG.calm });
   P.smokeSlow = S.fx.slow;
   S.fog += (S.fx.fog - S.fog) * Math.min(1, dt * (CFG.calm ? 0.8 : 1.5)); if (scene.fog && G.fogBase) scene.fog.density = G.fogBase * S.fog;
   if (play && S.fx.dense) {
     G.hp -= S.fx.drain * dt * (G.dousing?.k > 0 ? 0.6 : 1);   // busy putting it out: keep low, half the smoke
-    if (G.time - S.sayT > 12) { S.sayT = G.time; G.say(G.carry?.item === 'breather' ? 'Thick smoke. The breather is keeping most of it out.' : 'Thick smoke. You can hardly breathe: get low and get out.', 'warn'); }
+    if (G.time - S.sayT > 12) { S.sayT = G.time; G.say(`${foul ? 'Foul air' : 'Thick smoke'}. ${G.carry?.item === 'breather' ? 'The breather is keeping most of it out.' : 'You can hardly breathe: get low and get out.'}`, 'warn'); }
     if (S.fx.cough && (S.coughT -= dt) <= 0) { S.coughT = 1.6 + Math.random() * 2; sound.noise?.(0.13, 0.22, 650, 0.9, 'bandpass'); sound.noise?.(0.11, 0.18, 600, 0.9, 'bandpass', 0.2); caption('you cough'); if (!CFG.calm) P.shake = Math.max(P.shake, 0.12); }
-    if (G.hp <= 0) { nomDie('smoke inhalation'); }
+    if (G.hp <= 0) { nomDie(foul ? 'toxic atmosphere' : 'smoke inhalation'); }
   } else S.coughT = Math.min(S.coughT, 0.4);
   // particles: dark haze pooling under the ceiling, only where the smoke is (bad air is a paler green-grey)
   if (play && (S.srcs.length || haze)) for (let k = 0, n = Math.random() < dt * 30 ? 2 : 0; k < n; k++) {
