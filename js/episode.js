@@ -230,9 +230,9 @@ export class LostProperty {
   /** who goes where for the story, whatever their watch: [{ p, room, spot, act }] (act: the words for it are in js/talk.js). Nobody is sent anywhere before the evening or after the end */
   posts() {
     const st = this.s.stage; if (st === 'evening') return this.people().map(x => ({ p: x.p, room: x.room, spot: 'door', act: 'spending the evening' }));
-    if (this._sent?.st === st) return this._sent.out.filter(x => LIVE(x.p)); const out = [], plan = this.D.sim?.plan; this._sent = { st, out };   // chosen once a stage: whoever is awake first
+    if (this._sent?.st === st) return this._sent.out.filter(x => LIVE(x.p)); const out = [], plan = this.D.sim?.plan, up = (this._sent?.out || []).map(x => x.p); this._sent = { st, out };   // chosen once a stage: whoever came for the stage before stays on, then whoever is awake
     const put = (p, room, spot, act) => { if (LIVE(p) && p !== this.me && (!plan || plan[room]?.length) && !out.some(x => x.p === p)) out.push({ p, room, spot, act }); };
-    const asleep = (p) => /^sleep/.test(this.D.sim?.where?.(p)?.activity || '') ? 1 : 0, all = (keys, n, ...at) => this.people_.filter(p => LIVE(p) && p !== this.me && p !== this.boss && keys.includes(p.billet)).sort((a, b) => asleep(a) - asleep(b) || keys.indexOf(a.billet) - keys.indexOf(b.billet)).slice(0, n).forEach(p => put(p, ...at));
+    const asleep = (p) => !up.includes(p) && /^sleep/.test(this.D.sim?.where?.(p)?.activity || '') ? 1 : 0, all = (keys, n, ...at) => this.people_.filter(p => LIVE(p) && p !== this.me && p !== this.boss && keys.includes(p.billet)).sort((a, b) => asleep(a) - asleep(b) || keys.indexOf(a.billet) - keys.indexOf(b.billet)).slice(0, n).forEach(p => put(p, ...at));
     if (st === 'trouble' || st === 'fix') { put(this.captain, 'bridge', 'captain_chair', 'story_bridge'); if (this.boss?.dept !== 'medical' || st === 'trouble') put(this.boss, this.D.meetRoom, 'door', 'story_boss'); }
     if (st === 'trouble' || st === 'fix') all(['xo'], 1, 'bridge', 'console', 'story_boss');   // the order came down through them
     if (st === 'trouble') all(['ce'], 1, 'engineering', 'console', 'story_power');
