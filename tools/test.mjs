@@ -299,7 +299,7 @@ S('saint-john-walk', null, async () => {   // step 8 walk check: every room on e
   console.log(`saint john walk: ${bad.length} problems`); if (bad.length) fail('saint john walk: ' + [...new Set(bad)].slice(0, 8).join('; '));
 });
 S('crew-response', null, async () => {   // the crew answer the ship (js/crewresp.js): engineers respond, the bay and holo-playroom clear, lines do not repeat
-  const { CrewResponse, RESPONSE_LINES } = await imp('js/crewresp.js'), { ShipCore } = await imp('js/shipcore.js'), { ShipState, SYSTEMS, makeComplement } = await imp('js/crew.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
+  const { CrewResponse, AlertMood, RESPONSE_LINES } = await imp('js/crewresp.js'), { ShipCore } = await imp('js/shipcore.js'), { ShipState, SYSTEMS, makeComplement } = await imp('js/crew.js'), bad = [], ck = (c, m) => { if (!c) bad.push(m); };
   const R = makeComplement(SHIPSM.SAINT_JOHN, 3), people = R.people.slice(1), rooms = new Map(people.map((p, i) => [p.id, i % 5 === 0 ? 'shuttlebay' : i % 7 === 0 ? 'holodeck' : 'mess'])), held = new Set();
   const ctx = (t) => ({ people, where: (p) => ({ room: rooms.get(p.id), deckNo: 1 }), overridden: (p) => held.has(p.id), t });
   const cr = new CrewResponse({ seed: 3 });
@@ -311,6 +311,10 @@ S('crew-response', null, async () => {   // the crew answer the ship (js/crewres
   { const r = cr.on({ type: 'fix', key: 'holoSafe', on: false }, ctx(400)); ck(r.orders.length === people.filter(p => rooms.get(p.id) === 'holodeck').length && r.orders.length > 0, 'the holo-playroom empties without its safeties'); }
   ck(cr.on({ type: 'brownout', group: 'hotel', name: 'Lights and services' }, ctx(500)).bark?.kind === 'lights' && cr.on({ type: 'brownout', group: 'life', name: 'Life support' }, ctx(501)).orders.length === 1, 'brownouts: lights grumble, life support gets an engineer');
   ck(cr.on({ type: 'warp', state: 'engaged' }, ctx(600)).orders.length === 0, 'ordinary events leave the crew to their day');
+  { const M = new AlertMood(), up = (t) => people.filter(p => M.looking(t, p.id)).length; ck(M.tick(0, null) === null && !M.strain(0), 'a quiet ship: nobody looks up');
+    ck(M.tick(10, 'yellow') === 'yellow' && !up(10) && up(12) > people.length * 0.9 && !up(16) && M.strain(500) === 1, 'yellow alert: everybody looks up for a moment, faces stay serious'); ck(M.tick(600, null) === 'clear' && M.strain(610) === -1 && M.strain(640) === 0, 'then lighter, then as always');
+    ck(M.tick(700, 'red') === null && !up(702) && M.tick(710, 'yellow') === null && !up(712), 'a red alert stops nobody, nor does stepping down from it'); const L = new AlertMood(); ck(L.tick(5, 'yellow') === null && !L.looking(7, 1), 'nor does a save loaded in the middle of one'); }
+  ck(cr.on({ type: 'alert', kind: 'yellow' }, ctx(700)).bark?.kind === 'yellow' && !cr.on({ type: 'alert', kind: 'yellow' }, ctx(800)).bark, 'one line for an alert, not one a minute');
   // the real core's events go through without a throw, end to end
   { const ss = new ShipState(SHIPSM.SAINT_JOHN, 5); for (const s of SYSTEMS) ss.repair(s.id); const core = new ShipCore({ shipState: ss, mission: 'quiet_watch' }), got = []; const c2 = new CrewResponse(); core.on?.((ev) => got.push(c2.on(ev, ctx(0))));
     core.setFix('bayField', false); core.setFix('bayDoors', true); core.setReactor?.(0); for (let i = 0; i < 10; i++) core.tick(0.1); ck(!core.on || got.length > 0, 'core events reach the crew'); }

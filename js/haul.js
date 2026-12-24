@@ -51,7 +51,8 @@ export function opHook(e, dt, d) {
   }
   if (!e.op) return false;
   if (e.cower || e.repairing) { opEnd(e); return false; }
-  const o = e.op.update(dt), g = e.opGoal;
+  const o = e.op.update(e.heed ? 0 : dt), g = e.opGoal;   // e.heed: the alert has just sounded (js/crewresp.js AlertMood), hands and feet stop for a moment
+  if (e.heed && /^(jog|walk)/.test(o.clip)) o.clip = 'idle';
   // shuffle onto the use point, then hold it
   const mp = e.mesh.position, dx = g.x - mp.x, dz = g.z - mp.z, dist = Math.hypot(dx, dz);
   if (dist > 0.02) { const s = Math.min(dist, dt * 1.1); mp.x += dx / dist * s; mp.z += dz / dist * s; }

@@ -33,7 +33,7 @@ import { PanelUI, stationFor, PANELS } from './panels.js';
 import { Stowage, StowUI, isStowProp, stowName } from './stowage.js';
 import { fixtureFor } from './fixtures.js';
 import { Doing, actFor } from './doing.js';   // sit, lie, run, wash: what using a fitting looks like
-import { CrewResponse } from './crewresp.js';
+import { CrewResponse, AlertMood } from './crewresp.js';
 import { makeComplement, be, RANK_SPOKEN, ShipState, SYSTEMS, SYS, DEPT, DEPARTMENTS, DIVISION, HOST_LABEL, DEPT_LINES, hardwareSites, renderOrgChart, renderLoadout, statusPill, STATUS_CSS } from './crew.js';
 import { makeJunction, setLamp, makeBeacon, setJunctionDoor } from './sysview.js';
 import { loadItems, examineProp } from './items.js';
@@ -329,8 +329,25 @@ function pathField(tx, ty, tubes = false) { const c = G.fieldCache || (G.fieldCa
 
 // ---- fidgets and gestures (js/movement.js): an additive bone layer + face morphs on top of whatever clip is playing
 const SIT_SPOTS = new Set(['bar', 'table', 'sofa', 'bunk']), WORK_SPOTS = new Set(['console', 'desk', 'workbench', 'labbench', 'junction', 'warpcore', 'replicator', 'tank', 'servers', 'weaponrack', 'tree']), CUE_OF = { yawn: 'sigh', groan: 'sigh', cough: 'clear', knuckles: 'crack', sigh: 'sigh', hum: 'hum', whistle: 'whistle' };
+// a yellow alert in people's faces (js/crewresp.js AlertMood): look up when it starts, serious while it lasts, lighter when it is over
+const STRAIN = { LeftBrowDown: 0.42, RightBrowDown: 0.42, LeftInnerBrowUp: 0.16, RightInnerBrowUp: 0.16, MouthLeftPullDown: 0.2, MouthRightPullDown: 0.2 }, EASED = { MouthLeftPullUp: 0.3, MouthRightPullUp: 0.26, LeftInnerBrowUp: 0.1, RightInnerBrowUp: 0.1 };
+function alertMood() {
+  const M = G.alertMood ||= new AlertMood(), k = M.tick(G.time, G.comms?.alerts?.top()?.id || null); if (!k || G.phase !== 'play') return;
+  later(() => { if (G.phase === 'play' && G.alertMood === M && M.top === (k === 'yellow' ? k : null) && !(k === 'clear' && G.duty?.ep?.s.saved < 11)) crewRespond({ type: 'alert', kind: k }); }, k === 'yellow' ? 1500 : 2500);
+}
+function heedStep(e) {
+  const M = G.alertMood, on = !!M?.looking(G.time, e.person.id) && !asleep(e) && !e.cower && !e.repairing; if (on && !e.heed) e.fid.force('heed'); e.heed = on;
+}
+function alertFace(e, dt) {   // on top of whatever the face is doing; a smile fades under it
+  const M = G.alertMood, H = e.mesh.userData.human; let want = asleep(e) ? 0 : M?.strain(G.time) || 0; if (want < 0 && G.duty?.ep?.s.saved < 11) want = 0; if (!want && !e.strain) return;   // nobody is relieved when sleepers were lost
+  const s = e.strain = Math.abs(want - (e.strain || 0)) < 0.02 ? want : (e.strain || 0) + (want - (e.strain || 0)) * Math.min(1, dt * 1.5), f = {}, F = H.faceW;
+  if (s > 0) { for (const k of ['MouthLeftPullUp', 'MouthRightPullUp']) if (e.fidFace.includes(k)) f[k] = F[k] * (1 - 0.7 * s); }
+  const T = s > 0 ? STRAIN : EASED; for (const k in T) f[k] = Math.max(e.fidFace.includes(k) ? F[k] || 0 : 0, T[k] * Math.abs(s)); H.face(f); e.fidFace = [...new Set([...e.fidFace, ...Object.keys(f)])];
+}
 function fidgetStep(e, dt, d) {
-  const H = e.mesh.userData.human; if (!H || !e.person) return;
+  const H = e.mesh.userData.human; if (!H || !e.person) return; e.fid ||= new Fidgeter(e.person, G.runSeed); heedStep(e); fidgetBody(e, dt, d, H); alertFace(e, dt);
+}
+function fidgetBody(e, dt, d, H) {
   if (opHook(e, dt, d)) {   // an equipment Operator / cart / carried load drives the additive layer instead of the fidgeter
     if (e.fid?.cur) { const o = e.fid.update(dt, { state: 'working', playerNear: true }); for (const k in o.bones) H.add[k] = o.bones[k].map((v, i) => v + (H.add[k]?.[i] || 0)); H.face(o.face); e.fidFace = [...(e.fidFace || []), ...Object.keys(o.face)]; }   // a nod or a smile for you (ambientBarks) goes on top of the work
     return;
@@ -800,7 +817,7 @@ function setupDuty() {
   G.duty.atJob = orderAt; G.duty.placeOf = (room) => { const l = (G.plan?.[room] || []).map(r => r.deck ?? r.deckNo - 1), here = G.shipDeck ?? 0; if (!l.length || !ROOMS[room]) return ''; const d = l.sort((a, b) => Math.abs(a - here) - Math.abs(b - here))[0]; return d === here ? ROOMS[room].label : `${ROOMS[room].label}, deck\u00a0${d + 1}`; };   G.hud2 = new DutyHUD({ getPhase: () => G.phase, onMenu: dutyMenu }); G.hud2.attach(G.duty);
   if ((!roam || career && teachToday(G.file)) && !navigator.webdriver && new URLSearchParams(location.search).get('coach') !== '0') G.coach = new Coach({ G, P, getPhase: () => G.phase }); if (G.duty) { G.duty.unsafe = (room) => !!deadlyRoom(room); G.duty.hold = (l) => (G.coach && G.coach.step >= 0 && G.coach.step < 5) || !!deadlyRoom(l.room) || workingOn(l.id); G.duty.handsOn = () => G.sites?.active ? `Finish ${G.sites.run.def.name.toLowerCase()} first ([J] stop working)` : ''; }   // a newcomer still in training never loses a round to the walk, and nobody loses one to a place that would kill them, or while they are at it. handsOn: a job half done is neither rushed nor handed over behind your back
   G.phases = new Phases({ shipState: G.shipState, alerts: G.comms.alerts, roster: G.roster, duty: G.duty, seed: G.runSeed, say: (t, k) => G.say(t, k), enabled: !navigator.webdriver || new URLSearchParams(location.search).get('phases') === '1', pace: runPace(), roam }); $('leavebtn').hidden = !roam; $('leavebtn').textContent = career ? 'Save and leave' : 'End free roam'; $('savebtn').hidden = !career; $('savemsg').textContent = '';
-  setupRepair(); G.pin = null; G.nav?.forget(); G.jobGo = null; G.sites?.cancel('new run'); G.intro = null; G.introDone = false; G.attn = {}; G.barkAt = G.nodAt = G.gunAt = undefined;
+  setupRepair(); G.pin = null; G.nav?.forget(); G.jobGo = null; G.sites?.cancel('new run'); G.intro = null; G.introDone = false; G.attn = {}; G.alertMood = null; G.barkAt = G.nodAt = G.gunAt = undefined;
   G.phases.on((ev) => { if (ev.type === 'end') nomEnd(); else if (ev.type === 'phase' && ev.to === 'collapse' && airlessDeck() != null) G.say(`Deck ${airlessDeck() + 1} is losing air. Rounds there can wait until the breach is patched.`, 'warn'); else if (ev.type === 'sabotage') { const nm = SYSTEMS.find(s => s.id === ev.sys)?.name; G.say(`Security: ${ev.who}'s badge was used ${ev.again ? 'again, ' : ''}at the ${nm || 'junction'} panel.`, 'warn'); } });
   G.duty.on((ev) => {
     const g = G.say;
@@ -2026,7 +2043,7 @@ function step(dt, t) {
   }
   P.bob += speedNow * dt * (P.sprint ? 1.8 : 1.5);
 
-  if (!worldPaused()) G.comms?.tick(dt); nomTick(dt); G.kit?.tick(dt); G.combat?.tick(dt); updateShipSystems(dt); carStep(dt); riderStep(dt);
+  if (!worldPaused()) G.comms?.tick(dt); nomTick(dt); alertMood(); G.kit?.tick(dt); G.combat?.tick(dt); updateShipSystems(dt); carStep(dt); riderStep(dt);
   $('danger').style.opacity = G.hp < 35 ? 0.25 : 0;
 
   // entities
@@ -2326,7 +2343,7 @@ function crewRespond(ev) {
   const people = G.roster.people.filter(p => !p.isPlayer && p !== G.player && !['dead', 'corpse', 'evacuated'].includes(p.status));
   const r = R.on(ev, { people, where: (p) => S.where(p), overridden: (p) => S.overridden(p), t: G.time || 0 });
   for (const o of r.orders) S.redirect(o.person, o.room, o.spot, o.secs, o.activity, { prio: o.prio });
-  if (r.bark) { let best = null, bd = 12; for (const e of ents) if (e.simmed && e.person && !e.board) { const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } }
+  if (r.bark) { let best = null, bd = 12; for (const e of ents) if (e.simmed && e.person && !e.board && !asleep(e)) { const d = Math.hypot(e.x - P.x, e.z - P.z); if (d < bd) { bd = d; best = e; } }
     if (best) { G.say(`${best.person.short}: ${r.bark.line}`, 'npc'); try { speak(best.person, r.bark.line, { gain: Math.max(0.3, 1.1 - 0.08 * bd) }); } catch (er) { } } }
   return r;
 }
