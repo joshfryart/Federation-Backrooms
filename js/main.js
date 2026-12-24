@@ -2520,6 +2520,7 @@ function homeFrom(r) {
   loadDeck(awayDeck(shuttle ? 'shuttlebay' : 'transporter') + 1); deckPrograms(); standBeside(shuttle ? 'shuttle' : 'pad', shuttle ? 'shuttlebay' : 'transporter');
   P.vx = P.vz = 0; P.pitch = 0; G.phase = 'play'; fade(0, 500);
   const n = r.items.length, what = n > 1 ? `${n} finds` : 'find'; G.say(n ? shuttle ? `Back aboard. The crew took your ${what} to the transporter pad.` : `Back aboard. Your ${what} ${n > 1 ? 'are' : 'is'} on the transporter pad.` : 'Back aboard. Nothing brought back.', 'good');   // short enough to be shown whole; each find was named when you picked it up
+  if (G.duty?.career) later(() => { if (!G.away && !G.jobGo && G.duty?.order?.state === 'active') G.careerGo = true; }, 2500);   // the work you left for the trip: the guide leads back to it, and it starts when you get there
 }
 function towTick(dt) {   // the tractor beam holds on whatever the ship is doing, aboard or away
   const W = AWT(), C = G.shipCore; if (!W || !C?.space) return;
