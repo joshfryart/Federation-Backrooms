@@ -306,7 +306,7 @@ function loadDeck(n) {
   $('shipname').textContent = ship.name + ' · ' + ship.reg;
   updateHUD();
   if (!G.navTour && !G.coach && !localStorage.getItem('fb_navtour')) { G.navTour = 1; const tips = document.body.classList.contains('touch') ? ['The map button at the top shows the deck, the lift and where you are going.', 'The strip at the top and the arrows on the floor lead to the place you picked.', 'In the lift, the yellow deck is the one you want.'] : ['M opens the deck map. Hold Q for the quick menu.', 'The strip at the top and the arrows on the floor lead to the place you picked.', 'In the lift, Enter takes you to the yellow deck.'];
-    tips.forEach((t, i) => later(() => { if (G.phase === 'play') { G.say(t, 'good'); { const kh = !document.body.classList.contains('touch') && $('keyhint'), keys = [['M', 'G', 'Tab'], [], ['Enter']][i] || []; if (kh) { kh.innerHTML = keys.map(k => `<kbd>${k}</kbd>`).join(''); kh.style.opacity = 1; setTimeout(() => { kh.style.opacity = 0; }, 9000); } } if (i === tips.length - 1) try { localStorage.setItem('fb_navtour', '1'); } catch (e) { /* private window */ } } }, 25000 + i * 14000)); }
+    tips.forEach((t, i) => later(() => { if (G.phase === 'play' && !G.away) { G.say(t, 'good'); { const kh = !document.body.classList.contains('touch') && $('keyhint'), keys = [['M', 'G', 'Tab'], [], ['Enter']][i] || []; if (kh) { kh.innerHTML = keys.map(k => `<kbd>${k}</kbd>`).join(''); kh.style.opacity = 1; setTimeout(() => { kh.style.opacity = 0; }, 9000); } } if (i === tips.length - 1) try { localStorage.setItem('fb_navtour', '1'); } catch (e) { /* private window */ } } }, 25000 + i * 14000)); }
   if (!document.body.classList.contains('touch')) G.say(`${ship.name}, deck ${n}: ${deckName(ship, G.shipDeck)}`, 'good', { icon: 'lift' }); if (!G.hinted) { G.hinted = 1; later(() => { if (G.phase === 'play' && !G.away) G.say(document.body.classList.contains('touch') ? 'Step into any tubelift and pick a deck.' : 'Step into any tubelift and pick a deck ([E] opens the panel). [Tab] shows the ship status.', 'comp'); }, 5000); }
   
 }
@@ -2391,6 +2391,7 @@ function startAway(by) {
   const W = AWT(), C = G.shipCore, sp = C?.space; if (!W || !sp || G.phase !== 'play') return { ok: false, why: 'Not now.' };
   if (G.carry) { G.say(`Your hands are full (${G.carry.name}). [G] to put it down first.`, 'warn'); return { ok: false, why: 'Hands full.' }; }
   const team = W.pickTeam(G.roster, G.player), r = W.go(sp.focus, sp, C, team, by, G.time || 0); if (!r.ok) { G.say(r.why, 'warn'); return r; }
+  if (C.flight.kms > 1 || C.helm.impulse > 0 || C.helm.warp > 0) { sp.auto = false; C.allStop(); G.say('Helm: all stop. Holding here until the team is back.', 'comp'); }   // she used to fly on, even to warp, and beam you up from there
   G.panels?.hide?.(); standUp(); if (G.sites?.active) G.sites.cancel('left the ship'); clearJobGo(); G.phase = 'lift';
   const names = team.map(m => m.person.short).join(', '), who = `you${names ? `, ${names}` : ''}`;
   if (by === 'shuttle') { G.say(`Shuttle away to ${r.trip.name}: ${who}. Down in ${r.secs} seconds.`, 'comp'); sound.shuttle?.(true); fade(1, 900); later(() => showFlight(G.ship.name, r.trip.name, r.secs - 0.9), 900); later(() => loadSite(r.trip), r.secs * 1000); }
