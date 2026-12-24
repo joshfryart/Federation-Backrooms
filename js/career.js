@@ -76,9 +76,11 @@ export const nameOf = (file) => `${file.character.given} ${file.character.family
 const note = (file, text, points = 0) => { file.record.push({ day: file.day, text, points }); if (file.record.length > 60) file.record.shift(); };
 
 // ---------------------------------------------------------------- death: the player decides
+/** what waking up costs: never more than you have */
+const toll = (file) => Math.max(0, Math.min((file?.points || 0) + (file?.snap?.duty.points || 0), -POINTS.death));
 export function deathChoices(file) {
-  return [
-    { id: 'sickbay', label: 'Wake up in sickbay', sub: `The same day goes on. ${-POINTS.death} career points lost.` },
+  const n = toll(file); return [
+    { id: 'sickbay', label: 'Wake up in sickbay', sub: `The same day goes on.${n ? ` ${n} career point${n === 1 ? '' : 's'} lost.` : ''}` },
     { id: 'new', label: 'Join as someone new', sub: 'The same voyage and crew, a new person at the bottom.' },
     { id: 'again', label: 'Start this voyage again', sub: `${file ? nameOf(file) : 'You'}, day 1, with a new crew.` },
     { id: 'menu', label: 'Back to the menu', sub: 'The file keeps this choice for later.' },
@@ -87,7 +89,7 @@ export function deathChoices(file) {
 export function markDead(file, cause) { file.dead = { cause: str(cause, 60) || 'an accident', day: file.day }; return file; }
 /** the doctor got to you in time: two hours later, in sickbay, the job in hand went to someone else and the ship is out of danger */
 export function wakeInSickbay(file) {
-  const cause = file.dead?.cause || 'an accident', s = file.snap; file.dead = null; const lose = Math.max(0, Math.min(file.points + (s?.duty.points || 0), -POINTS.death)), kept = Math.min(file.points, lose); file.points -= kept; if (s) s.duty.points -= lose - kept; note(file, `Nearly died: ${cause}. The doctor brought you back.`, -lose);
+  const cause = file.dead?.cause || 'an accident', s = file.snap; file.dead = null; const lose = toll(file), kept = Math.min(file.points, lose); file.points -= kept; if (s) s.duty.points -= lose - kept; note(file, `Nearly died: ${cause}. The doctor brought you back.`, -lose);
   if (s) { s.hour = (s.hour + 2) % 24; s.at = null; s.woke = true; s.room = 'sickbay'; s.hp = 60; s.stamina = 60; s.duty.order = null; s.event = null; if (s.duty.shift === 'duty') s.duty.wait = 40; s.phases = { ...s.phases, index: 0, mode: null, severity: 0, breachDeck: null, quietUntil: s.phases.t + 240 };
     for (const k in s.sys) s.sys[k] = Math.max(0.85, s.sys[k]); for (const k in s.duty.crew.ledger) s.duty.crew.ledger[k] = Math.min(0.5, s.duty.crew.ledger[k] / 2); if (file.ship?.events) delete file.ship.events; }
   return file;
