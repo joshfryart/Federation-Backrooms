@@ -192,10 +192,10 @@ export class CareerDuty extends RoamDuty {
   _take() { const o = this.order_; if (this.busy) this.cancel(); if (this.picked) this.drop(); o.state = 'active'; o.left = o.limit; this._hold(); this.emit({ type: 'career', what: 'taken', order: o }); }
   /** the job is really in your hands (after a load, or when a walk-off let go of it) */
   _hold() { const o = this.order_; if (!o || o.state !== 'active' || this.picked) return this.picked; if (o.kind === 'place') return true; const k = o.offer && super.pick(o.offer); if (k && o.label !== (k.label || k.task)) k.tale = o.label; if (!k) { this.order_ = null; this.wait = NEXT_IN; } return k; }
-  _close(how, points, who = null) { const o = this.order_; this.order_ = null; this._mark(points, o.label, how, o.room); this.wait = NEXT_IN; if (this.helper) { this.sim?.release?.(this.helper, 1); this.helper = null; } this.emit({ type: 'career', what: 'closed', how, order: o, who }); this.ep?.closed(how, o.called); }
+  _close(how, points, who = null, row = how) { const o = this.order_; this.order_ = null; this._mark(points, o.label, row, o.room); this.wait = NEXT_IN; if (this.helper) { this.sim?.release?.(this.helper, 1); this.helper = null; } this.emit({ type: 'career', what: 'closed', how, order: o, who }); this.ep?.closed(how, o.called); }
   _done(q, caught = false) {
     const o = this.order_; if (!o || o.state !== 'active') { if (q === 'proper' && ++this.extra <= CAP.extra) this._mark(POINTS.extra, 'Extra work', 'extra'); return; }
-    const late = o.called, key = caught ? 'poor' : q === 'proper' || q === 'faked' ? (late ? 'late' : 'proper') : 'rushed', words = this.line(key); this._close(q, (caught ? 0 : POINTS[q] ?? 0) * (this.ep ? 2 : 1) + (late ? POINTS.late : 0)); const b = this.boss; if (b && !caught) this._bump(b, q === 'rushed' ? 0.005 : late ? 0.01 : 0.03);
+    const late = o.called, key = caught ? 'poor' : q === 'proper' || q === 'faked' ? (late ? 'late' : 'proper') : 'rushed', words = this.line(key); this._close(q, (caught ? 0 : POINTS[q] ?? 0) * (this.ep ? 2 : 1) + (late ? POINTS.late : 0), null, caught ? 'not done' : q); const b = this.boss; if (b && !caught) this._bump(b, q === 'rushed' ? 0.005 : late ? 0.01 : 0.03);
     this._tell('done', words, { how: q }); this._maybeOff();
   }
   _maybeOff() { if (this.ep) { if (this.ep.off && this.shift === 'duty') { this.shift = 'off'; this.wait = 0; this._tell('off', this.ep.offLine); } return; } if (this.given >= ORDERS && this.shift === 'duty') { this.shift = 'off'; this.wait = 0; this._tell('off', this.line('off')); } }
@@ -261,7 +261,7 @@ export class CareerDuty extends RoamDuty {
 
   // ---- the end of the day
   review() {
-    const jobs = this.did.filter(d => ['proper', 'rushed', 'faked', 'lost', 'gave up'].includes(d.how)), good = jobs.filter(d => d.how === 'proper' || d.how === 'faked').length, whole = this.shift === 'off' && (!this.ep || this.ep.s.stage === 'done'), total = this.points + (whole ? POINTS.day : 0);
+    const jobs = this.did.filter(d => ['proper', 'rushed', 'faked', 'not done', 'lost', 'gave up'].includes(d.how)), good = jobs.filter(d => d.how === 'proper' || d.how === 'faked').length, whole = this.shift === 'off' && (!this.ep || this.ep.s.stage === 'done'), total = this.points + (whole ? POINTS.day : 0);
     return { day: this.file?.day || 1, boss: this.boss, words: this.line(this.did.some(d => d.how === 'caught') || jobs.filter(d => d.how === 'lost').length > 1 ? 'poor' : good >= jobs.length - 1 ? 'good' : 'fair'), jobs, met: this.met.map(i => this.roster.people[i]).filter(Boolean), whole, points: total, dayBonus: whole ? POINTS.day : 0, rows: this.did.slice() };
   }
   /** into the file: points, the record, who you know. The next day starts fresh */
