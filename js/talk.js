@@ -245,7 +245,7 @@ export function doingShort(activity) {
 /** what the speaker says for an intent. c: line context (Talk.lineCtx) with bark, mood, sir, activity, room, loop, repair, board, shipBad, hangs, gossip, tags, alertSev */
 export function lineFor(id, c, rnd = Math.random) {
   const sir = c.sir ? `, ${c.sir}` : '', mood = c.mood || 'neutral';
-  if (id === 'open') return { text: mood === 'edge' ? `Yes${sir}?` : pickR(c.bark?.length ? [c.bark[0]] : [`${c.sir ? cap(c.sir) + '?' : 'Hm?'}`], rnd), gesture: 'nod' };
+  if (id === 'open') return { text: mood === 'edge' ? `Yes${sir}?` : c.hello && (c.alertSev || 0) < 2 ? c.hello : pickR(c.bark?.length ? [c.bark[0]] : [`${c.sir ? cap(c.sir) + '?' : 'Hm?'}`], rnd), gesture: 'nod' };
   if (id === 'greet') return { text: c.bark?.length ? pickR(fresh(c.bark, c.said), rnd) : mood === 'warm' ? `Good to see you${sir}.` : mood === 'edge' ? `${c.sir ? cap(c.sir) + '.' : 'Hello.'} What is it?` : `Hello${sir}. What can I do for you?`, gesture: mood === 'warm' ? 'small_smile' : 'nod' };
   if (id === 'duty.fixing' && c.repair) { const R = c.repair; return { text: R.state === 'working' ? `Patching the ${R.name}. About ${R.pct}% there.` : R.state === 'part' ? `The ${R.name}. I need a part before I can finish.` : `The ${R.name} ${be(R.name)} ${R.status || 'down'}. On my way to it.`, gesture: 'talk_emphasis' }; }
   if (id === 'duty.ask' || id === 'duty.fixing') {
@@ -479,7 +479,7 @@ export class Talk {
   setupUI() {
     this.uiDue = 0; if (!this.e || !this.M.active || this.M.state === 'out') return;
     this.refresh(); this.dom && (this.dom.you.textContent = '', this.dom.tx.textContent = '', this.dom.nm.textContent = ''); this.el?.classList.add('in');   // 'on' was set (and drawn) a frame ago: no forced layout to start the transition
-    this.queue(lineFor('open', this.lineCtx()), Math.max(0, 0.75 - this.tt), null);
+    this.queue(lineFor('open', this.lineCtx({ hello: this.G.duty?.hello?.(this.e.person) || '' })), Math.max(0, 0.75 - this.tt), null);
   }
   /** leave (Esc / E / hub / Leave). fast = hurried (alert, hazard): 0.3 s */
   end(fast = false) {

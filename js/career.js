@@ -227,6 +227,11 @@ export class CareerDuty extends RoamDuty {
   answerTo(p, id) { return this.ep?.choicesFor(p).some(c => c.id === id) ? this.ep.answer(p, id) : this.answer(id); }
   /** small talk about the story on board, today's or yesterday's; '' when there is none */
   newsFrom(p) { return this.ep ? this.ep.talk(p) : dayAfter(this.file, p, p === this.boss || p.billet === 'co'); }
+  /** the first words, once a day, of someone you got to know on an earlier day; '' for anybody else (your boss has lines of their own) */
+  hello(p) {
+    const n = this.player?.family; if (!n || p === this.boss || this.met.includes(p.id) || !this.file?.met?.includes(p.id) || (this.hi ||= new Set()).has(p.id)) return ''; this.hi.add(p.id); const t = this.trust(p); if (t < 0.45) return '';
+    const l = t > 0.6 ? [`${n}! Good to see you again.`, `There you are, ${n}. I was wondering how you were.`, `Hello, ${n}! Come to keep me company?`] : [`Hello again, ${n}.`, `${n}, was it not? Good to see you.`, `Oh, hello, ${n}. Settling in?`]; return l[(p.id + (this.file.day || 1)) % l.length];
+  }
   // ---- what you can say to your boss, and what they say back
   choices() {
     const o = this.order_, c = (id, icon, label, desc, you) => ({ id, icon, label, desc, you });
