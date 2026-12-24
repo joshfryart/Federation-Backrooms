@@ -45,9 +45,10 @@ const roomKey = (v) => typeof v === 'string' && /^[a-z]{1,20}$/.test(v) ? v : nu
 function cleanSnap(s) {
   if (!isObj(s)) return null; const d = isObj(s.duty) ? s.duty : {}, c = isObj(d.crew) ? d.crew : {}, o = isObj(d.order) ? d.order : null, ph = isObj(s.phases) ? s.phases : {};
   const numbers = (x, hi) => Object.fromEntries(Object.entries(isObj(x) ? x : {}).slice(0, 64).filter(([k]) => /^\w{1,24}$/.test(k)).map(([k, v]) => [k, num(v, 0, -hi, hi)]));
+  const whole = (v) => Number.isFinite(v) && v >= 0 ? v : null, wear = Array.isArray(s.wear) ? s.wear : [], belt = Array.isArray(s.belt) ? s.belt.map((id, i) => [id, wear[i]]).filter(([x]) => typeof x === 'string' && /^[\w-]{1,30}$/.test(x)).slice(0, 5) : null;   // wear[i] goes with belt[i]; saves from before it have none, and their tools are new
   return {
     deck: num(s.deck, 0, 0, 20) | 0, at: Array.isArray(s.at) && s.at.length === 3 && s.at.every(Number.isFinite) ? s.at.map(Number) : null, woke: !!s.woke, room: roomKey(s.room), hp: num(s.hp, 100, 1, 100), stamina: num(s.stamina, 100, 0, 100), hour: num(s.hour, 0.5, 0, 24),
-    mission: MISSION_ORDER.includes(s.mission) ? s.mission : MISSION_ORDER[0], sys: numbers(s.sys, 1), belt: Array.isArray(s.belt) ? s.belt.filter(x => typeof x === 'string' && /^[\w-]{1,30}$/.test(x)).slice(0, 5) : null,
+    mission: MISSION_ORDER.includes(s.mission) ? s.mission : MISSION_ORDER[0], sys: numbers(s.sys, 1), belt: belt && belt.map(b => b[0]), wear: belt && belt.map(([, w]) => isObj(w) ? { dur: whole(w.dur), charge: whole(w.charge), broken: w.broken === true } : null),
     phases: { t: num(ph.t), index: num(ph.index, 0, 0, 4) | 0, mode: typeof ph.mode === 'string' && /^\w{1,30}$/.test(ph.mode) ? ph.mode : null, severity: num(ph.severity, 0, 0, 1), spells: num(ph.spells), quietUntil: num(ph.quietUntil), breachDeck: ph.breachDeck == null ? null : num(ph.breachDeck, 1, 0, 20), patched: !!ph.patched },
     duty: {
       t: num(d.t), shift: ['report', 'duty', 'off'].includes(d.shift) ? d.shift : 'report', wait: num(d.wait, 5, 0, 600), nudges: num(d.nudges, 0, 0, 5) | 0, given: num(d.given, 0, 0, 99) | 0, swaps: num(d.swaps, 0, 0, 99) | 0, extra: num(d.extra, 0, 0, 999) | 0, points: num(d.points, 0, -999, 999), ep: LostProperty.clean(d.ep),

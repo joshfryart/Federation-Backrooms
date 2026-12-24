@@ -68,7 +68,7 @@ import { readPace, savePace, mountPaceControl, paceFor } from './pace.js';   // 
 import { RepairCrew } from './repair.js';   // NPC repair response (Systems Nominal)
 import { barkGate, gestureFor, greetAt, GUNPOINT } from './etiquette.js';   // NPC speech etiquette (when crew may speak / nod)
 import { holdItem, dropItem, makeCart } from './carry.js'; import { ITEM_KINDS, buildItem } from './itemart.js'; import { CARTS } from './equipment.js';
-import { HANDHELDS, newInstance, isBroken } from './handhelds.js';
+import { HANDHELDS, newInstance, wornInstance, isBroken } from './handhelds.js';
 import { makeGait, gaitNow, describeGait } from './gait.js';
 import { Fidgeter } from './movement.js';
 import { Haul, initHaul, opStart, opHook, opEnd, pushHook, toolBonus } from './haul.js';   // equipment motions, carrying, carts (js/equipment.js, js/carry.js)
@@ -993,7 +993,7 @@ function afterDeath(i, way) {
   else openFiles();
 }
 function careerSnap() {
-  const D = G.duty, ph = G.phases || {}, room = D.place?.room; return { deck: G.shipDeck ?? 0, at: G.away ? null : [P.x, P.z, P.yaw], room: G.away ? 'transporter' : room, hp: G.hp, stamina: G.stamina, hour: G.comms.clock.hour, mission: D.crew.mission, sys: Object.fromEntries(SYSTEMS.map(s => [s.id, G.shipState.hp(s.id)])), belt: (G.kit?.belt || []).map(x => x.id),
+  const D = G.duty, ph = G.phases || {}, room = D.place?.room; return { deck: G.shipDeck ?? 0, at: G.away ? null : [P.x, P.z, P.yaw], room: G.away ? 'transporter' : room, hp: G.hp, stamina: G.stamina, hour: G.comms.clock.hour, mission: D.crew.mission, sys: Object.fromEntries(SYSTEMS.map(s => [s.id, G.shipState.hp(s.id)])), belt: (G.kit?.belt || []).map(x => x.id), wear: (G.kit?.belt || []).map(x => ({ dur: x.dur, charge: x.charge, broken: x.broken })),
     phases: { t: ph.t, index: ph.index, mode: ph.mode, severity: ph.severity, spells: ph.spells, quietUntil: Math.min(1e8, ph.quietUntil || 0), breachDeck: ph.breachDeck, patched: !!ph.patched }, duty: D.toJSON() };
 }
 const STALE = 'A save was imported or reset, so this game is not kept. Leave and choose a file to play on.';
@@ -1014,7 +1014,7 @@ function careerPlace(s) {   // after it: back where you stood, or (woken up, bea
   const beside = (x, z) => { const [a, b] = world.tile(x, z), q = { x, z, y: 0 }; if (world.d.grid[b]?.[a] !== 2 || world.under[a + b * world.W]) return false; world.resolve(q, 0.35); return Math.hypot(q.x - x, q.z - z) < 0.1; };   // furniture rarely fills its tile: you can stand next to it
   if (s.at && (free(s.at[0], s.at[1]) || beside(s.at[0], s.at[1]))) { [P.x, P.z, P.yaw] = s.at; }
   else if (s.room) { const r = G.plan?.[s.room]?.[0]; if (r) { if (r.deckNo - 1 !== G.shipDeck) loadDeck(r.deckNo); const rm = world.d.rooms.find(x => x.type === s.room), spots = []; if (rm) for (let y = rm.y; y < rm.y + rm.h; y++) for (let x = rm.x; x < rm.x + rm.w; x++) { const [cx, cz] = world.center(x, y); if (free(cx, cz) && !world.d.props.some(p => p.tx === x && p.ty === y)) spots.push([cx, cz]); } const c = spots[spots.length >> 1]; if (c) { [P.x, P.z] = c; } } }
-  if (s.belt?.length) { G.kit?.dispose(); G.kit = new Kit(G.player, G.runSeed, s.belt.filter(id => HANDHELDS[id])); G.kit.who = G.player; G.kit.run = G.runSeed; } world.reveal(P.x, P.z, 6);
+  if (s.belt?.length) { G.kit?.dispose(); G.kit = new Kit(G.player, G.runSeed, []); G.kit.belt = s.belt.map((id, i) => wornInstance(id, G.runSeed + i, s.wear?.[i])).filter(Boolean); G.kit.who = G.player; G.kit.run = G.runSeed; } world.reveal(P.x, P.z, 6);
   if (G.sim) { for (const x of G.duty.ep?.posts() || []) if (G.sim.redirect(x.p, x.room, x.spot, 240, x.act, { prio: 1.5 })) G.sim.settle(x.p); simBodies(0, true); }   // the story's people are where they were, not on their way from their timetable
 }
 function careerEnter(resumed) {
