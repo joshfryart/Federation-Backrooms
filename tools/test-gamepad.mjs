@@ -48,6 +48,10 @@ export async function padBrowser(page, fail) {
     // the helm's outside view: the stick turns her, the trigger speeds her up, B goes back to the helm panel
     { G.seat = { pid: 'helm', kind: 'console', tx: 1, ty: 1 }; G.panels.show('helm'); [...document.querySelectorAll('#sn-panel button')].find(b => /Outside view/.test(b.textContent)).click(); const F = G.pilot, C = G.shipCore; C.allStop(); C.setImpulse(0.2); frames(2); const h0 = C.helm.heading, i0 = C.helm.impulse; A([1, 0, 0, 0]); B(7, 1); for (let i = 0; i < 15; i++) { frames(1); F.steer(1 / 30, C); }
       out.fly = { on: F.active, mode: pad.mode, turn: C.helm.heading !== h0, faster: C.helm.impulse > i0 }; A([0, 0, 0, 0]); B(7, 0); frames(2); out.fly.freed = !F.keys.KeyD && !F.keys.KeyW; A([1, 0, 0, 0]); frames(1); const was = F.keys.KeyD, pads = navigator.getGamepads; navigator.getGamepads = () => [null]; frames(1); out.fly.lost = was && !F.keys.KeyD; navigator.getGamepads = pads; A([0, 0, 0, 0]); frames(2); B(1, 1); frames(1); B(1, 0); frames(2); out.fly.back = !F.active && G.panels.open; G.panels.hide(); G.seat = null; frames(2); }
+    // the screens: Start pauses, the d-pad moves over the buttons, A on Resume and B both go back; the lift panel: d-pad picks a deck, B closes
+    { const press = (i) => { B(i, true); frames(2); B(i, false); frames(2); }, sel = () => document.querySelector('.padsel')?.textContent || '', o = out.screens = {}; for (let i = 0; i < 17; i++) B(i, false); frames(2);
+      press(9); o.paused = G.phase; o.first = sel(); press(13); o.second = sel(); press(12); press(0); o.resumed = G.phase; press(9); press(1); o.back = G.phase;
+      g.openLiftPanel(); frames(2); const d0 = document.querySelector('#liftui .padsel')?.dataset.i; press(13); o.lift = [G.phase, d0 !== document.querySelector('#liftui .padsel')?.dataset.i]; press(1); o.liftClosed = G.phase; }
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ' })); out.afterKey = { active: pad.active, hint: document.getElementById('padhint').classList.contains('on') }; frames(1);
     st.connected = false; navigator.getGamepads = () => [null]; frames(2); out.gone = !pad.active && !pad.held.size;
     restore(); return out;
@@ -69,6 +73,8 @@ export async function padBrowser(page, fail) {
   chk(R.cancelled, 'B cancels the job game');
   chk(R.menuMode === 'layer' && R.menuTargets >= 3 && /Second/.test(R.sel) && R.ran === 'second' && R.menuClosed, 'menu: d-pad moves the cursor, A chooses');
   chk(R.fly.on && R.fly.mode === 'none' && R.fly.turn && R.fly.faster && R.fly.freed && R.fly.lost && R.fly.back, 'the pad flies the ship from the outside view ' + JSON.stringify(R.fly));
+  chk(R.screens.paused === 'paused' && /Resume/.test(R.screens.first) && R.screens.second && R.screens.second !== R.screens.first && R.screens.resumed === 'play' && R.screens.back === 'play', 'pause screen: the d-pad moves over the buttons, A presses, B resumes');
+  chk(R.screens.lift[0] === 'select' && R.screens.lift[1] && R.screens.liftClosed === 'play', 'lift panel: the d-pad picks a deck, B closes');
   chk(!R.afterKey.active && !R.afterKey.hint, 'a real key press hides the glyph strip');
   chk(R.gone, 'unplugging releases everything');
 }
