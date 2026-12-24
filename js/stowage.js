@@ -142,7 +142,7 @@ export class StowUI {
     const lines = c.lines.map((l, i) => `<div class="ln"><span class="k">${i < 9 ? i + 1 : ''}</span><span class="n">${esc(l.name)}</span><span class="q">×${l.qty}</span><span class="u">${USE_LABEL[l.use]}</span><button data-take="${i}">Take</button></div>`).join('');
     const puts = (this.o.stowables?.() || []).map(s => `<button data-put="${esc(s.id)}">Stow ${esc(s.name)}</button>`).join('');
     const T = document.body.classList.contains('touch');   // no key names on a phone
-    this.el.innerHTML = `<button class="x" data-close>${T ? 'Close' : 'Close [E]'}</button><h2>${esc(c.name)}</h2><div class="sub">${esc(c.room === 'corridor' ? 'corridor' : c.room)} · ${c.lines.reduce((s, l) => s + l.qty, 0)} items</div>` +
+    this.el.innerHTML = `<button class="x" data-close>${T ? 'Close' : 'Close [E]'}</button><h2>${esc(c.name)}</h2><div class="sub">${esc(c.room === 'corridor' ? 'corridor' : this.o.place?.(c.room) || c.room)} · ${c.lines.reduce((s, l) => s + l.qty, 0)} items</div>` +
       (lines || '<div class="empty">Empty.</div>') + (puts ? `<div class="put">${puts}</div>` : '') + `<div class="foot">${T ? 'Tap Take, or stow what you carry' : 'Click Take or press 1 to 9 · stow what you carry · E or Esc to close'}</div>`;
   }
 }
