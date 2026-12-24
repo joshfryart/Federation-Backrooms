@@ -70,7 +70,7 @@ export class CommsSim {
     if (b != null) this.say(this.bridge.watchChange(b));
     if (!this.started) { this.started = true; this.after(1.5, () => this.runStart()); }
     if (this.shipState && (this.nAuto -= dt) <= 0) { this.nAuto = 1; this.alerts.autoFromShip(this.shipState); }
-    if (this.q.length < 24) {   // keep the chatter readable: no new routine traffic while the queue is busy
+    if (this.q.length < 24 && !this.quiet) {   // keep the chatter readable: no new routine traffic while the queue is busy, or in the thick of a story (quiet)
       if ((this.nCheck -= dt) <= 0) { this.nCheck = this.checkEvery * (0.85 + this.rr() * 0.3); this.routineCheck(); }
       if ((this.nOrder -= dt) <= 0) { this.nOrder = this.orderEvery * (0.85 + this.rr() * 0.3); this.routineOrder(); }
     }
