@@ -202,6 +202,7 @@ const SMALL_TAG = {
   'workstation:anxious-about-faults': 'Quiet, yes. Too quiet, if you ask me.', 'lift:small-talk': 'They say the replicators on deck three make better soup. I have doubts.',
 };
 const SMALL_MOOD = { warm: ['Quiet enough. Nice to have company.', 'Not bad at all. The ship hums along.'], neutral: ['Quiet. Long, though.', 'So far. Ask me again in an hour.'], edge: ['Quiet? It never is for long.', 'If you say so.'] };
+const SMALL_ALERT = ['I only know what the alert says. I am listening for the next call.', 'Let us talk when this is over. I will find the time, promise.'];
 const MOOD_LINES = {
   warm: ['Good, actually. You pull your weight, and that counts here.', 'Better for asking. Thanks.'],
   neutral: ['Fine, I suppose. Long watch.', 'Holding up. Ask me again later.'],
@@ -255,6 +256,7 @@ export function lineFor(id, c, rnd = Math.random) {
   }
   if (id === 'duty.status') {
     const bad = (c.board || []).filter(s => s.status !== 'nominal'), dn = c.deptName || 'Our';
+    if (!bad.length && c.starved) return { text: `${dn} board is green, but life support is short of power. That container is drinking it.`, gesture: 'frown' };   // Lost Property
     if (!bad.length) return { text: `${dn} board is green.${c.shipBad ? ` Elsewhere ${c.shipBad} system${c.shipBad > 1 ? 's are' : ' is'} acting up.` : ' The ship is behaving.'}`, gesture: 'nod' };
     const list = bad.slice(0, 2).map(s => `${s.name} ${s.status}`).join(', '); return { text: `${list}. We are on it${sir}.`, gesture: mood === 'edge' ? 'frown' : 'head_tilt' };
   }
@@ -266,6 +268,7 @@ export function lineFor(id, c, rnd = Math.random) {
   }
   if (id === 'small' && c.news && !c.smallN && /^sleep/.test(c.activity || '')) return { text: 'You woke me. Can it wait until my watch?', gesture: 'sigh' };   // whoever slept through it has no story to tell
   if (id === 'small' && c.news && !c.smallN) return { text: c.news, gesture: 'talk_emphasis' };   // what everybody is talking about comes first
+  if (id === 'small' && c.alertSev > 0) { const l = SMALL_ALERT.filter(l => !c.said?.includes(l)); return { text: l.length ? pickR(l, rnd) : 'Later. When the alert is over.', gesture: 'head_tilt' }; }   // nobody calls it a quiet watch now
   if (id === 'small') {
     const own = (c.tags || []).map(t => SMALL_TAG[t]).filter(l => l && !c.said?.includes(l) && !(c.lost && /sucked into space|hull goes/.test(l))), rest = SMALL_MOOD[mood].filter(l => !c.said?.includes(l));
     return { text: own.length && !(c.smallN > 0 && rest.length && rnd() < 0.5) ? own[0] : rest.length ? pickR(rest, rnd) : 'I think that is all I have got. Another time?', gesture: mood === 'warm' ? 'small_smile' : 'head_tilt' };
@@ -434,7 +437,7 @@ export class Talk {
       sir: rank > 0 ? (me.rank >= 4 ? 'sir' : RANK_SPOKEN[me.rank]) : '', mood: this.mood, trust: cx.trust, tags: pr.tags || [],
       bark: (((G.comms?.alerts?.top?.()?.def?.severity || 0) >= 4 && bk.alert?.length ? bk.alert : rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet || []).slice(0, 6).map(l => greetAt(l, G.comms?.clock?.localHour(pr) ?? 0)), activity: e.repairing ? 'repairing' : w?.activity, room: w?.room,
       loop: duties.billets?.[pr.billet]?.loops?.[0]?.label, repair: cx.repair, board, deptName: DEPT[pr.dept]?.name, shipBad: S ? SYSTEMS.filter(s => S.status(s.id) !== 'nominal' && s.dept !== pr.dept).length : 0,
-      alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, news: G.duty?.newsFrom?.(pr) || '', said: this.lines || [], lost: (() => { const d = (G.roster?.people || []).filter(p => p.status === 'dead' && !p.past && p !== me); return (d.find(p => p.dept === pr.dept) || d[0])?.short || ''; })(), ...extra,
+      alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, news: G.duty?.newsFrom?.(pr) || '', starved: G.duty?.ep?.s.stage === 'trouble', said: this.lines || [], lost: (() => { const d = (G.roster?.people || []).filter(p => p.status === 'dead' && !p.past && p !== me); return (d.find(p => p.dept === pr.dept) || d[0])?.short || ''; })(), ...extra,
     };
   }
   refresh() {
@@ -523,7 +526,7 @@ export class Talk {
   choose(id) {
     if (this.uiDue) this.setupUI();   // chosen before the wheel was built (a key in the first zoom frame)
     if (!this.e || !this.M.inputOk) return false; const lock = lockOf(this.cats, id); if (lock) { if (this.dom) { this.dom.you.textContent = lock; this.dom.you.className = 'you no'; } return false; }
-    const G = this.G, D = G.duty, pr = this.e.person, it = intentIndex(this.cats).get(id), you = this.cx.boss?.find(k => 'boss.' + k.id === id)?.you || youLine(id, it?.label);
+    const G = this.G, D = G.duty, pr = this.e.person, it = intentIndex(this.cats).get(id), you = this.cx.boss?.find(k => 'boss.' + k.id === id)?.you || (id === 'small' && (G.comms?.alerts?.top?.()?.def?.severity || 0) > 0 ? 'What is going on?' : youLine(id, it?.label));
     if (this.dom) { this.dom.you.textContent = 'You: “' + you + '”'; this.dom.you.className = 'you'; }
     try { G.sayLog?.push({ t: G.time, msg: `You: ${you}`, cls: 'you' }); } catch { }
     const t0 = D ? D.trust(pr) : 0.5; let line = null, bump = 0; const lc = () => this.lineCtx(), rnd = Math.random;
