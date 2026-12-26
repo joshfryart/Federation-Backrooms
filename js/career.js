@@ -132,6 +132,15 @@ const LINES = {
   proper: { p: ['That was done properly. Thank you.', 'Good work. I can see you took your time over it.', 'That is just how it should be. Thank you.'], T: ['Good work.', 'Done right. Good.', 'No complaints.'], W: ['Lovely work. Thank you!', 'Oh, that is good. Thank you!', 'Look at that. Nobody will have to do that one again!'] },
   rushed: { p: ['It is done, but it was rushed. Take the time you need.', 'That will hold for now. Slower next time.', 'It works. It could be neater, and I think you know where.'], T: ['Rushed. Slower next time.', 'It will do. Only just.'], W: ['Thank you! A little slower next time, though. Nobody is chasing you.', 'That will do for today. Take your time with the next one, all right?'] },
   late: { p: ['Done, and a little late. Call me sooner next time.', 'You got there in the end. Next time, tell me when it takes longer.'] },
+  rescueLost: { p: ['We lost one of them. The battery gave out before we got there.'] },
+  rescueLate: { p: ['That was close. They are still with us.'] },
+  rescueRushed: { p: ['That will do. Thank you.'] },
+  rescueGone: { p: ['I sent {who}. It was too late for two of them.'] },
+  rescueSent: { p: ['I sent {who} in your place, and they got there. Call me sooner next time.'] },
+  rescueLeft: { p: ['{Time}. Be quick, please.'] },
+  dayFaked: { p: ['I signed your sheet before I knew. I will not do that again.'] },
+  dayLoss: { p: ['It was a hard day. You are not the only one who will lie awake.'] },
+  dayFound: { p: ['I should be angry about that cable. Ask me again when I have finished being glad.'] },
   next: { p: ['Give me a moment, I am looking at what is left.', 'Nothing just now. I will call you when there is something.'] },
   woke: { p: ['The doctor told me what happened. I am glad you are still with us. Take it slowly.', 'I heard you had a close call. Sit down for a minute. I mean that.'], T: ['You are alive. Good. Stay that way.'], W: ['You gave us all a fright! Sit down for a minute, please. The work will keep.'] },
   off: { p: ['That is everything for today. Go and eat something, and see some people.', 'You are off duty. The evening is yours.', 'We are finished for today. The rest can wait until morning.', 'That was the last one. Put your feet up.'], T: ['Done for today. Go.', 'That was the last one. Get some rest.', 'Enough for one day. Off you go.'], W: ['That is all for today, and well done. Go and enjoy the evening!', 'And that was the last one! Go and find somebody to have supper with.', 'All done! Off with you, before I think of something else.'] },
@@ -201,7 +210,7 @@ export class CareerDuty extends RoamDuty {
   _close(how, points, who = null, row = how) { const o = this.order_; this.order_ = null; this._mark(points, o.label, row, o.room, o.called && !['lost', 'gave up'].includes(how)); this.wait = NEXT_IN; if (this.helper) { this.sim?.release?.(this.helper, 1); this.helper = null; } this.emit({ type: 'career', what: 'closed', how, order: o, who }); this.ep?.closed(how, o.called); }
   _done(q, caught = false) {
     const o = this.order_; if (!o || o.state !== 'active') { if (q === 'proper' && ++this.extra <= CAP.extra) this._mark(POINTS.extra, 'Extra work', 'extra'); return; }
-    const late = o.called, key = caught ? 'poor' : q === 'proper' || q === 'faked' ? (late ? 'late' : 'proper') : 'rushed', words = this.line(key), points = (caught ? 0 : POINTS[q] ?? 0) * (this.ep ? 2 : 1) + (late ? POINTS.late : 0); this._close(q, points, null, caught ? 'not done' : q); const b = this.boss; if (b && !caught) this._bump(b, q === 'rushed' ? 0.005 : late ? 0.01 : 0.03);
+    const late = o.called, E = this.ep?.s, fix = E?.stage === 'fix', key = fix && !caught && q !== 'rushed' && late ? (['cut', 'other'].includes(E.choice) ? 'rescueLost' : 'rescueLate') : fix && q === 'rushed' && !(late && ['cut', 'other'].includes(E.choice)) ? 'rescueRushed' : fix && !caught && late ? 'rescueLost' : caught ? 'poor' : q === 'proper' || q === 'faked' ? (late ? 'late' : 'proper') : 'rushed', words = this.line(key), points = (caught ? 0 : POINTS[q] ?? 0) * (this.ep ? 2 : 1) + (late ? POINTS.late : 0); this._close(q, points, null, caught ? 'not done' : q); const b = this.boss; if (b && !caught) this._bump(b, q === 'rushed' ? 0.005 : late ? 0.01 : 0.03);
     this._tell('done', words, { how: q, points }); this._maybeOff();
   }
   _maybeOff() { if (this.ep) { if (this.ep.off && this.shift === 'duty') { this.shift = 'off'; this.wait = 0; this._tell('off', this.ep.offLine); } return; } if (this.given >= ORDERS && this.shift === 'duty') { this.shift = 'off'; this.wait = 0; this._tell('off', this.line('off')); } }
@@ -221,7 +230,7 @@ export class CareerDuty extends RoamDuty {
       if (!this._hold()) return; if (this.working || this.busy || this.unsafe?.(o.room)) return;   // the clock stands still while your hands are on it, or while going there would kill you
       if ((o.left -= dt) > 0) return;
       if (!o.called) { o.called = true; o.left = Math.max(60, o.limit * 0.5); this._tell('call', this.line('call')); return; }
-      const who = this._someone(o.room); this.drop(); if (o.offer) this.crew.covered?.(o.offer.src); this._close('lost', POINTS.lost, who); const b = this.boss; if (b) this._bump(b, -0.04); this._tell('lost', this.line('lost', { who: who?.short || 'someone else' })); this._maybeOff(); return;
+      const E = this.ep?.s, sent = E?.stage === 'fix' ? (['cut', 'other'].includes(E.choice) ? 'rescueGone' : 'rescueSent') : 'lost', who = this._someone(o.room); this.drop(); if (o.offer) this.crew.covered?.(o.offer.src); this._close('lost', POINTS.lost, who); const b = this.boss; if (b) this._bump(b, -0.04); this._tell('lost', this.line(sent, { who: who?.short || 'someone else' })); this._maybeOff(); return;
     }
     if (this.shift === 'duty' && !this.working && !this.busy && (this.wait -= dt) <= 0) {   // never in the middle of something
       if (this.ep ? this.ep.off : this.given >= ORDERS) this._maybeOff(); else this._give(); }
@@ -247,7 +256,7 @@ export class CareerDuty extends RoamDuty {
   choices() {
     const o = this.order_, c = (id, icon, label, desc, you) => ({ id, icon, label, desc, you });
     if (this.shift === 'report') return [c('report', 'check', 'Report in', 'Say you are here and ready', this.known ? 'Reporting for duty.' : 'Reporting for duty. It is my first day.')];
-    if (o?.state === 'asked') return [c('ack', 'do', 'On my way', 'Take the job', 'Understood. I am on my way.'), ...(this.ep && this.ep.s.stage === 'work' && this.ep.s.n === 0 && this.ep.s.fresh && !this.ep.s.named ? [c('name', 'person', `It is ${this.player.family}`, 'They got your name wrong', `It is ${this.player.family}, actually.`)] : []), c('what', 'ask', 'What is it?', 'Ask what the job involves', 'What does that involve?'), c('help', 'hand', 'I need help', 'Ask for a second pair of hands', 'Could someone give me a hand with that?'), c('no', 'skip', 'I cannot', 'Say why you cannot do it', this.unsafe?.(o.room) ? 'It is not safe in there right now.' : this.hurt ? 'I am hurt. I do not think I should.' : 'I would rather not do that one.')];
+    if (o?.state === 'asked') return [c('ack', 'do', 'On my way', 'Take the job', 'Understood. I am on my way.'), ...(this.ep && this.ep.s.stage === 'work' && this.ep.s.n === 0 && this.ep.s.fresh && !this.ep.s.named ? [c('name', 'person', `It is ${this.player.family}`, 'They got your name wrong', `It is ${this.player.family}, actually.`)] : []), c('what', 'ask', 'What is it?', 'Ask what the job involves', 'What does that involve?'), c('help', 'hand', 'I need help', 'Ask for a second pair of hands', 'Could someone give me a hand with that?'), c('no', 'skip', 'I cannot', 'They may insist', this.unsafe?.(o.room) ? 'It is not safe in there right now.' : this.hurt ? 'I am hurt. I do not think I should.' : 'I would rather not do that one.')];
     if (o) return [c('left', 'clock', 'How long?', 'Ask how much time is left', 'How long have I got?'), ...(o.helped ? [] : [c('help', 'hand', 'I need help', 'Ask for a second pair of hands', 'I could use a hand with this.')]), c('more', 'clock', 'More time', 'Say you will be late', 'I am going to need a bit longer.'), c('giveup', 'skip', 'Hand it back', 'Tell them you cannot finish', 'I cannot get this one done.')];
     if (this.shift === 'duty') return [c('next', 'duty', 'What is next?', 'Ask for the next job', 'That is done. What is next?'), c('how', 'ask', 'How am I doing?', 'Ask what they think', 'How am I doing, honestly?')];
     return [c('how', 'ask', 'How am I doing?', 'Ask what they think', 'How am I doing, honestly?')];
@@ -265,9 +274,9 @@ export class CareerDuty extends RoamDuty {
       if (!this.ep && this.trust(b) > 0.3 && this.swaps++ < 1) { this.refused = o.label; this.order_ = null; this.given--; this.wait = 5; this._bump(b, -0.02); return R(this.line('ownSwap'), 'shrug'); }
       o.asked = 0; this._bump(b, -0.02); return R(this.line(this.swaps ? 'noMoreSwaps' : 'noSwap'), 'shake_head');
     }
-    if (id === 'left') return R(o.called ? this.line('over') : this.line('left'));
+    if (id === 'left') return R(o.called ? this.line('over') : this.line(this.ep && ['trouble', 'fix'].includes(this.ep.s.stage) ? 'rescueLeft' : 'left'));
     if (id === 'more') { if (o.more) return R(this.line('noMore'), 'shake_head'); o.more = true; o.left = Math.max(0, o.left) + Math.max(60, o.limit * 0.5); return R(this.line('more')); }
-    if (id === 'giveup') { this.drop(); this._close('gave up', POINTS.gaveUp); this._bump(b, -0.01); const w = this.line('gaveUp'); this._maybeOff(); return R(w, 'nod'); }
+    if (id === 'giveup') { const gone = this.ep?.s.stage === 'fix' && ['cut', 'other'].includes(this.ep.s.choice); this.drop(); this._close('gave up', POINTS.gaveUp); this._bump(b, -0.01); const w = gone ? this.line('rescueGone', { who: 'somebody else' }) : this.line('gaveUp'); this._maybeOff(); return R(w, 'nod'); }
     if (id === 'next') { const w = this._quietly(() => this._give()); return R(w || this.line('next'), 'talk_emphasis'); }
     const bad = this.did.filter(d => ['rushed', 'lost', 'caught', 'late'].includes(d.how)).length, t = this.trust(b); return R(this.line(t > 0.55 && bad < 2 ? 'good' : t < 0.35 || bad > 3 ? 'poor' : 'fair'), t > 0.55 ? 'small_smile' : 'talk_emphasis');
   }
@@ -278,7 +287,8 @@ export class CareerDuty extends RoamDuty {
   // ---- the end of the day
   review() {
     const jobs = this.did.filter(d => ['proper', 'rushed', 'faked', 'not done', 'lost', 'gave up'].includes(d.how)), good = jobs.filter(d => d.how === 'proper' || d.how === 'faked').length, whole = this.shift === 'off' && (!this.ep || this.ep.s.stage === 'done'), total = this.points + (whole ? POINTS.day : 0);
-    return { day: this.file?.day || 1, boss: this.boss, words: this.line(this.did.some(d => d.how === 'caught') || jobs.filter(d => d.how === 'lost').length > 1 ? 'poor' : good >= jobs.length - 1 ? 'good' : 'fair'), jobs, met: this.met.map(i => this.roster.people[i]).filter(Boolean), whole, points: total, dayBonus: whole ? POINTS.day : 0, rows: this.did.slice() };
+    const E = this.ep?.s.stage === 'done' ? this.ep.s : null, tale = !E ? '' : E.faked ? 'dayFaked' : E.saved < 11 ? 'dayLoss' : E.found ? 'dayFound' : '';
+    return { day: this.file?.day || 1, boss: this.boss, words: this.line(tale || (this.did.some(d => d.how === 'caught') || jobs.filter(d => d.how === 'lost').length > 1 ? 'poor' : good >= jobs.length - 1 ? 'good' : 'fair')), jobs, met: this.met.map(i => this.roster.people[i]).filter(Boolean), whole, points: total, dayBonus: whole ? POINTS.day : 0, rows: this.did.slice() };
   }
   /** into the file: points, the record, who you know. The next day starts fresh */
   turnIn(rnd = Math.random) {

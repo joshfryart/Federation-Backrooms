@@ -832,7 +832,7 @@ function setupDuty() {
     else if (ev.type === 'consequence') { if (!roam) G.neglect = ev; }   // said with the round that caused it, or by neglectTell(). Free roam: the fault itself was just announced
     else if (ev.type === 'mission') { G.mission = ev.mission; g(`New mission: ${MISSIONS[ev.mission] || ev.mission.replace(/_/g, ' ')}.`, 'comp', { icon: 'mission', short: `New mission: ${ev.mission.replace(/_/g, ' ')}` }); }
     else if (ev.type === 'half') G.duty.ep?.tense || g(`The crew are halfway through the mission: ${ev.done} of ${ev.total} jobs done.`, 'comp', { icon: 'mission', short: 'Mission half done' });
-    else if (ev.type === 'missiondone') { g(`Mission complete. All ${ev.total} jobs are done.`, 'good', { icon: 'mission', short: 'Mission complete' }); music.sting('win'); }
+    else if (ev.type === 'missiondone') { if (G.duty.ep?.tense) return; g(`Mission complete. All ${ev.total} jobs are done.`, 'good', { icon: 'mission', short: 'Mission complete' }); music.sting('win'); }
     else if (ev.type === 'missed' && !ev.shiftEnd) g(`Missed: ${ev.task}. ${ev.neglect}`, 'warn');
     else if (ev.type === 'jobdone') { g(`${ev.who} finished ${ev.label} (${ev.quality}).`, 'good'); if (ev.job) orderEnd(ev.job); }
     else if (ev.type === 'ordered') { if (ev.job) orderWalk(ev.job); g(`${ev.who} takes the job: ${ev.label}.${ev.job ? orderEta(ev.job) : ''}`, 'comp'); }
@@ -1022,7 +1022,7 @@ function careerEnter(resumed) {
   const D = G.duty, b = D.boss, f = G.file; G.saveT = 30; G.careerGo = false; const play = () => { G.phase = 'play'; requestLock(); if (D.shift === 'report') pinBoss(); if (D.order?.state === 'active' || D.picked) G.careerGo = true; };
   if (resumed) { play(); later(() => G.say(resumed.woke ? 'You wake up in sickbay. The doctor got to you in time.' : `Day ${f.day}. You are where you left off.`, 'comp'), 1200); if (resumed.woke) later(() => { if (G.duty === D && G.phase === 'play') bossSays(D.boss, D.line('woke')); }, 7000); return; }
   saveCareer(); G.phase = 'briefing'; document.exitPointerLock?.(); const e = (x) => String(x).replace(/[&<>]/g, ''), first = f.day === 1 || !f.record.some(r => /jobs done/.test(r.text));
-  G.hud2.showEnd(`<h2>Day ${f.day}</h2><div class="lead">${first ? `You are ${e(G.player.full)}, ${e(postName(G.player.title))} on ${e(G.ship.name)}. Everyone on board outranks you or started where you did.` : `Good morning, ${e(G.player.short)}.`}</div><h4>First thing</h4><div class="c">Find ${e(b?.full || 'your boss')}, ${e(postName(b?.title))}, ${e(inThe(D.placeOf?.(D.meetRoom) || D.meetRoom))}. They tell you what the day needs. The guide shows the way.</div>${first ? '<h4>Good to know</h4><div class="c">There is always time to walk. The clock on a job stops while you work, talk or look at a menu. You can say no, ask for help, or ask for more time.</div>' : ''}`, [{ label: 'Start the day', run: play }]);
+  G.hud2.showEnd(`<h2>Day ${f.day}</h2><div class="lead">${first ? `You are ${e(G.player.full)}, ${e(postName(G.player.title))} on ${e(G.ship.name)}. Everyone on board outranks you or started where you did.` : `Good morning, ${e(G.player.short)}.`}</div><h4>First thing</h4><div class="c">Find ${e(b?.full || 'your boss')}, ${e(postName(b?.title))}, ${e(inThe(D.placeOf?.(D.meetRoom) || D.meetRoom))}. They tell you what the day needs. The guide shows the way.</div>${first ? '<h4>Good to know</h4><div class="c">There is always time to walk. The clock on a job stops while you work, talk or look at a menu. If a job is too much, say so: ask for help, ask for more time, or hand it back.</div>' : ''}`, [{ label: 'Start the day', run: play }]);
 }
 const pinBoss = () => { const D = G.duty, r = D.meetRoom; G.pinnedBoss = D.boss; G.nav?.setPin?.({ kind: 'room', id: 'room:' + r, type: r, room: r, label: `${D.boss?.short || 'Your boss'}, ${ROOMS[r]?.label || r}`, icon: 'person' }, false); };
 const unpin = () => { const N = G.nav; if (N?.pin && N.pin.kind !== 'job') { N.setPin(null, false); N.pins.cleared = false; } };
@@ -1032,6 +1032,7 @@ function careerNews(ev) {
   if (ev.what === 'points') { if (ev.how === 'story') G.say(`${ev.label}. ${ev.points > 0 ? '+' : ''}${ev.points} career points`, ev.points > 0 ? 'good' : 'warn'); else if (ev.how === 'met') G.say(`${ev.label}. +${ev.points} career point`, 'good'); else if (ev.how === 'caught') G.say(`That goes on your record. ${ev.points} career points.`, 'warn'); else if (ev.how === 'extra') G.say(`Extra work: +${ev.points} career point.`, 'good'); G.lastPoints = ev.points; return; }
   if (ev.what === 'reported') { if (D.boss) G.sim?.release(D.boss, 1.5); unpin(); return; }
   if (ev.what === 'taken') { if (G.sites?.active) dropWork('order'); G.careerGo = true; return; }   // extra work you were in the middle of makes way for the order
+  if (ev.what === 'order' && ev.order?.kind === 'place') pinRoom(ev.order.room, ev.order.label, 'mission');   // the way is shown before you have answered
   if (ev.what === 'settled') { clearJobGo(); unpin(); return; }
   if (ev.what === 'evening') { const C = G.comms.clock, h = C.localHour(G.player); if (h < 8) C.skip(8.5 - h); return; }   // your watch is over: the ship's clock says so too, and the crew change over
   if (ev.what === 'dip') { storyDip(); return; }
@@ -1058,7 +1059,7 @@ function storyCard() {
   const D = G.duty, E = D.ep, v = E.card(); if (!v) { E.s.card = null; return; } const e = (x) => String(x).replace(/[&<>]/g, ''); G.phase = 'briefing'; document.exitPointerLock?.();
   G.hud2.showEnd(`<h2>${e(v.title)}</h2>${v.text.map(t => `<p class="tale">${e(t)}</p>`).join('')}`, v.actions.map(a => ({ label: a.label, sub: a.sub, run: () => {
     if (G.duty !== D) return; E.choose(a.id); storyProps(); G.saveT = 1; if (E.s.card) { storyCard(); return; } G.phase = 'play'; requestLock(); if (a.id === 'bed') careerEnd();
-  } })), v.head || ' '); saveCareer();
+  } })), v.head || ' '); G.hud2.endEl.querySelector('.acts').classList.toggle('even', !!v.head); saveCareer();   // a real question: no answer is the bright one
 }
 function clearStoryProps() { for (const o of G.storyObjs || []) scene.remove(o.mesh); G.storyObjs = []; G.storyKey = null; }
 /** a floor tile of that room with space all round it, the same one every time */
@@ -1118,11 +1119,11 @@ function careerMenu() {
     ...(o?.state === 'asked' ? D.choices().map(at) : []),
     ...(D.shift === 'report' ? [{ label: `Show me the way to ${name}`, person: b, run: () => { pinBoss(); say(`The guide leads to ${name}.`, 'comp'); } }, { label: 'Report in over the badge', run: () => overBadge('report') }] : []),
     ...(o?.state === 'active' ? [{ label: 'Show me the way', note: o.label, run: () => { if (o.kind === 'place') { pinRoom(o.room, o.label, 'mission'); return; } const r = goJob(D.picked); if (!r.ok) say(r.why, 'warn'); } }, call, ...fake] : []),
-    ...(D.ep?.people() || []).map(x => ({ label: `${x.p.short}, ${x.p.title}`, person: x.p, note: x.done ? 'you have talked' : x.late ? 'it is getting late' : `${W.where(x.room)}: ${x.label.replace('Ask about', 'about').toLowerCase()}`, run: () => { G.menus.locate(x.p); say(`The guide leads to ${x.p.short}.`, 'comp'); } })),
+    ...(D.ep?.people() || []).map(x => ({ label: `${x.p.short}, ${x.p.title}`, person: x.p, note: x.done ? 'you talked' : x.late ? 'too late tonight' : `${W.where(x.room)}: ${x.label.replace('Ask about', 'about').toLowerCase()}`, run: () => { G.menus.locate(x.p); say(`The guide leads to ${x.p.short}.`, 'comp'); } })),
     ...(!o && D.shift !== 'report' ? [call, ...W.drop, { label: 'Find someone to talk to', keepOpen: true, run: off }, extra] : []),
     ...(D.shift === 'off' ? [{ label: 'Turn in for the night', note: 'ends the day', run: careerEnd }] : []), record, { label: 'The crew and the mission', keepOpen: true, run: () => H.openMenu('The crew and the mission', W.crew) }, save], o?.state === 'asked' ? `You have ${sayTime(o.limit)} for it. It starts when you say yes.` : '');
 }
-const HOW = { proper: 'done well', rushed: 'rushed', faked: 'done well', lost: 'given to someone else', 'gave up': 'handed back', extra: 'extra', met: 'met', caught: 'caught cheating', late: 'late', story: 'part of the story' };
+const HOW = { proper: 'done well', rushed: 'rushed', faked: 'done well', lost: 'given to someone else', 'gave up': 'handed back', extra: 'extra', met: 'met', caught: 'found out', late: 'late', story: 'part of the story' };
 const howSays = (d) => ['story', 'extra'].includes(d.how) ? '' : `: ${HOW[d.how] || d.how}${d.late ? ', late' : ''}`;
 function careerEnd() {   // the day is over: what your boss says, what it was worth, and the next one
   const D = G.duty; if (!D?.career || D.shift !== 'off' || G.phase === 'nomend') return; if (D.ep?.turnIn()) return;   /* the night is not over yet */ dropWork('day over'); const r = D.turnIn(), b = r.boss, e = (x) => String(x).replace(/[&<>]/g, ''), sg = (n) => `${n > 0 ? '+' : ''}${n}`; G.file.ship = shipJSON(); D.over = true; const stale = G.fileStale, kept = stale || SAVE.setCareer(G.slot, G.file);   /* a save was imported or wiped since: the file on disk is another one now */ G.phase = 'nomend'; document.exitPointerLock?.(); music.sting?.('win');

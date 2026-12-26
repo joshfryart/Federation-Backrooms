@@ -271,7 +271,7 @@ export function lineFor(id, c, rnd = Math.random) {
   }
   if (id === 'small' && c.news && !c.smallN && /^sleep/.test(c.activity || '')) return { text: 'You woke me. Can it wait until my watch?', gesture: 'sigh' };   // whoever slept through it has no story to tell
   if (id === 'small' && c.news && !c.smallN) return { text: c.news, gesture: 'talk_emphasis' };   // what everybody is talking about comes first
-  if (id === 'small' && c.alertSev > 0) { const l = SMALL_ALERT.filter(l => !c.said?.includes(l)); return { text: l.length ? pickR(l, rnd) : 'Later. When the alert is over.', gesture: 'head_tilt' }; }   // nobody calls it a quiet watch now
+  if (id === 'small' && c.alertSev > 0) { const l = SMALL_ALERT.filter(l => !c.said?.includes(l) && !(c.news && /alert says|more than I do|wish I knew/.test(l))); return { text: l.length ? pickR(l, rnd) : 'Later. When the alert is over.', gesture: 'head_tilt' }; }   // nobody calls it a quiet watch now
   if (id === 'small' && c.after) { const l = SMALL_AFTER.filter(l => !c.said?.includes(l)); if (l.length) return { text: pickR(l, rnd), gesture: 'head_tilt' }; }
   if (id === 'small') {
     const own = (c.tags || []).map(t => SMALL_TAG[t]).filter(l => l && !c.said?.includes(l) && !(c.lost && /sucked into space|hull goes/.test(l))), rest = SMALL_MOOD[mood].filter(l => !c.said?.includes(l));

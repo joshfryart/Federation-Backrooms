@@ -136,7 +136,7 @@ export function careerStops(D) {
   else if (o?.state === 'asked') out.push(row('order', o.label, o.offer ? loopIcon(o.offer.src) : 'mission', 'due', `${name} wants an answer`, { where: at(o.room) }));
   else if (o) out.push(row('order', o.label, o.offer ? loopIcon(o.offer.src) : 'mission', D.working || D.busy ? 'doing' : o.called ? 'overdue' : 'due', D.busy ? `${mmss(D.busy.left)} to go` : D.working ? 'Take your time' : `${mmss(Math.max(0, o.left))} left`, { where: at(o.room) }));
   else if (k) out.push(row(k.id, k.label || k.task, loopIcon(k), D.busy ? 'doing' : 'due', D.busy ? `${mmss(D.busy.left)} to go` : at(k.room)));
-  else if (ep?.stage === 'evening') out.push(row('off', 'Ask around', 'person', 'doing', ep.heard.length < 2 ? `${ep.heard.length} of 2 stories heard` : 'Off duty'));
+  else if (ep?.stage === 'evening') out.push(row('off', 'Ask around', 'person', 'doing', ep.heard.length < 2 ? `${ep.heard.length} of 2 stories heard` : 'You have heard enough'));
   else if (ep?.stage === 'close') out.push(row('off', 'See who woke up', 'heart', 'doing', at('mess')));
   else if (D.shift === 'off') out.push(row('off', 'Off duty', 'heart', 'doing', 'Turn in when you like'));
   else out.push(row('wait', 'Between jobs', 'clock', 'doing', `${name} will call you`));
