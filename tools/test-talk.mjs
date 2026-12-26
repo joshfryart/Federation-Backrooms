@@ -99,7 +99,7 @@ export async function talkTests(fail) {
     ck(GUNPOINT.length > 3 && GUNPOINT.every(l => l.split('{sir}').length === 2), 'at gunpoint: every line has one place for how they address you');
     ck(/green/.test(T.lineFor('duty.status', c, r).text), 'status: all green from their department');
     ck(/EPS grid damaged/.test(T.lineFor('duty.status', { ...c, board: [{ name: 'EPS grid', status: 'damaged' }] }, r).text), 'status: names a damaged system');
-    ck(T.lineFor('small', { ...c, news: 'News.', activity: 'sleep' }, r).text !== 'News.' && T.lineFor('small', { ...c, news: 'News.', activity: 'meal' }, r).text === 'News.', 'whoever is asleep has no news to tell');
+    ck(T.lineFor('small', { ...c, news: 'News.', activity: 'sleep' }, r).text !== 'News.' && T.lineFor('small', { ...c, news: 'News.', activity: 'meal' }, r).text === 'News.', 'whoever is asleep has no news to tell'); ck(T.lineFor('small', { ...c, news: 'I was asleep.', activity: 'sleep', roused: true }, r).text === 'I was asleep.', 'unless the alarm woke them');
     ck(T.lineFor('small', c, r).text === 'The coffee is warm. That is the highlight.', 'small talk from a speech tag');
     ck(T.lineFor('social.gossip.7', { ...c, trust: 0.2, gossip: { family: 'Chen', type: 'friend', reason: 'x' } }, r).gesture === 'shrug', 'cold: gossip is a shrug');
     ck(/Chen/.test(T.lineFor('social.gossip.7', { ...c, trust: 0.8, gossip: { family: 'Chen', type: 'rival', valence: -0.5, reason: 'the poker debt' } }, r).text), 'warm: gossip names the third party');

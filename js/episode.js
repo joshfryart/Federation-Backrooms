@@ -273,6 +273,9 @@ export class LostProperty {
     return some(p, s.stage, TALK[at]);
   }
 
+  /** true while somebody woken in the middle of it has words of their own (ASLEEP) */
+  get roused() { const s = this.s; return ['trouble', 'fix'].includes(s.stage) || (['close', 'done'].includes(s.stage) && s.saved === SLEEPERS); }
+
   /** how whoever knew somebody on the Marigold is doing; '' for everybody else, and before they have told you */
   feel(p) { const s = this.s; if (p !== this.cast.hold || (s.stage === 'evening' && !s.heard.includes('hold'))) return ''; return HOLD_FEEL[['close', 'done'].includes(s.stage) ? s.saved < SLEEPERS ? 'loss' : 'close' : s.stage] || ''; }
 
