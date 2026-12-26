@@ -177,7 +177,12 @@ export class LostProperty {
   get bunk() { return bunkOf(this.D); }
   /** what your boss calls you on the first morning: somebody else's name */
   get wrong() { const mine = this.me.family || ''; const l = this.people_.map(p => p.family).filter(f => f && f !== mine && f !== this.boss?.family); return l.find(f => f[0] === mine[0]) || l[Math.floor(hash01('wrong', this.D.file?.crewSeed || 1) * l.length)] || 'Smith'; }
-  _cast() { const used = new Set([this.me, this.boss, this.bunk]), out = {}; for (const k of KEYS) { const p = CAST[k].who.map(b => this.people_.find(x => x.billet === b && LIVE(x) && !used.has(x))).find(Boolean) || this.people_.find(x => LIVE(x) && !used.has(x)); if (p) { used.add(p); out[k] = p; } } return out; }
+  _cast() {
+    const used = new Set([this.me, this.boss, this.bunk]), out = {}, free = (f) => this.people_.find(x => LIVE(x) && !used.has(x) && f(x)), put = (k, p) => { if (p) { used.add(p); out[k] = p; } };
+    for (const k of KEYS) put(k, CAST[k].who.map(b => free(x => x.billet === b)).find(Boolean));
+    for (const k of KEYS) if (!out[k]) put(k, free(x => x.dept === this.me.dept && x.rank <= 2) || free(x => x.rank <= 2) || free(x => !['co', 'xo'].includes(x.billet)));   // nobody of that post is free: one of your own, then anybody but the captain and the First Officer
+    return out;
+  }
   get part() { return PARTS[this.me.billet] || PARTS.cargo; }
   get friend() { return this.cast[this._friendKey] || null; }
   get _friendKey() { return this.s.kind.find(k => LIVE(this.cast[k])); }
