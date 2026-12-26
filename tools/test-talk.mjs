@@ -68,7 +68,7 @@ export async function talkTests(fail) {
     const C = T.buildIntents(base), ids = C.map(c => c.id).join(',');
     ck(C.length === 8 && ids === 'greet,duty,mood,small,help,order,give,social', '8 categories in a fixed order: ' + ids);
     ck(T.lockOf(C, 'order') === T.WHY.notSub && T.lockOf(C, 'order.duty') === T.WHY.notSub, 'order locked: "They do not report to you" (kids too)');
-    ck(T.lockOf(C, 'give') === T.WHY.noItem, 'give locked without an item'); ck(T.lockOf(C, 'help') === T.WHY.noReason, 'help locked outside your department / chain');
+    ck(T.lockOf(C, 'give') === T.WHY.noItem, 'give locked without an item'); ck(T.lockOf(C, 'help') === T.WHY.noReason, 'help locked outside your department / chain'); ck(T.lockOf(T.buildIntents({ ...base, owes: true }), 'help') === T.WHY.promised, 'somebody who promised you a favour has a reason');
     ck(T.lockOf(C, 'greet') === null && T.lockOf(C, 'small') === null && T.lockOf(C, 'social.hangs') === null && T.lockOf(C, 'social.gossip.7') === null, 'greet / small talk / friends / gossip open');
     const S = T.buildIntents({ ...base, isSub: true, carry: 'Spanner', sameDept: true, due: [{ id: 'l1', label: 'EPS rounds' }] });
     ck(T.lockOf(S, 'order.duty') === null && T.lockOf(S, 'order.deleg.l1') === null && T.lockOf(S, 'give') === null && T.lockOf(S, 'help.duty') === null, 'a subordinate with an item: order / delegate / give / help open');

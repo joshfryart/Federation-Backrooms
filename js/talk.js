@@ -140,11 +140,11 @@ export function relLabel(t) { return t > 0.8 ? 'trusted' : t > 0.55 ? 'warm' : t
 //   due:[{id,label}] (your loops you could hand off), hasDuty, faults:[{sys,name,status}], repair:{sys,name,pct,state}|null,
 //   gossip:[{id,family,type,valence,reason}], social (bool) }
 export const TRUST_HELP = 0.25, TRUST_GOSSIP = 0.3;
-export const WHY = { notSub: 'They do not report to you', noItem: 'You are not carrying anything', noTrust: 'They do not trust you enough yet', noReason: 'They have no reason to help you', noDuty: 'You have no duty to hand off', noDue: 'Nothing due to delegate', notWorking: 'Not on site yet' };
+export const WHY = { notSub: 'They do not report to you', noItem: 'You are not carrying anything', noTrust: 'They do not trust you enough yet', noReason: 'They have no reason to help you', promised: 'They have not forgotten, but your work is not theirs', noDuty: 'You have no duty to hand off', noDue: 'Nothing due to delegate', notWorking: 'Not on site yet' };
 const I = (id, icon, label, desc, o = {}) => ({ id, icon, label, desc, ...o });
 /** the 8 wheel categories (sector 0 at the top, clockwise) with kids = second ring; off + why = locked with a reason */
 export function buildIntents(c) {
-  const helpWhy = !(c.sameDept || c.isSub) ? WHY.noReason : c.trust < TRUST_HELP ? WHY.noTrust : null;
+  const helpWhy = !(c.sameDept || c.isSub) ? c.owes ? WHY.promised : WHY.noReason : c.trust < TRUST_HELP ? WHY.noTrust : null;
   const faults = (c.faults || []).slice(0, 2);
   const duty = [I('duty.ask', 'duty', 'Your duty?', 'What are you on?', { def: !c.repair }), I('duty.status', 'ship', 'Ship status', 'How does it look from your department?')];
   if (c.repair) duty.unshift(I('duty.fixing', 'repair', 'The repair?', `What is wrong with the ${c.repair.name}?`, { def: true }));
@@ -433,7 +433,7 @@ export class Talk {
       npc: { id: pr.id, short: pr.short, family: pr.family, rank: pr.rank, dept: pr.dept, tags: pr.tags || [] }, me: { rank: me?.rank ?? 0, dept: me?.dept }, trust,
       isSub: subs.includes(pr), sameDept: !!me && pr.dept === me.dept, carry: G.carry ? G.carry.name : null,
       due: D ? D.loops.filter(l => l.state === 'due').map(l => ({ id: l.id, label: l.label })) : [], hasDuty: !!D?.loops.some(l => l.state === 'due' || l.state === 'idle'),
-      faults, repair: job ? { sys: job.sys, name: SYS[job.sys]?.name || job.sys, pct: Math.round((job.progress || 0) * 100), state: job.state, status: S?.status(job.sys) } : null, gossip, social: !!soc, boss: D?.career ? D.choicesFor(pr) : null, bossIs: D?.career ? D.boss === pr && !D.ep?.choicesFor(pr).length : undefined,
+      faults, repair: job ? { sys: job.sys, name: SYS[job.sys]?.name || job.sys, pct: Math.round((job.progress || 0) * 100), state: job.state, status: S?.status(job.sys) } : null, gossip, social: !!soc, boss: D?.career ? D.choicesFor(pr) : null, bossIs: D?.career ? D.boss === pr && !D.ep?.choicesFor(pr).length : undefined, owes: !!D?.ep?.owes(pr),
     };
   }
   lineCtx(extra = {}) {

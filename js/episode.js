@@ -284,6 +284,9 @@ export class LostProperty {
   /** how whoever knew somebody on the Marigold is doing; '' for everybody else, and before they have told you */
   feel(p) { const s = this.s; if (p !== this.cast.hold || (s.stage === 'evening' && !s.heard.includes('hold'))) return ''; return HOLD_FEEL[['close', 'done'].includes(s.stage) ? s.saved < SLEEPERS ? 'loss' : 'close' : s.stage] || ''; }
 
+  /** they have promised you something: you listened to them, or looked for their mug */
+  owes(p) { const s = this.s; return s.kind.some(k => this.cast[k] === p) || (s.mug && p === this.bunk); }
+
   // ---- scenes
   card() {
     const s = this.s, me = this.me, boss = this.boss?.short || 'your boss', B = this.bunk, c = (id, label, sub) => ({ id, label, sub }), first = s.fresh && !this.D.file?.record?.some(r => /jobs done/.test(r.text));
