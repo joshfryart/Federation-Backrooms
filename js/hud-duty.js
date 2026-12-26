@@ -373,6 +373,9 @@ export class DutyHUD {
     this.endEl.innerHTML = `<div class="card"><div class="scr">${html}</div>${head ? `<h4>${esc(head)}</h4>` : ''}<div class="acts${head ? ' pick' : ''}"></div></div>`; const a = this.endEl.querySelector('.acts');
     for (const x of actions) { const b = document.createElement('button'); b.textContent = x.label; if (x.sub) { const s = document.createElement('small'); s.textContent = x.sub; b.append(s); } b.onclick = () => { this.endEl.classList.remove('show'); x.run(); }; a.appendChild(b); }
     this.endEl.classList.add('show');
+    // text below the fold (a phone held sideways): say so, and keep the buttons pale until the end of it has been on screen
+    const card = this.endEl.firstChild, scr = card.querySelector('.scr'), more = document.createElement('div'), seen = () => { if (scr.scrollTop + scr.clientHeight >= scr.scrollHeight - 5) { card.classList.remove('more', 'pale'); more.remove(); } };
+    if (scr.scrollHeight - scr.clientHeight > 5) { more.className = 'morebelow'; more.setAttribute('role', 'button'); more.textContent = 'More below ▾'; more.onclick = () => scr.scrollBy({ top: scr.clientHeight * 0.8, behavior: 'smooth' }); card.classList.add('more'); if (card.querySelector('.tale')) card.classList.add('pale'); scr.after(more); scr.addEventListener('scroll', seen, { passive: true }); seen(); }
   }
   hideEnd() { this.endEl?.classList.remove('show'); }
 }
