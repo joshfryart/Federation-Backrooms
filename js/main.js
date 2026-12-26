@@ -1043,7 +1043,7 @@ function careerNews(ev) {
   if (!ev.text || ev.inPerson) return; const pts = ev.what === 'done' ? ` (${ev.points > 0 ? '+' : ''}${ev.points} career points)` : '';
   if (['order', 'nudge', 'call', 'lost', 'tardy'].includes(ev.what)) sound.chirp?.(); bossSays(p, ev.text, pts, ['call', 'lost', 'tardy'].includes(ev.what) ? 'warn' : 'npc'); G.saveT = Math.min(G.saveT ?? 30, 2);
 }
-function bossSays(p, text, tail = '', cls = 'npc') { if (!p) return; G.say(`${p.short}: ${text}${tail}`, cls, tail ? { icon: 'check', short: tail.replace(/^ \(|\)$/g, '') } : undefined); try { speak(p, text, { gain: 0.6 }); } catch (e) { /* no voice */ } }
+function bossSays(p, text, tail = '', cls = 'npc') { if (!p) return; G.say(`${p.short}: ${text}${tail}`, cls, tail ? { icon: 'check', short: tail.replace(/^ \(|\)$/g, '') } : undefined); try { G.bossUntil = performance.now() + Math.min(12, speak(p, text, { gain: 0.6 }).dur + 1.4) * 1000; } catch (e) { /* no voice */ } }   // bossUntil: on a phone these words go before a standing prompt (js/conduit.js)
 /** your words to your boss, from the talk screen (js/talk.js says the reply) or over the badge */
 function careerAnswer(id, p = G.duty.boss) { const r = G.duty.answerTo(p, id); G.saveT = Math.min(G.saveT ?? 30, 2); return r; }
 function overBadge(id) { const D = G.duty, b = D.boss, c = D.choices().find(x => x.id === id); if (c) G.say(`You: ${c.you}`, ''); const r = careerAnswer(id); later(() => { if (G.duty === D) bossSays(b, r.text); }, 700); }

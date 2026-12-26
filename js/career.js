@@ -129,7 +129,7 @@ const LINES = {
   gaveUp: { p: ['Better to hear it now. I will give it to someone else.', 'All right. Someone else will finish it. Thank you for telling me.'] },
   call: { p: ['I am still waiting on this one: {job}. Do you need a hand?', 'Time is up on this one: {job}. Finish it if you are close.'] },
   lost: { p: ['I had to give that one to {who}. Talk to me before it gets that far.', 'It could not wait any longer, so it went to {who}. Call me sooner next time.'] },
-  proper: { p: ['That was done properly. Thank you.', 'Good work. I can see you took your time over it.', 'That is just how it should be. Thank you.'], T: ['Good work.', 'Done right. Good.', 'No complaints.'], W: ['Lovely work. Thank you!', 'Oh, that is good. Thank you!', 'Look at that. Nobody will have to do that one again!'] },
+  proper: { p: ['That was done properly. Thank you.', 'Good work. I can see you took your time over it.', 'That is just how it should be. Thank you.'], T: ['Good work.', 'Done right. Good.', 'No complaints.'], W: ['Lovely work. Thank you!', 'Oh, that is good. Thank you!', 'Look at that. I could not have done it better!'] },
   rushed: { p: ['It is done, but it was rushed. Take the time you need.', 'That will hold for now. Slower next time.', 'It works. It could be neater, and I think you know where.'], T: ['Rushed. Slower next time.', 'It will do. Only just.'], W: ['Thank you! A little slower next time, though. Nobody is chasing you.', 'That will do for today. Take your time with the next one, all right?'] },
   late: { p: ['Done, and a little late. Call me sooner next time.', 'You got there in the end. Next time, tell me when it takes longer.'] },
   rescueLost: { p: ['We lost one of them. The battery gave out before we got there.'] },
@@ -279,7 +279,7 @@ export class CareerDuty extends RoamDuty {
   answer(id) {
     const o = this.order_, b = this.boss, R = (text, gesture = 'nod', x = {}) => ({ text, gesture, ...x }); if (!this.choices().some(c => c.id === id)) return R('Hm?', 'head_tilt');
     if (id === 'report') { const w = this._begin(false); this.order_ = null; const next = this._quietly(() => this._give()); return R(next ? `${w} ${next}` : w, 'small_smile'); }
-    if (id === 'name') { this.ep.s.named = true; o.asked = 0; return R(`The roster says ${this.ep.wrong}. I will have it looked at. ${this.line('story')}`, 'shrug'); }
+    if (id === 'name') { this.ep.s.named = true; o.asked = 0; return R(`The roster says ${this.ep.wrong}. I will have it looked at. Now, about that job. ${this.line('story')}`, 'shrug'); }
     if (id === 'ack') { this._take(); return R(this.line('ack'), 'nod', { go: true }); }
     if (id === 'what') { o.asked = 0; const why = o.offer?.src.neglect ? `If nobody does it: ${o.offer.src.neglect.replace(/\.?$/, '.').replace(/^./, c => c.toLowerCase())} ` : ''; return R(this.line('what', { why }), 'talk_emphasis'); }
     if (id === 'help') { o.helped = true; o.limit = Math.round(o.limit * 1.4); o.left += o.state === 'active' ? o.limit * 0.3 : 0; const p = this.helper = this._someone(o.room); if (p) this.sim?.redirect?.(p, o.room, 'door', 300, 'helping', { prio: 1 }); if (o.state === 'asked') this._take(); return R(p ? this.line('help', { who: p.short }) : this.line('helpNobody'), 'nod', { go: true }); }

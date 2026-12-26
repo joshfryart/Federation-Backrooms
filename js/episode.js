@@ -148,7 +148,7 @@ const NEXT_DAY = {
 const some = (p, key, l) => l?.length ? l[Math.floor(hash01('talk', key, p.id) * l.length)].replaceAll('{it}', LOST[p.id % LOST.length]) : '';
 /** the morning after a story: what this person says about it, or ''. close: your boss and the captain, who have had their say. A new face is not told what somebody else did */
 export function dayAfter(file, p, close = false, bunk = false) {
-  const d = file?.story?.done?.find(x => x.id === 'lost_property' && x.day === file.day - 1); if (!d) return ''; const you = !close && file.record?.some(r => /^Lost Property/.test(r.text)), lost = d.saved < SLEEPERS, said = NEXT_DAY[d.found ? 'found' : d.choice] || []; if (bunk && you) return BUNK.after; if (p.id === d.hold) return NEXT_DAY[lost ? 'holdLoss' : 'hold'];
+  const d = file?.story?.done?.find(x => x.id === 'lost_property' && x.day === file.day - 1); if (!d) return ''; const you = !close && file.record?.some(r => /^Lost Property/.test(r.text)), lost = d.saved < SLEEPERS, said = (NEXT_DAY[d.found ? 'found' : d.choice] || []).filter(l => p.rank <= 2 || !/never dare/.test(l)); if (bunk && you) return BUNK.after; if (p.id === d.hold) return NEXT_DAY[lost ? 'holdLoss' : 'hold'];
   return some(p, d.id, [...(you ? lost ? said.slice(0, 1) : said : []), ...(lost ? NEXT_DAY.loss : []), ...NEXT_DAY.guests, ...NEXT_DAY.box, ...NEXT_DAY[d.button ? 'button' : 'dark']]);
 }
 /** who shares your cabin: D = the CareerDuty */
@@ -187,7 +187,7 @@ export class LostProperty {
   /** the rounds your part of the story uses: the ordinary job of the morning is another one */
   get rounds() { const P = this.part; return [P.work, ...P.fix].map(r => r[0]); }
   get friend() { return this.cast[this._friendKey] || null; }
-  get _friendKey() { return this.s.kind.find(k => LIVE(this.cast[k])); }
+  get _friendKey() { return ['power', ...this.s.kind].find(k => this.s.kind.includes(k) && LIVE(this.cast[k])); }   // whoever offered you a line without questions comes first
   _go(stage) { Object.assign(this.s, { stage, n: 0, t: 0 }); if (stage === 'close') { this._told(); this.came = this.D.place?.room !== 'mess'; } this.D.emit({ type: 'career', what: 'stage', stage }); }
   _mark(points, label, how = 'story') { if (points) this.D._mark(points, label, how); }
 
@@ -223,7 +223,7 @@ export class LostProperty {
   get off() { return ['evening', 'close', 'done'].includes(this.s.stage); }
   get offLine() {
     const s = this.s; if (s.stage === 'evening') return 'That will do for today. Things have been going missing all over the ship, so people are out and talking. Go and join them.';
-    return s.saved === SLEEPERS ? 'All eleven are in sickbay, and all eleven are breathing. One of them is sitting up in the galley. Go and see.' + (this.part.fix.every(f => this.D.did.some(d => d.label === f[1] && ['lost', 'gave up'].includes(d.how))) ? '' : ' You earned that.') : `We got ${COUNT(s.saved).toLowerCase()} of them to sickbay. One is sitting up in the galley. Go and see them. It helps.`;
+    return s.saved === SLEEPERS ? 'All eleven are out, and all eleven are breathing. One of them is already sitting up in the galley. Go and see.' + (this.part.fix.some(f => this.D.did.some(d => d.label === f[1] && ['lost', 'gave up'].includes(d.how))) ? '' : ' You earned that.') : `We got ${COUNT(s.saved).toLowerCase()} of them to sickbay. One is sitting up in the galley. Go and see them. It helps.`;
   }
   tick(dt) {
     const s = this.s; if (this.D.crew) this.D.crew.quiet = this.tense; if (s.card) return; s.t += dt;   // quiet: no new mission in the middle of it
@@ -265,7 +265,7 @@ export class LostProperty {
   answer(p, id) {
     const e = this.people().find(x => x.p === p), D = this.D, s = this.s; if (!e) return { text: 'Hm?', gesture: 'head_tilt' }; const C = CAST[e.key];
     if (id === 'ask' && !e.done && s.heard.length < 2) { s.heard.push(e.key); this._mark(EP_POINTS.clue, `Asked ${p.short} what they knew`); D._bump(p, 0.05); return { text: C.ask[1], gesture: 'talk_emphasis' }; }
-    if (id === 'offer' && e.done && !s.kind.includes(e.key)) { s.kind.push(e.key); this._mark(EP_POINTS.kind, `Was there for ${p.short}`); D._bump(p, 0.12); return { text: C.offer[1], gesture: 'small_smile' }; }
+    if (id === 'offer' && e.done && !s.kind.includes(e.key)) { s.kind.push(e.key); this._mark(EP_POINTS.kind, `Was there for ${p.short}`); D._bump(p, 0.12); return { text: e.key === 'galley' && this.me.billet === 'cook' ? C.offer[1].replace('something from the galley', 'a hand in here') : C.offer[1], gesture: 'small_smile' }; }
     return { text: 'Hm?', gesture: 'head_tilt' };
   }
 

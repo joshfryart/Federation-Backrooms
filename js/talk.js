@@ -207,7 +207,7 @@ const OPEN_ALERT = ['Yes?', 'What is it?', 'Quickly, please.', 'Is there news?',
 const SMALL_AFTER = ['Ask me tomorrow. Tonight I am still thinking about that container.', 'I have had quieter days. I will not complain about the next one.', 'I want to write home about this, once I know where to begin.', 'It is hard to go to bed after a day like this.'];   // Lost Property, the evening after: not a quiet watch
 const MOOD_LINES = {
   warm: ['Good, actually. You pull your weight, and that counts here.', 'Better for asking. Thanks.'],
-  neutral: ['Fine, I suppose. Long watch.', 'Holding up. Ask me again later.'],
+  neutral: ['Fine, I suppose. Long watch.', 'Holding up. Ask me again later.', 'Not bad. Better if I had slept.', 'I am fine. Thank you for asking.', 'Busy. But I like busy.'],
   edge: ['Tired. And I hear things about this watch.', 'Honestly? On edge.'],
 };
 const GOSSIP_TYPE = {
@@ -397,7 +397,17 @@ export class Talk {
     const face = (it) => { const u = it.person && PT?.get(it.person); return u ? `<img src="${u}" alt="">` : iconSvg(it.icon || 'person'); };
     const h = (open ? `<div class="th">${esc(W.sectors[W.open].label)}</div>` : '') + `<div class="tg${items.length > 8 ? ' many' : ''}">` + items.map((it, i) => `<button type="button" class="wseg${it.off ? ' off' : ''}" data-i="${i}"${it.off && it.why ? ` title="${esc(it.why)}"` : ''}>${face(it)}<span>${esc(it.label)}</span>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}</button>`).join('')
       + `</div><button type="button" class="go" data-go="${open ? 'back' : 'leave'}">${open ? 'Back' : 'Leave'}</button>`;
-    if (h !== this._line || !this.dom.tl.firstChild) { this._line = h; this.dom.tl.innerHTML = h; } this.markLine();
+    if (h !== this._line || !this.dom.tl.firstChild) { this._line = h; this.dom.tl.innerHTML = h; this.fit(); } this.markLine();
+  }
+  /** a long speech must not lie over the answers: smaller letters first, then the bubble ends above them and its text scrolls */
+  fit() {
+    const tx = this.dom.tx, box = tx.parentNode, btn = this.dom.tl.querySelector('[data-i]'), text = this.typing?.text || tx.textContent; tx.style.cssText = ''; if (!text || !btn) return;
+    const was = tx.innerHTML; tx.textContent = text; const H = (e) => e.getBoundingClientRect(), room = H(btn).top - H(box).top - (H(box).height - H(tx).height) - 4;
+    if (H(btn).left < H(box).right && H(btn).top > H(box).top && H(tx).height > room) {
+      const px = parseFloat(getComputedStyle(tx).fontSize); for (const k of [0.92, 0.84]) { tx.style.fontSize = px * k + 'px'; if (H(tx).height <= room) break; }
+      if (H(tx).height > room) { const zoom = H(tx).height / (tx.offsetHeight || 1); tx.style.maxHeight = Math.max(48, room / zoom) + 'px'; tx.style.overflowY = 'auto'; tx.style.pointerEvents = 'auto'; }
+    }
+    tx.innerHTML = was; tx.scrollTop = 1e4;
   }
   toView(x, y) { const r = this.dom.svg.getBoundingClientRect(), sc = WV / (Math.min(r.width, r.height) || 1); return [(x - r.left - r.width / 2) * sc, (y - r.top - r.height / 2) * sc]; }
   renderWheel() { if (!this.dom || !this.W) return; if (conduitOn()) { this.renderLine(); return; } const P = UIHUB.portraits; this.dom.svg.innerHTML = wheelSVG(this.W, { portrait: P ? (p) => P.get(p) : null }); }
@@ -573,7 +583,7 @@ export class Talk {
     const voice = pr.voice || NEUTRAL_VOICE, plan = babblePlan(text, voice), mode = r?.mode || getMode();
     this.speech = { t: -0.05, dur: r?.dur || plan.total, syl: mode === 'synth' ? null : plan.syl, text };
     this.typing = { text, n: 0 }; this.lines.push(text);
-    if (this.dom) { this.dom.nm.textContent = `${pr.short} · ${pr.title || ''}`; this.dom.tx.innerHTML = '<span class="cur"></span>'; }
+    if (this.dom) { this.dom.nm.textContent = `${pr.short} · ${pr.title || ''}`; this.dom.tx.innerHTML = '<span class="cur"></span>'; this.fit(); }
     try { G.say(`${pr.short}: ${text}`, 'npc'); } catch { }   // G.sayLog keeps every line (the toast itself is hidden while talking)
     if (line.gesture) this.e.fid?.force(line.gesture);
     this.nextBeat = 1.4 + Math.random() * 1.2;
@@ -698,7 +708,7 @@ export class Talk {
   }
   typeStep(dt) {
     const ty = this.typing; if (!ty || !this.dom) return; ty.n += dt * TALK.cps; const n = Math.min(ty.text.length, Math.floor(ty.n));
-    if (n >= ty.text.length) { this.dom.tx.textContent = ty.text; this.typing = null; } else if (n !== ty.shown) { ty.shown = n; this.dom.tx.innerHTML = esc(ty.text.slice(0, n)) + '<span class="cur"></span>'; }
+    if (n >= ty.text.length) { this.dom.tx.textContent = ty.text; this.typing = null; } else if (n !== ty.shown) { ty.shown = n; this.dom.tx.innerHTML = esc(ty.text.slice(0, n)) + '<span class="cur"></span>'; if (this.dom.tx.style.maxHeight) this.dom.tx.scrollTop = 1e4; }
   }
 
   // ---------------------------------------------------------------- HUD pieces
