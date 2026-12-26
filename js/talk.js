@@ -547,7 +547,7 @@ export class Talk {
       }
       else if (id === 'duty.assist') { const ok = G.repair?.assist(this.cx.repair?.sys); line = resultLine('assist', { ok: !!ok, why: 'Not yet. I am not on the panel.' }, lc()); }
       else if (id === 'duty.take') { const j = G.repair?.jobs?.get(this.cx.repair?.sys); if (j) { try { G.repair.abort(j, 'the player took over'); } catch { } } line = resultLine('take', { ok: !!j, why: 'There is nothing to take over.' }, lc()); bump = j ? effectFor(id, this.memo) : 0; }
-      else { const gid = id.startsWith('social.gossip.') ? +id.slice(14) : null; const extra = id === 'social.hangs' ? { hangs: G.social ? G.social.talkLine(pr, G.player) : null } : gid != null ? { gossip: this.cx.gossip.find(g => g.id === gid) } : {}; line = lineFor(id, this.lineCtx(extra), rnd); bump = effectFor(id, this.memo); }
+      else { const gid = id.startsWith('social.gossip.') ? +id.slice(14) : null; const extra = id === 'social.hangs' ? { hangs: G.social ? G.social.talkLine(pr, G.player, !!D?.career && !D.known) : null } : gid != null ? { gossip: this.cx.gossip.find(g => g.id === gid) } : {}; line = lineFor(id, this.lineCtx(extra), rnd); bump = effectFor(id, this.memo); }
     } catch (er) { console.warn('talk: intent failed', id, er); line = { text: 'Sorry, what was that?', gesture: 'head_tilt' }; }
     if (bump && D) D._bump(pr, bump);
     const t1 = D ? D.trust(pr) : 0.5; this.queue(line, TALK.replyDelay, t1 - t0); this.refresh(); this.log.push({ id, text: line?.text, d: t1 - t0 });
