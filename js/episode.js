@@ -106,6 +106,8 @@ const OWN = {
   cargo: { trouble: 'I have had that container beside me since it came in. I only thought it was a noisy one.', fix: 'I walked round that container all day with a strap in my hand. I never put my ear to it.' },
 };
 const HOLD = { fix: 'I knew somebody on the Marigold. I have not dared to look at the faces yet.', close: 'My friend from the Marigold is awake. Thirty-one years, and we went straight back to talking about bread.', loss: 'My friend from the Marigold is alive. I do not know what to say to the others.' };
+// and how they are, when you ask: once you have sat down with them, and from the alarm on
+const HOLD_FEEL = { evening: 'Better. I had not said her name out loud in a long time.', trouble: 'If that box is what is hurting us, then it has to go. I know that. I do not have to like it.', fix: 'My hands are shaking. Give me something to carry.', close: 'I keep laughing, and then I have to sit down.', loss: 'Glad. And then I think of the others, and I have to sit down.' };
 // your bunkmate and the blue mug: it is back on the shelf the morning after
 const ASLEEP = { trouble: ['Is that the alert? Give me a moment. I was asleep.', 'I was asleep. Is it bad?'], fix: ['People? In that box? Am I still dreaming?', 'I was asleep. Did you say eleven people?'], close: ['All eleven? Good. Now I can sleep.', 'They told me before I lay down. All eleven. Good night.'] };
 const ANYWHERE = ['xo', 'ace', 'cos', 'sec', 'guard', 'cargo'];   // what the others say in the thick of it is about work: somebody who is off duty then talks like everybody else
@@ -268,6 +270,9 @@ export class LostProperty {
     const mine = (p === this.cast.hold && !(busy && /^story_ward/.test(doing)) && own(HOLD)) || (p === this.bunk && own(BUNK)) || ((!busy || ANYWHERE.includes(p.billet) || /^story_/.test(doing) || workDoing(doing)) && own(OWN[p.billet])); if (mine) return one(mine);
     return some(p, s.stage, TALK[at]);
   }
+
+  /** how whoever knew somebody on the Marigold is doing; '' for everybody else, and before they have told you */
+  feel(p) { const s = this.s; if (p !== this.cast.hold || (s.stage === 'evening' && !s.heard.includes('hold'))) return ''; return HOLD_FEEL[['close', 'done'].includes(s.stage) ? s.saved < SLEEPERS ? 'loss' : 'close' : s.stage] || ''; }
 
   // ---- scenes
   card() {

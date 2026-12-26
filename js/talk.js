@@ -265,8 +265,9 @@ export function lineFor(id, c, rnd = Math.random) {
   }
   if (id === 'mood') {
     if (c.lost && !c.said?.some(l => l.includes(c.lost))) return { text: `Not great. We lost ${c.lost}. It has not sunk in yet.`, gesture: 'sigh' };   // someone aboard has died
-    const tail = (c.alertSev || 0) >= 2 ? ' With the alert on, nervous.' : c.alertSev === 1 ? ' But I will be happier when this alert is over.' : '', all = MOOD_LINES[mood].map(l => l + tail);
-    if (all.every(l => c.said?.includes(l))) return { text: 'Same as when you last asked. But thanks.', gesture: 'small_smile' };
+    if (c.feel && !c.said?.includes(c.feel)) return { text: c.feel, gesture: 'head_tilt' };   // Lost Property: whoever knew somebody on the Marigold
+    const tail = (c.alertSev || 0) >= 2 ? ' With the alert on, nervous.' : c.alertSev === 1 ? ' But I will be happier when this alert is over.' : '', all = MOOD_LINES[mood].filter(l => !(c.newHere || c.alertSev > 0) || !/pull your weight/.test(l)).map(l => l + tail);   // that is for somebody they have seen at work, and for a calmer hour
+    if (c.feel || all.every(l => c.said?.includes(l))) return { text: 'Same as when you last asked. But thanks.', gesture: 'small_smile' };
     return { text: pickR(fresh(all, c.said), rnd), gesture: mood === 'warm' ? 'small_smile' : mood === 'edge' ? (rnd() < 0.5 ? 'sigh' : 'frown') : 'head_tilt' };
   }
   if (id === 'small' && c.news && !c.smallN && /^sleep/.test(c.activity || '')) return { text: 'You woke me. Can it wait until my watch?', gesture: 'sigh' };   // whoever slept through it has no story to tell
@@ -441,7 +442,7 @@ export class Talk {
       sir: rank > 0 ? (me.rank >= 4 ? 'sir' : RANK_SPOKEN[me.rank]) : '', mood: this.mood, trust: cx.trust, tags: pr.tags || [],
       bark: ['trouble', 'fix'].includes(G.duty?.ep?.s.stage) ? [] : (((G.comms?.alerts?.top?.()?.def?.severity || 0) >= 4 && bk.alert?.length ? bk.alert : rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet || []).slice(0, 6).map(l => greetAt(l, G.comms?.clock?.localHour(pr) ?? 0)), activity: e.repairing ? 'repairing' : called?.activity || (w?.transit && /^story_/.test(w.activity) ? 'stroll' : w?.activity), room: w?.room, goTo: e.repairing ? '' : called?.room || '',
       loop: duties.billets?.[pr.billet]?.loops?.[0]?.label, repair: cx.repair, board, deptName: DEPT[pr.dept]?.name, shipBad: S ? SYSTEMS.filter(s => S.status(s.id) !== 'nominal' && s.dept !== pr.dept).length : 0,
-      alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, news: G.duty?.newsFrom?.(pr) || '', starved: G.duty?.ep?.s.stage === 'trouble', after: ['close', 'done'].includes(G.duty?.ep?.s.stage), said: this.lines || [], lost: (() => { const d = (G.roster?.people || []).filter(p => p.status === 'dead' && !p.past && p !== me); return (d.find(p => p.dept === pr.dept) || d[0])?.short || ''; })(), ...extra,
+      alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, news: G.duty?.newsFrom?.(pr) || '', feel: G.duty?.ep?.feel?.(pr) || '', newHere: !!G.duty?.career && !G.duty.known, starved: G.duty?.ep?.s.stage === 'trouble', after: ['close', 'done'].includes(G.duty?.ep?.s.stage), said: this.lines || [], lost: (() => { const d = (G.roster?.people || []).filter(p => p.status === 'dead' && !p.past && p !== me); return (d.find(p => p.dept === pr.dept) || d[0])?.short || ''; })(), ...extra,
     };
   }
   refresh() {
