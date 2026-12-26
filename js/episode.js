@@ -176,6 +176,8 @@ export class LostProperty {
   get wrong() { const mine = this.me.family || ''; const l = this.people_.map(p => p.family).filter(f => f && f !== mine && f !== this.boss?.family); return l.find(f => f[0] === mine[0]) || l[Math.floor(hash01('wrong', this.D.file?.crewSeed || 1) * l.length)] || 'Smith'; }
   _cast() { const used = new Set([this.me, this.boss, this.bunk]), out = {}; for (const k of KEYS) { const p = CAST[k].who.map(b => this.people_.find(x => x.billet === b && LIVE(x) && !used.has(x))).find(Boolean) || this.people_.find(x => LIVE(x) && !used.has(x)); if (p) { used.add(p); out[k] = p; } } return out; }
   get part() { return PARTS[this.me.billet] || PARTS.cargo; }
+  /** the rounds your part of the story uses: the ordinary job of the morning is another one */
+  get rounds() { const P = this.part; return [P.work, ...P.fix].map(r => r[0]); }
   get friend() { return this.cast[this._friendKey] || null; }
   get _friendKey() { return this.s.kind.find(k => LIVE(this.cast[k])); }
   _go(stage) { Object.assign(this.s, { stage, n: 0, t: 0 }); if (stage === 'close') this._told(); this.D.emit({ type: 'career', what: 'stage', stage }); }

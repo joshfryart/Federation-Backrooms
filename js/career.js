@@ -191,7 +191,7 @@ export class CareerDuty extends RoamDuty {
   }
   _give() {
     const st = this.ep?.next(); if (st && !st.any) return this._giveStory(st);
-    const o = this.candidates()[0]; if (!o) { this.wait = 20; return null; } const urgent = (this.ledger[o.sys] || 0) > 2 || (this.phaseIndex || 0) >= 3;
+    const all = this.candidates(), o = (st && all.find(x => x.kind === 'task' || !this.ep.rounds.includes(x.src.id))) || all[0]; if (!o) { this.wait = 20; return null; } const urgent = (this.ledger[o.sys] || 0) > 2 || (this.phaseIndex || 0) >= 3;
     this.order_ = { offer: o, kind: o.kind, key: o.kind === 'task' ? o.src.task : o.src.id, billet: o.src.billet, label: o.label, room: o.room, state: 'asked', asked: 0, urgent, limit: timeFor(this.walk(o.room), 45, urgent), left: 0, called: false, helped: false, more: false };
     this.given++; this.last_ = o.label; return this._tell('order', this.line(urgent ? 'urgent' : 'order'), { order: this.order_ });
   }
