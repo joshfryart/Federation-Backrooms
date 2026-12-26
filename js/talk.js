@@ -140,11 +140,11 @@ export function relLabel(t) { return t > 0.8 ? 'trusted' : t > 0.55 ? 'warm' : t
 //   due:[{id,label}] (your loops you could hand off), hasDuty, faults:[{sys,name,status}], repair:{sys,name,pct,state}|null,
 //   gossip:[{id,family,type,valence,reason}], social (bool) }
 export const TRUST_HELP = 0.25, TRUST_GOSSIP = 0.3;
-export const WHY = { notSub: 'They do not report to you', noItem: 'You are not carrying anything', noTrust: 'They do not trust you enough yet', noReason: 'They have no reason to help you', noDuty: 'You have no duty to hand off', noDue: 'Nothing due to delegate', notWorking: 'Not on site yet' };
+export const WHY = { notSub: 'They do not report to you', noItem: 'You are not carrying anything', noTrust: 'They do not trust you enough yet', noReason: 'They have no reason to help you', promised: 'They have not forgotten, but your work is not theirs', noDuty: 'You have no duty to hand off', noDue: 'Nothing due to delegate', notWorking: 'Not on site yet' };
 const I = (id, icon, label, desc, o = {}) => ({ id, icon, label, desc, ...o });
 /** the 8 wheel categories (sector 0 at the top, clockwise) with kids = second ring; off + why = locked with a reason */
 export function buildIntents(c) {
-  const helpWhy = !(c.sameDept || c.isSub) ? WHY.noReason : c.trust < TRUST_HELP ? WHY.noTrust : null;
+  const helpWhy = !(c.sameDept || c.isSub) ? c.owes ? WHY.promised : WHY.noReason : c.trust < TRUST_HELP ? WHY.noTrust : null;
   const faults = (c.faults || []).slice(0, 2);
   const duty = [I('duty.ask', 'duty', 'Your duty?', 'What are you on?', { def: !c.repair }), I('duty.status', 'ship', 'Ship status', 'How does it look from your department?')];
   if (c.repair) duty.unshift(I('duty.fixing', 'repair', 'The repair?', `What is wrong with the ${c.repair.name}?`, { def: true }));
@@ -232,6 +232,7 @@ const DOING = [   // first match wins; the text before {w} is a whole thought on
 ];
 const JOB = { bridge_ops_station: 'the ops station', bridge_science_brief: 'the science brief', bridge_brief: 'the morning brief',  supervise_specialists: 'supervision', walk_to_bridge: 'my way to the bridge', plot_and_monitor: 'course plotting', haul_and_stow: 'hauling and stowing', harvest_and_prune: 'harvesting and pruning', round_engineering_cargo: 'engineering and cargo rounds', training_medtech: 'medtech training', captains_rounds: "the captain's rounds", industrial_requests: 'fabrication requests' };
 const OFF_DUTY = /^(Getting out|Doing what|Keeping out|Nothing|Playing|Making|A walk|Building|Laundry|It is the|Passing|I am meant|Just getting|Having|A cup|Getting|Emergency|Answering|I have a job)/;
+const OFF_ALERT = ['Keeping out of the way, until somebody calls me.', 'Waiting to be called. I would rather be busy.', 'Nothing yet. I am staying where they can find me.'];   // Lost Property: off duty while life support fails, or while the sleepers are carried
 /** one sentence for an activity id and the room it is in */
 export function doingLine(activity, room) {
   const a = String(activity || ''), w = ROOMS[room] ? ` ${inRoom(room)}` : '', hit = DOING.find(([re]) => re.test(a));
@@ -254,6 +255,7 @@ export function lineFor(id, c, rnd = Math.random) {
   if (id === 'duty.fixing' && c.repair) { const R = c.repair; return { text: R.state === 'working' ? `Patching the ${R.name}. About ${R.pct}% there.` : R.state === 'part' ? `The ${R.name}. I need a part before I can finish.` : `The ${R.name} ${be(R.name)} ${R.status || 'down'}. On my way to it.`, gesture: 'talk_emphasis' }; }
   if (id === 'duty.ask' && c.goTo) return { text: `On my way ${inRoom(c.goTo).replace(/^(in|on|at) /, 'to ')}. I am needed there.`, gesture: 'nod' };   // called: their timetable still says they are asleep or at dinner
   if (id === 'duty.ask' || id === 'duty.fixing') {
+    if (c.tense && /off duty\.$|^Nothing now|^Getting some exercise|^Laundry/.test(doingLine(c.activity))) return { text: pickR(fresh(OFF_ALERT, c.said), rnd), gesture: 'head_tilt' };
     const loop = c.loop && workDoing(c.activity) ? ` My regular round: ${c.loop.charAt(0).toLowerCase() + c.loop.slice(1)}.` : '';
     return { text: `${doingLine(c.activity, c.room)}${loop}`.slice(0, 160), gesture: 'talk_emphasis' };
   }
@@ -265,11 +267,12 @@ export function lineFor(id, c, rnd = Math.random) {
   }
   if (id === 'mood') {
     if (c.lost && !c.said?.some(l => l.includes(c.lost))) return { text: `Not great. We lost ${c.lost}. It has not sunk in yet.`, gesture: 'sigh' };   // someone aboard has died
-    const tail = (c.alertSev || 0) >= 2 ? ' With the alert on, nervous.' : c.alertSev === 1 ? ' But I will be happier when this alert is over.' : '', all = MOOD_LINES[mood].map(l => l + tail);
-    if (all.every(l => c.said?.includes(l))) return { text: 'Same as when you last asked. But thanks.', gesture: 'small_smile' };
+    if (c.feel && !c.said?.includes(c.feel)) return { text: c.feel, gesture: 'head_tilt' };   // Lost Property: whoever knew somebody on the Marigold
+    const tail = (c.alertSev || 0) >= 2 ? ' With the alert on, nervous.' : c.alertSev === 1 ? ' But I will be happier when this alert is over.' : '', all = MOOD_LINES[mood].filter(l => !(c.newHere || c.alertSev > 0) || !/pull your weight/.test(l)).map(l => l + tail);   // that is for somebody they have seen at work, and for a calmer hour
+    if (c.feel || all.every(l => c.said?.includes(l))) return { text: 'Same as when you last asked. But thanks.', gesture: 'small_smile' };
     return { text: pickR(fresh(all, c.said), rnd), gesture: mood === 'warm' ? 'small_smile' : mood === 'edge' ? (rnd() < 0.5 ? 'sigh' : 'frown') : 'head_tilt' };
   }
-  if (id === 'small' && c.news && !c.smallN && /^sleep/.test(c.activity || '')) return { text: 'You woke me. Can it wait until my watch?', gesture: 'sigh' };   // whoever slept through it has no story to tell
+  if (id === 'small' && c.news && !c.roused && !c.smallN && /^sleep/.test(c.activity || '')) return { text: 'You woke me. Can it wait until my watch?', gesture: 'sigh' };   // whoever slept through it has no story to tell
   if (id === 'small' && c.news && !c.smallN) return { text: c.news, gesture: 'talk_emphasis' };   // what everybody is talking about comes first
   if (id === 'small' && c.alertSev > 0) { const l = SMALL_ALERT.filter(l => !c.said?.includes(l) && !(c.news && /alert says|more than I do|wish I knew/.test(l))); return { text: l.length ? pickR(l, rnd) : 'Later. When the alert is over.', gesture: 'head_tilt' }; }   // nobody calls it a quiet watch now
   if (id === 'small' && c.after) { const l = SMALL_AFTER.filter(l => !c.said?.includes(l)); if (l.length) return { text: pickR(l, rnd), gesture: 'head_tilt' }; }
@@ -430,7 +433,7 @@ export class Talk {
       npc: { id: pr.id, short: pr.short, family: pr.family, rank: pr.rank, dept: pr.dept, tags: pr.tags || [] }, me: { rank: me?.rank ?? 0, dept: me?.dept }, trust,
       isSub: subs.includes(pr), sameDept: !!me && pr.dept === me.dept, carry: G.carry ? G.carry.name : null,
       due: D ? D.loops.filter(l => l.state === 'due').map(l => ({ id: l.id, label: l.label })) : [], hasDuty: !!D?.loops.some(l => l.state === 'due' || l.state === 'idle'),
-      faults, repair: job ? { sys: job.sys, name: SYS[job.sys]?.name || job.sys, pct: Math.round((job.progress || 0) * 100), state: job.state, status: S?.status(job.sys) } : null, gossip, social: !!soc, boss: D?.career ? D.choicesFor(pr) : null, bossIs: D?.career ? D.boss === pr && !D.ep?.choicesFor(pr).length : undefined,
+      faults, repair: job ? { sys: job.sys, name: SYS[job.sys]?.name || job.sys, pct: Math.round((job.progress || 0) * 100), state: job.state, status: S?.status(job.sys) } : null, gossip, social: !!soc, boss: D?.career ? D.choicesFor(pr) : null, bossIs: D?.career ? D.boss === pr && !D.ep?.choicesFor(pr).length : undefined, owes: !!D?.ep?.owes(pr),
     };
   }
   lineCtx(extra = {}) {
@@ -441,7 +444,7 @@ export class Talk {
       sir: rank > 0 ? (me.rank >= 4 ? 'sir' : RANK_SPOKEN[me.rank]) : '', mood: this.mood, trust: cx.trust, tags: pr.tags || [],
       bark: ['trouble', 'fix'].includes(G.duty?.ep?.s.stage) ? [] : (((G.comms?.alerts?.top?.()?.def?.severity || 0) >= 4 && bk.alert?.length ? bk.alert : rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet || []).slice(0, 6).map(l => greetAt(l, G.comms?.clock?.localHour(pr) ?? 0)), activity: e.repairing ? 'repairing' : called?.activity || (w?.transit && /^story_/.test(w.activity) ? 'stroll' : w?.activity), room: w?.room, goTo: e.repairing ? '' : called?.room || '',
       loop: duties.billets?.[pr.billet]?.loops?.[0]?.label, repair: cx.repair, board, deptName: DEPT[pr.dept]?.name, shipBad: S ? SYSTEMS.filter(s => S.status(s.id) !== 'nominal' && s.dept !== pr.dept).length : 0,
-      alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, news: G.duty?.newsFrom?.(pr) || '', starved: G.duty?.ep?.s.stage === 'trouble', after: ['close', 'done'].includes(G.duty?.ep?.s.stage), said: this.lines || [], lost: (() => { const d = (G.roster?.people || []).filter(p => p.status === 'dead' && !p.past && p !== me); return (d.find(p => p.dept === pr.dept) || d[0])?.short || ''; })(), ...extra,
+      alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, news: G.duty?.newsFrom?.(pr) || '', feel: G.duty?.ep?.feel?.(pr) || '', newHere: !!G.duty?.career && !G.duty.known, roused: !!G.duty?.ep?.roused, tense: ['trouble', 'fix'].includes(G.duty?.ep?.s.stage), starved: G.duty?.ep?.s.stage === 'trouble', after: ['close', 'done'].includes(G.duty?.ep?.s.stage), said: this.lines || [], lost: (() => { const d = (G.roster?.people || []).filter(p => p.status === 'dead' && !p.past && p !== me); return (d.find(p => p.dept === pr.dept) || d[0])?.short || ''; })(), ...extra,
     };
   }
   refresh() {
@@ -547,7 +550,7 @@ export class Talk {
       }
       else if (id === 'duty.assist') { const ok = G.repair?.assist(this.cx.repair?.sys); line = resultLine('assist', { ok: !!ok, why: 'Not yet. I am not on the panel.' }, lc()); }
       else if (id === 'duty.take') { const j = G.repair?.jobs?.get(this.cx.repair?.sys); if (j) { try { G.repair.abort(j, 'the player took over'); } catch { } } line = resultLine('take', { ok: !!j, why: 'There is nothing to take over.' }, lc()); bump = j ? effectFor(id, this.memo) : 0; }
-      else { const gid = id.startsWith('social.gossip.') ? +id.slice(14) : null; const extra = id === 'social.hangs' ? { hangs: G.social ? G.social.talkLine(pr, G.player) : null } : gid != null ? { gossip: this.cx.gossip.find(g => g.id === gid) } : {}; line = lineFor(id, this.lineCtx(extra), rnd); bump = effectFor(id, this.memo); }
+      else { const gid = id.startsWith('social.gossip.') ? +id.slice(14) : null; const extra = id === 'social.hangs' ? { hangs: G.social ? G.social.talkLine(pr, G.player, !!D?.career && !D.known) : null } : gid != null ? { gossip: this.cx.gossip.find(g => g.id === gid) } : {}; line = lineFor(id, this.lineCtx(extra), rnd); bump = effectFor(id, this.memo); }
     } catch (er) { console.warn('talk: intent failed', id, er); line = { text: 'Sorry, what was that?', gesture: 'head_tilt' }; }
     if (bump && D) D._bump(pr, bump);
     const t1 = D ? D.trust(pr) : 0.5; this.queue(line, TALK.replyDelay, t1 - t0); this.refresh(); this.log.push({ id, text: line?.text, d: t1 - t0 });

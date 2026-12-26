@@ -106,6 +106,9 @@ const OWN = {
   cargo: { trouble: 'I have had that container beside me since it came in. I only thought it was a noisy one.', fix: 'I walked round that container all day with a strap in my hand. I never put my ear to it.' },
 };
 const HOLD = { fix: 'I knew somebody on the Marigold. I have not dared to look at the faces yet.', close: 'My friend from the Marigold is awake. Thirty-one years, and we went straight back to talking about bread.', loss: 'My friend from the Marigold is alive. I do not know what to say to the others.' };
+const ON_THE_WAY = 'They say my friend is awake. I am walking as slowly as I can. What do I even say?';   // the same person, until they have reached sickbay
+// and how they are, when you ask: once you have sat down with them, and from the alarm on
+const HOLD_FEEL = { evening: 'Better. I had not said her name out loud in a long time.', trouble: 'If that box is what is hurting us, then it has to go. I know that. I do not have to like it.', fix: 'My hands are shaking. Give me something to carry.', close: 'I keep laughing, and then I have to sit down.', loss: 'Glad. And then I think of the others, and I have to sit down.' };
 // your bunkmate and the blue mug: it is back on the shelf the morning after
 const ASLEEP = { trouble: ['Is that the alert? Give me a moment. I was asleep.', 'I was asleep. Is it bad?'], fix: ['People? In that box? Am I still dreaming?', 'I was asleep. Did you say eleven people?'], close: ['All eleven? Good. Now I can sleep.', 'They told me before I lay down. All eleven. Good night.'] };
 const ANYWHERE = ['xo', 'ace', 'cos', 'sec', 'guard', 'cargo'];   // what the others say in the thick of it is about work: somebody who is off duty then talks like everybody else
@@ -174,7 +177,12 @@ export class LostProperty {
   get bunk() { return bunkOf(this.D); }
   /** what your boss calls you on the first morning: somebody else's name */
   get wrong() { const mine = this.me.family || ''; const l = this.people_.map(p => p.family).filter(f => f && f !== mine && f !== this.boss?.family); return l.find(f => f[0] === mine[0]) || l[Math.floor(hash01('wrong', this.D.file?.crewSeed || 1) * l.length)] || 'Smith'; }
-  _cast() { const used = new Set([this.me, this.boss, this.bunk]), out = {}; for (const k of KEYS) { const p = CAST[k].who.map(b => this.people_.find(x => x.billet === b && LIVE(x) && !used.has(x))).find(Boolean) || this.people_.find(x => LIVE(x) && !used.has(x)); if (p) { used.add(p); out[k] = p; } } return out; }
+  _cast() {
+    const used = new Set([this.me, this.boss, this.bunk]), out = {}, free = (f) => this.people_.find(x => LIVE(x) && !used.has(x) && f(x)), put = (k, p) => { if (p) { used.add(p); out[k] = p; } };
+    for (const k of KEYS) put(k, CAST[k].who.map(b => free(x => x.billet === b)).find(Boolean));
+    for (const k of KEYS) if (!out[k]) put(k, free(x => x.dept === this.me.dept && x.rank <= 2) || free(x => x.rank <= 2) || free(x => !['co', 'xo'].includes(x.billet)));   // nobody of that post is free: one of your own, then anybody but the captain and the First Officer
+    return out;
+  }
   get part() { return PARTS[this.me.billet] || PARTS.cargo; }
   /** the rounds your part of the story uses: the ordinary job of the morning is another one */
   get rounds() { const P = this.part; return [P.work, ...P.fix].map(r => r[0]); }
@@ -264,12 +272,22 @@ export class LostProperty {
   /** what somebody says in passing about what is going on aboard. The card with the choice is yours alone: nobody talks as if they had seen it */
   talk(p) {
     const s = this.s, dark = s.choice === 'cut' || s.choice === 'other', at = ['close', 'done'].includes(s.stage) ? s.saved < SLEEPERS ? 'loss' : dark ? 'dark' : 'close' : s.stage === 'fix' && dark ? 'race' : s.stage, plain = { dark: 'close', race: 'fix' }[at];
-    const own = (o) => o?.[at] || o?.[plain], one = (l) => Array.isArray(l) ? l[this.people_.filter(x => x.billet === p.billet).indexOf(p) % l.length] : l, busy = ['trouble', 'fix'].includes(s.stage), doing = this.D.sim?.where?.(p)?.activity || '';
+    const own = (o) => o?.[at] || o?.[plain], one = (l) => Array.isArray(l) ? l[this.people_.filter(x => x.billet === p.billet).indexOf(p) % l.length] : l, busy = ['trouble', 'fix'].includes(s.stage), w = this.D.sim?.where?.(p), doing = w?.activity || '';
     if (p === this.captain && !(p === this.boss && busy) && own(CAPTAIN)) return own(CAPTAIN); if (p === this.boss && s.stage !== 'work') return own(BOSS) || '';
     if (/^sleep/.test(doing) && !(this.D.sim?.where?.(p)?.transit && /^story_/.test(this.D.sim.overrideOf?.(p)?.activity || ''))) { const l = own(ASLEEP); if (l) return l[p.id % 2]; }
+    if (p === this.cast.hold && s.stage === 'close' && (w?.transit || w?.room !== 'sickbay')) return ON_THE_WAY;
     const mine = (p === this.cast.hold && !(busy && /^story_ward/.test(doing)) && own(HOLD)) || (p === this.bunk && own(BUNK)) || ((!busy || ANYWHERE.includes(p.billet) || /^story_/.test(doing) || workDoing(doing)) && own(OWN[p.billet])); if (mine) return one(mine);
     return some(p, s.stage, TALK[at]);
   }
+
+  /** true while somebody woken in the middle of it has words of their own (ASLEEP) */
+  get roused() { const s = this.s; return ['trouble', 'fix'].includes(s.stage) || (['close', 'done'].includes(s.stage) && s.saved === SLEEPERS); }
+
+  /** how whoever knew somebody on the Marigold is doing; '' for everybody else, and before they have told you */
+  feel(p) { const s = this.s; if (p !== this.cast.hold || (s.stage === 'evening' && !s.heard.includes('hold'))) return ''; return HOLD_FEEL[['close', 'done'].includes(s.stage) ? s.saved < SLEEPERS ? 'loss' : 'close' : s.stage] || ''; }
+
+  /** they have promised you something: you listened to them, or looked for their mug */
+  owes(p) { const s = this.s; return s.kind.some(k => this.cast[k] === p) || (s.mug && p === this.bunk); }
 
   // ---- scenes
   card() {
