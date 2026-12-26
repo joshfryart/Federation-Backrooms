@@ -1736,7 +1736,7 @@ function interact() {
   if (G.eatE && G.carry?.own) { eatCarried(); return; }
   if (G.away) { awayInteract(); return; }   // on an away site E only boards the shuttle / beams up at the landing spot
   if (G.sites?.press()) return;   // E at a work site wins (js/worksite-ui.js); holding E there does the work
-  if (storyHere() && !facedCrew()) { storyTouch(); return; }
+  if (storyHere() && (G.duty.order?.kind === 'place' || !facedCrew())) { storyTouch(); return; }
   const faced = facedCrew();
   if (G.phase === 'play' && !faced && G.sites?.near()) { G.say('Face the marked item, then hold [E].', 'warn'); return; }   // somebody beside the job is not who E means: only somebody you look straight at
   if (G.phase === 'play') { if (wellLadder() && climbWell(ladderDir())) return; }
@@ -2090,7 +2090,7 @@ function step(dt, t) {
   else if (blaze) prompt = G.dousing?.k > 0 ? `Putting it out… ${Math.floor(G.dousing.k * 100)}%` : `[Hold E] ${hasExtinguisher() ? 'Put out the fire' : 'Beat out the fire'}`;
   else if (hole) prompt = hole.t > 0 ? `Patching the breach… ${Math.floor(hole.t / 8 * 100)}%` : '[Hold E] Patch the breach';
   else if (rp && SHIP().status(rp.sys) !== 'nominal') prompt = G.repairT > 0 ? `Repairing ${SYS[rp.sys].name}… ${Math.floor(G.repairT / repairTime(rp) * 100)}%` : `[E] Repair ${SYS[rp.sys].name} (${SHIP().status(rp.sys)})`;
-  else if (storyHere() && !facedCrew()) prompt = storyPrompt();
+  else if (storyHere() && (G.duty.order?.kind === 'place' || !facedCrew())) prompt = storyPrompt();
   else if (ladder) prompt = ladderPrompt();
   else if (G.haul?.atHand()) prompt = G.haul.prompt();
   else if (G.combat?.prompt()) prompt = G.combat.prompt();   // the arms locker: E asks it before anybody or anything beside it
