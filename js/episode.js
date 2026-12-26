@@ -180,7 +180,7 @@ export class LostProperty {
   get rounds() { const P = this.part; return [P.work, ...P.fix].map(r => r[0]); }
   get friend() { return this.cast[this._friendKey] || null; }
   get _friendKey() { return this.s.kind.find(k => LIVE(this.cast[k])); }
-  _go(stage) { Object.assign(this.s, { stage, n: 0, t: 0 }); if (stage === 'close') this._told(); this.D.emit({ type: 'career', what: 'stage', stage }); }
+  _go(stage) { Object.assign(this.s, { stage, n: 0, t: 0 }); if (stage === 'close') { this._told(); this.came = this.D.place?.room !== 'mess'; } this.D.emit({ type: 'career', what: 'stage', stage }); }
   _mark(points, label, how = 'story') { if (points) this.D._mark(points, label, how); }
 
   // ---- your orders
@@ -222,7 +222,7 @@ export class LostProperty {
     if (s.stage === 'evening' && (s.t > LATE_EVENING || (s.heard.length >= 2 && s.t > (this.calm ?? (this.calm = s.t + CALL_IN))))) this.alarm();
   }
   alarm() { this.calm = null; this._go('trouble'); this.D.shift = 'duty'; this.D.wait = 5; this.D.emit({ type: 'career', what: 'alarm' }); }
-  enter(room) { const s = this.s; if (s.stage === 'close' && !s.card && s.t > 4 && room === 'mess') s.card = 'wake'; }
+  enter(room) { const s = this.s; if (s.stage !== 'close' || s.card) return; if (room !== 'mess') this.came = true; else if (s.t > (this.came ? 4 : 20)) s.card = 'wake'; }   // whoever worked in the galley until just now gets a moment first
   turnIn() { const s = this.s; if (s.stage === 'evening') { this.alarm(); return true; } if (s.stage === 'close') { s.card = 'end'; return true; } return false; }
   /** E at the container */
   touch() {
