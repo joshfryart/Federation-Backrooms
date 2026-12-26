@@ -140,11 +140,11 @@ export function relLabel(t) { return t > 0.8 ? 'trusted' : t > 0.55 ? 'warm' : t
 //   due:[{id,label}] (your loops you could hand off), hasDuty, faults:[{sys,name,status}], repair:{sys,name,pct,state}|null,
 //   gossip:[{id,family,type,valence,reason}], social (bool) }
 export const TRUST_HELP = 0.25, TRUST_GOSSIP = 0.3;
-export const WHY = { notSub: 'They do not report to you', noItem: 'You are not carrying anything', noTrust: 'They do not trust you enough yet', noReason: 'They have no reason to help you', noDuty: 'You have no duty to hand off', noDue: 'Nothing due to delegate', notWorking: 'Not on site yet' };
+export const WHY = { notSub: 'They do not report to you', noItem: 'You are not carrying anything', noTrust: 'They do not trust you enough yet', noReason: 'They have no reason to help you', promised: 'They have not forgotten, but your work is not theirs', noDuty: 'You have no duty to hand off', noDue: 'Nothing due to delegate', notWorking: 'Not on site yet' };
 const I = (id, icon, label, desc, o = {}) => ({ id, icon, label, desc, ...o });
 /** the 8 wheel categories (sector 0 at the top, clockwise) with kids = second ring; off + why = locked with a reason */
 export function buildIntents(c) {
-  const helpWhy = !(c.sameDept || c.isSub) ? WHY.noReason : c.trust < TRUST_HELP ? WHY.noTrust : null;
+  const helpWhy = !(c.sameDept || c.isSub) ? c.owes ? WHY.promised : WHY.noReason : c.trust < TRUST_HELP ? WHY.noTrust : null;
   const faults = (c.faults || []).slice(0, 2);
   const duty = [I('duty.ask', 'duty', 'Your duty?', 'What are you on?', { def: !c.repair }), I('duty.status', 'ship', 'Ship status', 'How does it look from your department?')];
   if (c.repair) duty.unshift(I('duty.fixing', 'repair', 'The repair?', `What is wrong with the ${c.repair.name}?`, { def: true }));
@@ -207,7 +207,7 @@ const OPEN_ALERT = ['Yes?', 'What is it?', 'Quickly, please.', 'Is there news?',
 const SMALL_AFTER = ['Ask me tomorrow. Tonight I am still thinking about that container.', 'I have had quieter days. I will not complain about the next one.', 'I want to write home about this, once I know where to begin.', 'It is hard to go to bed after a day like this.'];   // Lost Property, the evening after: not a quiet watch
 const MOOD_LINES = {
   warm: ['Good, actually. You pull your weight, and that counts here.', 'Better for asking. Thanks.'],
-  neutral: ['Fine, I suppose. Long watch.', 'Holding up. Ask me again later.'],
+  neutral: ['Fine, I suppose. Long watch.', 'Holding up. Ask me again later.', 'Not bad. Better if I had slept.', 'I am fine. Thank you for asking.', 'Busy. But I like busy.'],
   edge: ['Tired. And I hear things about this watch.', 'Honestly? On edge.'],
 };
 const GOSSIP_TYPE = {
@@ -220,7 +220,7 @@ const GOSSIP_TYPE = {
 const DOING = [   // first match wins; the text before {w} is a whole thought on its own
   [/^evacuating/, 'Getting out of here. You should too.'], [/^stations/, 'Emergency station{w}.'], [/^getting clear/, 'Keeping out of there until it is safe.'], [/^damage control/, 'Damage control{w}.'],
   [/^ordered/, 'Doing what you asked me to{w}.'], [/^waiting for you/, 'Waiting for you{w}.'], [/^helping/, 'Giving you a hand{w}.'], [/^responding|^answering/, 'Answering a call{w}.'], [/^mission/, 'I have a job to do for the mission{w}.'], [/^detained/, 'Nothing. I am locked up.'], [/^recovering/, 'Getting my breath back.'], [/^looking for a mug/, 'Looking for my mug. It has to be somewhere.'], [/^spending the evening/, 'Nothing. I am off duty.'], [/^repairing/, 'A repair{w}.'],
-  [/^story_bridge/, 'I have the bridge until this is over.'], [/^story_boss/, 'Seeing that everybody gets their orders.'], [/^story_power/, 'Life support. I am giving it every bit of power I can find.'], [/^story_air/, 'The air. I am keeping it moving for as long as I can.'], [/^story_beam/, 'Beaming the weakest ones to sickbay. One at a time, and very gently.'], [/^story_friend/, 'Sitting with somebody I had not seen for thirty-one years.'], [/^story_ward/, 'The people from the container. They need all of us.'], [/^story_pods/, 'Getting the pods to sickbay, one at a time.'], [/^story_soup/, 'Soup. For eleven people who have not eaten in thirty-one years.'], [/^story_visit/, 'I came down to see them for myself.'], [/^story_guest/, 'Keeping the people from the container company.'],
+  [/^story_bridge/, 'I have the bridge until this is over.'], [/^story_look/, 'Looking for one face. I am nearly brave enough.'], [/^story_boss/, 'Seeing that everybody gets their orders.'], [/^story_power/, 'Life support. I am giving it every bit of power I can find.'], [/^story_air/, 'The air. I am keeping it moving for as long as I can.'], [/^story_beam/, 'Beaming the weakest ones to sickbay. One at a time, and very gently.'], [/^story_friend/, 'Sitting with somebody I had not seen for thirty-one years.'], [/^story_ward/, 'The people from the container. They need all of us.'], [/^story_pods/, 'Getting the pods to sickbay, one at a time.'], [/^story_soup/, 'Soup. For eleven people who have not eaten in thirty-one years.'], [/^story_visit/, 'I came down to see them for myself.'], [/^story_guest/, 'Keeping the people from the container company.'],
   [/^sleep/, 'I am meant to be asleep.'], [/^wake_up|^wake_and_(dress|prep)|^get_ready|^wash|^wake_(and_)?wash|dress$/, 'Just getting myself ready.'],
   [/clean_|serve_meal|prep_meal|^prep_next/, 'Working the galley.'], [/meal_prep|breakfast_prep/, 'Getting a meal ready.'], [/meal|breakfast|dinner|supper|^pre_duty$/, 'Having something to eat.'], [/^ops_coffee/, 'A cup of coffee with the others.'], [/coffee|tea_break/, 'A cup of coffee before I go on.'],
   [/wind_down|unwind|decompress/, 'Nothing now. I am winding down.'], [/^gym|exercise/, 'Getting some exercise.'], [/^holo_playroom|hobby|recreation|rec_bar|personal|free|reading$|stroll|walkabout$/, 'Nothing. I am off duty.'],
@@ -232,6 +232,7 @@ const DOING = [   // first match wins; the text before {w} is a whole thought on
 ];
 const JOB = { bridge_ops_station: 'the ops station', bridge_science_brief: 'the science brief', bridge_brief: 'the morning brief',  supervise_specialists: 'supervision', walk_to_bridge: 'my way to the bridge', plot_and_monitor: 'course plotting', haul_and_stow: 'hauling and stowing', harvest_and_prune: 'harvesting and pruning', round_engineering_cargo: 'engineering and cargo rounds', training_medtech: 'medtech training', captains_rounds: "the captain's rounds", industrial_requests: 'fabrication requests' };
 const OFF_DUTY = /^(Getting out|Doing what|Keeping out|Nothing|Playing|Making|A walk|Building|Laundry|It is the|Passing|I am meant|Just getting|Having|A cup|Getting|Emergency|Answering|I have a job)/;
+const OFF_ALERT = ['Keeping out of the way, until somebody calls me.', 'Waiting to be called. I would rather be busy.', 'Nothing yet. I am staying where they can find me.'];   // Lost Property: off duty while life support fails, or while the sleepers are carried
 /** one sentence for an activity id and the room it is in */
 export function doingLine(activity, room) {
   const a = String(activity || ''), w = ROOMS[room] ? ` ${inRoom(room)}` : '', hit = DOING.find(([re]) => re.test(a));
@@ -254,6 +255,7 @@ export function lineFor(id, c, rnd = Math.random) {
   if (id === 'duty.fixing' && c.repair) { const R = c.repair; return { text: R.state === 'working' ? `Patching the ${R.name}. About ${R.pct}% there.` : R.state === 'part' ? `The ${R.name}. I need a part before I can finish.` : `The ${R.name} ${be(R.name)} ${R.status || 'down'}. On my way to it.`, gesture: 'talk_emphasis' }; }
   if (id === 'duty.ask' && c.goTo) return { text: `On my way ${inRoom(c.goTo).replace(/^(in|on|at) /, 'to ')}. I am needed there.`, gesture: 'nod' };   // called: their timetable still says they are asleep or at dinner
   if (id === 'duty.ask' || id === 'duty.fixing') {
+    if (c.tense && /off duty\.$|^Nothing now|^Getting some exercise|^Laundry/.test(doingLine(c.activity))) return { text: pickR(fresh(OFF_ALERT, c.said), rnd), gesture: 'head_tilt' };
     const loop = c.loop && workDoing(c.activity) ? ` My regular round: ${c.loop.charAt(0).toLowerCase() + c.loop.slice(1)}.` : '';
     return { text: `${doingLine(c.activity, c.room)}${loop}`.slice(0, 160), gesture: 'talk_emphasis' };
   }
@@ -265,13 +267,14 @@ export function lineFor(id, c, rnd = Math.random) {
   }
   if (id === 'mood') {
     if (c.lost && !c.said?.some(l => l.includes(c.lost))) return { text: `Not great. We lost ${c.lost}. It has not sunk in yet.`, gesture: 'sigh' };   // someone aboard has died
-    const tail = (c.alertSev || 0) >= 2 ? ' With the alert on, nervous.' : c.alertSev === 1 ? ' But I will be happier when this alert is over.' : '', all = MOOD_LINES[mood].map(l => l + tail);
-    if (all.every(l => c.said?.includes(l))) return { text: 'Same as when you last asked. But thanks.', gesture: 'small_smile' };
+    if (c.feel && !c.said?.includes(c.feel)) return { text: c.feel, gesture: 'head_tilt' };   // Lost Property: whoever knew somebody on the Marigold
+    const tail = (c.alertSev || 0) >= 2 ? ' With the alert on, nervous.' : c.alertSev === 1 ? ' But I will be happier when this alert is over.' : '', all = MOOD_LINES[mood].filter(l => !(c.newHere || c.alertSev > 0) || !/pull your weight/.test(l)).map(l => l + tail);   // that is for somebody they have seen at work, and for a calmer hour
+    if (c.feel || all.every(l => c.said?.includes(l))) return { text: 'Same as when you last asked. But thanks.', gesture: 'small_smile' };
     return { text: pickR(fresh(all, c.said), rnd), gesture: mood === 'warm' ? 'small_smile' : mood === 'edge' ? (rnd() < 0.5 ? 'sigh' : 'frown') : 'head_tilt' };
   }
-  if (id === 'small' && c.news && !c.smallN && /^sleep/.test(c.activity || '')) return { text: 'You woke me. Can it wait until my watch?', gesture: 'sigh' };   // whoever slept through it has no story to tell
+  if (id === 'small' && c.news && !c.roused && !c.smallN && /^sleep/.test(c.activity || '')) return { text: 'You woke me. Can it wait until my watch?', gesture: 'sigh' };   // whoever slept through it has no story to tell
   if (id === 'small' && c.news && !c.smallN) return { text: c.news, gesture: 'talk_emphasis' };   // what everybody is talking about comes first
-  if (id === 'small' && c.alertSev > 0) { const l = SMALL_ALERT.filter(l => !c.said?.includes(l)); return { text: l.length ? pickR(l, rnd) : 'Later. When the alert is over.', gesture: 'head_tilt' }; }   // nobody calls it a quiet watch now
+  if (id === 'small' && c.alertSev > 0) { const l = SMALL_ALERT.filter(l => !c.said?.includes(l) && !(c.news && /alert says|more than I do|wish I knew/.test(l))); return { text: l.length ? pickR(l, rnd) : 'Later. When the alert is over.', gesture: 'head_tilt' }; }   // nobody calls it a quiet watch now
   if (id === 'small' && c.after) { const l = SMALL_AFTER.filter(l => !c.said?.includes(l)); if (l.length) return { text: pickR(l, rnd), gesture: 'head_tilt' }; }
   if (id === 'small') {
     const own = (c.tags || []).map(t => SMALL_TAG[t]).filter(l => l && !c.said?.includes(l) && !(c.lost && /sucked into space|hull goes/.test(l))), rest = SMALL_MOOD[mood].filter(l => !c.said?.includes(l));
@@ -394,7 +397,17 @@ export class Talk {
     const face = (it) => { const u = it.person && PT?.get(it.person); return u ? `<img src="${u}" alt="">` : iconSvg(it.icon || 'person'); };
     const h = (open ? `<div class="th">${esc(W.sectors[W.open].label)}</div>` : '') + `<div class="tg${items.length > 8 ? ' many' : ''}">` + items.map((it, i) => `<button type="button" class="wseg${it.off ? ' off' : ''}" data-i="${i}"${it.off && it.why ? ` title="${esc(it.why)}"` : ''}>${face(it)}<span>${esc(it.label)}</span>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}</button>`).join('')
       + `</div><button type="button" class="go" data-go="${open ? 'back' : 'leave'}">${open ? 'Back' : 'Leave'}</button>`;
-    if (h !== this._line || !this.dom.tl.firstChild) { this._line = h; this.dom.tl.innerHTML = h; } this.markLine();
+    if (h !== this._line || !this.dom.tl.firstChild) { this._line = h; this.dom.tl.innerHTML = h; this.fit(); } this.markLine();
+  }
+  /** a long speech must not lie over the answers: smaller letters first, then the bubble ends above them and its text scrolls */
+  fit() {
+    const tx = this.dom.tx, box = tx.parentNode, btn = this.dom.tl.querySelector('[data-i]'), text = this.typing?.text || tx.textContent; tx.style.cssText = ''; if (!text || !btn) return;
+    const was = tx.innerHTML; tx.textContent = text; const H = (e) => e.getBoundingClientRect(), room = H(btn).top - H(box).top - (H(box).height - H(tx).height) - 4;
+    if (H(btn).left < H(box).right && H(btn).top > H(box).top && H(tx).height > room) {
+      const px = parseFloat(getComputedStyle(tx).fontSize); for (const k of [0.92, 0.84]) { tx.style.fontSize = px * k + 'px'; if (H(tx).height <= room) break; }
+      if (H(tx).height > room) { const zoom = H(tx).height / (tx.offsetHeight || 1); tx.style.maxHeight = Math.max(48, room / zoom) + 'px'; tx.style.overflowY = 'auto'; tx.style.pointerEvents = 'auto'; }
+    }
+    tx.innerHTML = was; tx.scrollTop = 1e4;
   }
   toView(x, y) { const r = this.dom.svg.getBoundingClientRect(), sc = WV / (Math.min(r.width, r.height) || 1); return [(x - r.left - r.width / 2) * sc, (y - r.top - r.height / 2) * sc]; }
   renderWheel() { if (!this.dom || !this.W) return; if (conduitOn()) { this.renderLine(); return; } const P = UIHUB.portraits; this.dom.svg.innerHTML = wheelSVG(this.W, { portrait: P ? (p) => P.get(p) : null }); }
@@ -430,7 +443,7 @@ export class Talk {
       npc: { id: pr.id, short: pr.short, family: pr.family, rank: pr.rank, dept: pr.dept, tags: pr.tags || [] }, me: { rank: me?.rank ?? 0, dept: me?.dept }, trust,
       isSub: subs.includes(pr), sameDept: !!me && pr.dept === me.dept, carry: G.carry ? G.carry.name : null,
       due: D ? D.loops.filter(l => l.state === 'due').map(l => ({ id: l.id, label: l.label })) : [], hasDuty: !!D?.loops.some(l => l.state === 'due' || l.state === 'idle'),
-      faults, repair: job ? { sys: job.sys, name: SYS[job.sys]?.name || job.sys, pct: Math.round((job.progress || 0) * 100), state: job.state, status: S?.status(job.sys) } : null, gossip, social: !!soc, boss: D?.career ? D.choicesFor(pr) : null, bossIs: D?.career ? D.boss === pr && !D.ep?.choicesFor(pr).length : undefined,
+      faults, repair: job ? { sys: job.sys, name: SYS[job.sys]?.name || job.sys, pct: Math.round((job.progress || 0) * 100), state: job.state, status: S?.status(job.sys) } : null, gossip, social: !!soc, boss: D?.career ? D.choicesFor(pr) : null, bossIs: D?.career ? D.boss === pr && !D.ep?.choicesFor(pr).length : undefined, owes: !!D?.ep?.owes(pr),
     };
   }
   lineCtx(extra = {}) {
@@ -441,7 +454,7 @@ export class Talk {
       sir: rank > 0 ? (me.rank >= 4 ? 'sir' : RANK_SPOKEN[me.rank]) : '', mood: this.mood, trust: cx.trust, tags: pr.tags || [],
       bark: ['trouble', 'fix'].includes(G.duty?.ep?.s.stage) ? [] : (((G.comms?.alerts?.top?.()?.def?.severity || 0) >= 4 && bk.alert?.length ? bk.alert : rank > 0 ? bk.greetHi : rank < 0 ? bk.greetLo : bk.greet) || bk.greet || []).slice(0, 6).map(l => greetAt(l, G.comms?.clock?.localHour(pr) ?? 0)), activity: e.repairing ? 'repairing' : called?.activity || (w?.transit && /^story_/.test(w.activity) ? 'stroll' : w?.activity), room: w?.room, goTo: e.repairing ? '' : called?.room || '',
       loop: duties.billets?.[pr.billet]?.loops?.[0]?.label, repair: cx.repair, board, deptName: DEPT[pr.dept]?.name, shipBad: S ? SYSTEMS.filter(s => S.status(s.id) !== 'nominal' && s.dept !== pr.dept).length : 0,
-      alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, news: G.duty?.newsFrom?.(pr) || '', starved: G.duty?.ep?.s.stage === 'trouble', after: ['close', 'done'].includes(G.duty?.ep?.s.stage), said: this.lines || [], lost: (() => { const d = (G.roster?.people || []).filter(p => p.status === 'dead' && !p.past && p !== me); return (d.find(p => p.dept === pr.dept) || d[0])?.short || ''; })(), ...extra,
+      alertSev: G.comms?.alerts?.top?.()?.def?.severity || 0, smallN: this.memo?.small || 0, news: G.duty?.newsFrom?.(pr) || '', feel: G.duty?.ep?.feel?.(pr) || '', newHere: !!G.duty?.career && !G.duty.known, roused: !!G.duty?.ep?.roused, tense: ['trouble', 'fix'].includes(G.duty?.ep?.s.stage), starved: G.duty?.ep?.s.stage === 'trouble', after: ['close', 'done'].includes(G.duty?.ep?.s.stage), said: this.lines || [], lost: (() => { const d = (G.roster?.people || []).filter(p => p.status === 'dead' && !p.past && p !== me); return (d.find(p => p.dept === pr.dept) || d[0])?.short || ''; })(), ...extra,
     };
   }
   refresh() {
@@ -547,7 +560,7 @@ export class Talk {
       }
       else if (id === 'duty.assist') { const ok = G.repair?.assist(this.cx.repair?.sys); line = resultLine('assist', { ok: !!ok, why: 'Not yet. I am not on the panel.' }, lc()); }
       else if (id === 'duty.take') { const j = G.repair?.jobs?.get(this.cx.repair?.sys); if (j) { try { G.repair.abort(j, 'the player took over'); } catch { } } line = resultLine('take', { ok: !!j, why: 'There is nothing to take over.' }, lc()); bump = j ? effectFor(id, this.memo) : 0; }
-      else { const gid = id.startsWith('social.gossip.') ? +id.slice(14) : null; const extra = id === 'social.hangs' ? { hangs: G.social ? G.social.talkLine(pr, G.player) : null } : gid != null ? { gossip: this.cx.gossip.find(g => g.id === gid) } : {}; line = lineFor(id, this.lineCtx(extra), rnd); bump = effectFor(id, this.memo); }
+      else { const gid = id.startsWith('social.gossip.') ? +id.slice(14) : null; const extra = id === 'social.hangs' ? { hangs: G.social ? G.social.talkLine(pr, G.player, !!D?.career && !D.known) : null } : gid != null ? { gossip: this.cx.gossip.find(g => g.id === gid) } : {}; line = lineFor(id, this.lineCtx(extra), rnd); bump = effectFor(id, this.memo); }
     } catch (er) { console.warn('talk: intent failed', id, er); line = { text: 'Sorry, what was that?', gesture: 'head_tilt' }; }
     if (bump && D) D._bump(pr, bump);
     const t1 = D ? D.trust(pr) : 0.5; this.queue(line, TALK.replyDelay, t1 - t0); this.refresh(); this.log.push({ id, text: line?.text, d: t1 - t0 });
@@ -570,7 +583,7 @@ export class Talk {
     const voice = pr.voice || NEUTRAL_VOICE, plan = babblePlan(text, voice), mode = r?.mode || getMode();
     this.speech = { t: -0.05, dur: r?.dur || plan.total, syl: mode === 'synth' ? null : plan.syl, text };
     this.typing = { text, n: 0 }; this.lines.push(text);
-    if (this.dom) { this.dom.nm.textContent = `${pr.short} · ${pr.title || ''}`; this.dom.tx.innerHTML = '<span class="cur"></span>'; }
+    if (this.dom) { this.dom.nm.textContent = `${pr.short} · ${pr.title || ''}`; this.dom.tx.innerHTML = '<span class="cur"></span>'; this.fit(); }
     try { G.say(`${pr.short}: ${text}`, 'npc'); } catch { }   // G.sayLog keeps every line (the toast itself is hidden while talking)
     if (line.gesture) this.e.fid?.force(line.gesture);
     this.nextBeat = 1.4 + Math.random() * 1.2;
@@ -695,7 +708,7 @@ export class Talk {
   }
   typeStep(dt) {
     const ty = this.typing; if (!ty || !this.dom) return; ty.n += dt * TALK.cps; const n = Math.min(ty.text.length, Math.floor(ty.n));
-    if (n >= ty.text.length) { this.dom.tx.textContent = ty.text; this.typing = null; } else if (n !== ty.shown) { ty.shown = n; this.dom.tx.innerHTML = esc(ty.text.slice(0, n)) + '<span class="cur"></span>'; }
+    if (n >= ty.text.length) { this.dom.tx.textContent = ty.text; this.typing = null; } else if (n !== ty.shown) { ty.shown = n; this.dom.tx.innerHTML = esc(ty.text.slice(0, n)) + '<span class="cur"></span>'; if (this.dom.tx.style.maxHeight) this.dom.tx.scrollTop = 1e4; }
   }
 
   // ---------------------------------------------------------------- HUD pieces

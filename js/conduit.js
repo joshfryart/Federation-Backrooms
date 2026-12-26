@@ -108,8 +108,9 @@ function mount() {
   // somebody on the badge talks to you: their words come before a standing prompt, like a fresh message does, and other people's traffic does not push them out
   const MINE = ['cb-hint', 'cm-stack', ...SAID.filter(id => id !== 'cb-hint' && id !== 'cm-stack')];
   const mine = () => { const s = $('cm-stack'), on = !!s?.querySelector('.cm-line.me:not(.fade)') && performance.now() - (window.__game?.G?.comms?.hud?.mineAt || -1e9) < 6000; s?.classList.toggle('mine', on); return on; };
+  const BOSS = ['cb-hint', 'subs', ...SAID.filter(id => id !== 'cb-hint' && id !== 'subs')];   // your boss in a career: orders and the end of the story come while you stand at something you can use
   const order = () => {
-    if (mine()) return MINE;
+    if (mine()) return MINE; if (performance.now() < (window.__game?.G?.bossUntil || 0)) return BOSS;
     const e = $('toast'), t = live(e) ? e.textContent : ''; if (t !== said) { said = t; saidAt = performance.now(); } if (!t || e.classList.contains('npc') || performance.now() - saidAt > (e.classList.contains('warn') ? 4500 : 2600)) return SLOT;
     return SAID;
   };

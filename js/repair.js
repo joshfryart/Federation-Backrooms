@@ -185,7 +185,7 @@ export class RepairCrew {
       case 'working': {
         const helpers = j.helpers.filter(h => !this.suspended(h) && this.arrivedHelper(j, h)).length, rate = 1 + 0.6 * helpers + j.assist;
         j.assist = 0; j.progress += rate * dt; const k = j.progress / j.need;
-        if (k >= 0.35 && !j.marks.a) { j.marks.a = 1; const part = S.sys[j.sys].faults.at(-1)?.part || 'the coupling'; this.say(a.person, `Bridge, ${a.person.short}: the ${part.replace(/\s*×\d+$/, '').replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())} ${be(part)} cooked, replacing.`, { priority: 'routine' }); this.emit({ type: 'progress', sys: j.sys, pct: 35 }); }
+        if (k >= 0.35 && !j.marks.a) { j.marks.a = 1; const part = S.sys[j.sys].faults.at(-1)?.part || 'the coupling'; this.say(a.person, this.starved(j) ? `Bridge, ${a.person.short}: there is nothing wrong with the fans. They are not getting any power.` : `Bridge, ${a.person.short}: the ${part.replace(/\s*×\d+$/, '').replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())} ${be(part)} cooked, replacing.`, { priority: 'routine' }); this.emit({ type: 'progress', sys: j.sys, pct: 35 }); }
         if (k >= 0.7 && !j.marks.b) { j.marks.b = 1; this.say(a.person, 'Almost there.', { priority: 'routine', local: true }); this.emit({ type: 'progress', sys: j.sys, pct: 70 }); }
         if (k >= 1) this.verify(j);
         break;
@@ -217,11 +217,12 @@ export class RepairCrew {
     if (!j.lead) { this.assign(j); } else { j.tries = 0; if (j.state === 'part') { j.t = Math.min(j.t, 10); } else if (j.state !== 'working') { /* keep going */ } else j.progress = Math.max(j.progress, j.need * 0.5); }
     this.emit({ type: 'escalate', sys: j.sys, why });
   }
+  starved(j) { return j.sys === 'life' && this.duty?.ep?.s.stage === 'trouble'; }   // Lost Property: the fans are fine, the container has their power
   done(j) {
     const a = j.lead, hp = this.pace.npcHp ?? 0.85; j.state = 'done'; this.stats.done++;
     this.shipState.repair(j.sys, { hp, by: 'npc' }); this.phases?.onRepair?.(j.sys, { npc: true });
     if (this.duty?.ledger?.[j.sys] > 0) this.duty.ledger[j.sys] = Math.max(0, this.duty.ledger[j.sys] - 0.3);   // symptoms treated, not the neglect
-    this.say(a.person, `Bridge, ${a.person.short}: ${SYS[j.sys].name} patched, holding at ${Math.round(hp * 100)}%. It wants a proper overhaul.`, { priority: 'routine' });
+    this.say(a.person, this.starved(j) ? `Bridge, ${a.person.short}: I have the fans turning, but it will not last. They need that power back.` : `Bridge, ${a.person.short}: ${SYS[j.sys].name} patched, holding at ${Math.round(hp * 100)}%. It wants a proper overhaul.`, { priority: 'routine' });
     this.emit({ type: 'done', sys: j.sys, who: a.person.short, id: a.person.id, secs: +(this.t - j.opened).toFixed(1), hp, helpers: j.helpers.length });
     this.finish(j);
   }

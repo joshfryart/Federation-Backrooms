@@ -68,7 +68,7 @@ export async function talkTests(fail) {
     const C = T.buildIntents(base), ids = C.map(c => c.id).join(',');
     ck(C.length === 8 && ids === 'greet,duty,mood,small,help,order,give,social', '8 categories in a fixed order: ' + ids);
     ck(T.lockOf(C, 'order') === T.WHY.notSub && T.lockOf(C, 'order.duty') === T.WHY.notSub, 'order locked: "They do not report to you" (kids too)');
-    ck(T.lockOf(C, 'give') === T.WHY.noItem, 'give locked without an item'); ck(T.lockOf(C, 'help') === T.WHY.noReason, 'help locked outside your department / chain');
+    ck(T.lockOf(C, 'give') === T.WHY.noItem, 'give locked without an item'); ck(T.lockOf(C, 'help') === T.WHY.noReason, 'help locked outside your department / chain'); ck(T.lockOf(T.buildIntents({ ...base, owes: true }), 'help') === T.WHY.promised, 'somebody who promised you a favour has a reason');
     ck(T.lockOf(C, 'greet') === null && T.lockOf(C, 'small') === null && T.lockOf(C, 'social.hangs') === null && T.lockOf(C, 'social.gossip.7') === null, 'greet / small talk / friends / gossip open');
     const S = T.buildIntents({ ...base, isSub: true, carry: 'Spanner', sameDept: true, due: [{ id: 'l1', label: 'EPS rounds' }] });
     ck(T.lockOf(S, 'order.duty') === null && T.lockOf(S, 'order.deleg.l1') === null && T.lockOf(S, 'give') === null && T.lockOf(S, 'help.duty') === null, 'a subordinate with an item: order / delegate / give / help open');
@@ -93,11 +93,13 @@ export async function talkTests(fail) {
     for (const mood of ['warm', 'neutral', 'edge']) { const said = []; for (let i = 0; i < 3; i++) said.push(T.lineFor('small', { ...c, mood, alertSev: 1, said }, r).text); ck(!/quiet|coffee|not bad/i.test(said.join(' ')) && new Set(said).size === 3, `an alert is no quiet watch: ${said.join(' | ')}`); }
     ck(/life support/.test(T.lineFor('duty.status', { ...c, starved: true }, r).text), 'status: a green board is not a ship that behaves when life support is failing');
     ck(/We lost Ens\. Reyes/.test(T.lineFor('mood', { ...c, lost: 'Ens. Reyes', said: [] }, r).text), 'how are you, after a death aboard: they say who is gone');
+    { const how = (x) => { const l = [], C = { ...c, mood: 'warm', said: l, ...x }; for (let i = 0; i < 3; i++) l.push(T.lineFor('mood', C, r).text); return l.join(' | '); }; ck(/pull your weight/.test(how({})) && !/pull your weight/.test(how({ newHere: true })) && !/pull your weight/.test(how({ alertSev: 1 })), `nobody praises the work of a new face, or in an alert: ${how({ newHere: true })}`);
+      ck(/^Better\. \| Same as/.test(how({ feel: 'Better.' })), `somebody with an answer of their own gives that one: ${how({ feel: 'Better.' })}`); }
     ck(greetAt('Morning, sir. All sealed.', 12) === 'Evening, sir. All sealed.' && greetAt('Evening. Keep to your station.', 1) === 'Morning. Keep to your station.' && greetAt('Good morning.', 5) === 'Good afternoon.' && greetAt('Hello.', 5) === 'Hello.', 'a greeting fits the hour of the one who says it');
     ck(GUNPOINT.length > 3 && GUNPOINT.every(l => l.split('{sir}').length === 2), 'at gunpoint: every line has one place for how they address you');
     ck(/green/.test(T.lineFor('duty.status', c, r).text), 'status: all green from their department');
     ck(/EPS grid damaged/.test(T.lineFor('duty.status', { ...c, board: [{ name: 'EPS grid', status: 'damaged' }] }, r).text), 'status: names a damaged system');
-    ck(T.lineFor('small', { ...c, news: 'News.', activity: 'sleep' }, r).text !== 'News.' && T.lineFor('small', { ...c, news: 'News.', activity: 'meal' }, r).text === 'News.', 'whoever is asleep has no news to tell');
+    ck(T.lineFor('small', { ...c, news: 'News.', activity: 'sleep' }, r).text !== 'News.' && T.lineFor('small', { ...c, news: 'News.', activity: 'meal' }, r).text === 'News.', 'whoever is asleep has no news to tell'); ck(T.lineFor('small', { ...c, news: 'I was asleep.', activity: 'sleep', roused: true }, r).text === 'I was asleep.', 'unless the alarm woke them');
     ck(T.lineFor('small', c, r).text === 'The coffee is warm. That is the highlight.', 'small talk from a speech tag');
     ck(T.lineFor('social.gossip.7', { ...c, trust: 0.2, gossip: { family: 'Chen', type: 'friend', reason: 'x' } }, r).gesture === 'shrug', 'cold: gossip is a shrug');
     ck(/Chen/.test(T.lineFor('social.gossip.7', { ...c, trust: 0.8, gossip: { family: 'Chen', type: 'rival', valence: -0.5, reason: 'the poker debt' } }, r).text), 'warm: gossip names the third party');
@@ -111,6 +113,8 @@ export async function talkTests(fail) {
       ck(said('getting clear', 'mess', 'Rounds') === 'Keeping out of there until it is safe.', 'clear of a fire: they say so');
       ck(T.doingShort('bridge_watch') === 'on watch' && T.doingShort('meal') === 'eating' && T.doingShort('evacuating') === 'getting out of here' && T.doingShort('coil_maintenance') === 'coil maintenance' && said('ordered', 'brig') === 'Doing what you asked me to in the brig.' && said('answering a call', 'mess') === 'Answering a call in the galley.', 'the crew list says it in a few words');
       ck(said('crew_mess_table', 'mess', 'Rounds') === 'Having something to eat.' && said('hanging_out_with_friends', 'gym', 'Rounds') === 'Nothing. I am off duty.' && T.doingShort('card_night') === 'off duty', 'free time: no work added');
+      for (const a of ['spending the evening', 'hobby', 'eat_wind_down', 'card_night', 'gym', 'stroll', 'laundry_natter']) { const l = [0, 0.4, 0.9].map(x => T.lineFor('duty.ask', { ...c, activity: a, room: 'lounge', tense: true }, () => x).text); ck(new Set(l).size === 3 && !/off duty|exercise|winding|Laundry/.test(l.join(' ')), `${a}: nobody is simply off duty while life support fails: ${l.join(' | ')}`); }
+      ck(T.lineFor('duty.ask', { ...c, activity: 'coil_maintenance', room: 'transporter', tense: true }, r).text === said('coil_maintenance', 'transporter') && T.lineFor('duty.ask', { ...c, activity: 'detained', tense: true }, r).text === 'Nothing. I am locked up.', 'whoever is at work says so then too');
       ck(T.resultLine('fix', { ok: false, why: 'Ensign Morin is already on a repair.' }, c, r).text === 'I am already on a repair.', 'they speak of themselves as I');
       ck(!/_/.test(said('deck_patrol_1', 'nowhere')) && said('', '') === 'My usual work.', 'never a raw id'); }
     ck(T.resultLine('order', { ok: true }, c, r).gesture === 'nod' && T.resultLine('order', { refused: true }, c, r).gesture === 'shake_head' && /report/.test(T.resultLine('order', { ok: false, why: 'Kaur does not report to you' }, c, r).text), 'result lines: ok / refused / why');

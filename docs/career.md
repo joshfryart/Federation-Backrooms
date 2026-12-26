@@ -43,7 +43,11 @@ The game saves at any moment: **Save** in the pause menu or the `J` menu, and by
 | `fix` | Two jobs of your own post to get eleven sleepers to sickbay | Both are done or given away |
 | `close` | The galley, where one of them is awake | You turn in |
 
-The choice: obey (15 points, and lateness then costs lives; a rescue job logged without doing it costs one whatever you chose), tell your boss (30; how fast they act depends on their trust, what you heard and the tag), call the captain (30, and your boss minds; not for the yeoman, whose boss is the captain), or a quiet favour (30, needs a friend, and may be found out for -20). Jobs count double on an episode day. A strong run is worth about 100.
+The choice: obey (15 points, and the rescue is then a race: about twice the walk plus 45 seconds, a warning, no extra time, and lateness costs lives; the same if your boss was slow to believe you). A rescue job logged without doing it costs a life whatever you chose, and its points are taken back that night. Or, tell your boss (30; how fast they act depends on their trust, what you heard and the tag), call the captain (30, and your boss minds; not for the yeoman, whose boss is the captain), or a quiet favour (30, needs a friend, and may be found out for -20). Jobs count double on an episode day. A strong run is worth about 100.
+
+What you can see of it: the ship is dim from the alarm until the choice, and the container hums. Pulling the handle is a click, a breath of darkness and a look at Button before the card. Pods leave the container six and then five (`gone`, shown only when you come back to the bay), two of them stand in sickbay, and Elin, the woman who woke up, sits in the galley. Button and Elin answer when you press E (`button()`, `elin()`). Each way has one sight of its own: a yellow cable from the ceiling (favour), one cold, dark deck (`coldDeck()`, told your boss), the captain at the container (called the captain), a paper tag on Button (obeyed). The next morning your boss has a line about it (`bossMorning()`).
+
+A career with a story to tell runs on the day watch (`file.dayWatch`): the day starts at 08:30 and the evening is an evening. A boss of another watch changes places with somebody of the same section.
 
 While it runs, and the morning after, the crew's first answer to small talk is about it (`talk()` and `dayAfter()`): by stage, then by what you did. Nobody mentions what only you could know.
 

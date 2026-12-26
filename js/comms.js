@@ -116,7 +116,7 @@ export class CommsSim {
   }
   // ---- ship system changes
   onShip(ev) {
-    if (!this.started || ev.quiet || (ev.type !== 'fault' && ev.type !== 'repair')) return;
+    if (!this.started || ev.quiet || (ev.type !== 'fault' && ev.type !== 'repair')) return; if (this.quiet && ev.type === 'repair' && ev.id === 'life' && ev.by === 'npc') return;   // Lost Property: patched is not back
     const id = ev.id, last = this.lastSys[id]; if (last != null && this.t - last < 12) return; this.lastSys[id] = this.t;
     const def = SYS[id], cands = this.roster.people.filter(p => p.dept === def.dept && !p.isPlayer && !['dead', 'corpse', 'evacuated'].includes(p.status));
     const withCall = cands.filter(p => this.profile(p)?.to.some(x => x.sys === id)).sort((a, b) => b.rank - a.rank || a.id - b.id), p = withCall[0] || cands.sort((a, b) => b.rank - a.rank || a.id - b.id)[0]; if (!p) return;

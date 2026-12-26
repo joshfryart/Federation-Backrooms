@@ -587,8 +587,9 @@ export class SocialGraph {
     return L;
   }
   // one spoken answer to "who do you hang out with?" — secrets only for a partner or close friend
-  talkLine(p, asker = null) {
-    const id = idOf(p), you = asker == null ? -1 : idOf(asker), pr = this.profiles[id], T = this.ties(id), mine = this.relation(id, you), intimate = mine && ['close-friend', 'spouse', 'romance'].includes(mine.type);
+  // fresh: the asker came aboard today (js/career.js known), so whatever the graph dealt the two of them has not happened yet
+  talkLine(p, asker = null, fresh = false) {
+    const id = idOf(p), you = asker == null ? -1 : idOf(asker), pr = this.profiles[id], T = this.ties(id), mine = this.relation(id, you), intimate = mine && !fresh && ['close-friend', 'spouse', 'romance'].includes(mine.type);
     const fam = (x) => this.people[x].family, bits = [], h = (k) => hash('talk', this.seed, id, k);
     const love = T.find(r => (r.type === 'spouse' || r.type === 'romance') && r.b !== you);
     if (love && (love.visible || intimate)) bits.push(love.visible ? (love.type === 'spouse' ? `Mostly with ${fam(love.b)}. We share quarters.` : `${fam(love.b)} and I have been seeing each other.`) : `Between us? ${fam(love.b)} and I are together. Keep it quiet.`);
@@ -599,13 +600,14 @@ export class SocialGraph {
     if (pr.loner && bits.length < 2) { if (g && bits.length) bits[0] = bits[0].replace(/^I never/, 'But I never'); bits.unshift('Honestly? I keep to myself.'); }
     const foe = T.find(r => r.type === 'feud'); if (foe && foe.b !== you && h(2) % 2) bits.push(`Just keep me away from ${fam(foe.b)}.`);
     if (!bits.length) bits.push(pr.newcomer ? "I'm still new aboard. Haven't really found my people yet." : 'Whoever is on my watch, I suppose.');
-    const yours = mine ? (REL_TYPES[mine.type].strong && mine.valence > 0 && h(3) % 2 ? 'And you, obviously.' : this.aboutYou(id, you)) : null;   // their history with the asker closes the answer
+    const yours = mine ? (!fresh && REL_TYPES[mine.type].strong && mine.valence > 0 && h(3) % 2 ? 'And you, obviously.' : this.aboutYou(id, you, fresh)) : null;   // their history with the asker closes the answer
     return yours ? bits.slice(0, 2).concat(yours).join(' ') : bits.slice(0, 3).join(' ');
   }
   // p's one line about their history with you (the player's dealt character), or null if there is none worth a line
-  aboutYou(p, you) {
+  aboutYou(p, you, fresh = false) {
     const id = idOf(p), u = idOf(you), r = this.relation(id, u); if (!r || id === u) return null;
     const pick = (l) => l[hash('you', this.seed, id, u) % l.length];
+    if (fresh) return pick(['And you, I suppose. We will see.', 'You are new. Sit with us tomorrow.', 'Not you yet. Ask me again in a week.']);
     if (r.attitude === 'sweet-on') return pick(['Oh, nobody in particular. Why, who is asking?', 'Is that an invitation? No. Of course not. Forget I said it.']);
     if (r.attitude === 'resents') return pick(['You got the stripe. I got the extra watches. Let us leave it there.', 'You would know who I spend time with if you had come up the long way.']);
     if (r.type === 'feud') return pick(['You know exactly how things stand between us.', 'Not with you. We both know why.']);

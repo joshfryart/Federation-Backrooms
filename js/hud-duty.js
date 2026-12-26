@@ -136,7 +136,7 @@ export function careerStops(D) {
   else if (o?.state === 'asked') out.push(row('order', o.label, o.offer ? loopIcon(o.offer.src) : 'mission', 'due', `${name} wants an answer`, { where: at(o.room) }));
   else if (o) out.push(row('order', o.label, o.offer ? loopIcon(o.offer.src) : 'mission', D.working || D.busy ? 'doing' : o.called ? 'overdue' : 'due', D.busy ? `${mmss(D.busy.left)} to go` : D.working ? 'Take your time' : `${mmss(Math.max(0, o.left))} left`, { where: at(o.room) }));
   else if (k) out.push(row(k.id, k.label || k.task, loopIcon(k), D.busy ? 'doing' : 'due', D.busy ? `${mmss(D.busy.left)} to go` : at(k.room)));
-  else if (ep?.stage === 'evening') out.push(row('off', 'Ask around', 'person', 'doing', ep.heard.length < 2 ? `${ep.heard.length} of 2 stories heard` : 'Off duty'));
+  else if (ep?.stage === 'evening') out.push(row('off', 'Ask around', 'person', 'doing', ep.heard.length < 2 ? `${ep.heard.length} of 2 stories heard` : 'You have heard enough'));
   else if (ep?.stage === 'close') out.push(row('off', 'See who woke up', 'heart', 'doing', at('mess')));
   else if (D.shift === 'off') out.push(row('off', 'Off duty', 'heart', 'doing', 'Turn in when you like'));
   else out.push(row('wait', 'Between jobs', 'clock', 'doing', `${name} will call you`));
@@ -373,6 +373,9 @@ export class DutyHUD {
     this.endEl.innerHTML = `<div class="card"><div class="scr">${html}</div>${head ? `<h4>${esc(head)}</h4>` : ''}<div class="acts${head ? ' pick' : ''}"></div></div>`; const a = this.endEl.querySelector('.acts');
     for (const x of actions) { const b = document.createElement('button'); b.textContent = x.label; if (x.sub) { const s = document.createElement('small'); s.textContent = x.sub; b.append(s); } b.onclick = () => { this.endEl.classList.remove('show'); x.run(); }; a.appendChild(b); }
     this.endEl.classList.add('show');
+    // text below the fold (a phone held sideways): say so, and keep the buttons pale until the end of it has been on screen
+    const card = this.endEl.firstChild, scr = card.querySelector('.scr'), more = document.createElement('div'), seen = () => { if (scr.scrollTop + scr.clientHeight >= scr.scrollHeight - 5) { card.classList.remove('more', 'pale'); more.remove(); } };
+    if (scr.scrollHeight - scr.clientHeight > 5) { more.className = 'morebelow'; more.setAttribute('role', 'button'); more.textContent = 'More below ▾'; more.onclick = () => scr.scrollBy({ top: scr.clientHeight * 0.8, behavior: 'smooth' }); card.classList.add('more'); if (card.querySelector('.tale')) card.classList.add('pale'); scr.after(more); scr.addEventListener('scroll', seen, { passive: true }); seen(); }
   }
   hideEnd() { this.endEl?.classList.remove('show'); }
 }
