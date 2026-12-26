@@ -106,6 +106,7 @@ const OWN = {
   cargo: { trouble: 'I have had that container beside me since it came in. I only thought it was a noisy one.', fix: 'I walked round that container all day with a strap in my hand. I never put my ear to it.' },
 };
 const HOLD = { fix: 'I knew somebody on the Marigold. I have not dared to look at the faces yet.', close: 'My friend from the Marigold is awake. Thirty-one years, and we went straight back to talking about bread.', loss: 'My friend from the Marigold is alive. I do not know what to say to the others.' };
+const ON_THE_WAY = 'They say my friend is awake. I am walking as slowly as I can. What do I even say?';   // the same person, until they have reached sickbay
 // and how they are, when you ask: once you have sat down with them, and from the alarm on
 const HOLD_FEEL = { evening: 'Better. I had not said her name out loud in a long time.', trouble: 'If that box is what is hurting us, then it has to go. I know that. I do not have to like it.', fix: 'My hands are shaking. Give me something to carry.', close: 'I keep laughing, and then I have to sit down.', loss: 'Glad. And then I think of the others, and I have to sit down.' };
 // your bunkmate and the blue mug: it is back on the shelf the morning after
@@ -264,9 +265,10 @@ export class LostProperty {
   /** what somebody says in passing about what is going on aboard. The card with the choice is yours alone: nobody talks as if they had seen it */
   talk(p) {
     const s = this.s, dark = s.choice === 'cut' || s.choice === 'other', at = ['close', 'done'].includes(s.stage) ? s.saved < SLEEPERS ? 'loss' : dark ? 'dark' : 'close' : s.stage === 'fix' && dark ? 'race' : s.stage, plain = { dark: 'close', race: 'fix' }[at];
-    const own = (o) => o?.[at] || o?.[plain], one = (l) => Array.isArray(l) ? l[this.people_.filter(x => x.billet === p.billet).indexOf(p) % l.length] : l, busy = ['trouble', 'fix'].includes(s.stage), doing = this.D.sim?.where?.(p)?.activity || '';
+    const own = (o) => o?.[at] || o?.[plain], one = (l) => Array.isArray(l) ? l[this.people_.filter(x => x.billet === p.billet).indexOf(p) % l.length] : l, busy = ['trouble', 'fix'].includes(s.stage), w = this.D.sim?.where?.(p), doing = w?.activity || '';
     if (p === this.captain && !(p === this.boss && busy) && own(CAPTAIN)) return own(CAPTAIN); if (p === this.boss && s.stage !== 'work') return own(BOSS) || '';
     if (/^sleep/.test(doing) && !(this.D.sim?.where?.(p)?.transit && /^story_/.test(this.D.sim.overrideOf?.(p)?.activity || ''))) { const l = own(ASLEEP); if (l) return l[p.id % 2]; }
+    if (p === this.cast.hold && s.stage === 'close' && (w?.transit || w?.room !== 'sickbay')) return ON_THE_WAY;
     const mine = (p === this.cast.hold && !(busy && /^story_ward/.test(doing)) && own(HOLD)) || (p === this.bunk && own(BUNK)) || ((!busy || ANYWHERE.includes(p.billet) || /^story_/.test(doing) || workDoing(doing)) && own(OWN[p.billet])); if (mine) return one(mine);
     return some(p, s.stage, TALK[at]);
   }
