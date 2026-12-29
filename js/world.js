@@ -1960,7 +1960,7 @@ export class World {
     }
     if (this.steadyMat) {
       const a = this.alertAmt, pulse = 0.55 + 0.45 * Math.sin(t * 6);
-      const lf = this.lightFault || 0, dip = lf && (Math.sin(t * 13.1) + Math.sin(t * 5.3) + Math.sin(t * 29.7)) > 2.2 - lf * 0.9 ? (lf > 1 ? 0.04 : 0.3) : 1;   // lighting grid faults
+      const lf = this.lightFault || 0, dip = lf && !this.steadyLamps && (Math.sin(t * 13.1) + Math.sin(t * 5.3) + Math.sin(t * 29.7)) > 2.2 - lf * 0.9 ? (lf > 1 ? 0.04 : 0.3) : 1;   // lighting grid faults
       this.steadyMat.color.copy(this.lightCol).lerp(this.alertCol, a * pulse).multiplyScalar((1 - a * 0.35) * this.powerAmt * dip * (lf > 1 ? 0.45 : 1));
     }
     // emergency lamps: faint when all is well, beating on alert, steady and bright when the power is out

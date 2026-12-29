@@ -122,11 +122,13 @@ export function createSave(storage) {
     if (!m) { const text = rd(SAVE_KEY); if (text && !rd(BACKUP_KEY)) wr(BACKUP_KEY, text); } }   // unreadable, or from a newer game: the flush below writes over it, so keep its text first (the oldest copy stays)
 
   // two tabs with the game open: each keeps the whole save in memory, so before writing, whatever another tab did to a career file since is taken over. known: the files as this tab last read or wrote them; foreign: files changed elsewhere since this tab loaded them
-  let last = null, known = [], newer = false; const foreign = new Set(), strs = (l) => Array.from({ length: SLOTS }, (_, i) => JSON.stringify(l?.[i] ?? null));
+  let last = rd(SAVE_KEY), known = [], newer = false; const foreign = new Set(), strs = (l) => Array.from({ length: SLOTS }, (_, i) => JSON.stringify(l?.[i] ?? null));
   function sync() {
-    const raw = last === null ? null : rd(SAVE_KEY); if (!raw || raw === last) return; let m = null; try { m = migrate(JSON.parse(raw)); } catch (e) { /* unreadable: ours is the good one */ } if (!m) return;
+    const raw = rd(SAVE_KEY); if (!raw || raw === last) return; let m = null; try { m = migrate(JSON.parse(raw)); } catch (e) { /* unreadable: ours is the good one */ } if (!m) return;
     strs(m.careers).forEach((s, i) => { if (s !== known[i]) { known[i] = s; data.careers[i] = cleanFile(m.careers?.[i]); foreign.add(i); } }); last = raw;
+    const { careers, ...rest } = clean(m); Object.assign(data, rest);   // settings, records and the free roam ships too: every change of ours is written the moment it is made, so what is there is newer
   }
+  known = strs(data.careers);
   function flush(all = false) {
     if (!all) sync(); ok = !storage?.memory;   /* index.html's stand-in for blocked storage: gone with the page */ const text = JSON.stringify(data); if (wr(SAVE_KEY, text)) { last = text; known = strs(data.careers); } if (all) foreign.clear(); wr('fb_cfg', JSON.stringify(data.cfg)); wr('fb_meta', JSON.stringify(data.meta)); wr('fb_best', String(data.best)); return ok; }
   function snapExtras() { for (const k of EXTRA_KEYS) { const v = rd(k); if (v != null) data.extra[k] = String(v).slice(0, 400); else delete data.extra[k]; } }
@@ -134,14 +136,14 @@ export function createSave(storage) {
 
   return {
     get data() { return data; }, get persistent() { return ok; },
-    cfg: () => data.cfg, setCfg(o) { data.cfg = clean({ cfg: o }).cfg; flush(); return data.cfg; },
-    meta: () => ({ ...data.meta }), setMeta(o) { data.meta = clean({ meta: o }).meta; flush(); },
-    best: () => data.best, setBest(n) { data.best = Math.max(data.best, num(n, 0, 0, 999) | 0); flush(); return data.best; },
+    cfg: () => data.cfg, setCfg(o) { sync(); data.cfg = clean({ cfg: o }).cfg; flush(); return data.cfg; },
+    meta: () => ({ ...data.meta }), setMeta(o) { sync(); data.meta = clean({ meta: o }).meta; flush(); },
+    best: () => data.best, setBest(n) { sync(); data.best = Math.max(data.best, num(n, 0, 0, 999) | 0); flush(); return data.best; },
     board: (mode) => (data.board[mode] || []).map((r) => ({ ...r })),
     runs: () => data.runs.map((r) => ({ ...r })),
     // hull: which ship's slot (js/ships.js hull id); none or 'saintjohn' = the plain slot. Each ship keeps its own engineering, sector and voyage.
     ship: (hull) => { const v = slotOf(hull) ? data.ships[hull] : data.ship; return v ? JSON.parse(JSON.stringify(v)) : null; },
-    setShip(o, hull) { const c = cleanShip(o); if (slotOf(hull)) { if (c) data.ships[hull] = c; else delete data.ships[hull]; } else data.ship = c; flush(); return !!c; },
+    setShip(o, hull) { sync(); const c = cleanShip(o); if (slotOf(hull)) { if (c) data.ships[hull] = c; else delete data.ships[hull]; } else data.ship = c; flush(); return !!c; },
     // the career files (js/career.js): 0, 1, 2. setCareer(i, null) erases one
     careers: () => { sync(); foreign.clear(); return JSON.parse(JSON.stringify(data.careers)); }, career: (i) => (sync(), foreign.delete(i), data.careers[i]) ? JSON.parse(JSON.stringify(data.careers[i])) : null,
     /** true when the last setCareer was refused: another tab wrote that file after this one loaded it */
@@ -149,7 +151,7 @@ export function createSave(storage) {
     setCareer(i, f) { newer = false; if (!(i >= 0 && i < SLOTS)) return false; sync(); if (f && foreign.has(i)) { newer = true; return false; } foreign.delete(i); data.careers[i] = f ? cleanFile(f) : null; return flush() && (!f || !!data.careers[i]); },
     // record one finished run: update career counters + best deck, append to history, insert into the board. rank = 1-based place on the board or 0 (missed the top 10)
     recordRun(run) {
-      const r = cleanRun({ t: Date.now(), ...run }); if (!r) return { rank: 0, entry: null };
+      const r = cleanRun({ t: Date.now(), ...run }); if (!r) return { rank: 0, entry: null }; sync();
       data.meta.runs++; data.meta.bestDeck = Math.max(data.meta.bestDeck, r.decks); data.meta.kills += r.kills; if (r.won) data.meta.wins++;
       data.best = Math.max(data.best, r.decks);
       data.runs = [...data.runs, r].slice(-RUN_HISTORY);
@@ -161,6 +163,7 @@ export function createSave(storage) {
     importJSON(text) {
       let d; try { d = JSON.parse(text); } catch (e) { return { ok: false, error: 'Not a JSON file' }; }
       if (!isObj(d) || (d.game && d.game !== 'starfarers-backdecks')) return { ok: false, error: 'Not a Starfarers save' };
+      if (!d.game && !['cfg', 'meta', 'careers', 'runs', 'board', 'ship'].some(k => isObj(d[k]) || Array.isArray(d[k]))) return { ok: false, error: 'Not a Starfarers save' };   // some other JSON file: it would have emptied everything
       const m = migrate(d); if (!m) return { ok: false, error: 'Save is from a newer version of the game' };
       data = clean(m); for (const k of EXTRA_KEYS) { if (data.extra[k] != null) wr(k, data.extra[k]); else rm(k); }
       flush(true); return { ok: true };

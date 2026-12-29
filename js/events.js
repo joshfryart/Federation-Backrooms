@@ -254,6 +254,8 @@ export class ShipEvents {
     if (a.i < a.steps.length) { const ev = { what: 'step', text: `Next: ${a.steps[a.i].text}.` }; this.queue.push(ev); return ev; }
     return this.finish(t, ctx, null);
   }
+  /** over without a word or a mark: something bigger has begun (the career's story). The active event, or null */
+  drop(ctx = {}) { const a = this.active; if (!a) return null; if (EVENT_TYPES[a.type].alert) this.toClear.push([EVENT_TYPES[a.type].alert, a.id]); this.active = null; this.putBack(a, this.helped); this.helped = null; this.drain(ctx); return a; }
   finish(t, ctx, forced) {
     const a = this.active, T = EVENT_TYPES[a.type], secs = a.spent;
     let grade = forced || (secs <= T.par && a.harm === 0 ? 'Commendation' : secs <= T.par * 2 && a.harm <= 2 ? 'Handled' : 'Handled late');

@@ -143,8 +143,8 @@ export class PadInput {
     if (typeof document === 'undefined') return;
     const boot = document.getElementById('boot-go'); if (boot && boot.getClientRects().length && !boot.disabled) { if (down(0) || down(9)) boot.click(); return; }
     const [box, T] = this.screenBox(); if (box !== this.box) { this.box = box; this.cur = -1; }
-    let i = T.indexOf(document.activeElement); if (i < 0) i = this.cur; if (!T[i]) i = Math.max(0, T.findIndex(e => e.matches('#begin, .pinned')), T.findIndex(e => e.matches('.cur')));
-    this.dirNav(lx, ly, down, (code, d) => { if (T.length) { i = (i + (d === 1 || d === 3 ? 1 : -1) + T.length) % T.length; this.cur = i; T[i].focus({ preventScroll: true }); T[i].scrollIntoView?.({ block: 'nearest' }); } }, dt);
+    let i = T.indexOf(document.activeElement); if (i < 0) i = this.cur; const even = !!box?.querySelector('.acts.even'), scr = document.body.classList?.contains('ts-on') ? box?.querySelector('.card') : box?.querySelector('.scr'); if (!T[i] && even) i = -1;   /* a real question: nothing is chosen until you choose */ else if (!T[i]) i = Math.max(0, T.findIndex(e => e.matches('#begin, .pinned')), T.findIndex(e => e.matches('.cur')));
+    this.dirNav(lx, ly, down, (code, d) => { if (scr && (d === 1 ? scr.scrollHeight - scr.clientHeight - scr.scrollTop > 5 : d === 0 && i <= 0 && scr.scrollTop > 0)) { scr.scrollTop += (d === 1 ? 0.6 : -0.6) * scr.clientHeight; return; } if (T.length) { i = (i < 0 ? (d === 1 || d === 3 ? -1 : 0) : i); i = (i + (d === 1 || d === 3 ? 1 : -1) + T.length) % T.length; this.cur = i; T[i].focus({ preventScroll: true }); T[i].scrollIntoView?.({ block: 'nearest' }); } }, dt);
     this.clearSel(); const el = T[i]; if (el && this.active) el.classList.add('padsel');
     if (down(1)) { if (this.G.phase === 'select') this.tap('Escape'); else box?.querySelector('#fileback, #whoback, #optback, #credback, #companyback, #resume')?.click(); }
     else if (el && (down(0) || (down(9) && this.G.phase === 'title'))) el.click();

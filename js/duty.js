@@ -128,7 +128,7 @@ export class Duty {
   }
   _record(l, q, debt, by, { noScore = false } = {}) {
     const sys = l.sys || 'misc'; this.ledger[sys] = (this.ledger[sys] || 0) + debt; this.debt += debt;
-    this.entries.push({ t: this.t, loop: l.id, label: l.label, q, debt, sys, by: by?.short || null, found: false });
+    this.entries.push({ t: this.t, loop: l.id, label: l.tale || l.label, q, debt, sys, by: by?.short || null, found: false });
     if (q === 'proper' && this.ledger[sys] > 0) this.ledger[sys] = Math.max(0, this.ledger[sys] - 0.5);
     if (!noScore) { this.maxScore += 1; this.score += { proper: 1, rushed: 0.55, faked: 0.2, skipped: 0 }[q] ?? 0; }
     // neglect catches up with the ship: every 3 points of debt on a system damages it

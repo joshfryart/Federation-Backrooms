@@ -8,6 +8,7 @@ const CSS = `
 body.ts-on .screen .in, body.ts-on #sn-panel, body.ts-on #fc-card, body.ts-on #fc-keys, body.ts-on #toast, body.ts-on #prompt, body.ts-on #caps > *, body.ts-on #liftui, body.ts-on #bd-end .scr, body.ts-on #bd-brief .bdc, body.ts-on #bd-menu .o, body.ts-on #tk .subt .tx, body.ts-on #tk .tl button, body.ts-on #bd-end .acts button, body.ts-on #subs > *, body.ts-on #bd-board > *, body.ts-on #cdt-ask > *, body.ts-on #ac-banner > * { zoom: var(--ui-text, 1); }
 body.ts-on.touch :is(#subs, #bd-board, #ac-banner) > * { zoom: min(var(--ui-text, 1), 1.2); }   /* a phone has no room for more: what they say has to stay on the screen */
 body.rm *, body.rm *::before, body.rm *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; scroll-behavior: auto !important; }
+body.ts-on #bd-end .card { overflow: auto; } body.ts-on #bd-end .card > * { flex: none; } body.ts-on #bd-end :is(.scr, .acts) { overflow: visible; max-height: none; } body.ts-on #bd-end .morebelow { position: sticky; bottom: 0; background: #3b3357; }
 #bd-end .scr:focus { outline: none; }
 #bd-end button:focus-visible, .morebelow:focus-visible, .btn:focus-visible, .settings :focus-visible, .pace button:focus-visible { outline: 2px solid #58c9b9; outline-offset: 2px; }
 `;
