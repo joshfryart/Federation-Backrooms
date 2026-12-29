@@ -1955,7 +1955,7 @@ export class World {
     for (const s of this.spin) { s.rotation.y += dt * 0.8; s.rotation.x += dt * 0.3; }
     if (this.core) this.core.material.opacity = 0.7 + Math.sin(t * 3) * 0.15;
     if (this.flickMat) {
-      const f = (Math.sin(t * 31) + Math.sin(t * 17.3) + Math.sin(t * 5.1)) > 1.4 ? 0.15 : (Math.random() < 0.03 ? 0.4 : 1);
+      const k = Math.floor(t * 2.5), h = Math.sin(k * 127.1) * 43758.5453, f = !this.steadyLamps && h - Math.floor(h) < 0.4 && t * 2.5 - k < 0.3 ? 0.2 : 1;   // a broken lamp: at most two and a half dips a second (three are the limit for people with epilepsy), none with calm visuals
       this.flickerF = f; this.flickMat.color.copy(this.lightCol).multiplyScalar(f * this.powerAmt);
     }
     if (this.steadyMat) {

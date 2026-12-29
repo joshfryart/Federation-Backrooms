@@ -48,7 +48,7 @@ export function cleanLook(l = {}) {
   for (const k of LOOK_KEYS) { if (k === 'body') continue; const list = optionsFor(k, out); out[k] = list.some(o => o.key === l?.[k]) ? l[k] : list[k === 'build' || k === 'tall' ? 1 : 0].key; }
   return out;
 }
-const cleanName = (s, other) => String(s ?? '').replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18) || other;
+const cleanName = (s, other) => [...String(s ?? '').replace(/[<>&"]|\p{Cf}/gu, '').replace(/[\s\p{Cc}]+/gu, ' ').trim()].slice(0, 18).join('').trim() || other;
 export const randomName = (rnd = Math.random) => ({ given: pickOf(GIVEN, rnd), family: pickOf(FAMILY, rnd) });
 export const newCharacter = (rnd = Math.random) => ({ ...randomName(rnd), billet: pickOf(POSTS, rnd).key, look: randomLook(rnd) });
 export function cleanCharacter(c) { return { given: cleanName(c?.given, 'Alex'), family: cleanName(c?.family, 'Roy'), billet: POSTS.some(b => b.key === c?.billet) ? c.billet : POSTS[0].key, look: cleanLook(c?.look) }; }

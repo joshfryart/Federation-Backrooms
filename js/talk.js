@@ -220,7 +220,7 @@ const GOSSIP_TYPE = {
 const DOING = [   // first match wins; the text before {w} is a whole thought on its own
   [/^evacuating/, 'Getting out of here. You should too.'], [/^stations/, 'Emergency station{w}.'], [/^getting clear/, 'Keeping out of there until it is safe.'], [/^damage control/, 'Damage control{w}.'],
   [/^ordered/, 'Doing what you asked me to{w}.'], [/^waiting for you/, 'Waiting for you{w}.'], [/^helping/, 'Giving you a hand{w}.'], [/^responding|^answering/, 'Answering a call{w}.'], [/^mission/, 'I have a job to do for the mission{w}.'], [/^detained/, 'Nothing. I am locked up.'], [/^recovering/, 'Getting my breath back.'], [/^looking for a mug/, 'Looking for my mug. It has to be somewhere.'], [/^spending the evening/, 'Nothing. I am off duty.'], [/^repairing/, 'A repair{w}.'],
-  [/^story_bridge/, 'I have the bridge until this is over.'], [/^story_look/, 'Looking for one face. I am nearly brave enough.'], [/^story_boss/, 'Seeing that everybody gets their orders.'], [/^story_power/, 'Life support. I am giving it every bit of power I can find.'], [/^story_air/, 'The air. I am keeping it moving for as long as I can.'], [/^story_beam/, 'Beaming the weakest ones to sickbay. One at a time, and very gently.'], [/^story_friend/, 'Sitting with somebody I had not seen for thirty-one years.'], [/^story_ward/, 'The people from the container. They need all of us.'], [/^story_pods/, 'Getting the pods to sickbay, one at a time.'], [/^story_soup/, 'Soup. For eleven people who have not eaten in thirty-one years.'], [/^story_visit/, 'I came down to see them for myself.'], [/^story_guest/, 'Keeping the people from the container company.'],
+  [/^story_bedside/, 'Counting them. I have done it four times now.'], [/^story_bridge/, 'I have the bridge until this is over.'], [/^story_look/, 'Looking for one face. I am nearly brave enough.'], [/^story_boss/, 'Seeing that everybody gets their orders.'], [/^story_power/, 'Life support. I am giving it every bit of power I can find.'], [/^story_air/, 'The air. I am keeping it moving for as long as I can.'], [/^story_beam/, 'Beaming the weakest ones to sickbay. One at a time, and very gently.'], [/^story_friend/, 'Sitting with somebody I had not seen for thirty-one years.'], [/^story_ward/, 'The people from the container. They need all of us.'], [/^story_pods/, 'Getting the pods to sickbay, one at a time.'], [/^story_soup/, 'Soup. For eleven people who have not eaten in thirty-one years.'], [/^story_visit/, 'I came down to see them for myself.'], [/^story_guest/, 'Keeping the people from the container company.'],
   [/^sleep/, 'I am meant to be asleep.'], [/^wake_up|^wake_and_(dress|prep)|^get_ready|^wash|^wake_(and_)?wash|dress$/, 'Just getting myself ready.'],
   [/clean_|serve_meal|prep_meal|^prep_next/, 'Working the galley.'], [/meal_prep|breakfast_prep/, 'Getting a meal ready.'], [/meal|breakfast|dinner|supper|^pre_duty$/, 'Having something to eat.'], [/^ops_coffee/, 'A cup of coffee with the others.'], [/coffee|tea_break/, 'A cup of coffee before I go on.'],
   [/wind_down|unwind|decompress/, 'Nothing now. I am winding down.'], [/^gym|exercise/, 'Getting some exercise.'], [/^holo_playroom|hobby|recreation|rec_bar|personal|free|reading$|stroll|walkabout$/, 'Nothing. I am off duty.'],
@@ -312,7 +312,7 @@ body.talking>:not(#view):not(#tk):not(.screen):not(#fade):not(#ui-resume):not(sc
 #tk .badge{position:absolute;right:3vw;top:calc(7vh + 10px);font:10px var(--f-m,monospace);letter-spacing:.14em;color:#58c9b9;border:1px solid #58c9b9;border-radius:3px;padding:3px 8px;background:rgba(88,201,185,.08)}#tk .badge i{display:inline-block;width:6px;height:6px;background:#58c9b9;border-radius:50%;margin-right:6px;animation:tkpl 1.6s infinite}@keyframes tkpl{50%{opacity:.25}}
 #tk .right{position:absolute;right:3vw;top:calc(7vh + 34px);bottom:calc(7vh + 8px);width:min(42vw,520px);display:flex;flex-direction:column;justify-content:space-between;gap:6px}
 #tk .subt{background:var(--pan);border:1px solid var(--line);border-radius:6px;padding:9px 14px;min-height:64px}#tk .subt .nm{font:10px var(--f-m,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--uc,#f2a03d)}#tk .subt .tx{font-size:clamp(14px,2.4vh,21px);line-height:1.28;margin-top:3px}
-#tk .subt .cur{display:inline-block;width:7px;height:.9em;background:#f2a03d;margin-left:2px;vertical-align:-2px;animation:tkbl 1s steps(2) infinite}@keyframes tkbl{50%{opacity:0}}
+#tk .tmore{display:none;position:absolute;right:1rem;bottom:.15rem;padding:0 .5rem;border-radius:.4rem;background:rgba(20,14,34,.9);color:#fff;font:700 .85rem/1.5 var(--f-d,Arial);pointer-events:none}#tk .tmore.on{display:block}#tk .subt .cur{display:inline-block;width:7px;height:.9em;background:#f2a03d;margin-left:2px;vertical-align:-2px;animation:tkbl 1s steps(2) infinite}@keyframes tkbl{50%{opacity:0}}
 #tk .you{font-size:13px;color:var(--dim);font-style:italic;min-height:18px;margin-top:4px}#tk .you.no{color:#ff5a4a;font-style:normal}
 #tk .wbox{position:relative;flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;pointer-events:auto}#tk .wbox svg{height:100%;max-height:min(56vh,560px);width:auto;max-width:100%;overflow:visible}
 #tk .wseg{fill:rgba(9,14,24,.82);stroke:rgba(150,180,210,.35);stroke-width:1;cursor:pointer}#tk .wseg.hov{fill:rgba(242,160,61,.92);stroke:#ffd9a0}#tk .wseg.off{fill:rgba(9,14,24,.5);stroke-dasharray:3 3;cursor:not-allowed}#tk .wseg.off.hov{fill:rgba(255,90,74,.25);stroke:#ff5a4a}
@@ -388,7 +388,7 @@ export class Talk {
     const at = (ev) => ev.target.closest('[data-i],[data-go]'), tl = this.dom.tl;
     tl.addEventListener('mousemove', (ev) => { const b = at(ev); if (!this.W || !b || b.dataset.i == null) return; const i = +b.dataset.i, W = this.W; if ((W.open != null ? W.sub : W.sel) === i) return; if (W.open != null) W.sub = i; else W.sel = i; this.markLine(); });
     tl.addEventListener('mousedown', (ev) => { ev.stopPropagation(); ev.preventDefault(); const b = at(ev); if (!b || !this.W || !this.M.inputOk) return; if (b.dataset.go === 'leave') this.end(); else if (b.dataset.go === 'back') { lineBack(this.W); this.renderWheel(); } else this.lineTake(+b.dataset.i); });
-    addEventListener('keydown', (ev) => this.keydown(ev), true);
+    addEventListener('keydown', (ev) => this.keydown(ev), true); addEventListener('resize', () => { if (this.active && this.dom?.tx.textContent) this.fit(); });
   }
   lineTake(i) { const r = linePick(this.W, i); if (!r) return; if (r.open != null) this.renderWheel(); else this.pick(r.item || r.off); }
   markLine() { const W = this.W, k = W.open != null ? W.sub : W.sel; this.dom.tl.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('hov', +b.dataset.i === k)); }
@@ -407,7 +407,12 @@ export class Talk {
       const px = parseFloat(getComputedStyle(tx).fontSize); for (const k of [0.92, 0.84]) { tx.style.fontSize = px * k + 'px'; if (H(tx).height <= room) break; }
       if (H(tx).height > room) { const zoom = H(tx).height / (tx.offsetHeight || 1); tx.style.maxHeight = Math.max(48, room / zoom) + 'px'; tx.style.overflowY = 'auto'; tx.style.pointerEvents = 'auto'; }
     }
-    tx.innerHTML = was; tx.scrollTop = 1e4;
+    tx.innerHTML = was; tx.scrollTop = this.typing ? 1e4 : 0; this.moreCue();
+  }
+  /** a speech that does not fit: once it is said you are back at its first words, and told that there is more */
+  moreCue() {
+    const tx = this.dom.tx, more = this.dom.more ||= tx.parentNode.appendChild(Object.assign(document.createElement('div'), { className: 'tmore', textContent: 'More below ▾' }));
+    more.classList.toggle('on', !this.typing && tx.scrollHeight - tx.clientHeight - tx.scrollTop > 6); tx.onscroll = () => this.moreCue();
   }
   toView(x, y) { const r = this.dom.svg.getBoundingClientRect(), sc = WV / (Math.min(r.width, r.height) || 1); return [(x - r.left - r.width / 2) * sc, (y - r.top - r.height / 2) * sc]; }
   renderWheel() { if (!this.dom || !this.W) return; if (conduitOn()) { this.renderLine(); return; } const P = UIHUB.portraits; this.dom.svg.innerHTML = wheelSVG(this.W, { portrait: P ? (p) => P.get(p) : null }); }
@@ -708,7 +713,7 @@ export class Talk {
   }
   typeStep(dt) {
     const ty = this.typing; if (!ty || !this.dom) return; ty.n += dt * TALK.cps; const n = Math.min(ty.text.length, Math.floor(ty.n));
-    if (n >= ty.text.length) { this.dom.tx.textContent = ty.text; this.typing = null; } else if (n !== ty.shown) { ty.shown = n; this.dom.tx.innerHTML = esc(ty.text.slice(0, n)) + '<span class="cur"></span>'; if (this.dom.tx.style.maxHeight) this.dom.tx.scrollTop = 1e4; }
+    if (n >= ty.text.length) { this.dom.tx.textContent = ty.text; this.typing = null; if (this.dom.tx.style.maxHeight) this.dom.tx.scrollTop = 0; this.moreCue(); } else if (n !== ty.shown) { ty.shown = n; this.dom.tx.innerHTML = esc(ty.text.slice(0, n)) + '<span class="cur"></span>'; if (this.dom.tx.style.maxHeight) this.dom.tx.scrollTop = 1e4; }
   }
 
   // ---------------------------------------------------------------- HUD pieces

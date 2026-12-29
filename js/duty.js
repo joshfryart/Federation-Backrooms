@@ -65,7 +65,7 @@ export class Duty {
   setPlace(deckNo, room) { this.place = { deckNo, room }; }
   // base trust: seeded jitter, warmer for the player's friends and cooler for rivals (js/social.js via sim.social; 0 without a graph)
   trust(p) { return this.trustMap.get(p.id ?? p) ?? Math.max(0, Math.min(1, 0.5 + (hash01('trust', this.seed, p.id) - 0.5) * 0.2 + (this.sim?.social?.trustBias(this.player, p) || 0))); }
-  _bump(p, d) { const k = p.id; this.trustMap.set(k, Math.max(0, Math.min(1, this.trust(p) + d))); this.sim?.social?.onTrustEvent(p, this.player, d, 'how you did your job'); }
+  _bump(p, d) { if (!p) return; const k = p.id; this.trustMap.set(k, Math.max(0, Math.min(1, this.trust(p) + d))); this.sim?.social?.onTrustEvent(p, this.player, d, 'how you did your job'); }
   get avgTrust() { const l = this.roster.people.filter(p => LIVE(p) && p !== this.player); return l.reduce((a, p) => a + this.trust(p), 0) / Math.max(1, l.length); }
   loop(id) { return this.loops.find(l => l.id === id); }
   status(l) { return l.state === 'doing' ? 'doing' : l.state === 'due' ? (this.t - l.dueAt > 60 * (this.pace.T || 1) ? 'overdue' : 'due') : 'idle'; }

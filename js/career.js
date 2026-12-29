@@ -10,7 +10,7 @@
 //   deathChoices(file)  wakeInSickbay(file)  joinAsNew(file, character)  startAgain(file)      what a death can lead to
 // Time is fair: an order's clock starts when you take it (or 20 s after it was given), allows twice the walk and more, and stands still while
 // your hands are on the job, in every menu and in every conversation. Running over costs a call first, and only then the job.
-import { nextEpisode, makeEpisode, cleanStory, dayAfter, bossMorning, bunkOf, LostProperty } from './episode.js';
+import { nextEpisode, makeEpisode, cleanStory, dayAfter, bossMorning, bunkOf, LostProperty, EP_POINTS } from './episode.js';
 import { hash, hash01 } from './clock.js';
 import { RoamDuty } from './roam.js';
 import { MISSION_ORDER } from './duty.js';
@@ -32,7 +32,7 @@ const LIVE = (p) => p && !['dead', 'corpse', 'evacuated'].includes(p.status);
 export const timeFor = (walk, job = 45, urgent = false) => Math.round(urgent ? walk * 1.5 + job * 1.5 + 20 : walk * 2 + job * 2 + 60);
 /** the pods are failing: about twice the real way (you walk three times as fast as the crew plan for) and 45 seconds to find it. Hands at work and a talk still stop the clock */
 export const raceFor = (walk) => Math.round(45 + walk * 0.7);
-export const sayTime = (s) => s < 50 ? 'under a minute' : s < 100 ? 'about a minute and a half' : `about ${Math.round(s / 60)} minutes`;
+export const sayTime = (s) => s < 50 ? 'under a minute' : s < 75 ? 'about a minute' : s < 100 ? 'about a minute and a half' : `about ${Math.round(s / 60)} minutes`;
 
 // ---------------------------------------------------------------- the file
 const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
@@ -56,7 +56,7 @@ function cleanSnap(s) {
     duty: {
       t: num(d.t), shift: ['report', 'duty', 'off'].includes(d.shift) ? d.shift : 'report', wait: num(d.wait, 5, 0, 600), nudges: num(d.nudges, 0, 0, 5) | 0, given: num(d.given, 0, 0, 99) | 0, swaps: num(d.swaps, 0, 0, 99) | 0, extra: num(d.extra, 0, 0, 999) | 0, points: num(d.points, 0, -999, 999), ep: LostProperty.clean(d.ep),
       did: (Array.isArray(d.did) ? d.did : []).filter(isObj).slice(-40).map(x => ({ label: str(x.label), room: roomKey(x.room), how: str(x.how, 12), points: num(x.points, 0, -99, 99), ...(x.late === true && { late: true }) })), met: (Array.isArray(d.met) ? d.met : []).filter(Number.isInteger).slice(0, 80), refused: str(d.refused), stats: numbers(d.stats, 1e6), score: num(d.score), maxScore: num(d.maxScore),
-      order: o && roomKey(o.room) ? { kind: ['task', 'place'].includes(o.kind) ? o.kind : 'round', key: str(o.key, 120), label: str(o.label), room: o.room, billet: str(o.billet, 20), state: o.state === 'asked' ? 'asked' : 'active', left: num(o.left, 60, -600, 3600), limit: num(o.limit, 60, 1, 3600), asked: num(o.asked, 0, 0, 600), urgent: !!o.urgent, called: !!o.called, helped: !!o.helped, more: !!o.more } : null,
+      order: o && roomKey(o.room) ? { kind: ['task', 'place'].includes(o.kind) ? o.kind : 'round', key: str(o.key, 120), label: str(o.label), room: o.room, billet: str(o.billet, 20), state: o.state === 'asked' ? 'asked' : 'active', left: num(o.left, 60, -600, 3600), limit: num(o.limit, 60, 1, 3600), asked: num(o.asked, 0, 0, 600), urgent: !!o.urgent, called: !!o.called, helped: !!o.helped, more: !!o.more, warned: !!o.warned } : null, helper: Number.isInteger(d.helper) ? d.helper : null,
       own: isObj(d.own) ? { kind: d.own.kind === 'task' ? 'task' : 'round', billet: str(d.own.billet, 20), key: str(d.own.key, 120) } : null,
       crew: { t: num(c.t), mission: MISSION_ORDER.includes(c.mission) ? c.mission : null, done: (Array.isArray(c.done) ? c.done : []).filter(x => typeof x === 'string').slice(0, 60).map(x => str(x, 160)), breakLeft: num(c.breakLeft), half: !!c.half, ledger: numbers(c.ledger, 1e3), stats: numbers(c.stats, 1e6) },
     },
@@ -91,7 +91,9 @@ export function deathChoices(file) {
 export function markDead(file, cause) { file.dead = { cause: str(cause, 60) || 'an accident', day: file.day }; return file; }
 /** the doctor got to you in time: two hours later, in sickbay, the job in hand went to someone else and the ship is out of danger */
 export function wakeInSickbay(file) {
-  const cause = file.dead?.cause || 'an accident', s = file.snap; file.dead = null; const lose = toll(file), kept = Math.min(file.points, lose); file.points -= kept; if (s) s.duty.points -= lose - kept; note(file, `Nearly died: ${cause}. The doctor brought you back.`, -lose);
+  const cause = file.dead?.cause || 'an accident', s = file.snap; file.dead = null; const lose = toll(file), kept = Math.min(file.points, lose); file.points -= kept; if (s && lose > kept) { s.duty.points -= lose - kept; s.duty.did.push({ label: 'Woke up in sickbay', room: null, how: 'story', points: kept - lose }); } note(file, `Nearly died: ${cause}. The doctor brought you back.`, -kept);
+  const E = s?.duty.ep, od = s?.duty.order; if (E?.stage === 'fix' && od?.state === 'active' && (['cut', 'other'].includes(E.choice) || E.slow)) {   // the pods did not wait for you: that job counts as lost
+    E.saved = Math.max(0, E.saved - 2); s.duty.did.push({ label: od.label, room: od.room, how: 'lost', points: POINTS.lost }, { label: 'Two sleepers did not live', room: null, how: 'story', points: EP_POINTS.sleeper * 2 }); s.duty.points += POINTS.lost + EP_POINTS.sleeper * 2; if (++E.n >= 2) Object.assign(E, { stage: 'close', n: 0, t: 0, came: true }); }
   if (s) { s.hour = (s.hour + 2) % 24; s.at = null; s.woke = true; s.room = 'sickbay'; s.hp = 60; s.stamina = 60; s.duty.order = null; s.event = null; if (s.duty.shift === 'duty') s.duty.wait = 40; s.phases = { ...s.phases, index: 0, mode: null, severity: 0, breachDeck: null, quietUntil: s.phases.t + 240 };
     for (const k in s.sys) s.sys[k] = Math.max(0.85, s.sys[k]); for (const k in s.duty.crew.ledger) s.duty.crew.ledger[k] = Math.min(0.5, s.duty.crew.ledger[k] / 2); if (file.ship?.events) delete file.ship.events; }
   return file;
@@ -116,13 +118,18 @@ const LINES = {
   story: { p: ['It is {where}. You have {time}.', '{Where}. Take {time}.'], T: ['{Where}. {Time}.'] },
   ack: { p: ['Good. Call me if anything changes.', 'Thank you. Off you go.'], T: ['Good.', 'Good. Go.'], W: ['Thank you! I knew I could ask you.', 'Lovely. Call me if you get stuck.', 'You are a great help. Off you go!'] },
   silence: { p: ['I will take that as a yes.', 'You are quiet, so I am counting on you for this one.'] },
-  what: { p: ['{job}. It is {where}, and you are shown what to do when you get there. {why}You have {time} from when you say yes.'] },
+  what: { p: ['{job}. It is {where}, and you will see what to do when you get there. {why}You have {time} from when you say yes.'] },
   ownSwap: { p: ['All right, someone else can take it. I have another for you.', 'Fine. I will find you something else.'], W: ['That is all right. Let me find you something else.'] },
   unsafe: { p: ['You are right, nobody should go in there now. Wait for the next one.'] },
   hurt: { p: ['You are hurt. Go to sickbay first. The job can wait, and it will not count against you.'] },
   noSwap: { p: ['No. I need you on this one.'] },
   noMoreSwaps: { p: ['I already let you off once today. This one is yours.', 'No. I need you on this one.'] },
   help: { p: ['Fair enough. {who} will meet you there, and I will give you more time.'], T: ['{who} will help. Go.'] },
+  helpRace: { p: ['{who} is running to meet you. There is no more time to give, so run too.'] },
+  helpRaceNobody: { p: ['Everybody who can run is running already. Go.'] },
+  wokeRush: { p: ['You are alive. Good. Can you walk? They still need you.'] },
+  hurtRush: { p: ['Then sit down. Somebody else has to run now. We may not be in time for all of them.'] },
+  dayBack: { p: ['You handed most of it back today. Tell me what is in the way, and we will look at it together.'] },
   helpNobody: { p: ['Everyone is busy. Take a bit longer over it, then.'] },
   more: { p: ['Thank you for saying so now and not afterwards. Take a little longer.'] },
   noMore: { p: ['I gave you more time already. Do what you can.'] },
@@ -168,7 +175,9 @@ export class CareerDuty extends RoamDuty {
     super(o); this.career = true; this.file = o.file; this.walk = o.walk || (() => 60); this.shift = 'report'; this.order_ = null; this.wait = 0; this.nudges = 0; this.given = 0; this.swaps = 0; this.extra = 0; this.points = 0; this.did = []; this.met = []; this.refused = ''; this.working = false; this.n0 = 0; this.said = {}; const ep = nextEpisode(o.file); this.ep = ep ? makeEpisode(ep, this) : null;
     for (const [k, v] of Object.entries(o.file?.trust || {})) this.trustMap.set(+k, v);
     this.on((ev) => { if (ev.type === 'witness') { if (this.seen_ === ev.loop) return; this.seen_ = ev.loop; }   // once a job, however many saw it
-      if (ev.type === 'audit' || ev.type === 'witness') this._mark(POINTS.caught, ev.label || ev.text, 'caught'); });
+      if (ev.type === 'audit' || ev.type === 'witness') {
+        const id = this.loops.find(l => l.label === ev.label)?.id, tale = this.ep && [this.ep.part.work, ...this.ep.part.fix].find(r => r[0] === id)?.[1], name = tale || ev.label, d = this.did.find(d => d.how === 'faked' && d.label === name);   // under the name you knew it by
+        if (d) d.how = 'signed'; this._mark(POINTS.caught, name ? `Logged without doing it: ${name}` : ev.text, 'caught'); } });
     this.wait = this._reportTime();
   }
   // ---- who and where
@@ -193,8 +202,10 @@ export class CareerDuty extends RoamDuty {
   report(id, honest) { return id === undefined ? this._begin(false) : super.report(id, honest); }
   _begin(tardy) {
     if (this.shift !== 'report') return null; this.shift = 'duty'; this.wait = 6; if (tardy) this._mark(POINTS.tardy, 'Did not report in', 'late');
-    const text = tardy ? `${this.line('tardy')}${this.ep ? ` ${this.ep.s.fresh ? `Crewman ${this.ep.wrong}, is it? ` : ''}${this.ep.intro}` : ''}` : this.ep ? this.ep.welcome : (this.known && !this.nudges && bossMorning(this.file, this.player.family)) || this.line(this.known ? (this.nudges ? 'waited' : 'morning') : 'welcome'); this.emit({ type: 'career', what: 'reported', tardy }); return text;
+    const text = tardy ? `${this.line('tardy')}${!this.ep && this._after() ? ` ${this._after()}` : ''}${this.ep ? ` ${this.ep.s.fresh ? `Crewman ${this.ep.wrong}, is it? ` : ''}${this.ep.intro}` : ''}` : this.ep ? this.ep.welcome : [this._after() && this.nudges ? this.line('waited') : '', this._after()].filter(Boolean).join(' ') || this.line(this.known ? (this.nudges ? 'waited' : 'morning') : 'welcome'); this.emit({ type: 'career', what: 'reported', tardy }); return text;
   }
+  /** what your boss says about yesterday's story, or '' */
+  _after() { return this.known && !this.ep ? bossMorning(this.file, this.player.family, this.boss, this.roster.people.some(p => p.billet === 'co' && LIVE(p))) : ''; }
   /** what your boss could ask of you now: your own post's jobs that can be done safely, fewest repeats first, then where the ship needs it most */
   candidates() {
     const seen = {}; for (const d of this.did) seen[d.label] = (seen[d.label] || 0) + 1; for (const l of [this.last_, this.refused]) if (l) seen[l] = (seen[l] || 0) + 1; const lastRoom = this.did[this.did.length - 1]?.room;
@@ -228,7 +239,7 @@ export class CareerDuty extends RoamDuty {
   /** what your boss says to a rescue job, asked before it is closed: never ordinary praise beside a death, and nothing long before the closing words */
   _rescueWord(q, late) {
     const E = this.ep.s; if (late && this._racing) return E.saved < 11 ? 'rescueLostToo' : 'rescueLost';
-    return q === 'faked' || q === 'rushed' ? 'rescueRushed' : late ? 'rescueLate' : E.n ? 'rescueLast' : 'rescueNext';
+    return q === 'faked' || q === 'rushed' ? 'rescueRushed' : late && E.saved === 11 ? 'rescueLate' : E.n ? 'rescueLast' : 'rescueNext';
   }
   /** the pods are on battery: whoever comes late loses somebody */
   get _racing() { return !!this.ep?.racing; }
@@ -260,7 +271,7 @@ export class CareerDuty extends RoamDuty {
   choicesFor(p) { const l = this.ep?.choicesFor(p) || []; return l.length ? l : p === this.boss ? this.choices() : []; }
   answerTo(p, id) { return this.ep?.choicesFor(p).some(c => c.id === id) ? this.ep.answer(p, id) : this.answer(id); }
   /** small talk about the story on board, today's or yesterday's; '' when there is none */
-  newsFrom(p) { return this.ep ? this.ep.talk(p) : this._before(p) || dayAfter(this.file, p, p === this.boss || p.billet === 'co', p === bunkOf(this)); }
+  newsFrom(p) { return this.ep ? this.ep.talk(p) : (p.id % 3 && dayAfter(this.file, p, p === this.boss || p.billet === 'co', p === bunkOf(this)) && !this.known ? '' : this._before(p)) || dayAfter(this.file, p, p === this.boss || p.billet === 'co', p === bunkOf(this)); }
   /** your first day in the place of somebody who died: the crew knew them */
   _before(p) {
     const l = this.file?.lost?.[this.file.lost.length - 1]; if (!l?.name || this.known || this.file.day !== l.day + 1) return '';
@@ -287,16 +298,16 @@ export class CareerDuty extends RoamDuty {
     if (id === 'name') { this.ep.s.named = true; o.asked = 0; return R(`The roster says ${this.ep.wrong}. I will have it looked at. Now, about that job. ${this.line('story')}`, 'shrug'); }
     if (id === 'ack') { this._take(); return R(this.line('ack'), 'nod', { go: true }); }
     if (id === 'what') { o.asked = 0; const why = o.offer?.src.neglect ? `If nobody does it: ${o.offer.src.neglect.replace(/\.?$/, '.').replace(/^./, c => c.toLowerCase())} ` : ''; return R(this.line('what', { why }), 'talk_emphasis'); }
-    if (id === 'help') { o.helped = true; o.limit = Math.round(o.limit * 1.4); o.left += o.state === 'active' ? o.limit * 0.3 : 0; const p = this.helper = this._someone(o.room); if (p) this.sim?.redirect?.(p, o.room, 'door', 300, 'helping', { prio: 1 }); if (o.state === 'asked') this._take(); return R(p ? this.line('help', { who: p.short }) : this.line('helpNobody'), 'nod', { go: true }); }
+    if (id === 'help') { const race = this._racing; o.helped = true; if (!race) { o.limit = Math.round(o.limit * 1.4); o.left += o.state === 'active' ? o.limit * 0.3 : 0; } const p = this.helper = this._someone(o.room); if (p) this.sim?.redirect?.(p, o.room, 'door', 300, 'helping', { prio: 1 }); if (o.state === 'asked') this._take(); return R(p ? this.line(race ? 'helpRace' : 'help', { who: p.short }) : this.line(race ? 'helpRaceNobody' : 'helpNobody'), 'nod', { go: true }); }
     if (id === 'no') {
-      const unsafe = this.unsafe?.(o.room), hurt = this.hurt; if (unsafe || hurt) { this.order_ = null; this.given--; this.wait = hurt ? 60 : NEXT_IN; return R(this.line(unsafe ? 'unsafe' : 'hurt'), 'nod'); }
+      const unsafe = this.unsafe?.(o.room), hurt = this.hurt; if (hurt && !unsafe && this._racing) { this._close('gave up', 0); this.wait = 4; return R(this.line('hurtRush'), 'nod'); } if (unsafe || hurt) { this.order_ = null; this.given--; this.wait = hurt ? 60 : NEXT_IN; return R(this.line(unsafe ? 'unsafe' : 'hurt'), 'nod'); }
       if (!this.ep && this.trust(b) > 0.3 && this.swaps++ < 1) { this.refused = o.label; this.order_ = null; this.given--; this.wait = 5; this._bump(b, -0.02); return R(this.line('ownSwap'), 'shrug'); }
       o.asked = 0; this._bump(b, -0.02); return R(this.line(this.swaps ? 'noMoreSwaps' : 'noSwap'), 'shake_head');
     }
     if (id === 'left') return R(o.called ? this.line('over') : this.line(this.ep && ['trouble', 'fix'].includes(this.ep.s.stage) ? 'rescueLeft' : 'left'));
     if (id === 'more') { if (this._racing) return R(this.line('noTime'), 'shake_head'); if (o.more) return R(this.line('noMore'), 'shake_head'); o.more = true; o.left = Math.max(0, o.left) + Math.max(60, o.limit * 0.5); return R(this.line('more')); }
     if (id === 'giveup') { const fix = this.ep?.s.stage === 'fix', w = this.line(this._racing ? 'rescueGiveUp' : 'gaveUp'); this.drop(); this._close('gave up', POINTS.gaveUp); this._bump(b, -0.01); if (fix) this.wait = 4; else this._maybeOff(); return R(w, 'nod'); }   // in the rescue the closing words come after this answer (tick)
-    if (id === 'next') { const w = this._quietly(() => this._give()); return R(w || this.line('next'), 'talk_emphasis'); }
+    if (id === 'next') { if (this.ep?.s.card) return R(this.line('next'), 'talk_emphasis'); if (this.ep?.off) { this._quietly(() => this._maybeOff()); return R(this.ep.offLine, 'talk_emphasis'); } const w = this._quietly(() => this._give()); return R(w || this.line('next'), 'talk_emphasis'); }
     if (['close', 'done'].includes(this.ep?.s.stage) && this.ep.s.saved < 11) return R(this.line('howLoss'), 'talk_emphasis');
     const bad = this.did.filter(d => ['rushed', 'lost', 'caught', 'late'].includes(d.how)).length, t = this.trust(b); return R(this.line(t > 0.55 && bad < 2 ? 'good' : t < 0.35 || bad > 3 ? 'poor' : 'fair'), t > 0.55 ? 'small_smile' : 'talk_emphasis');
   }
@@ -309,12 +320,12 @@ export class CareerDuty extends RoamDuty {
     if (this.ep?.s.stage === 'done' && this.ep.s.faked) for (const d of this.did) if (d.how === 'faked' && this.ep.part.fix.some(x => x[1] === d.label)) { this.points -= d.points; d.points = 0; d.how = 'signed'; }   // a rescue job nobody did: your boss knows by tonight
     const jobs = this.did.filter(d => ['proper', 'rushed', 'faked', 'signed', 'not done', 'lost', 'gave up'].includes(d.how)), good = jobs.filter(d => d.how === 'proper' || d.how === 'faked').length, whole = this.shift === 'off' && (!this.ep || this.ep.s.stage === 'done'), total = this.points + (whole ? POINTS.day : 0);
     const E = this.ep?.s.stage === 'done' ? this.ep.s : null, tale = !E ? '' : E.faked ? (this.did.some(d => d.how === 'not done') ? 'dayCaught' : 'dayFaked') : E.saved < 11 ? 'dayLoss' : E.found ? 'dayFound' : '';
-    return { day: this.file?.day || 1, boss: this.boss, words: this.line(tale || (this.did.some(d => d.how === 'caught') || jobs.filter(d => d.how === 'lost').length > 1 ? 'poor' : good >= jobs.length - 1 ? 'good' : 'fair')), jobs, met: this.met.map(i => this.roster.people[i]).filter(Boolean), whole, points: total, dayBonus: whole ? POINTS.day : 0, rows: this.did.slice() };
+    return { day: this.file?.day || 1, boss: this.boss, words: this.line(tale || (this.did.some(d => d.how === 'caught') || jobs.filter(d => d.how === 'lost').length > 1 ? 'poor' : !good && jobs.length || jobs.filter(d => d.how === 'gave up').length > 1 ? 'dayBack' : good >= jobs.length - 1 ? 'good' : 'fair')), jobs, met: this.met.map(i => this.roster.people[i]).filter(Boolean), whole, points: total, dayBonus: whole ? POINTS.day : 0, rows: this.did.slice() };
   }
   /** into the file: points, the record, who you know. The next day starts fresh */
   turnIn(rnd = Math.random) {
     const f = this.file, r = this.review(), was = f.points; f.points = Math.max(0, f.points + r.points); this.keep(); const n = (k) => r.jobs.filter(d => d.how === k).length;
-    note(f, `${n('proper') + n('faked')} of ${r.jobs.length} jobs done well${n('lost') ? `, ${n('lost')} given away` : ''}${r.met.length ? `, met ${r.met.length}` : ''}.`, f.points - was); if (this.ep?.s.stage === 'done') { note(f, this.ep.note); this.ep._told(); } f.day++; f.runSeed = newSeed(rnd); f.snap = null; return { ...r, total: f.points, change: f.points - was };
+    note(f, `${n('proper') + n('faked')} of ${r.jobs.length} jobs done well${n('lost') ? `, ${n('lost')} given away` : ''}${r.met.length ? `, met ${r.met.length}` : ''}.`, f.points - was); if (this.ep?.s.stage === 'done') { note(f, this.ep.note); this.ep._told(); } f.day++; f.runSeed = newSeed(rnd); f.snap = null; return { ...r, total: f.points, change: f.points - was, floor: f.points - was - r.points };
   }
   /** what lasts longer than a day */
   keep() { const f = this.file; f.trust = Object.fromEntries([...this.trustMap].map(([k, v]) => [k, Math.round(v * 1000) / 1000])); f.met = [...new Set([...f.met, ...this.met])]; f.gone = this.roster.people.filter(p => !LIVE(p) && p !== this.player).map(p => p.id); return f; }
@@ -323,7 +334,7 @@ export class CareerDuty extends RoamDuty {
   toJSON() {
     const o = this.order_, c = this.crew, key = (t) => t.billet + '|' + t.task;
     return { t: this.t, shift: this.shift, wait: this.wait, nudges: this.nudges, given: this.given, swaps: this.swaps, extra: this.extra, points: this.points, did: this.did, met: this.met, refused: this.refused, ep: this.ep?.toJSON() || null, stats: { ...this.stats }, score: this.score, maxScore: this.maxScore,
-      order: o ? { kind: o.kind, key: o.key, billet: o.billet, label: o.label, room: o.room, state: o.state, left: o.left, limit: o.limit, asked: o.asked, urgent: o.urgent, called: o.called, helped: o.helped, more: o.more } : null,
+      order: o ? { kind: o.kind, key: o.key, billet: o.billet, label: o.label, room: o.room, state: o.state, left: o.left, limit: o.limit, asked: o.asked, urgent: o.urgent, called: o.called, helped: o.helped, more: o.more, warned: !!o.warned } : null, helper: this.helper?.id ?? null,
       own: this.picked && o?.state !== 'active' ? { kind: this.picked.task ? 'task' : 'round', billet: this.picked.src.billet, key: this.picked.src.task || this.picked.src.id } : null,   // work you picked up yourself
       crew: { t: c.t, mission: c.mission, done: c.tasks.filter(t => t.state === 'done').map(key), breakLeft: c.breakLeft, half: c.half, ledger: { ...c.ledger }, stats: { ...c.stats } } };
   }
@@ -332,6 +343,7 @@ export class CareerDuty extends RoamDuty {
     if (k.mission && k.mission !== c.mission) { c.startMission(k.mission); this.mission = k.mission; } const done = new Set(k.done); for (const t of c.tasks) { if (done.has(t.billet + '|' + t.task)) t.state = 'done'; }
     c.t = k.t; for (const l of c.rounds.values()) for (const r of l) r.next += k.t; c.ledger = { ...k.ledger }; Object.assign(c.stats, k.stats); c.breakLeft = k.breakLeft; c.half = k.half;
     const o = d.order; this.order_ = null; this.picked = null; if (o?.kind === 'place') this.order_ = { ...o, offer: null }; else if (o) { const offer = (o.kind === 'task' ? this._tasks() : this._loops()).find(x => x.src.billet === o.billet && (o.kind === 'task' ? x.src.task : x.src.id) === o.key); if (offer) { this.order_ = { ...o, offer }; this._hold(); } else { this.wait = NEXT_IN; if (o.state) this.given = Math.max(0, this.given - 1); } }
+    if (this.order_ && d.helper != null && LIVE(this.roster.people[d.helper])) { this.helper = this.roster.people[d.helper]; this.sim?.redirect?.(this.helper, this.order_.room, 'door', 300, 'helping', { prio: 1 }); }
     if (d.own && this.order_?.state !== 'active') { const w = d.own, mine = (w.kind === 'task' ? this._tasks() : this._loops()).find(x => x.src.billet === w.billet && (w.kind === 'task' ? x.src.task : x.src.id) === w.key); if (mine) super.pick(mine); }
     return this;
   }
