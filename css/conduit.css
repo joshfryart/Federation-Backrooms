@@ -126,7 +126,7 @@ html body.cdt:not(#lc-0) #bd-hint { --art: var(--cd-key); --aw: .8rem; bottom: 1
 html body.cdt #cm-stack { left: 2.6rem; bottom: 7.2rem; width: 20rem; max-height: min(15rem, 32vh); font-family: var(--f-d); } html body.cdt:not(.touch) #cm-stack .cm-line:not(.pa):not(:nth-last-child(-n+2 of .cm-line:not(.pa))) { display: none; }   /* the last two, whole: never half an old one */
 @media (max-width: 780px) and (max-height: 600px) { html body.cdt:not(.touch) #cm-stack .cm-line:not(.pa):not(:nth-last-child(-n+1 of .cm-line:not(.pa))) { display: none; } }   /* a small window: two would reach up under the [E] chip */
 html body.cdt:not(#lc-0) .cm-line { --art: var(--cd-drk); --aw: .75rem; padding: .35rem .95rem .45rem; font: 600 1rem/1.2 var(--f-d); font-style: normal; } html body.cdt .cm-line .w { font: 700 .875rem/1.2 var(--f-d); }
-html body.cdt #keyhint, html body.cdt #caps { font: 700 1.125rem/1.3 var(--f-d); }
+html body.cdt #keyhint, html body.cdt #caps { font: 700 1.125rem/1.3 var(--f-d); } html body.cdt #caps div { width: max-content; max-width: 90vw; margin: .15rem auto 0; padding: .1rem .7rem; border-radius: .4rem; background: rgba(10, 7, 22, .82); color: #fff; text-shadow: none; }
 html body.cdt #ui-belt { left: auto; right: 2.9rem; bottom: .75rem; transform: none; gap: .7rem; margin-right: env(safe-area-inset-right); }
 html body.cdt #ui-belt::before { content: ''; position: absolute; left: 1rem; right: -1.6rem; top: 50%; height: .7rem; margin-top: -.5rem; background: var(--kb); border: .2rem solid var(--cink); }
 html body.cdt:not(#lc-0) #ui-belt span { --aw: .95rem; width: 3.6rem; height: 3.7rem; box-sizing: border-box; padding-top: 1rem; color: var(--ccream); }
@@ -220,7 +220,11 @@ html body.cdt:not(#lc-0) #ac-banner.fold .ac-card { padding: .3rem .9rem .4rem; 
 html body.cdt.touch:has(#ac-banner:not(.fold) .ac-card) .cds { visibility: hidden; } @media (orientation: portrait) { html body.cdt.touch:has(#ac-banner.fold .ac-card) #bd-board { margin-top: 2.7rem; } }
 @media (orientation: portrait) { html body.cdt.touch #tc #tc-top :is([data-tc=home], [data-tc=putdown]) { position: absolute; top: 9.4rem; right: 0; } }
 html body.cdt.touch #cm-stack { max-height: 7.6rem; justify-content: flex-end; } html body.cdt.touch #cm-stack .cm-line:not(:last-child) { display: none; } html body.cdt.touch:not(#lc-0) #subs .sub { font-size: 1.125rem; max-width: 100%; }
-html body.cdt.touch :is(#keyhint, #caps) { bottom: calc(var(--slotb, 6rem) + 3.5rem); }
+html body.cdt.touch #keyhint { bottom: calc(var(--slotb, 6rem) + 3.5rem); }
+/* sound captions on a phone: clear of what people say and of the buttons (upright: between the bars and the stick; sideways: under the top buttons) */
+html body.cdt.touch #caps { font-size: 1rem; } html body.cdt.touch #caps div { max-width: 9.5rem; margin: .15rem 0 0; }
+@media (orientation: portrait) { html body.cdt.touch #caps { left: .6rem !important; right: auto !important; bottom: calc(10.6rem + env(safe-area-inset-bottom)) !important; text-align: left !important; } }
+@media (orientation: landscape) { html body.cdt.touch #caps { left: auto !important; right: calc(1.6rem + env(safe-area-inset-right)) !important; top: 4.3rem; bottom: auto !important; } html body.cdt.touch #caps div { max-width: 14rem; margin-left: auto; } }
 @media (orientation: landscape) {
   html body.cdt.touch { --slotb: calc(3.4rem + env(safe-area-inset-bottom)); --slotw: 21rem; }
   html body.cdt.touch #bars { left: 50%; right: auto; bottom: calc(.5rem + env(safe-area-inset-bottom)); width: 21rem; margin: 0 0 0 -11.5rem; } html body.cdt.touch:not(#lc-0) :is(#cdt-ask, #toast, #subs, #ac-pa, #bd-hint, #cb-hint, #cm-stack) { left: calc(50% - 1rem); }
@@ -381,6 +385,7 @@ html body.cdt.touch .cds.nx :is(em, small) { display: inline; } html body.cdt.to
   html body.cdt.touch #tc #tc-hint, html body.cdt.touch #tc[data-mode=play] #tc-hint.gone { width: 7.4rem; height: 7.4rem; border-image-width: 2.2rem; } html body.cdt.touch #tc-hint i { width: 3rem; height: 3rem; margin: -1.5rem 0 0 -1.5rem; }
   html body.cdt.touch { --slotw: calc(100vw - 24.6rem); } html body.cdt.touch #bars { left: 8.7rem; right: calc(15.6rem + env(safe-area-inset-right)); width: auto; margin: 0; } html body.cdt.touch:not(#lc-0) :is(#cdt-ask, #toast, #subs, #ac-pa, #bd-hint, #cb-hint, #cm-stack) { left: calc(50% - 3.4rem); font-size: 1rem; }
   html body.cdt.touch #nv-compass { width: 13rem; }
+  html body.cdt.touch:has(#ac-banner .ac-card) #bd-board { margin-top: 1.9rem; }
   /* the alert card: name, scope, clock and meaning only, in the gap; the full text is one press away in the alert panel */
   html body.cdt.touch:not(#lc-0) #ac-banner { left: calc(50% - 3.4rem); top: 4.4rem; width: var(--slotw); } html body.cdt.touch #ac-banner .ac-card .w { display: none; } html body.cdt.touch #ac-banner .ac-card .m { font-size: 1rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } html body.cdt.touch:not(#lc-0) #ac-banner .ac-card { padding: .4rem .8rem .5rem; }
   html body.cdt.touch #tk .right > div:first-child, html body.cdt.touch #tk .wbox, html body.cdt.touch:not(#lc-0) #tk .rel { width: 24rem; } html body.cdt.touch #tk .you { left: calc(25rem - 100vw + env(safe-area-inset-left) + env(safe-area-inset-right)); max-width: calc(100vw - 26rem); }

@@ -132,7 +132,7 @@ export function subtitle(p, text, dur, delay = 0) {
   if (typeof document === 'undefined') return; const show = () => {
     let box = document.getElementById('subs'); if (!box) { box = document.createElement('div'); box.id = 'subs'; box.className = 'hud'; document.body.appendChild(box); }
     const d = DEPT[p.dept], col = d ? '#' + DIVISION[d.division].color.toString(16).padStart(6, '0') : '#dfe9f5', el = document.createElement('div'); el.className = 'sub';
-    const nm = document.createElement('b'), tx = document.createElement('span'); nm.style.color = col; nm.textContent = (p.short || p.name || 'Crew') + ': '; tx.textContent = '“' + text + '”'; el.append(nm, tx); box.appendChild(el);
+    const nm = document.createElement('b'), tx = document.createElement('span'); nm.style.color = col; nm.textContent = (p.short || p.name || 'Crew') + ': '; tx.textContent = '“' + text + '”'; el.append(nm, tx); for (const o of [...box.children]) if (o.dataset.who === nm.textContent && performance.now() > +o.dataset.said) o.remove();   /* their last words were said: the new ones take their place */ el.dataset.who = nm.textContent; el.dataset.said = performance.now() + dur * 1000; box.appendChild(el);
     while (box.children.length > 3) box.firstChild.remove(); SUBS.push(el);
     setTimeout(() => { el.style.opacity = 0; setTimeout(() => { el.remove(); }, 600); }, (dur + 1.4) * 1000);
   };

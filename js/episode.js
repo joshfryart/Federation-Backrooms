@@ -26,13 +26,13 @@ export const nextEpisode = (file) => EPISODES.find(id => !file?.story?.done?.som
 // what your boss makes of it once that first job is done properly: the answer to what they asked, and a clue
 const RESULT = {
   yeoman: 'Every section told? Good. Now they will all want to see it.', deck: 'Not a bolt on that floor. Good. Here it comes.', ttech: 'It came through in one piece. The scale says it is heavier than an empty box should be.',
-  comp: 'So the core knows her. The USF Marigold, lost thirty-one years ago. I was hoping for a duller answer.', eps: 'It is reading now. It takes more than a trickle, though. What does an empty box want with power?', dc: 'The seals are good. I still do not like it. Thank you.',
+  comp: 'So the core knows her. The USF Marigold, lost thirty-one years ago. I was hoping for a duller answer.', eps: 'It is reading now. A trickle, just as we set it, and not a drop more. So whatever makes the lights dip, it is not that box.', dc: 'The seals are good. I still do not like it. Thank you.',
   guard: 'The brig is ready. Let us hope we feel silly about it tomorrow.', lab: 'Nothing grew. Nothing at all. Somebody has kept that box very clean.', medtech: 'Clean air, and fresh. After thirty-one years. That is not how air behaves.',
   cook: 'They run again, and then they are slow again. Something is drinking their power. That is not your fault.', rep: 'So the food units are fine, and something is taking their power. Keep that in mind for me.', cargo: 'That will hold. Is it me, or is the floor warm under it?', holo: 'There she is. The Marigold. Leave the plans open for me, will you?',
 };
 export const PARTS = {
   yeoman: { work: ['relay_messages', 'Tell every section about the container', 'I want every section told that we are taking a container aboard.'],
-    fix: [['log_and_roster', 'Find eleven people to carry pods', 'Go through the roster and find me people who can carry. All of them.'], ['schedule_brief', 'Give every pod its turn', 'Eleven pods, and two ways up. Make me a list, who goes when, and go through it with me.']] },
+    fix: [['log_and_roster', 'Find eleven people to carry pods', 'Go through the roster and find me people who can carry. All of them.'], ['schedule_brief', 'Give every pod its turn', 'Five still to go, and two ways up. Make me a list, who goes when, and go through it with me.']] },
   deck: { work: ['preflight_walkaround', 'Clear the bay floor for the container', 'It comes in through the shuttlebay. I want nothing loose on that floor.'],
     fix: [['cargo_sled', 'Load the first pods onto sleds', 'Get those pods onto the sleds, get them moving, and keep them level.'], ['bay_door_check', 'Keep the bay warm and sealed', 'The spare pods wait in the bay. It has to hold its air and its heat.']] },
   ttech: { work: ['pad_diagnostic', 'Get the pads ready to shift the container', 'It is too heavy to drag. We shift it to the cargo bay by transporter, so the pads must be perfect.'],
@@ -71,7 +71,7 @@ const CAST = {
   hold: { who: ['qm', 'cmo', 'counsel', 'so', 'cargo'], room: 'mess', label: 'Ask about the container',
     ask: ['What do you make of the container?', 'Those markings. The USF Marigold. She was lost thirty-one years ago, with everyone aboard. I knew someone on her. We were going to open a bakery. I keep walking past that box, and I keep thinking I should knock.'],
     offer: ['Do you want to talk about it?', 'You are kind to ask. Not tonight, I think. But sit with me a minute. There. That helped more than you know.'],
-    kind: 'Offer to listen', favour: 'is quiet for a moment. “The Marigold,” they say. “I am coming.” They bring every spare power cell they can sign for, on a cart, and life support has its power back.' },
+    kind: 'Offer to listen', favour: 'is quiet for a moment. “The Marigold,” they say. “I am coming.” A minute later a cable comes down through the ceiling, with every spare power cell they could sign for at the other end, and life support has its power back.' },
 };
 // what the rest of the crew say about it when you stop for small talk: today by stage, and the morning after by what you did
 const LOST = ['reading lamp', 'left slipper', 'screwdriver', 'tea strainer', 'hairbrush', 'pocket mirror', 'sewing kit', 'soup spoon'];   // {it}: one thing for each of them, all day
@@ -83,7 +83,7 @@ const TALK = {
   race: ['Those pods are on battery, I hear. Do not let me hold you up.', 'I gave them my good blanket. I hope they are in time to need it.', 'People. There were people in there. Go, go.'],
   close: ['All eleven lived. I had to sit down for a minute when I heard.', 'A small robot just gave me back my {it}. It said sorry, and then it said thank you.', 'One of them asked me for the news. I did not know where to begin.'],
   dark: ['All eleven lived. I had to sit down for a minute when I heard.', 'There is a little robot standing in the dark in the cargo bay. It only did its job, you know.', 'One of them asked me for the news. I did not know where to begin.'],
-  loss: ['Not all of them lived, I hear. It is very quiet tonight.', 'One of them asked me where the others were. I said I would find somebody who knew.', 'Thirty-one years, and then a few minutes. I keep thinking about that.'],
+  loss: ['Not all of them lived, I hear. It is very quiet tonight.', 'One of them asked me if everybody was awake. I said I would find somebody who knew.', 'Thirty-one years, and then a few minutes. I keep thinking about that.'],
 };
 // the people whose own work this is say it in their own way, by post (one line, or one for each of them), then by what they told you in the evening. A stage that is not here: TALK
 const OWN = {
@@ -119,14 +119,14 @@ const LOOKING = ['Third row, on the left. Is that her? No, the face is too young
 // the other two you could ask in the evening, once they know what it was
 const KNOWS = {
   power: { trouble: 'So that is where it went. All day it was so polite about it. I should have listened to it, not chased it.', fix: 'It took a sip and said sorry. I have machines of my own with worse manners.', close: 'A small robot, switching it off every time I looked. I would hire it.', dark: 'It switched itself off every time I looked, so that nobody was bothered. And then we switched it off for good.' },
-  galley: { trouble: 'Something is still humming in the wall. Quicker than before. I think it is frightened.', fix: 'So it was a ladle for eleven people. They can have it. They can have all my ladles.', close: 'It gave me my ladle back, polished. It asked if I was cross. How could I be cross?', dark: 'My ladle is back on its hook. I wish the one who borrowed it had brought it back.' },
+  galley: { trouble: 'Something is still humming in the wall. Quicker than before. I think it is frightened.', fix: 'So it was a ladle for eleven people. They can have it. They can have all my ladles.', close: 'It has promised me my ladle by tonight, polished. It asked if I was cross. How could I be cross?', done: 'It gave me my ladle back, polished. It asked if I was cross. How could I be cross?', dark: 'My ladle is back on its hook. I wish the one who borrowed it had brought it back.' },
 };
 const FAVOUR = 'I have no idea what cable you mean. How are they?';   // whoever sent you power without asking, when you say thank you too loudly
 // Button, when you speak to it: one after the other
 const BUTTON = {
   fix: ['Row two, place three is a light sleeper. Please carry him gently.', 'I counted them every night. Eleven. It was always eleven.', 'Am I in trouble? I left tags.', 'You have warm hands. That is good. They will like that.'],
   close: ['Good evening. I have eight things left to return. Is this your left boot?', 'They told me that I am off duty. I do not know how that is done.', 'I said good night to all of them. They said it back. That was new.', 'Somebody put us out there with a clean label and said that it would not be long. They were kind. They asked me not to say who.'],
-  loss: ['I counted again. I would like to be wrong.', 'I said good night to all of them. Some of them did not say it back.', 'They told me that I did well. I am still counting.'],
+  loss: ['I counted again. I would like to be wrong.', 'I said good night to all of them. Not everybody said it back.', 'They told me that I did well. I am still counting.'],
   dark: ['It does not answer. Its hands are still held out, as if it was carrying something.', 'You wipe the dust off its face. It is cold.'],
 };
 // the woman in the galley: cook of the Marigold's second watch. First what you gave her, then what she thinks of
@@ -142,7 +142,7 @@ const HOLD_FEEL = { evening: 'Better. I had not said her name out loud in a long
 // your bunkmate and the blue mug: it is back on the shelf the morning after
 const ASLEEP = { trouble: ['Is that the alert? Give me a moment. I was asleep.', 'I was asleep. Is it bad?'], fix: ['People? In that box? Am I still dreaming?', 'I was asleep. Did you say eleven people?'], close: ['All eleven? Good. Now I can sleep.', 'They told me before I lay down. All eleven. Good night.'] };
 const ANYWHERE = ['xo', 'deck', 'ace', 'cos', 'sec', 'guard', 'cargo'];   // what the others say in the thick of it is about work: somebody who is off duty then talks like everybody else
-const BUNK = { work: 'Still no mug. I am drinking out of a jar. If you see it, blue, with a chip in it.', evening: 'I have looked everywhere for that mug. I even looked in your boots.', after: 'My mug? On the shelf. It was there all along. I do not know what all the fuss was about.' };
+const BUNK = { work: 'Still no mug. I am drinking out of a jar. If you see it, blue, with a chip in it.', evening: 'I have looked everywhere for that mug. I even looked in your boots.', close: 'I have stopped looking for that mug. They say that is when things come back.', after: 'My mug? On the shelf. It was there all along. I do not know what all the fuss was about.' };
 // the captain, when somebody else is your boss: nobody on the bridge calls such a night uneventful
 const CAPTAIN = {
   work: 'Thirty-one years adrift, and we are the ones who found it. I would like to know what is in it.',
@@ -171,23 +171,25 @@ const NEXT_DAY = {
   cut: ['An order is an order, they say. I would not have liked to be the one at that handle.', 'You ran for those people yesterday. I saw you. Everybody did.'],
   other: ['They pulled the handle first and looked inside after. I keep thinking about that.', 'You helped to get them to sickbay, I hear. That was good work.'],
   guests: ['One of the Marigold people asked me for the news. I said, which year?', 'Somebody is teaching the Marigold people how the lifts work. It is taking a while.'],
-  loss: ['Not all of the Marigold people woke up. We stood still for a minute this morning, in the cargo bay.', 'They have been reading out the names of the ones who did not wake up. I stopped to listen.'],
+  loss: ['Not all of the Marigold people woke up. We stood still for a minute this morning, in the cargo bay.', 'They read out all eleven names this morning, the living and the dead. I stopped to listen.'],
   button: ['That little robot has moved into a cabin with its people. It said good morning to me on the way there. By name.'],
   dark: ['They have carried that little robot off to wake it up, and nobody may disturb them. Nothing yet.'],
   box: ['The container is gone from the cargo bay. It is locked away until somebody finds out who sent it.'],
   hold: 'My friend from the Marigold was afraid to go to sleep last night. I sat there until it worked.',
-  holdLoss: 'My friend from the Marigold asked me about the others this morning. I said their names, one by one.',
+  holdLoss: 'My friend from the Marigold asked me about the others this morning. I told her the truth. It took me a while.',
 };
 // your boss, first thing the morning after
 const MORNING = {
+  known: 'Good morning, {name}. You looked first, and then you called. I told that story at breakfast.', gaveUp: 'Good morning, {name}. You said you could not do it, and I should have asked you why. Next time I will.',
   tell: 'Good morning, {name}. You see? I have it right now. You looked first, and then you called. I told that story at breakfast.', bridge: 'Good morning, {name}. The captain said good morning to me by name. That is your doing. You were right, and I am over it. Mostly.',
   quiet: 'Good morning, {name}. Last night’s power log does not add up. I have decided not to add it up again.', found: 'Good morning, {name}. About that cable. It is in the log, we have talked about it now, and that is the end of it.',
-  cut: 'Good morning, {name}. I did not sleep much. If I ever give you an order like that again, ask me what is inside.', other: 'Good morning, {name}. Next time you cannot do it, say so early. Then we look inside together.',
+  cut: 'Good morning, {name}. I did not sleep much. If I ever give you an order like that again, ask me what is inside.', other: 'Good morning, {name}. Next time you will not make it, tell me early. Then we look inside together.',
   loss: 'Good morning, {name}. I did not sleep either. We will take it slowly today.', faked: 'Good morning, {name}. Today I will look at your work before I sign for it. I think you know why.',
 };
-export function bossMorning(file, name) {
-  const d = file?.story?.done?.find(x => x.id === 'lost_property' && x.day === file.day - 1); if (!d || !file.record?.some(r => /^Lost Property/.test(r.text))) return '';
-  return (MORNING[d.faked ? 'faked' : d.saved < SLEEPERS ? 'loss' : d.found ? 'found' : d.choice] || '').replace('{name}', name);
+/** boss: who is asking today. Whoever has taken over since then remembers nothing of it. captain: they are still alive */
+export function bossMorning(file, name, boss = null, captain = true) {
+  const d = file?.story?.done?.find(x => x.id === 'lost_property' && x.day === file.day - 1); if (!d || !file.record?.some(r => /^Lost Property/.test(r.text)) || (boss && d.boss != null && d.boss !== boss.id)) return '';
+  const k = d.faked ? 'faked' : d.saved < SLEEPERS ? 'loss' : d.found ? 'found' : d.choice === 'tell' && d.fresh === false ? 'known' : d.choice === 'other' && d.late === false ? 'gaveUp' : d.choice; return k === 'bridge' && !captain ? '' : (MORNING[k] || '').replace('{name}', () => name);
 }
 const some = (p, key, l) => l?.length ? l[Math.floor(hash01('talk', key, p.id) * l.length)].replaceAll('{it}', LOST[p.id % LOST.length]) : '';
 /** the morning after a story: what this person says about it, or ''. close: your boss and the captain, who have had their say. A new face is not told what somebody else did */
@@ -196,18 +198,18 @@ export function dayAfter(file, p, close = false, bunk = false) {
   return some(p, d.id, [...(you ? lost ? said.slice(0, 1) : said : []), ...(lost ? NEXT_DAY.loss : []), ...NEXT_DAY.guests, ...NEXT_DAY.box, ...NEXT_DAY[d.button ? 'button' : 'dark']]);
 }
 /** who shares your cabin: D = the CareerDuty */
-export function bunkOf(D) { const seed = D.file?.crewSeed || 1, l = D.roster.people.filter(p => LIVE(p) && p !== D.player && p !== D.boss && p.rank === 0); return l.sort((a, b) => hash01('bunk', seed, a.id) - hash01('bunk', seed, b.id))[0] || D.boss; }
+export function bunkOf(D) { if (D._bunk && LIVE(D._bunk) && D._bunk !== D.boss) return D._bunk; const seed = D.file?.crewSeed || 1, l = D.roster.people.filter(p => LIVE(p) && p !== D.player && p !== D.boss && p.rank === 0); return l.sort((a, b) => hash01('bunk', seed, a.id) - hash01('bunk', seed, b.id))[0] ? (D._bunk = l[0]) : D.boss; }
 const KEYS = Object.keys(CAST);
 const int = (v, lo, hi, d = 0) => { v = +v; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; };
 
 export class LostProperty {
   constructor(D, state = null) {
-    this.D = D; this.id = 'lost_property'; this.title = 'Lost Property'; this.s = state || { id: this.id, stage: 'work', n: 0, t: 0, card: 'open', heard: [], kind: [], mug: false, proof: false, named: false, fresh: !D.file?.met?.includes(D.boss?.id), here: false, late: false, faked: false, said: null, choice: null, fast: false, saved: SLEEPERS, found: false, open: false, slow: false, out: 0 };
+    this.D = D; this.id = 'lost_property'; this.title = 'Lost Property'; this.s = state || { id: this.id, stage: 'work', n: 0, t: 0, card: 'open', heard: [], kind: [], mug: false, proof: false, named: false, fresh: !D.known && !D.file?.met?.includes(D.boss?.id), here: false, late: false, faked: false, said: null, choice: null, fast: false, saved: SLEEPERS, found: false, open: false, slow: false, out: 0, came: false, cold: false, calm: 0, met: false, boss: D.boss?.id ?? null };
     const ids = this.s.cast; this.cast = ids ? Object.fromEntries(KEYS.map(k => [k, this.people_[ids[k]]]).filter(x => x[1])) : this._cast(); this.s.cast = Object.fromEntries(Object.entries(this.cast).map(([k, p]) => [k, p.id]));   // the same three after a load, even if one of them has died
   }
   static clean(o) {
     if (!o || typeof o !== 'object' || !EPISODES.includes(o.id)) return null; const keys = (a) => KEYS.filter(k => Array.isArray(a) && a.includes(k));
-    const s = { id: o.id, stage: STAGES.includes(o.stage) ? o.stage : 'work', n: int(o.n, 0, 9), t: int(o.t, 0, 1e5), card: CARDS.includes(o.card) ? o.card : null, heard: keys(o.heard), kind: keys(o.kind), mug: !!o.mug, proof: !!o.proof, named: !!o.named, fresh: !!o.fresh, here: !!o.here, late: !!o.late, faked: !!o.faked, said: ['truth', 'gentle', 'sit'].includes(o.said) ? o.said : null, choice: CHOICES.includes(o.choice) ? o.choice : null, fast: !!o.fast, saved: int(o.saved, 0, SLEEPERS, SLEEPERS), found: !!o.found, open: !!o.open, slow: !!o.slow, out: int(o.out, 0, SLEEPERS), cast: o.cast && typeof o.cast === 'object' ? Object.fromEntries(KEYS.filter(k => Number.isInteger(o.cast[k])).map(k => [k, o.cast[k]])) : null };
+    const s = { id: o.id, stage: STAGES.includes(o.stage) ? o.stage : 'work', n: int(o.n, 0, 9), t: int(o.t, 0, 1e5), card: CARDS.includes(o.card) ? o.card : null, heard: keys(o.heard), kind: keys(o.kind), mug: !!o.mug, proof: !!o.proof, named: !!o.named, fresh: !!o.fresh, here: !!o.here, late: !!o.late, faked: !!o.faked, said: ['truth', 'gentle', 'sit'].includes(o.said) ? o.said : null, choice: CHOICES.includes(o.choice) ? o.choice : null, fast: !!o.fast, saved: int(o.saved, 0, SLEEPERS, SLEEPERS), found: !!o.found, open: !!o.open, slow: !!o.slow, out: int(o.out, 0, SLEEPERS), came: !!o.came, cold: !!o.cold, calm: int(o.calm, 0, 1e5), met: !!o.met, boss: Number.isInteger(o.boss) ? o.boss : null, cast: o.cast && typeof o.cast === 'object' ? Object.fromEntries(KEYS.filter(k => Number.isInteger(o.cast[k])).map(k => [k, o.cast[k]])) : null };
     if (!s.choice && (['fix', 'close', 'done'].includes(s.stage) || ['result', 'wake', 'end'].includes(s.card))) { s.stage = 'trouble'; s.card = null; }   // a story cannot be past a choice nobody made
     return s;
   }
@@ -232,7 +234,7 @@ export class LostProperty {
   get rounds() { const P = this.part; return [P.work, ...P.fix].map(r => r[0]); }
   get friend() { return this.cast[this._friendKey] || null; }
   get _friendKey() { return ['power', ...this.s.kind].find(k => this.s.kind.includes(k) && LIVE(this.cast[k])); }   // whoever offered you a line without questions comes first
-  _go(stage) { Object.assign(this.s, { stage, n: 0, t: 0 }); if (stage === 'close') { this._told(); this.came = this.D.place?.room !== 'mess'; } this.D.emit({ type: 'career', what: 'stage', stage }); }
+  _go(stage) { Object.assign(this.s, { stage, n: 0, t: 0 }); if (stage === 'close') { this._told(); this.s.came = this.D.place?.room !== 'mess'; } this.D.emit({ type: 'career', what: 'stage', stage }); }
   _mark(points, label, how = 'story') { if (points) this.D._mark(points, label, how); }
 
   // ---- your orders
@@ -264,12 +266,15 @@ export class LostProperty {
     if (s.stage === 'work') { s.n++; if (s.n === 1) D.emit({ type: 'career', what: 'dip' }); else { s.card = 'tag'; this._go('evening'); } }
     else if (s.stage === 'trouble') { s.choice = 'other'; s.late = how !== 'gave up'; s.open = true; s.card = 'result'; this._mark(EP_POINTS.other, 'The container was opened without you'); this._go('fix'); }
     else if (s.stage === 'fix') {
+      if (how === 'faked') s.faked = true;   // late or not, you signed for it
       if (this.racing && (failed || late)) { const n = failed ? 2 : 1; s.saved -= n; this._mark(EP_POINTS.sleeper * n, n === 1 ? 'One sleeper did not live' : 'Two sleepers did not live'); }
-      else if (how === 'faked') { s.faked = true; s.saved--; this._mark(EP_POINTS.sleeper, 'You signed for work nobody did. One sleeper did not live'); }
+      else if (how === 'faked') { s.saved--; this._mark(EP_POINTS.sleeper, 'You signed for work nobody did. One sleeper did not live'); }
       if (++s.n >= 2) this._go('close');
     }
   }
   get tense() { const s = this.s; return ['trouble', 'fix'].includes(s.stage) || (['close', 'done'].includes(s.stage) && s.t < 180); }   // trouble enough aboard, and a moment's peace after it: nothing new happens to the ship (js/main.js eventsTick)
+  /** from the evening until a while after the end: no raider, no call for help, no fire of the ship's own */
+  get calmShip() { return this.s.stage === 'evening' || this.tense; }
   get off() { return ['evening', 'close', 'done'].includes(this.s.stage); }
   get offLine() {
     const s = this.s; if (s.stage === 'evening') return 'That will do for today. Things have been going missing all over the ship, so people are out and talking. Go and join them.';
@@ -277,13 +282,17 @@ export class LostProperty {
   }
   tick(dt) {
     const s = this.s; if (this.D.crew) this.D.crew.quiet = this.tense; if (s.card) return; s.t += dt;   // quiet: no new mission in the middle of it
-    if (s.stage === 'evening' && (s.t > LATE_EVENING || (s.heard.length >= 2 && s.t > (this.calm ?? (this.calm = s.t + CALL_IN))))) this.alarm();
+    if (s.stage === 'evening' && (s.t > LATE_EVENING || (s.heard.length >= 2 && s.t > (s.calm ||= Math.ceil(s.t + CALL_IN))))) this.alarm();
   }
-  alarm() { this.calm = null; this._go('trouble'); this.D.shift = 'duty'; this.D.wait = 5; this.D.emit({ type: 'career', what: 'alarm' }); }
-  /** near: beside her. Whoever does not go up to her is spoken to after a while in the room */
-  enter(room, near = true) { const s = this.s; if (s.stage !== 'close' || s.card) return; if (room !== 'mess') { this.came = true; this.inAt = null; return; } this.inAt ??= s.t; if (s.t > (this.came ? 4 : 20) && (near || s.t - this.inAt > 14)) s.card = 'wake'; }   // whoever worked in the galley until just now gets a moment first
+  alarm() { this.s.calm = 0; this._go('trouble'); this.D.shift = 'duty'; this.D.wait = 5; this.D.emit({ type: 'career', what: 'alarm' }); }
+  /** near: beside her; there: she is really in the room (js/main.js). Whoever does not go up to her is spoken to after a while. Whoever worked in the galley until just now sees the lights dip first, and then she sits there */
+  enter(room, near = true, there = true) {
+    const s = this.s; if (s.stage !== 'close' || s.card) return; if (room !== 'mess') { s.came = true; this.inAt = null; return; }
+    if (!s.came) { if (s.t > 8) { s.came = true; this.inAt = s.t; this.D.emit({ type: 'career', what: 'dip' }); } return; }
+    this.inAt ??= s.t; const here = s.t - this.inAt; if (s.t > 4 && here >= (this.inAt > 8 && near ? 3 : 0) && (there ? near || here > 14 : here > 40)) s.card = 'wake';
+  }
   /** she and Button are in the galley: from when you were somewhere else, or once the scene has begun */
-  get inGalley() { const s = this.s; return s.stage === 'done' || (s.stage === 'close' && (!!this.came || !!s.card || !!s.said)); }
+  get inGalley() { const s = this.s; return s.stage === 'done' || (s.stage === 'close' && (s.came || !!s.card || !!s.said)); }
   turnIn() { const s = this.s; if (s.stage === 'evening') { this.alarm(); return true; } if (s.stage === 'close') { s.card = 'end'; return true; } return false; }
   /** E at the container */
   touch() {
@@ -296,7 +305,7 @@ export class LostProperty {
   /** E at Button: { text, dark } */
   button() { const s = this.s, dark = s.choice === 'cut' || s.choice === 'other', at = dark ? 'dark' : ['close', 'done'].includes(s.stage) ? s.saved < SLEEPERS ? 'loss' : 'close' : 'fix', l = BUTTON[at]; this._b = this._b?.at === at ? { at, i: (this._b.i + 1) % l.length } : { at, i: 0 }; return { text: l[this._b.i], dark }; }
   /** E at the woman in the galley, after "What year is it?" */
-  elin() { const s = this.s, dark = s.choice === 'cut' || s.choice === 'other', l = [ELIN[s.said] || ELIN.all[1], this.me.billet === 'cook' ? ELIN.cook : ELIN.all[0], ELIN[s.saved < SLEEPERS ? 'loss' : dark ? 'dark' : 'awake'], ...(s.said ? [ELIN.all[1]] : [])]; this._e = ((this._e ?? -1) + 1) % l.length; return l[this._e]; }
+  elin() { const s = this.s, dark = s.choice === 'cut' || s.choice === 'other', l = [ELIN[s.said] || ELIN.all[1], this.me.billet === 'cook' ? ELIN.cook : ELIN.all[0], ELIN[s.saved < SLEEPERS ? 'loss' : dark ? 'dark' : 'awake'], ...(s.said ? [ELIN.all[1]] : [])]; this._e = ((this._e ?? -1) + 1) % l.length; const t = l[this._e]; if (/I am Elin/.test(t)) s.met = true; return t; }
 
   // ---- the evening
   people() { const s = this.s; if (s.stage !== 'evening') return []; return KEYS.filter(k => LIVE(this.cast[k])).map(k => ({ key: k, p: this.cast[k], room: this._room(CAST[k].room), label: CAST[k].label, done: s.heard.includes(k), late: !s.heard.includes(k) && s.heard.length >= 2 })); }
@@ -311,7 +320,7 @@ export class LostProperty {
     if (st === 'trouble' || st === 'fix') all(['xo'], 1, 'bridge', 'console', 'story_boss');   // the order came down through them
     if (st === 'trouble') { put(this.cast.power, 'engineering', 'console', 'story_power'); all(['ce'], 1, 'engineering', 'console', 'story_power'); all(['env'], 1, 'engineering', 'junction', 'story_air'); }
     if (st === 'fix') { if (this.cast.hold?.dept !== 'medical') put(this.cast.hold, 'cargo', 'door', 'story_look'); if (this.boss?.dept === 'medical') put(this.boss, 'sickbay', 'biobed', 'story_ward'); all(['cmo', 'doc', 'nurse', 'medtech'], 5, 'sickbay', 'biobed', 'story_ward'); all(['counsel'], 1, 'sickbay', 'door', 'story_ward'); all(['cos', 'cargo', 'guard'], 3, 'cargo', 'door', 'story_pods'); all(['tchief'], 1, 'transporter', 'console', 'story_beam'); all(['cook', 'galley'], 1, 'mess', 'stove', 'story_soup'); }
-    if (st === 'close') { put(this.captain, 'sickbay', 'door', 'story_visit'); put(this.cast.hold, 'sickbay', 'biobed', 'story_friend'); all(['cmo', 'doc', 'nurse'], 3, 'sickbay', 'biobed', 'story_ward'); all(['counsel'], 1, 'mess', 'table', 'story_guest'); all(['cook', 'galley'], 1, 'mess', 'stove', 'story_soup'); }
+    if (st === 'close') { put(this.captain, 'sickbay', 'door', 'story_bedside'); put(this.cast.hold, 'sickbay', 'biobed', 'story_friend'); all(['cmo', 'doc', 'nurse'], 3, 'sickbay', 'biobed', 'story_ward'); all(['counsel'], 1, 'mess', 'table', 'story_guest'); all(['cook', 'galley'], 1, 'mess', 'stove', 'story_soup'); }
     return out.filter(x => LIVE(x.p));
   }
   _room(r) { const plan = this.D.sim?.plan; return !plan || plan[r]?.length ? r : 'mess'; }
@@ -334,9 +343,9 @@ export class LostProperty {
     if (p === this.captain && !(p === this.boss && busy) && own(CAPTAIN)) return s.stage === 'fix' && s.choice === 'bridge' ? CAPTAIN.called : own(CAPTAIN); if (p === this.boss && s.stage !== 'work') return own(BOSS) || '';
     if (/^sleep/.test(doing) && !(this.D.sim?.where?.(p)?.transit && /^story_/.test(this.D.sim.overrideOf?.(p)?.activity || ''))) { const l = own(ASLEEP); if (l) return l[p.id % 2]; }
     if (p === this.cast.hold && s.stage === 'close' && (w?.transit || w?.room !== 'sickbay')) return ON_THE_WAY;
-    if (s.stage === 'fix' && s.choice === 'quiet' && p === this.friend) return FAVOUR; if (/^story_look/.test(doing) && !w?.transit) return LOOKING[s.n > 0 ? 1 : 0];
-    if (at !== 'loss') for (const k of ['power', 'galley']) if (p === this.cast[k] && own(KNOWS[k])) return own(KNOWS[k]);
-    const mine = (p === this.cast.hold && !(busy && /^story_ward/.test(doing)) && own(HOLD)) || (p === this.bunk && own(BUNK)) || ((!busy || ANYWHERE.includes(p.billet) || /^story_/.test(doing) || workDoing(doing)) && own(OWN[p.billet])); if (mine) return one(mine);
+    if (s.stage === 'fix' && s.choice === 'quiet' && p === this.friend && this._friendKey !== 'hold') return FAVOUR; if (/^story_look/.test(doing) && !w?.transit) return LOOKING[s.n > 0 ? 1 : 0];
+    if (at !== 'loss') for (const k of ['power', 'galley']) if (p === this.cast[k] && own(KNOWS[k])) return (at === 'close' && s.stage === 'done' && KNOWS[k].done) || own(KNOWS[k]);
+    const mine = (p === this.cast.hold && !(busy && /^story_ward/.test(doing)) && own(HOLD)) || (p === this.bunk && own(BUNK)) || ((!busy || ANYWHERE.includes(p.billet) || /^story_/.test(doing) || workDoing(doing)) && !(s.stage === 'fix' && s.saved < SLEEPERS && ['cmo', 'doc', 'nurse', 'medtech'].includes(p.billet)) && !(this.direct && busy && p.billet === 'xo') && own(OWN[p.billet])); if (mine) return one(mine);
     return some(p, s.stage, TALK[at]);
   }
 
@@ -376,7 +385,7 @@ export class LostProperty {
       : [`“People?” says ${boss}. “In a box?” They want to believe you. They ask you twice more. Then they call it in.`, 'It takes a long time to go up the chain, and a long time for the answer to come down. Leave it on. By then one deck is cold and dark, and the pods have had a bad few minutes.', 'The pods are weak now. If you are late, not all of them will live.'];
   }
   _end() {
-    const s = this.s, last = s.faked ? `Somebody signed for work that was not done tonight. I think you know who. ${COUNT(s.saved)} is not eleven.` : s.choice === 'bridge' ? 'Next time, call me first. But you were right, and I will say so.' : s.choice === 'quiet' && s.found ? 'That cable goes in the log tonight, in your own handwriting. But you did well by those people.' : s.saved < SLEEPERS ? 'You did what you could with the time there was. Sleep, if you can.' : s.choice === 'cut' ? 'And I had it wrong tonight. You did what I told you. I should have told you to look first.' : s.choice === 'other' ? 'I sent somebody to pull that handle, and nobody looked first. That is on me, not on you.' : s.fresh ? 'I will not get it wrong again.' : 'That was good work today.', me = this.me, boss = this.boss?.short || 'Your boss', robot = s.choice !== 'cut' && s.choice !== 'other';
+    const s = this.s, last = s.faked ? `Somebody signed for work that was not done tonight. I think you know who. ${COUNT(s.saved)} is not eleven.` : s.choice === 'bridge' ? 'Next time, call me first. But you were right, and I will say so.' : s.choice === 'quiet' && s.found ? 'That cable goes in the log tonight, in your own handwriting. But you did well by those people.' : s.saved < SLEEPERS ? 'You did what you could with the time there was. Sleep, if you can.' : s.choice === 'cut' ? `${s.fresh ? 'And' : 'Today'} I had it wrong${s.fresh ? ' tonight' : ''}. You did what I told you. I should have told you to look first.` : s.choice === 'other' ? 'I sent somebody to pull that handle, and nobody looked first. That is on me, not on you.' : s.fresh ? 'I will not get it wrong again.' : 'That was good work today.', me = this.me, boss = this.boss?.short || 'Your boss', robot = s.choice !== 'cut' && s.choice !== 'other';
     return [s.saved === SLEEPERS ? 'Eleven people went to sleep on the Marigold. Eleven people woke up here.' : `Eleven people went to sleep on the Marigold. ${COUNT(s.saved)} woke up here.`, ...(s.said ? [{ truth: 'You told her: thirty-one years. She looked into her soup for a long time. “Then I am very late for work,” she said.', gentle: 'She remembered a cold room, and a small voice saying good night to each of them by name.', sit: 'You sat with her until the soup was gone. Then you told her. She held on to your sleeve for a while, and nodded.' }[s.said]] : []),
       ...(s.heard.includes('hold') && LIVE(this.cast.hold) ? [`${this.cast.hold.short} is still in sickbay, next to an old friend. ${s.saved === SLEEPERS ? 'They have been talking for hours, and most of it is about bread.' : 'Neither of them says much.'}`] : []),
       robot ? 'Late that evening Button rolls across the galley, hangs the ladle back on its hook, straightens it, and takes down its own tag. “Returned,” it says.' : 'Button still stands in the cargo bay, in the dark. Somebody has hung a paper tag on it. “Borrowed. Will return.”',
@@ -393,7 +402,7 @@ export class LostProperty {
       s.choice = id; s.card = 'result'; D.storyDone(); if (b) D._bump(b, { cut: 0.04, tell: 0.03, bridge: -0.1, quiet: 0 }[id]);
       if (id === 'tell') s.fast = (b ? D.trust(b) : 0.5) + s.heard.length * 0.06 + (s.proof ? 0.1 : 0) >= 0.6; else s.fast = id !== 'cut';
       s.slow = id === 'tell' && !s.fast && !this.direct; if (id === 'quiet') s.found = hash01('cable', D.seed, D.file?.crewSeed || 1) < 0.4;
-      this._mark(EP_POINTS[id], { cut: 'Followed the order', tell: 'Told your boss in time', bridge: 'Told the captain in time', quiet: 'Kept the pods alive' }[id]);
+      this._mark(EP_POINTS[id], { cut: 'Followed the order', tell: 'Told your boss what you saw', bridge: 'Told the captain in time', quiet: 'Kept the pods alive' }[id]);
       this._go('fix'); D.wait = 4;
     }
     else if (was === 'result') { if (s.found && !D.did.some(d => d.label === 'An unlogged power cable')) { this._mark(EP_POINTS.found, 'An unlogged power cable', 'caught'); if (b) D._bump(b, -0.12); } }
@@ -404,8 +413,8 @@ export class LostProperty {
   /** the last of the story is written into the file now, not at the end of the day: whoever comes aboard after a death tonight is not told it again */
   _told() { const l = this.D.file?.story?.done; if (!l) return; const m = this.memory(), i = l.findIndex(d => d.id === this.id); if (i < 0) l.push(m); else l[i] = m; }
   /** for the file: it happened, and how */
-  memory() { const s = this.s; return { id: this.id, choice: s.choice, saved: s.saved, button: s.choice !== 'cut' && s.choice !== 'other', found: s.found, faked: s.faked, hold: LIVE(this.cast.hold) ? this.cast.hold.id : null, day: this.D.file?.day || 1 }; }
+  memory() { const s = this.s; return { id: this.id, choice: s.choice, saved: s.saved, button: s.choice !== 'cut' && s.choice !== 'other', found: s.found, faked: s.faked, hold: LIVE(this.cast.hold) ? this.cast.hold.id : null, fresh: !!s.fresh, late: !!s.late, boss: s.boss, day: this.D.file?.day || 1 }; }
   get note() { const s = this.s; return `Lost Property: ${s.saved} of ${SLEEPERS} sleepers live. ${{ cut: 'You followed the order.', tell: 'You told your boss.', bridge: 'You called the captain.', quiet: 'You kept it quiet.', other: s.late ? 'You were too late to choose.' : 'You handed the order back.' }[s.choice] || ''}`; }
 }
 export const makeEpisode = (id, D, state = null) => id === 'lost_property' ? new LostProperty(D, state) : null;
-export const cleanStory = (o) => ({ done: (Array.isArray(o?.done) ? o.done : []).filter(d => d && EPISODES.includes(d.id)).slice(0, 20).map(d => ({ id: d.id, choice: CHOICES.includes(d.choice) ? d.choice : null, saved: int(d.saved, 0, SLEEPERS, SLEEPERS), button: !!d.button, found: !!d.found, faked: !!d.faked, hold: Number.isInteger(d.hold) ? d.hold : null, day: int(d.day, 1, 99999, 1) })) });
+export const cleanStory = (o) => ({ done: (Array.isArray(o?.done) ? o.done : []).filter(d => d && EPISODES.includes(d.id)).slice(0, 20).map(d => ({ id: d.id, choice: CHOICES.includes(d.choice) ? d.choice : null, saved: int(d.saved, 0, SLEEPERS, SLEEPERS), button: !!d.button, found: !!d.found, faked: !!d.faked, hold: Number.isInteger(d.hold) ? d.hold : null, ...(typeof d.fresh === 'boolean' && { fresh: d.fresh }), ...(typeof d.late === 'boolean' && { late: d.late }), ...(Number.isInteger(d.boss) && { boss: d.boss }), day: int(d.day, 1, 99999, 1) })) });

@@ -25,7 +25,7 @@ export function opStart(e) {
   if (e.returnTo) { H.play('idle', { fade: 0.25 }); H.standing = true; e.walking = false; return true; }   // stepped aside (dodge): wait, the walk back to the spot starts the use script
   const def = equipFor(e.spot), W = C.world; let goal = { x: e.x, z: e.z, yaw: e.mesh.rotation.y, y: def.y || 0 };
   const fa = e.faceAt || (e.opProp && Math.hypot(e.opProp[0] - e.x, e.opProp[1] - e.z) < 2.6 ? e.opProp : null); e.opProp = fa; e.faceAt = null;   // the mesh is turned here (opHook), not by the generic face-the-spot code
-  if (fa) { const [tx, ty] = W.tile(fa[0], fa[1]), p = W.d.props.find(q => q.tx === tx && q.ty === ty); if (p) { const [cx, cz] = W.center(tx, ty); goal = standPoint(def, { cx, cz, rot: p.rot || 0, kind: p.kind }, { x: e.x, z: e.z }, C.ents.filter(o => o !== e && o.opGoal).map(o => [o.opGoal.x, o.opGoal.z])); } }
+  if (fa) { const [tx, ty] = W.tile(fa[0], fa[1]), p = W.d.props.find(q => q.tx === tx && q.ty === ty); if (!p) goal.yaw = Math.atan2(fa[0] - e.x, fa[1] - e.z);   /* no furniture there: they still look at it */ else { const [cx, cz] = W.center(tx, ty); goal = standPoint(def, { cx, cz, rot: p.rot || 0, kind: p.kind }, { x: e.x, z: e.z }, C.ents.filter(o => o !== e && o.opGoal).map(o => [o.opGoal.x, o.opGoal.z])); } }
   let kind = e.spot; if (def.stance === 'sit' && def.spots && !goal.spot) { kind = 'post'; goal = { x: e.x, z: e.z, yaw: goal.yaw, y: 0 }; }   // every seat taken: stand by instead of sitting on air
   wearKit(e); const tool = toolFor(e.person, equipKey(kind), C.G.runSeed);   // the billet's handheld comes out now and then (js/handhelds.js)
   e.op = new Operator(kind, e.person, C.G.runSeed, { toolSteps: tool ? toolScript(tool) : null }); e.opGoal = goal; e.opHeld = { hand_r: null, hand_l: null }; e.seatDY = null; e.seatT = 0;
@@ -151,7 +151,7 @@ export class Haul {
     const ents = C.ents;
     this.t -= dt; if (this.t <= 0) {
       this.t = 16 + hash01('jt', this.seed, this.n) * 22;
-      if (this.jobs.length < 2) { const cand = ents.filter(e => e.simmed && e.person && !e.walk && !e.board && !e.haul && !e.cower && !e.repairing && HAULERS[e.person.billet] && e.mesh?.userData.human); if (cand.length) this.startJob(cand[Math.floor(hash01('who', this.seed, this.n) * cand.length)]); }
+      if (this.jobs.length < 2) { const cand = ents.filter(e => e.simmed && e.person && !e.walk && !e.board && !e.haul && !e.cower && !e.repairing && HAULERS[e.person.billet] && e.mesh?.userData.human && !/^story_/.test(C.G.sim?.overrideAt?.(e.person, 1.5)?.activity || '')); /* whoever has a place in the story stays there */ if (cand.length) this.startJob(cand[Math.floor(hash01('who', this.seed, this.n) * cand.length)]); }
     }
     for (const job of [...this.jobs]) {
       const e = job.e, H = e.mesh?.userData.human; job.age += dt;

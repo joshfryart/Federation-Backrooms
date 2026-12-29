@@ -5,9 +5,11 @@ export const textScale = (v) => { const n = +v; let best = 1; for (const [s] of 
 // reduce motion: the saved choice, or the system setting when the player never chose
 export const reduceMotion = (cfg, sysReduce) => cfg?.rm === true || (cfg?.rm !== false && !!sysReduce);
 const CSS = `
-body.ts-on .screen .in, body.ts-on #sn-panel, body.ts-on #fc-card, body.ts-on #fc-keys, body.ts-on #toast, body.ts-on #prompt, body.ts-on #caps, body.ts-on #liftui, body.ts-on #bd-end .scr, body.ts-on #bd-brief .bdc, body.ts-on #bd-menu .o, body.ts-on #tk .subt .tx { zoom: var(--ui-text, 1); }
+body.ts-on .screen .in, body.ts-on #sn-panel, body.ts-on #fc-card, body.ts-on #fc-keys, body.ts-on #toast, body.ts-on #prompt, body.ts-on #caps > *, body.ts-on #liftui, body.ts-on #bd-end .scr, body.ts-on #bd-brief .bdc, body.ts-on #bd-menu .o, body.ts-on #tk .subt .tx, body.ts-on #tk .tl button, body.ts-on #bd-end .acts button, body.ts-on #subs > *, body.ts-on #bd-board > *, body.ts-on #cdt-ask > *, body.ts-on #ac-banner > * { zoom: var(--ui-text, 1); }
+body.ts-on.touch :is(#subs, #bd-board, #ac-banner) > * { zoom: min(var(--ui-text, 1), 1.2); }   /* a phone has no room for more: what they say has to stay on the screen */
 body.rm *, body.rm *::before, body.rm *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; scroll-behavior: auto !important; }
-.btn:focus-visible, .settings :focus-visible, .pace button:focus-visible { outline: 2px solid #58c9b9; outline-offset: 2px; }
+#bd-end .scr:focus { outline: none; }
+#bd-end button:focus-visible, .morebelow:focus-visible, .btn:focus-visible, .settings :focus-visible, .pace button:focus-visible { outline: 2px solid #58c9b9; outline-offset: 2px; }
 `;
 // doc: a document (or a stand-in with body.classList / documentElement.style / createElement / head)
 export function applyA11y(doc, cfg, sysReduce = false) {

@@ -65,7 +65,7 @@ export class Hands {
   }
   cancel() { this.close(); }
   next() {   // the next step at this site: a fresh view
-    const r = this.run, i = this.site, s = r.stepAt(i); this.step = s; this.act = r.act(i); this.room = { ...this.o.paint, sleeve: this.sleeve?.() }; this.draw = show(this.K, this.act, s.p, this.room); this.q = { x: 0, y: -0.25, down: false }; this.target = null; this.tap = false; this.okT = 0; this.idle = 0; this.prog0 = this.act.prog; this.ghost = null; this.size = '';
+    const r = this.run, i = this.site, s = r.stepAt(i); this.step = s; this.act = r.act(i); this.room = { ...this.o.paint, sleeve: this.sleeve?.(), skin: this.skin?.() }; this.draw = show(this.K, this.act, s.p, this.room); this.q = { x: 0, y: -0.25, down: false }; this.target = null; this.tap = false; this.okT = 0; this.idle = 0; this.prog0 = this.act.prog; this.ghost = null; this.size = '';
     this.$.j.textContent = r.def?.name || ''; const S = r.steps(i); this.$.n.innerHTML = (S.length > 1 ? S.map((_, k) => `<i class="${k < r.cur[i] ? 'd' : k === r.cur[i] ? 'c' : ''}"></i>`).join('') : '') + `<span></span>`; this.$.n.lastChild.textContent = s.name; this.$.ok.classList.remove('on'); this.$.w.classList.add('on'); requestAnimationFrame(() => this.$?.w.classList.remove('on')); this.text = ''; this.say(); this.showGhost = true; this.log.push(s.act); this.$.k.textContent = this.log.length <= 4 ? 'Hold the mouse button and move. Or use the arrow keys and E; Shift goes slower' : '';   // the first few times on a PC
   }
   // the step on screen is done: count it. True when it was the last one here, and then the job is finished too

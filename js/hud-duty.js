@@ -134,7 +134,7 @@ export function careerStops(D) {
   const o = D.order, b = D.boss, k = D.picked, name = b?.short || 'your boss', at = (r) => D.placeOf?.(r) || r, row = (id, label, icon, st, txt, x = {}) => ({ id, label, icon, st, txt, next: true, roam: true, ...x }), out = [];
   const ep = D.ep?.s; if (D.shift === 'report') out.push(row('report', `Report to ${name}`, 'person', 'due', at(D.meetRoom)));
   else if (o?.state === 'asked') out.push(row('order', o.label, o.offer ? loopIcon(o.offer.src) : 'mission', 'due', `${name} wants an answer`, { where: at(o.room) }));
-  else if (o) out.push(row('order', o.label, o.offer ? loopIcon(o.offer.src) : 'mission', D.working || D.busy ? 'doing' : o.called ? 'overdue' : 'due', D.busy ? `${mmss(D.busy.left)} to go` : D.working ? 'Take your time' : `${mmss(Math.max(0, o.left))} left`, { where: at(o.room) }));
+  else if (o) out.push(row('order', o.label, o.offer ? loopIcon(o.offer.src) : 'mission', D.working || D.busy ? 'doing' : o.called ? 'overdue' : 'due', D.busy ? `${mmss(D.busy.left)} to go` : D.working && !D.ep?.racing ? 'Take your time' : `${mmss(Math.max(0, o.left))} left`, { where: at(o.room) }));
   else if (k) out.push(row(k.id, k.label || k.task, loopIcon(k), D.busy ? 'doing' : 'due', D.busy ? `${mmss(D.busy.left)} to go` : at(k.room)));
   else if (ep?.stage === 'evening') out.push(row('off', 'Ask around', 'person', 'doing', ep.heard.length < 2 ? `${ep.heard.length} of 2 stories heard` : 'You have heard enough'));
   else if (ep?.stage === 'close') out.push(row('off', 'See who woke up', 'heart', 'doing', at('mess')));
@@ -148,7 +148,7 @@ export class DutyHUD {
   constructor(o = {}) {
     this.o = o; this.duty = null; this.menuStack = []; this.big = false; this.hudMode = 0; this.pop = null;
     if (typeof document === 'undefined') return;
-    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    if (!document.getElementById('bd-css')) { const st = document.createElement('style'); st.id = 'bd-css'; st.textContent = CSS; document.head.appendChild(st); }
     const mk = (id, html = '', cls = '') => { document.getElementById(id)?.remove(); const d = document.createElement('div'); d.id = id; if (cls) d.className = cls; d.innerHTML = html; document.body.appendChild(d); return d; };
     this.brief = mk('bd-brief'); this.boardEl = mk('bd-board'); this.menuEl = mk('bd-menu', '', 'ui-layer'); this.hintEl = mk('bd-hint'); this.endEl = mk('bd-end'); this.panelEl = mk('bd-panel', '', 'ui-layer');
     this.panelEl.setAttribute('role', 'dialog'); this.panelEl.setAttribute('aria-label', 'Duty board');
@@ -371,12 +371,16 @@ export class DutyHUD {
   showEnd(html, actions, head = '') {
     if (this.menuOpen) this.closeMenu(); if (this.boardOpen) this.closeBoard();
     this.endEl.innerHTML = `<div class="card"><div class="scr">${html}</div>${head ? `<h4>${esc(head)}</h4>` : ''}<div class="acts${head ? ' pick' : ''}"></div></div>`; const a = this.endEl.querySelector('.acts');
-    for (const x of actions) { const b = document.createElement('button'); b.textContent = x.label; if (x.sub) { const s = document.createElement('small'); s.textContent = x.sub; b.append(s); } b.onclick = () => { this.endEl.classList.remove('show'); x.run(); }; a.appendChild(b); }
+    const born = performance.now(), guard = !navigator.webdriver || /[?&]taps=1/.test(location.search);   // the second tap of a double tap (or a held key) is not an answer to a card that was not there yet
+    for (const x of actions) { const b = document.createElement('button'); b.textContent = x.label; if (x.sub) { const s = document.createElement('small'); s.textContent = x.sub; b.append(s); } b.onclick = () => { if (guard && performance.now() - born < 500) return; this.endSize?.disconnect(); this.endEl.classList.remove('show'); x.run(); }; a.appendChild(b); }
     this.endEl.classList.add('show');
-    // text below the fold (a phone held sideways): say so, and keep the buttons pale until the end of it has been on screen
-    const card = this.endEl.firstChild, scr = card.querySelector('.scr'), more = document.createElement('div'), seen = () => { if (scr.scrollTop + scr.clientHeight >= scr.scrollHeight - 5) { card.classList.remove('more', 'pale'); more.remove(); } };
-    if (scr.scrollHeight - scr.clientHeight > 5) { more.className = 'morebelow'; more.setAttribute('role', 'button'); more.textContent = 'More below ▾'; more.onclick = () => scr.scrollBy({ top: scr.clientHeight * 0.8, behavior: 'smooth' }); card.classList.add('more'); if (card.querySelector('.tale')) card.classList.add('pale'); scr.after(more); scr.addEventListener('scroll', seen, { passive: true }); seen(); }
+    // text below the fold (a phone held sideways, or turned while you read): say so, and keep the buttons pale until the end of it has been on screen
+    const card = this.endEl.firstChild, scr = card.querySelector('.scr'), more = document.createElement('div'), down = () => scr.scrollBy({ top: scr.clientHeight * 0.8, behavior: 'smooth' }); let read = false;
+    more.className = 'morebelow'; more.setAttribute('role', 'button'); more.tabIndex = 0; more.textContent = 'More below ▾'; more.onclick = down; more.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); down(); } };
+    const seen = () => { const left = scr.scrollHeight - scr.clientHeight - scr.scrollTop > 5; if (!left) read = true; const cue = left && !read; if (cue && !more.parentNode) scr.after(more); else if (!cue) more.remove(); card.classList.toggle('more', cue); card.classList.toggle('pale', cue && !!card.querySelector('.tale')); };
+    scr.addEventListener('scroll', seen, { passive: true }); seen(); this.endSize?.disconnect(); if (typeof ResizeObserver !== 'undefined') { let was = `${innerWidth}x${innerHeight}`; this.endSize = new ResizeObserver(() => { const now = `${innerWidth}x${innerHeight}`; if (now !== was) { was = now; read = false; } seen(); }); this.endSize.observe(scr); }
+    card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-label', card.querySelector('h2')?.textContent || 'Question'); scr.tabIndex = -1; scr.focus({ preventScroll: true });   // Tab goes on to the answers, the arrow keys scroll
   }
-  hideEnd() { this.endEl?.classList.remove('show'); }
+  hideEnd() { this.endSize?.disconnect(); this.endEl?.classList.remove('show'); }
 }
 export { QUALITIES, Q_LABEL };
