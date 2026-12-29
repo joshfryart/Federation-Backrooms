@@ -336,7 +336,8 @@ export class Sound {
     if (!this.ctx) return; const ctx = this.ctx, t = ctx.currentTime + (o.delay || 0), dur = o.dur || 0.2, a = o.a ?? 0.005, r = o.r ?? dur * 0.6, vol = o.vol ?? 0.1;
     const g = ctx.createGain(), f = ctx.createBiquadFilter(); f.type = o.ft || 'lowpass'; f.Q.value = o.q ?? 0.7; const lp = o.lp || [12000, 12000];
     f.frequency.setValueAtTime(lp[0], t); f.frequency.exponentialRampToValueAtTime(Math.max(40, lp[1]), t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.setValueAtTime(vol, t + Math.max(a, dur - r)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const ramp = o.even ? 'linearRampToValueAtTime' : 'exponentialRampToValueAtTime';   // even: two of these that overlap by a = r add up to a steady level
+    g.gain.setValueAtTime(0.0001, t); g.gain[ramp](vol, t + a); g.gain.setValueAtTime(vol, t + Math.max(a, dur - r)); g.gain[ramp](0.0001, t + dur);
     f.connect(g); g.connect(this._dest || this.sfxBus || this.master);
     const dets = [0, ...(o.det || [])], each = 1 / Math.sqrt(dets.length);
     const osc = (type, mul, gain, cents) => { const ob = ctx.createOscillator(), og = ctx.createGain(); ob.type = type; ob.detune.value = cents; ob.frequency.setValueAtTime(o.f * mul, t);
@@ -398,7 +399,7 @@ export class Sound {
   // per-alert klaxon / chime patterns (js/alerts.js ALERTS[id].klaxon)
   alertTone(id) {
     const T = (f, d, ty, v, sl, dl) => this.synth({ f, dur: d, type: ty, vol: v * 0.85, slide: sl, delay: dl, det: ty === 'sine' ? [] : [-9, 8], lp: ty === 'sine' ? [12000, 12000] : [5000, 2200], a: 0.01, r: d * 0.5 });   // layered and filtered (the patterns are the same)
-    if (id === 'chime') { T(880, 0.4, 'sine', 0.16); T(1175, 0.6, 'sine', 0.16, 0, 0.35); }
+    if (id === 'chime') { T(880, 0.4, 'sine', 0.07); T(1175, 0.6, 'sine', 0.07, 0, 0.35); }
     else if (id === 'red') this.klaxon();
     else if (id === 'fire') for (let i = 0; i < 8; i++) T(1000, 0.1, 'square', 0.06, 0, i * 0.16);
     else if (id === 'breach') { for (let i = 0; i < 5; i++) T(300, 0.14, 'sawtooth', 0.09, -80, i * 0.2); this.noise(0.9, 0.12, 1800, 1, 'highpass'); }

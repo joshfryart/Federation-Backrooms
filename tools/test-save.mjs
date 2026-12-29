@@ -47,6 +47,7 @@ export async function saveTests(fail) {
     ck(r.ok && T.cfg().vol === 0.3 && T.board('nominal').length === 1 && st2.getItem('fb_voicemode') === 'subs' && st2.getItem('fb_pace').includes('crunch'), 'import restores everything, extras back in their own keys');
     const before = JSON.stringify(T.data);
     ck(!T.importJSON('nope').ok && !T.importJSON('{"game":"other"}').ok && !T.importJSON('{"game":"starfarers-backdecks","v":42}').ok && !T.importJSON('[1]').ok, 'bad imports refused');
+    { const before = T.exportJSON(); ck(!T.importJSON('{}').ok && !T.importJSON('{"name":"x","version":"1.0.0","scripts":{}}').ok && T.exportJSON() === before, 'some other JSON file changes nothing'); }
     ck(JSON.stringify(T.data) === before, 'a refused import changes nothing');
     const evil = T.importJSON(JSON.stringify({ v: 1, cfg: { sens: 1 }, best: 'NaN', board: { nominal: [{ mode: 'nominal', decks: 1e99, review: -5, cause: 'x'.repeat(999) }, 'junk', null] }, runs: 'no' }));
     ck(evil.ok && T.best() === 0 && T.board('nominal')[0].decks === 999 && T.board('nominal')[0].review === 0 && T.board('nominal')[0].cause.length === 80 && T.runs().length === 0, 'import coerces hostile values'); }

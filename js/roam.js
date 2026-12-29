@@ -161,7 +161,7 @@ export class RoamDuty extends Duty {
   _finish(l, q, opt = {}, by = null) { const r = super._finish(l, q, opt, by); if (!by && this.picked === l) this.picked = null; return r; }
   _record(l, q, debt, by) {
     if (q === 'skipped' || q === 'missed') return;   // nothing was promised, so nothing is owed
-    this.entries.push({ t: this.t, loop: l.id, label: l.label, q, debt: 0, sys: l.sys || 'misc', by: by?.short || null, found: false }); if (this.entries.length > 200) this.entries.shift();
+    this.entries.push({ t: this.t, loop: l.id, label: l.tale || l.label, q, debt: 0, sys: l.sys || 'misc', by: by?.short || null, found: false }); if (this.entries.length > 200) this.entries.shift();
     this.crew.relieve(l.sys, (RELIEF[q] || 0) * (by ? 1 : 1.6)); if (q !== 'faked') this.crew.covered(l.src || l);   // your own round: you took your time over it
     if (!by) { this.maxScore += 1; this.score += { proper: 1, rushed: 0.55, faked: 0.2 }[q] ?? 0; this.crew.stats.mine++; this.crew._note(this.player, l.label, l.room, q, 'round'); }
   }

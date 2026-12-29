@@ -28,7 +28,7 @@ Two tabs can be open at once. Before it writes, a tab takes over what another on
 | Logged without doing it, and nobody noticed | +5 |
 | Late with a job, giving one up, or slow to report | -1 each |
 | So late that somebody else had to do it | -3 |
-| Caught logging work you did not do | -8 |
+| Caught logging work you did not do | -8 (seen at once: the +5 is not paid either) |
 | Waking up in sickbay after a death | -5 |
 
 ## Episodes
@@ -46,6 +46,8 @@ Two tabs can be open at once. Before it writes, a tab takes over what another on
 | `close` | The galley, where one of them is awake (if you were in the galley already, the lights dip after some seconds and she is there) | You turn in |
 
 The choice: obey (15 points, and the rescue is then a race: about twice the walk plus 45 seconds, a warning, no extra time, not from a helper either, and lateness costs lives. Dying in it counts as a lost job; the same if your boss was slow to believe you). A rescue job logged without doing it costs a life whatever you chose, and its points are taken back that night. Or, tell your boss (30; how fast they act depends on their trust, what you heard and the tag), call the captain (30, and your boss minds; not for the yeoman, whose boss is the captain), or a quiet favour (30, needs a friend, and may be found out for -20). Jobs count double on an episode day. A strong run is worth about 100.
+
+From the evening on nothing else happens to the ship: a raider breaks off, and a fire, storm or drill that was running ends without a word or a mark (`storyClear`). A race that ends while you lie in sickbay is written into the file at once (`tellFile`), so nobody plays the story twice.
 
 What you can see of it: the ship is dim from the alarm until the choice, and the container hums. Pulling the handle is a click, a breath of darkness and a look at Button before the card. Pods leave the container six and then five (`gone`, shown only when you come back to the bay), two of them stand in sickbay, and Elin, the woman who woke up, sits in the galley. The container opens from the side with its doors, and the guide ends there. Button and Elin answer when you press E (`button()`, `elin()`). Each way has one sight of its own: a yellow cable from the ceiling (favour), one cold, dark deck (`coldDeck()`, told your boss; none on a ship where every deck is needed), the captain at the container (called the captain), a paper tag on Button (obeyed). From the evening until three minutes after the end no raider, distress call or fire starts (`calmShip`), and one that is under way ends with the alarm. The next morning your boss has a line about it (`bossMorning()`).
 

@@ -116,7 +116,7 @@ export class WorkSites {
   tick(dt) {
     if (this._cardLeft > 0 && (this._cardLeft -= dt) <= 0) { const c = document.getElementById('ws-result'); if (c) c.style.display = 'none'; }
     const r = this.run; if (!r) return; const G = this.G, P = this.P;
-    if (r.state !== 'work') return;
+    if (r.state !== 'work') { this.finish(); return; }   // you stepped away while "Done" showed: it is done all the same (js/hands/ui.js close)
     if (['dead', 'dying', 'end', 'title'].includes(G.phase) || this.world !== this.job.world) { this.cancel('left'); G.say?.(`Stopped: ${this.job?.label || 'the job'} is still due.`); return; }
     if (G.phase !== 'play') return;
     const w = this.world, [ptx, pty] = w.tile(P.x, P.z), R = this.job.rect, away = !(ptx >= R.x - 1 && ptx < R.x + R.w + 1 && pty >= R.y - 1 && pty < R.y + R.h + 1);

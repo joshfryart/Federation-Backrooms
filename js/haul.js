@@ -138,6 +138,7 @@ export class Haul {
     if (e.op) opEnd(e); e.haul = job;
     if (job.kind === 'cart') {
       let c = this.carts.filter(c => !c.pusher && c.kind === spec.cart && Math.hypot(c.x - e.x, c.z - e.z) < 9 && this.W.los(e.x, e.z, c.x, c.z)).sort((a, b) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z))[0];
+      if (!c && this.carts.filter(c => !c.parked && !c.mine).length >= 4) { e.haul = null; return null; }   // enough of them stand about
       if (!c) {   // wheel one out: a fresh cart beside the worker, front pointing away from them
         for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = e.x + a * 1.5, z = e.z + b * 1.5; if (this.W.los(e.x, e.z, x + a * 0.7, z + b * 0.7) && !this.W.solidAt(x, z)) { c = this.addCart(spec.cart, x, z, Math.atan2(a, b), hash01('ld', this.seed, this.n) < 0.7); break; } }
         if (!c) { e.haul = null; return null; }
@@ -151,7 +152,7 @@ export class Haul {
     const ents = C.ents;
     this.t -= dt; if (this.t <= 0) {
       this.t = 16 + hash01('jt', this.seed, this.n) * 22;
-      if (this.jobs.length < 2) { const cand = ents.filter(e => e.simmed && e.person && !e.walk && !e.board && !e.haul && !e.cower && !e.repairing && HAULERS[e.person.billet] && e.mesh?.userData.human && !/^story_/.test(C.G.sim?.overrideAt?.(e.person, 1.5)?.activity || '')); /* whoever has a place in the story stays there */ if (cand.length) this.startJob(cand[Math.floor(hash01('who', this.seed, this.n) * cand.length)]); }
+      if (this.jobs.length < 2) { const cand = ents.filter(e => e.simmed && e.person && !e.walk && !e.board && !e.haul && !e.cower && !e.repairing && HAULERS[e.person.billet] && e.mesh?.userData.human && !C.G.sim?.overrideAt?.(e.person, 1.5)); /* whoever has a place in the story stays there */ if (cand.length) this.startJob(cand[Math.floor(hash01('who', this.seed, this.n) * cand.length)]); }
     }
     for (const job of [...this.jobs]) {
       const e = job.e, H = e.mesh?.userData.human; job.age += dt;
